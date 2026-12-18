@@ -538,7 +538,7 @@ const SETTING_LABEL: Record<string, string> = {
   offsetX: "Offset X (mm)", offsetY: "Offset Y (mm)", angle: "Rotation (°)", frameSpeed: "Frame speed (mm/s)", jumpSpeed: "Jump speed (mm/s)",
   minJumpDelay: "Min jump delay (µs)", maxJumpDelay: "Max jump delay (µs)", jumpDistanceLimit: "Jump distance limit (mm)",
   laserOnDelay: "Laser on delay (µs)", laserOffDelay: "Laser off delay (µs)", endDelay: "End delay (µs)", polygonDelay: "Polygon delay (µs)",
-  ticklePulseUs: "Tickle pulse (µs)", tickleKhz: "Tickle frequency (kHz)", fpkStartPower: "FPK start power (%)", fpkIncrement: "FPK increment",
+  ticklePulseUs: "Tickle pulse (µs)", tickleKhz: "Tickle frequency (kHz)", fpkStartPower: "FPK start power (%)", fpkIncrement: "FPK increment", zStepsPerMm: "Powered Z (steps per mm, 0 = not known)",
   fiberType: "Fiber type", qPulse: "Q-pulse control", pwm: "PWM power control", tickle: "Tickle",
 };
 const labelFor = (k: string) => {

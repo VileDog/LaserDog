@@ -119,6 +119,12 @@ impl BslLink {
         Ok(BslLink { pipe: Box::new(NusbPipe(iface)), trace: true })
     }
 
+    /// A stand-in card (tests).
+    #[cfg(test)]
+    pub(crate) fn on(pipe: Box<dyn Pipe>) -> BslLink {
+        BslLink { pipe, trace: false }
+    }
+
     fn out(&self, ep: u8, p: &[u8]) -> Result<(), String> {
         if self.trace {
             crate::connlog::line("→", &format!("[{}] {}", if ep == EP_CMD_OUT { "cmd" } else { "status" }, short_hex(p)));

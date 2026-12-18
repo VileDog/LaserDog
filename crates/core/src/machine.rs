@@ -184,6 +184,8 @@ pub struct GalvoSettings {
     pub fpk: bool,
     pub fpk_start_power: f64,
     pub fpk_increment: f64,
+    /// the powered Z's motor steps per mm (0 = not known: PiLight then won't move Z in a job). 800 on the COX
+    pub z_steps_per_mm: f64,
     /// red dot pointer: offset and scale against the beam
     pub red_dot_offset_x: f64,
     pub red_dot_offset_y: f64,
@@ -260,6 +262,7 @@ impl Default for GalvoSettings {
             fpk: false,
             fpk_start_power: 10.0,
             fpk_increment: 10.0,
+            z_steps_per_mm: 0.0,
             red_dot_offset_x: 0.0,
             red_dot_offset_y: 0.0,
             red_dot_scale_x: 1.0,

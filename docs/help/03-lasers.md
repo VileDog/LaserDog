@@ -20,8 +20,9 @@ your laser uses decides how it connects and which settings you see.
   PiLight connects to them by Ethernet or the laser's USB cable, or saves the job as an `.rd` file to carry to the
   laser on a USB stick. Ethernet is the steadier of the two for big jobs. Over USB PiLight can't find the controller's
   key by itself: most use 88, and if yours doesn't answer, choose its key in **Laser Settings ▸ Machine & Work
-  Area ▸ Controller key**. It hasn't run on a real Ruida yet, so stay at the laser and start with a small job at low power. In the list
-  it's **Ruida ▸ CO2 laser**.
+  Area ▸ Controller key**. It has cut and engraved on real Ruida lasers over Ethernet and USB, but **Frame** and
+  **Current Position** may not work right yet: check where a job will land, and start with a small job at low power.
+  In the list it's **Ruida ▸ CO2 laser**, or your own model if it's there (Monport Effi9S, OMTech Polar 350).
 - **Galvo lasers on a JCZ (EZCAD) or BSL card.** A *galvo* laser doesn't move a head: two small mirrors (the galvos)
   steer the beam through a lens, so it marks very fast over a smaller area. Most fiber, MOPA and UV markers work this
   way. The card inside is made by JCZ (the one EZCAD drives) or BSL, and it connects by USB.

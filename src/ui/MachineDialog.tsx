@@ -209,7 +209,7 @@ function MachinePage({ m, up }: DeviceTabProps) {
           <div className="grid2">
             <Select<LaserKind> label="Laser" value={m.kind} onChange={(kind) => up({ kind })} options={[["diode", "Diode"], ["co2", "CO2"], ["fiber", "Fiber"], ["mopa", "MOPA fiber"], ["uv", "UV"]]} />
             <Select<Machine["motion"]> label="Motion" value={m.motion} onChange={(motion) => up({ motion })} options={[["gantry", "Gantry (XY)"], ["galvo", "Galvo (scan head)"]]} />
-            <Select<Controller> label="Controller" value={m.controller} onChange={(controller) => up({ controller })} options={[["grbl", "GRBL / grblHAL"], ["xtool", "xTool"], ["ruida", "Ruida (prototype)"], ["bjjcz", "BJJCZ / EZCAD"], ["bsl", "BSL galvo"]]} />
+            <Select<Controller> label="Controller" value={m.controller} onChange={(controller) => up({ controller })} options={[["grbl", "GRBL / grblHAL"], ["xtool", "xTool"], ["ruida", "Ruida"], ["bjjcz", "BJJCZ / EZCAD"], ["bsl", "BSL galvo"]]} />
             <Num label="Laser power" unit="W" value={m.watts} min={0.1} step={1} onChange={(watts) => up({ watts })} hint="Optical output — used when simulating and for reference" />
           </div>
         </section>
@@ -250,9 +250,14 @@ function MachinePage({ m, up }: DeviceTabProps) {
         <section>
           <h3>Z axis</h3>
           <div className="row">
-            <Toggle label="Motorized Z (head or bed)" value={m.zAxis} onChange={(zAxis) => up({ zAxis })} hint="Lets layers set a focus offset and step down each pass. Moves are relative to wherever focus is when the job starts" />
-            {m.zAxis && <Toggle label="Reverse Z" value={m.zReverse} onChange={(zReverse) => up({ zReverse })} hint="Turn on if going deeper into the material is +Z on this machine (the bed moves up), rather than −Z (the head moves down)" />}
+            {capsFor(m).jobZ
+              ? <Toggle label="Motorized Z (head or bed)" value={m.zAxis} onChange={(zAxis) => up({ zAxis })} hint="Lets layers set a focus offset and step down each pass. Moves are relative to wherever focus is when the job starts" />
+              : <div className="muted-text">PiLight can't move this laser's Z during a job yet.</div>}
+            {m.zAxis && capsFor(m).jobZ && !capsFor(m).galvoCard && <Toggle label="Reverse Z" value={m.zReverse} onChange={(zReverse) => up({ zReverse })} hint="Turn on if going deeper into the material is +Z on this machine (the bed moves up), rather than −Z (the head moves down)" />}
           </div>
+          {m.zAxis && m.galvo && capsFor(m).jobZ && capsFor(m).galvoCard && (
+            <Num label="Z steps per mm" value={m.galvo.zStepsPerMm ?? 0} min={0} step={10} onChange={(zStepsPerMm) => up({ galvo: { ...m.galvo!, zStepsPerMm } })} hint="How many motor steps move the head 1 mm. 0 = not known: PiLight then won't run a job that steps Z. A wrong value moves the head the wrong distance, so try it with a small step, high above the material" />
+          )}
           <Num label="Max height (optional)" unit="mm" value={m.maxHeight ?? 0} min={0} step={5} onChange={(maxHeight) => up({ maxHeight })} hint="Tallest object that fits under the head; 0 if it doesn't matter" />
         </section>
         <ControllerSection m={m} up={up} />

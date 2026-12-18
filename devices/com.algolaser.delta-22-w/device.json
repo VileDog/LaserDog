@@ -1,11 +1,12 @@
 {
   "pidev": 1,
   "id": "com.algolaser.delta-22-w",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "AlgoLaser",
   "model": "Delta 22 W",
   "author": "PiLight",
   "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
+  "verified": true,
   "laser": { "kind": "diode", "motion": "gantry", "watts": [22], "workArea": { "x": 440, "y": 415 } },
   "driver": { "id": "grbl" },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }

@@ -69,6 +69,8 @@ export interface Caps {
   galvoCard: boolean;
   /** a galvo card that turns a rotary: rotary jobs burn in strips (Rust `galvo_rotary`) */
   galvoRotary: boolean;
+  /** PiLight can move this laser's powered Z during a job: any gantry or G-code laser, and galvo cards it knows how to */
+  jobZ: boolean;
   /** PiLight can't turn a rotary on this (gantry) laser */
   noRotary: boolean;
   /** the controller's name in a laser's summary ("" on no driver) */
@@ -100,7 +102,7 @@ export function capsFor(m: M | null | undefined): Caps {
   const more = {
     jog: !!c.jog, grblCommands: !!c.grblCommands, gcodeJobs: !!c.gcodeJobs, headOrigin: !!c.headOrigin, homeFirstSwitch: !!c.homeFirstSwitch,
     buttonStart: !!c.buttonStart, panelStart: !!c.panelStart, noFrame: !!c.noFrame, frameWaits: !!c.frameWaits, lastJob: !!c.lastJob, recorder: c.recorder ?? null, powerKnown: c.powerKnown ?? null,
-    corFile: !!c.corFile, galvoCard: !!d?.galvoCard, galvoRotary: !!c.galvoRotary, noRotary: !!c.noRotary, label: d?.label ?? "", makerApp: d?.makerApp ?? null, note: d?.note ?? null,
+    corFile: !!c.corFile, galvoCard: !!d?.galvoCard, galvoRotary: !!c.galvoRotary, jobZ: m?.motion !== "galvo" || !!c.gcodeJobs || !!c.galvoZ, noRotary: !!c.noRotary, label: d?.label ?? "", makerApp: d?.makerApp ?? null, note: d?.note ?? null,
   };
   if (!m) return { ownFocus: false, measure: "none", bedZ: 0, autoFocusSetting: false, camera: "none", cameraData: null, ...more };
   const cameraData = xtoolProfileFor(m);

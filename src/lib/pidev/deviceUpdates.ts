@@ -249,7 +249,7 @@ const LABELS: Record<string, string> = {
   fixedPower: "Fixed power", "galvo.fieldSize": "Lens field", "galvo.cor": "Lens corrections",
   "galvo.correction": "Field calibration", "galvo.frameSpeed": "Frame speed", "galvo.jumpSpeed": "Jump speed",
   "galvo.maxSpeed": "Top marking speed", "galvo.minFreqKhz": "Lowest frequency", "galvo.maxFreqKhz": "Highest frequency",
-  "galvo.galvo2IsX": "Galvo 2 is X", "galvo.fpk": "First pulse killer", "galvo.tickle": "Tickle",
+  "galvo.galvo2IsX": "Galvo 2 is X", "galvo.fpk": "First pulse killer", "galvo.tickle": "Tickle", "galvo.zStepsPerMm": "Z steps per mm",
 };
 
 /** "galvo.laserOnDelay" → "Laser on delay"; a macro by its id. */

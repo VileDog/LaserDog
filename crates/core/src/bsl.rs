@@ -436,9 +436,13 @@ pub fn parse_distance(reply: &[u8]) -> Option<f64> {
 
 /// Move the head `mm` closer to the material (positive only: see above), then the 2000 wait Studio sent.
 pub fn z_closer(mm: f64) -> Vec<u8> {
-    let steps = (mm.clamp(0.0, FOCUS_MAX_MOVE_MM) * Z_STEPS_PER_MM).round() as u32;
+    z_down((mm.clamp(0.0, FOCUS_MAX_MOVE_MM) * Z_STEPS_PER_MM).round() as u16)
+}
+
+/// The same move in motor steps.
+pub fn z_down(steps: u16) -> Vec<u8> {
     let mut d = vec![0u8; 24];
-    d[8..10].copy_from_slice(&(steps.min(0xffff) as u16).to_be_bytes());
+    d[8..10].copy_from_slice(&steps.to_be_bytes());
     // the rest as recorded: 07 d0, 27 10, ff 00 00 19 00 ff, 12 c0, 14 00
     d[10..24].copy_from_slice(&[0x07, 0xd0, 0x27, 0x10, 0xff, 0x00, 0x00, 0x19, 0x00, 0xff, 0x12, 0xc0, 0x14, 0x00]);
     [record(3, 0xa0, &d), record(0x0a, 0, &[0, 0, 0x07, 0xd0])].concat()

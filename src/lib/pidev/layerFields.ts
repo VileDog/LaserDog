@@ -2,6 +2,7 @@
 // for its kind and motion, then its device file's changes (hide / show / ranges), then the laser's own settings
 // (no power control, a Z axis, the galvo's frequency range and top speed as set in Laser Settings). The layer pane
 // asks this instead of checking controllers, and jobs are held to these ranges before they're sent.
+import { capsFor } from "../caps";
 import { LASER_CATALOG, type CatalogModel } from "../laserCatalog";
 import type { CustomField, Layer, Machine } from "../types";
 import { customFieldsOf } from "./load";
@@ -56,7 +57,8 @@ export function layerFieldsFor(m: Machine | null | undefined): LayerFields {
   const listed = driverFields(d, m?.kind, m?.motion);
   for (const k of lf.show ?? []) listed.add(k);
   for (const f of lf.custom ?? []) listed.add(f.key);
-  if (m?.zAxis) ["zOffset", "zStep"].forEach((k) => listed.add(k));
+  // (a galvo whose Z PiLight can't move during a job doesn't show fields that would do nothing)
+  if (m?.zAxis && capsFor(m).jobZ) ["zOffset", "zStep"].forEach((k) => listed.add(k));
   const hidden = new Set(lf.hide ?? []);
   if (m?.fixedPower) hidden.add("power");
   const galvo = m?.motion === "galvo" && driverOf(m)?.galvoCard ? m.galvo : undefined;

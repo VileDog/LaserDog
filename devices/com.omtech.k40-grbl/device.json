@@ -1,0 +1,13 @@
+{
+  "pidev": 1,
+  "id": "com.omtech.k40-grbl",
+  "version": "1.0.0",
+  "manufacturer": "OMTech",
+  "model": "K40 (GRBL board)",
+  "author": "PiLight",
+  "about": "For an OMTech K40 converted to a GRBL board. The stock M2 Nano board isn't supported. Most K40s have no homing switches: leave homing off.",
+  "verified": true,
+  "laser": { "kind": "co2", "motion": "gantry", "watts": [40], "workArea": { "x": 300, "y": 200 } },
+  "driver": { "id": "grbl" },
+  "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }
+}

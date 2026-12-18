@@ -1,12 +1,12 @@
 {
   "pidev": 1,
   "id": "com.commarker.cox",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "manufacturer": "ComMarker",
   "model": "COX",
   "author": "PiLight",
   "app": "ComMarker Studio",
-  "about": "RF CO2 galvo on a BSL card, with auto focus. Connects, frames and burns: its power settings match LightBurn's.",
+  "about": "RF CO2 galvo on a BSL card, with auto focus. Connects, frames and burns: its power settings match LightBurn's. Jobs can step the head down as they go deeper (3D slices).",
   "laser": {
     "kind": "co2",
     "motion": "galvo",
@@ -14,11 +14,15 @@
       40
     ],
     "features": {
-      "autoFocus": true
+      "autoFocus": true,
+      "zAxis": true
     }
   },
   "driver": {
-    "id": "bsl"
+    "id": "bsl",
+    "settings": {
+      "zStepsPerMm": 800
+    }
   },
   "connect": {
     "start": "usb",

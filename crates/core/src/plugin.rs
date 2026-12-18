@@ -357,7 +357,7 @@ impl LaserPlugin for Ruida {
         "ruida"
     }
     fn name(&self) -> &'static str {
-        "Ruida DSP (prototype)"
+        "Ruida DSP"
     }
     fn controller(&self) -> Controller {
         Controller::Ruida

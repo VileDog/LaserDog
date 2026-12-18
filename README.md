@@ -625,13 +625,13 @@ core in a native desktop app (Tauri 2).
 | Bambu Lab R1 | File only | PiLight writes job files; no live connection |
 | ComMarker COX (BSL galvo) | USB | ✓ Jobs, framing, auto focus |
 | ComMarker Omni 1 (JCZ / EZCAD galvo) | USB | ✓ Jobs, framing, lens corrections, field calibration |
-| Fiber, MOPA and UV galvos on JCZ (EZCAD2) or BSL cards: ComMarker, Monport, Cloudray, OMTech, Thunder Laser, Gweike, AtomStack M4 | USB | Connect and frame. UV models burn; fiber and MOPA burning waits for a recording of their power control |
-| GRBL diode lasers: about 160 models from Atomstack, Creality, Longer, NEJE, Ortur, Sculpfun, TwoTrees and others | USB, network | ✓ (Ortur Aufero 2, Longer Nano, Sculpfun); the rest use the same GRBL driver |
-| CO2 lasers on a Ruida controller | Network (Ethernet), or an `.rd` file on a USB stick | Prototype: built from public descriptions of the protocol and tried only on a stand-in controller, never on a real laser. Start stores the job on the laser and you start it at its panel. No USB cable, grayscale pictures, motorized Z or rotary yet |
-| xTool D1 / D1 Pro, S1 | Wi-Fi, USB | Built; not yet tried on the laser |
+| Fiber, MOPA and UV galvos on JCZ (EZCAD2) or BSL cards: ComMarker, Monport, Cloudray, OMTech, Thunder Laser, Gweike, AtomStack M4 | USB | Connect, frame and burn (✓ ComMarker B6 MOPA 60 W). On BSL cards, fiber and MOPA lasers burn weaker than set until PiLight learns their power control |
+| GRBL diode lasers: about 160 models from Atomstack, Creality, Longer, NEJE, Ortur, Sculpfun, TwoTrees and others | USB, network | ✓ (Ortur Aufero 2, Longer Nano, Sculpfun, Creality Falcon A1, AlgoLaser Delta 22 W, TwoTrees TTS-55 Pro, OMTech K40 with a GRBL board); the rest use the same GRBL driver |
+| CO2 lasers on a Ruida controller | Network (Ethernet), USB, or an `.rd` file on a USB stick | ✓ Cuts and engraves (owners' reports: Monport Effi9S, OMTech Polar 350). Framing and Current Position may not work right yet. Start stores the job on the laser and you start it at its panel. No grayscale pictures, motorized Z or rotary yet |
+| xTool D1 / D1 Pro, S1 | Wi-Fi, USB | S1: an owner connected, homed and framed over USB; the jog buttons didn't move it, and no burn has been reported yet. D1: built, not yet tried on the laser |
 | xTool F2 Ultra | Wi-Fi, USB | ✓ Jobs, framing, camera, auto focus |
 | xTool F2 Ultra UV | USB | ✓ Connect, frame, burn. Wi-Fi, camera, focus and pictures not yet tried |
-| xTool P2 / P2S | Wi-Fi | Built from logs; not yet tried on the laser |
+| xTool P2 / P2S | Wi-Fi, USB | ✓ Jobs and camera on a P2S |
 | xTool P3 | Wi-Fi | ✓ Jobs (vectors, fills, pictures), framing, camera, material height |
 | xTool X1 CO2 | Wi-Fi | ✓ Jobs, framing, camera, material height. CO2 only: the X1's fiber laser isn't supported |
 
@@ -646,12 +646,12 @@ public, capture-based documentation (github.com/1RandomDev/xTool-Connect) and xT
   Wi-Fi with camera, focus and pictures.
 - Find My Laser on models we don't have (X1, F1, F2, M2, D1 Pro on Wi-Fi, Ortur on USB).
 - Macros, and moving the laser to the selection, on a GRBL laser.
-- Ruida jobs, jogging and Find my Laser (a prototype so far).
+- Ruida: framing and Current Position (an owner reports both wrong), and Find my Laser on an OMTech Polar 350.
 - Field calibration on the ComMarker COX; recording a maker's app with LightBurn on a real network or Ruida laser.
 
 **Lasers and drivers**
 
-- Ruida: a first run on a real laser, then USB, grayscale pictures, Z and rotary. xTool galvo models (F1, F2) and the X1's fiber laser; the X1's head camera.
+- Ruida: grayscale pictures, Z and rotary. xTool galvo models (F1, F2) and the X1's fiber laser; the X1's head camera.
 - F2 Ultra: a USB option in the connection list, Resume, and pictures as raster blocks.
 - P3: what the camera does with the lid closed; a lid prompt for photos.
 - JCZ: send the layer's Q-pulse; check speed scaling. Full galvo settings (I/O ports, fiber extras) need recordings

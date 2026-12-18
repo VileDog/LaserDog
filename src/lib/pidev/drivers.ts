@@ -95,6 +95,8 @@ export interface DriverCaps {
   recorder?: "xtool" | "grbl";
   /** the laser sources whose power control PiLight knows (others warn before a job) */
   powerKnown?: LaserKind[];
+  /** a galvo card whose powered Z PiLight can lower during a job (Rust `galvo_z`) */
+  galvoZ?: boolean;
   /** its lens corrections come as a correction file (Machine Settings ▸ Galvo) */
   corFile?: boolean;
 }
@@ -258,14 +260,14 @@ export const DRIVERS: DriverDescriptor[] = [
     motion: ["galvo"], kinds: ["fiber", "mopa", "uv", "co2"], links: ["usb"],
     baseByKind: { ...GALVO_BASES, co2: "commarker-cox" },
     // power: the COX's RF CO2 mapping
-    caps: { autoFocus: true, galvoRotary: true },
+    caps: { autoFocus: true, galvoRotary: true, galvoZ: true },
     connect: { kinds: [["usb-galvo", "USB"]], links: { usb: "usb-galvo" } },
     layerFields: {
       default: GALVO_FIELDS, optional: ["qPulse", ...Z],
       when: [{ kind: ["mopa", "uv"], show: ["qPulse"] }],
       limits: { power: { min: 0, max: 100 }, frequency: { min: 1, max: 4000 }, speed: { min: 1, max: 20000 } },
     },
-    settings: GALVO_SETTINGS,
+    settings: { ...GALVO_SETTINGS, zStepsPerMm: n(0, undefined, "Powered Z: motor steps per mm (0: not known, so jobs don't move Z)") },
   },
   {
     id: "xtool-v2", version: 1, name: "xTool (V2: X1, P2, P3, F-series, M-series)", controller: "xtool", label: "xTool", makerApp: "xTool Studio",
@@ -346,10 +348,10 @@ export const DRIVERS: DriverDescriptor[] = [
   },
   {
     // Ruida controllers on the network (src-tauri/src/session/ruida.rs, crates/core/src/ruida_job.rs): a first version
-    // from public descriptions of the protocol, never run on a real one (2026-12-14). Its USB cable since 2026-12-17
+    // from public descriptions of the protocol (2026-12-14); owners have run jobs over Ethernet and USB since 2026-12-17. Its USB cable since 2026-12-17
     // (an FTDI serial port); a job can also be saved as an .rd file for a USB stick.
-    id: "ruida", version: 1, name: "Ruida DSP (prototype)", controller: "ruida", label: "Ruida",
-    note: "Ruida support is a first version that hasn't run on a real laser yet. Stay at the laser, and try a small job at low power first.",
+    id: "ruida", version: 1, name: "Ruida DSP", controller: "ruida", label: "Ruida",
+    note: "Ruida support is new: it has cut and engraved on real lasers, but framing and the current position may not work right yet. Stay at the laser, and try a small job at low power first.",
     motion: ["gantry"], kinds: ["co2"], links: ["usb", "ethernet", "wifi", "file"],
     baseByKind: { co2: "co2-ruida" },
     caps: { jog: true, noRotary: true },

@@ -194,16 +194,17 @@ fn frames_corner_to_corner_with_the_laser_off() {
     r.wait("laser-console", "Framing done.");
     {
         let s = r.sim.state.lock().unwrap();
-        assert_eq!(s.orders.len(), 5);
-        assert!(s.orders.iter().all(|o| o[..3] == [0xD9, 0x10, 0x00]), "only laser-off moves");
-        assert_eq!((read5(&s.orders[2][3..]), read5(&s.orders[2][8..])), (20_000, 30_000));
+        assert_eq!(s.orders.len(), 6, "to the first corner one axis at a time, then four sides");
+        assert!(s.orders.iter().all(|o| o[2] == 2 && matches!(o[1], 0 | 1)), "only the jog buttons' laser-off moves");
+        let at = s.at();
+        assert!((at.0 - 50_000.0).abs() <= 100.0 && (at.1 - 10_000.0).abs() <= 100.0, "back at the first corner: {at:?}");
         assert!(s.ran.is_empty());
     }
     r.send(Cmd::FrameV2(vec![(-5.0, 0.0), (10.0, 10.0)], Box::new(laser(false)), 0.0));
-    r.wait("laser-console", "off the work area");
+    r.wait("laser-alert", "off the work area");
     // Stop in the middle of a long one
     r.send(Cmd::FrameV2(vec![(0.0, 0.0), (900.0, 600.0)], Box::new(laser(false)), 0.0));
-    r.wait_for("the long frame under way", || r.sim.state.lock().unwrap().orders.len() == 6);
+    r.wait_for("the long frame under way", || r.sim.state.lock().unwrap().orders.len() == 7);
     r.send(Cmd::Stop);
     r.wait("laser-console", "Stopped.");
     std::thread::sleep(Duration::from_millis(300));
@@ -222,7 +223,7 @@ fn jogs_stay_on_the_bed_and_gcode_is_refused() {
     assert_eq!(orders[0][..3], [0xD9, 0x00, 0x02]);
     r.send(Cmd::Line("G1 X100 S1000".into()));
     r.wait("laser-console", "doesn't take G-code");
-    r.wait("laser-status", "\"Idle\",\"x\":10.0");
+    r.wait("laser-status", "\"Idle\",\"x\":890.0");
     r.send(Cmd::Line("$H".into()));
     r.wait("laser-console", "Homed.");
     assert_eq!(r.sim.state.lock().unwrap().at(), (0.0, 0.0));
@@ -284,7 +285,7 @@ fn on_usb_jogs_frames_pause_and_stop() {
     r.wait("laser-status", "\"hasPos\":true");
     r.send(Cmd::Line("$J=G91 G21 X10.000 Y0 F6000".into()));
     r.wait_for("the jog", || r.sim.state.lock().unwrap().at() == (10_000.0, 0.0));
-    r.wait("laser-status", "\"Idle\",\"x\":10.0");
+    r.wait("laser-status", "\"Idle\",\"x\":890.0");
     r.send(Cmd::FrameV2(vec![(850.0, 10.0), (880.0, 10.0), (880.0, 30.0)], Box::new(laser(false)), 0.0));
     r.wait("laser-console", "Framing done.");
     r.send(Cmd::JobV2(job(3), Box::new(laser(true)), 0.0, String::new()));
@@ -320,5 +321,43 @@ fn on_usb_a_stop_that_is_not_heard_is_shown_at_once() {
     r.sim.state.lock().unwrap().deaf = true;
     r.send(Cmd::Stop);
     r.wait("laser-alert", "Stop it at the laser now");
+    r.end();
+}
+
+#[test]
+fn the_head_is_reported_where_the_design_has_it() {
+    // a Ruida counts from the rear right, a design from the top left: Current position puts the job where the head is
+    let r = rig(0x88);
+    r.wait("laser-status", "\"hasPos\":true");
+    r.send(Cmd::Line("$J=G91 G21 X200.000 F30000".into()));
+    r.wait("laser-status", "\"Idle\",\"x\":700.0,\"y\":0.0,\"mx\":200.0");
+    assert_eq!(laser(false).to_machine(700.0, 0.0), (200.0, 0.0));
+    r.end();
+}
+
+#[test]
+fn an_outline_frame_goes_one_axis_at_a_time_when_the_laser_wants_that() {
+    let slope = || vec![(850.0, 10.0), (870.0, 10.0), (860.0, 30.0), (850.0, 10.0)];
+    let r = rig(0x88);
+    r.send(Cmd::FrameV2(slope(), Box::new(laser(false)), 0.0));
+    r.wait("laser-console", "Framing done.");
+    assert_eq!(r.sim.state.lock().unwrap().orders.iter().filter(|o| o[..3] == [0xD9, 0x10, 0x00]).count(), 2, "both slanted sides");
+    r.end();
+    let r = rig(0x88);
+    r.sim.state.lock().unwrap().no_xy = true;
+    r.send(Cmd::FrameV2(slope(), Box::new(laser(false)), 0.0));
+    r.wait("laser-console", "one axis at a time");
+    r.wait("laser-console", "Framing done.");
+    assert_eq!(r.sim.state.lock().unwrap().orders.iter().filter(|o| o[1] == 0x10).count(), 1, "tried once");
+    r.end();
+}
+
+#[test]
+fn a_frame_that_does_not_move_says_so() {
+    let r = rig(0x88);
+    r.sim.state.lock().unwrap().stuck = true;
+    r.send(Cmd::FrameV2(vec![(850.0, 10.0), (880.0, 10.0)], Box::new(laser(false)), 0.0));
+    r.wait("laser-alert", "didn't make the frame's move");
+    assert_eq!(r.sim.state.lock().unwrap().orders.last().unwrap(), &vec![0xD8, 0x01], "and it's stopped");
     r.end();
 }

@@ -1,7 +1,7 @@
 {
  "pidev": 1,
  "id": "com.commarker.b6-mopa",
- "version": "1.1.1",
+ "version": "1.1.2",
  "manufacturer": "ComMarker",
  "model": "B6 MOPA",
  "author": "PiLight",
@@ -48,8 +48,9 @@
   {
    "id": "150",
    "label": "150 mm lens",
-   "about": "MOPA galvo on a JCZ (EZCAD) card. Power, frequency and Q-pulse are sent from each layer as you set them. Not tried on one of these yet: once you've run it, say how it went (Laser Settings ▸ Test OK…). Comes set up with ComMarker's own lens corrections and settings (from the EZCAD software shipped with it).",
+   "about": "MOPA galvo on a JCZ (EZCAD) card. Power, frequency and Q-pulse are sent from each layer as you set them. It has engraved on a 60 W one. PiLight can't move its motorized height or auto focus yet. Comes set up with ComMarker's own lens corrections and settings (from the EZCAD software shipped with it).",
    "set": {
+    "verified": true,
     "laser.watts": [
      20,
      60

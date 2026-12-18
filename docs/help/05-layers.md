@@ -152,7 +152,8 @@ or your laser's device file turns them on.
 - **Focus offset** (mm): moves the focus this far into the material. A negative value moves it above the surface, to
   defocus the beam for a softer, wider mark. Leave it at 0 to burn at your normal focus.
 - **Z step per pass** (mm): shows when **Passes** is more than 1. After each pass the focus goes down this much, so
-  it follows the cut into thick material. The head returns to focus at the end of the job. A step about the depth
+  it follows the cut into thick material. The head returns to focus at the end of the job (not
+  on galvo lasers). A step about the depth
   each pass cuts is a good start.
 
 Z moves are relative to wherever the focus is when the job starts.
@@ -388,9 +389,9 @@ not at all. It's offered on galvo lasers only.
   where the picture is darker than in the pass before, so black is burned every pass and white never. More slices
   give smoother slopes and take longer.
 - **Focus offset** doesn't apply to 3D slices and is hidden.
-- On a galvo with a motorized Z, two fields appear when there's more than one slice: **Step Z down by** (mm) and
-  **Every** … **passes**, meant to lower the focus as the relief deepens. PiLight doesn't move a galvo's lift during
-  a job yet, so for now they have no effect: see [Galvo and fiber lasers](09-galvo-lasers.md#focus-and-motorized-z).
+- On a galvo whose head PiLight can lower, two more fields appear: **Step Z down by** (mm) and **Every** … **passes**.
+  They lower the focus as the relief deepens: see [Galvo and fiber lasers](09-galvo-lasers.md#focus-and-motorized-z).
+  On other galvo lasers a note says why they're missing.
 
 A relief with many slices can make a very large job. If it's too big, PiLight stops and tells you which layer and
 slice it reached: use fewer slices, a wider line interval or a smaller area.

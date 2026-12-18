@@ -1003,5 +1003,25 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   ok(pickSerialPort("", [debug]) === null, "built-in ports are never a laser");
 }
 
+// ---- galvos step Z in jobs only where PiLight can move it
+{
+  const find = (maker: string, start: string) => {
+    const model = LASER_CATALOG.find((c) => c.maker === maker)!.models.find((x) => x.model.startsWith(start))!;
+    return fromCatalog(profiles, maker, model, model.powers[0])!;
+  };
+  const cox = find("ComMarker", "COX");
+  ok(cox.zAxis && cox.galvo?.zStepsPerMm === 800 && layerFieldsFor(cox).has("zStep"), "COX: steps Z down in a job, 800 steps per mm");
+  const b6 = { ...find("ComMarker", "B6"), zAxis: true };
+  ok(!layerFieldsFor(b6).has("zStep") && !layerFieldsFor(b6).has("zOffset"), "a JCZ galvo doesn't show Z fields that would do nothing");
+  // a COX added before 1.1.2 takes both on the update
+  const now = updateFromDevice(profiles, { ...cox, deviceBase: undefined } as Machine)!.machine;
+  const base = { ...now.deviceBase! };
+  for (const k of Object.keys(base)) if (k === "zAxis" || k === "galvo.zStepsPerMm") delete base[k];
+  const { zStepsPerMm: _, ...galvo } = now.galvo!;
+  const old = { ...now, zAxis: false, galvo, device: { ...now.device!, version: "1.1.1" }, deviceBase: { ...base, ...("zAxis" in now.deviceBase! ? { zAxis: stamp(false) } : {}) } } as Machine;
+  const up = updateFromDevice(profiles, old)!.machine;
+  ok(up.zAxis === true && up.galvo?.zStepsPerMm === 800, "a COX added earlier gets the Z step on the device's update");
+}
+
 console.log(failed ? `${failed} check(s) failed` : `All device checks passed (${dirs.length} devices, ${models} lasers, layer fields on ${lasers} lasers at each power).`);
 process.exit(failed ? 1 : 0);

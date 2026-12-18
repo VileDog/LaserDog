@@ -32,6 +32,7 @@ pub mod bsl;
 pub mod jcz;
 pub mod galvo_cal;
 pub mod galvo_rotary;
+pub mod galvo_z;
 pub mod aliencell;
 
 use serde::Serialize;
@@ -140,6 +141,12 @@ pub fn generate(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<Out
         }
     }
     warnings.extend(off_bed.clone());
+    if machine.controller == machine::Controller::Bsl && galvo_z::applies(&job, machine) {
+        match galvo_z::stretches(&job) {
+            Ok(s) => stats.time_s += (s.len().max(1) - 1) as f64 * galvo_z::STEP_S,
+            Err(e) => warnings.push(e),
+        }
+    }
     if machine.rotary.enabled {
         if galvo_rotary::applies(machine) {
             // burned in strips across the field's middle, with the object turned between them

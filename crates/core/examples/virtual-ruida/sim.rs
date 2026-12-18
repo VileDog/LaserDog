@@ -23,6 +23,10 @@ pub struct State {
     pub deaf: bool,
     /// ask for the next packet again this many times
     pub garble: u32,
+    /// take the two-axis move (D9 10) and do nothing
+    pub no_xy: bool,
+    /// take every move and do nothing
+    pub stuck: bool,
     run_until: Option<Instant>,
     /// µm, and the move under way: from, to, start, seconds
     pos: (f64, f64),
@@ -134,6 +138,8 @@ impl State {
                 let (x, y) = self.at();
                 let rel = c[2] == 2;
                 match k {
+                    _ if self.stuck => {}
+                    0x10 if self.no_xy => {}
                     0x00 => self.go(read5(&c[3..]) as f64 + if rel { x } else { 0.0 }, y),
                     0x01 => self.go(x, read5(&c[3..]) as f64 + if rel { y } else { 0.0 }),
                     0x10 => self.go(read5(&c[3..]) as f64, read5(&c[8..]) as f64),

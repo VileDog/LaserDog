@@ -135,9 +135,16 @@ shapes), **Jump distance limit**, **Short jump delay** and **Long jump delay**.
 On galvo lasers with auto focus, a **Focus** button sits under **Start** in the Job pane. It measures the material and
 moves the lens to focus on it.
 
-> **Note:** PiLight doesn't yet move a galvo laser's lift during a job. **Focus offset**, **Z step per pass** and a
-> 3D slice layer's **Step Z down by** may show on your laser, but on galvo lasers they don't move the lift for now.
-> Set the focus before you press **Start**, and for deep work stop between runs to lower it by hand.
+On the ComMarker COX, PiLight can also lower the head during a job, so the focus follows the laser into the material:
+**Focus offset** and **Z step per pass** on a layer, and **Step Z down by** on a 3D slice layer. On another laser with a
+BSL card and a motorized head, turn on **Motorized Z** in **Laser Settings** and fill in **Z steps per mm**. PiLight
+can't move the Z of other galvo lasers (JCZ cards and xTool) during a job yet: there, lower it by hand between runs.
+
+- **PiLight only lowers the head; it doesn't raise it.** When the job ends, a message says how far down the head is.
+  Raise it with the laser's own button and press **Focus** before the next job.
+- For the same reason, layers must run from shallow to deep. PiLight stops a job before it starts if a layer needs the
+  head higher than the one before it, or more than 20 mm down.
+- It doesn't work together with the rotary.
 
 ## 3D slices (relief engraving)
 
@@ -152,9 +159,10 @@ this with the **3D slices (relief)** image mode, offered on galvo lasers.
    longer.
 4. Set **Speed**, **Power**, **Frequency** and the line interval as for deep engraving on your material.
 
-Deep reliefs go out of focus as they get deeper. PiLight doesn't step a galvo's lift down during the job yet (see
-[Focus and motorized Z](#focus-and-motorized-z)), so for a deep relief split the slices over a few runs and lower the
-focus by hand between them.
+Deep reliefs go out of focus as they get deeper. On a laser whose head PiLight can lower (see
+[Focus and motorized Z](#focus-and-motorized-z)), set **Step Z down by** and **Every** … **passes**: 0.05 mm every 4
+passes lowers the head 0.05 mm after each 4 slices. Measure how deep a few slices burn on scrap and match it. On other
+galvo lasers, split the slices over a few runs and lower the focus by hand between them.
 
 > **Tip:** Try a small piece on scrap first: reliefs take a long time, and the right speed and number of slices depend
 > on the material.

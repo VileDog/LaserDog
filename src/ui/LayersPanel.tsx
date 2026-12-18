@@ -5,6 +5,7 @@ import type { Dither, Layer, SubLayer } from "../lib/types";
 import { Num, Section, Select, Toggle, useSpeedUnit, PopSelect } from "./fields";
 import { fmtLen, fmtSpeed } from "../lib/units";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { capsFor } from "../lib/caps";
 import { layerFieldsFor } from "../lib/pidev/layerFields";
 import { differences, isFavorite, summary, thicknessLabel, typeAndName } from "../lib/library";
 import { MODE_CHOICES, modeChoice, modeHint, modeName, modePatch, modeText, type ModeChoice } from "../lib/layerMode";
@@ -633,13 +634,13 @@ export function LayersPanel() {
             <div className="grid2">
               {has("zOffset") && <Num label={t("Focus offset")} unit="mm" value={layer.zOffset} step={0.5} onChange={(zOffset) => up({ zOffset })} hint={t("Move the focus this far into the material (negative = above it, to defocus)")} />}
               {has("zStep") && layer.passes > 1 && (
-                <Num label={t("Z step per pass")} unit="mm" value={layer.zStep} min={0} step={0.5} onChange={(zStep) => up({ zStep })} hint={t("Lower the focus this much after each pass — for cutting thick material. The head returns to focus at the end of the job")} />
+                <Num label={t("Z step per pass")} unit="mm" value={layer.zStep} min={0} step={0.5} onChange={(zStep) => up({ zStep })} hint={t("Lower the focus this much after each pass — for cutting thick material. The head returns to focus at the end of the job (not on galvo lasers)")} />
               )}
             </div>
           )}
           {/* 3D slices on a galvo with a motorized Z: step the focus down every few slices, so it follows the relief as
               it deepens (the user, 2026-12-10: Z movement here is only for galvos) */}
-          {has("zStep") && machine?.motion === "galvo" && layer.mode === "image" && layer.dither === "slices" && layer.passes > 1 && (
+          {has("zStep") && machine?.motion === "galvo" && layer.mode === "image" && layer.dither === "slices" && (
             <div className="grid2">
               <Num
                 spin
@@ -649,7 +650,7 @@ export function LayersPanel() {
                 min={0}
                 step={0.05}
                 onChange={(zStep) => up({ zStep })}
-                hint={t("Lower the focus this much each time, to keep it on the bottom of the relief as it gets deeper. The head returns to focus at the end of the job")}
+                hint={t("Lower the focus this much each time, to keep it on the bottom of the relief as it gets deeper. If the laser can't raise its head by itself, PiLight says so when the job ends")}
               />
               <Num
                 spin
@@ -662,6 +663,13 @@ export function LayersPanel() {
                 onChange={(v) => up({ zEvery: Math.max(1, Math.round(v)) })}
                 hint={t("How many slices to burn before each step down")}
               />
+            </div>
+          )}
+          {!has("zStep") && machine?.motion === "galvo" && layer.mode === "image" && layer.dither === "slices" && (
+            <div className="muted-text layer-tool-note">
+              {capsFor(machine).jobZ
+                ? t("To step the focus down as the relief gets deeper, turn on Motorized Z in Laser Settings.")
+                : t("PiLight can't step this laser's focus down during a job yet. For a deep relief, lower it by hand between runs.")}
             </div>
           )}
           {/* two columns, so Outline after fill lines up under Ramp */}

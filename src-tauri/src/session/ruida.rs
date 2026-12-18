@@ -1,6 +1,6 @@
 //! Ruida controllers over the network (UDP) or their USB cable. PROTOTYPE, 2026-12-14: written from public descriptions of the protocol
 //! (sources in `pilight_core::ruida_job`) and tried only against a stand-in (`crates/core/examples/virtual-ruida`),
-//! never a real Ruida.
+//! never a real Ruida here. Owners have jogged and run jobs over the network and USB (2026-12-17).
 //!
 //! PiLight sends packets to the laser's port 50200 and listens on this computer's 40200, where a Ruida always answers
 //! (so one program at a time can talk to one, RDWorks or LightBurn included). Every packet is acknowledged with one
@@ -14,7 +14,7 @@
 //! How a job starts is the laser's `jobStart` option: "panel" (default) stores it on the controller and the user starts
 //! it at the laser's panel; "run" sends it to run at once.
 //!
-//! Safe by design: head moves use only the laser-off kinds (`D9` option 00 and 02), nothing writes the controller's
+//! Safe by design: head moves use only the laser-off kinds (`D9` options 00 and 02), nothing writes the controller's
 //! settings (`DA 01`), and packets of a job are never sent twice unless the laser asks (a repeated packet would
 //! repeat its relative moves).
 
@@ -32,6 +32,10 @@ const ACK_WAIT: Duration = Duration::from_secs(4);
 const QUICK: Duration = Duration::from_millis(600);
 /// Frames run at this speed, mm/s.
 const FRAME_SPEED: f64 = 100.0;
+/// The head is at a corner of the frame when this near it, µm.
+const FRAME_NEAR: i64 = 100;
+/// A frame's move is over, wherever it ended, once the head hasn't moved for this long.
+const FRAME_REST: Duration = Duration::from_millis(1500);
 
 pub struct RuidaConnect;
 pub static RUIDA_CONNECT: RuidaConnect = RuidaConnect;
@@ -414,8 +418,16 @@ struct Frame {
     /// µm, the next corner first
     to: std::collections::VecDeque<(i64, i64)>,
     speed: f64,
-    /// when the move under way was sent
-    sent: Option<Instant>,
+    /// the move under way: where it ends, and when it was sent
+    sent: Option<((i64, i64), Instant)>,
+    /// the move under way is the two-axis one
+    slanted: bool,
+    /// the first corner is reached
+    begun: bool,
+    /// this laser didn't take the two-axis move
+    one_axis: bool,
+    /// where the head was last, and since when
+    at: ((i64, i64), Instant),
 }
 
 pub(super) struct RuidaSession {
@@ -427,7 +439,8 @@ pub(super) struct RuidaSession {
     moving: bool,
     /// µm
     pos: Option<(i64, i64)>,
-    bed: (f64, f64),
+    /// the laser's settings: which corner its positions count from, its work area
+    m: Box<Machine>,
     heard: Instant,
     asked: Instant,
     /// homing: the controller may not answer until it's done
@@ -437,12 +450,12 @@ pub(super) struct RuidaSession {
 fn run_ruida<R: Runtime>(app: AppHandle<R>, rx: Receiver<Cmd>, link: Link_, about: About, m: Machine) {
     let h = Host { app: &app, rx: &rx };
     h.console("info", format!("Connected to a {} at {} (key {:02X}).", about.name(), link.place(), about.key));
-    h.console("info", "PiLight's Ruida support is a first version that has not run on a real laser yet. Stay at the laser, and try a small job at low power first.".into());
+    h.console("info", "PiLight's Ruida support is new. Stay at the laser, and try a small job at low power first.".into());
     if let Some((w, d)) = about.bed.filter(|(w, d)| (w - m.bed_w).abs() > 1.0 || (d - m.bed_h).abs() > 1.0) {
         h.console("error", format!("The laser says its work area is {w:.0} × {d:.0} mm, but PiLight has {:.0} × {:.0} mm. Change it in Laser Settings ▸ Machine & Work Area, or jobs will land in the wrong place.", m.bed_w, m.bed_h));
     }
     let now = Instant::now();
-    let mut s = RuidaSession { link, job: Job::None, frame: None, paused: false, busy: false, moving: false, pos: None, bed: (m.bed_w, m.bed_h), heard: now, asked: now - Duration::from_secs(1), homing: None };
+    let mut s = RuidaSession { link, job: Job::None, frame: None, paused: false, busy: false, moving: false, pos: None, m: Box::new(m), heard: now, asked: now - Duration::from_secs(1), homing: None };
     super::run(&app, &rx, &mut s);
 }
 
@@ -492,7 +505,9 @@ impl RuidaSession {
             _ => "Idle",
         };
         let (x, y) = self.pos.map_or((0.0, 0.0), |(x, y)| (x as f64 / 1000.0, y as f64 / 1000.0));
-        super::emit(h.app, "laser-status", Status { state: state.into(), x, y, mx: x, my: y, has_pos: self.pos.is_some(), ..Default::default() });
+        // the laser counts from the corner it homes to; the design from its top left
+        let (dx, dy) = self.m.to_design(x, y);
+        super::emit(h.app, "laser-status", Status { state: state.into(), x: dx, y: dy, mx: x, my: y, has_pos: self.pos.is_some(), ..Default::default() });
     }
 
     fn ask(&mut self) -> Result<(), Fail> {
@@ -535,30 +550,58 @@ impl RuidaSession {
         };
     }
 
+    /// Moves a frame on, one move at a time. Sides along X or Y (and the way to the first corner) go with the move the
+    /// jog buttons use, from where the head is: the one seen working on real lasers. A slanted side (framing an outline)
+    /// tries the two-axis move, and goes one axis at a time if the head doesn't end up where it should.
     fn follow_frame<R: Runtime>(&mut self, h: &Host<R>) {
-        let Some(f) = &mut self.frame else { return };
+        let (Some(f), Some(p)) = (&mut self.frame, self.pos) else { return };
+        let near = |a: i64, b: i64| (a - b).abs() <= FRAME_NEAR;
+        if f.at.0 != p {
+            f.at = (p, Instant::now());
+        }
+        if let Some((to, sent)) = f.sent {
+            if !(near(p.0, to.0) && near(p.1, to.1)) {
+                // resting somewhere else: the move was ignored, or meant something else to this controller
+                if sent.elapsed() < FRAME_REST || f.at.1.elapsed() < FRAME_REST {
+                    return;
+                }
+                if !f.slanted {
+                    let mm = |v: i64| v as f64 / 1000.0;
+                    let text = format!("The laser didn't make the frame's move, so framing stopped: its head is at X {:.1}, Y {:.1} mm from its own zero, and should be at X {:.1}, Y {:.1}. Check its panel for a message, and that nothing is in the way.", mm(p.0), mm(p.1), mm(to.0), mm(to.1));
+                    self.frame = None;
+                    self.halt(h);
+                    return h.alert(text);
+                }
+                f.one_axis = true;
+                h.console("info", "This laser didn't take a slanted move: framing one axis at a time.".into());
+            }
+            f.sent = None;
+        }
+        while f.to.front().is_some_and(|c| near(p.0, c.0) && near(p.1, c.1)) {
+            f.to.pop_front();
+            f.begun = true;
+        }
         let Some(&(x, y)) = f.to.front() else {
             self.frame = None;
             return h.console("info", "Framing done.".into());
         };
-        if let Some(sent) = f.sent {
-            if self.pos.is_some_and(|p| (p.0 - x).abs() <= 50 && (p.1 - y).abs() <= 50) {
-                f.to.pop_front();
-                f.sent = None;
-            } else if sent.elapsed() > Duration::from_secs(60) {
-                self.frame = None;
-                h.console("error", "The laser didn't reach the frame's next corner, so framing stopped.".into());
-                self.halt(h);
-            }
-            return;
-        }
-        f.sent = Some(Instant::now());
-        // 00: laser off, to an absolute position
         let mut c = vec![0xC9, 0x02];
         c.extend(num5((f.speed * 1000.0) as i64));
-        c.extend([0xD9, 0x10, 0x00]);
-        c.extend(num5(x));
-        c.extend(num5(y));
+        f.slanted = f.begun && !f.one_axis && !near(p.0, x) && !near(p.1, y);
+        let to = if f.slanted {
+            // 00: laser off, to a position on the work area
+            c.extend([0xD9, 0x10, 0x00]);
+            c.extend(num5(x));
+            c.extend(num5(y));
+            (x, y)
+        } else {
+            // 02: laser off, from where the head is
+            let (axis, d, to) = if near(p.0, x) { (0x01, y - p.1, (p.0, y)) } else { (0x00, x - p.0, (x, p.1)) };
+            c.extend([0xD9, axis, 0x02]);
+            c.extend(num5(d));
+            to
+        };
+        f.sent = Some((to, Instant::now()));
         if !self.order(h, &c, "Framing stopped") {
             self.frame = None;
             self.halt(h);
@@ -636,7 +679,7 @@ impl<R: Runtime> Session<R> for RuidaSession {
         let mut c = vec![0xC9, 0x02];
         c.extend(num5((speed * 1000.0) as i64));
         let mut any = false;
-        for (axis, d, at, len) in [(0x00, word('X'), pos.0, self.bed.0), (0x01, word('Y'), pos.1, self.bed.1)] {
+        for (axis, d, at, len) in [(0x00, word('X'), pos.0, self.m.bed_w), (0x01, word('Y'), pos.1, self.m.bed_h)] {
             // no further than the edge of the work area (a head already past it may come back)
             let Some(d) = d.map(|d| (d * 1000.0).round() as i64) else { continue };
             let max = (len * 1000.0) as i64;
@@ -676,14 +719,15 @@ impl<R: Runtime> Session<R> for RuidaSession {
 
     fn planned_frame(&mut self, h: &Host<R>, path: Vec<(f64, f64)>, m: Box<Machine>, _thickness: f64) {
         if let Some(why) = self.not_ready() {
-            return h.console("error", why);
+            return h.alert(why);
         }
         let pts: Vec<(f64, f64)> = path.iter().map(|&(x, y)| m.to_machine(x, y)).collect();
         if pts.is_empty() || pts.iter().any(|&(x, y)| !(x > -0.01 && y > -0.01 && x < m.bed_w + 0.01 && y < m.bed_h + 0.01)) {
-            return h.console("error", "The frame runs off the work area.".into());
+            return h.alert("The frame runs off the work area, so the laser didn't move. Move the design in from the edge or, if Start From is Current position, move the head.".into());
         }
         let to = pts.iter().map(|&(x, y)| ((x * 1000.0).round() as i64, (y * 1000.0).round() as i64)).collect();
-        self.frame = Some(Frame { to, speed: FRAME_SPEED.min(m.max_rate / 60.0).max(1.0), sent: None });
+        self.frame = Some(Frame { to, speed: FRAME_SPEED.min(m.max_rate / 60.0).max(1.0), sent: None, slanted: false, begun: false, one_axis: false, at: ((i64::MIN, 0), Instant::now()) });
+        self.m = m;
         h.console("info", "Framing (laser off)…".into());
         self.status(h);
     }
@@ -704,6 +748,7 @@ impl<R: Runtime> Session<R> for RuidaSession {
         };
         let est_s = pilight_core::gcode::estimate(&job, &m).time_s;
         let runs = m.option("jobStart") == "run";
+        self.m = m;
         // a name of its own each time, so an older job on the controller is never taken for this one
         let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
         let name = format!("PL{:06}", secs % 1_000_000);

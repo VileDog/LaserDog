@@ -284,6 +284,8 @@ export interface GalvoSettings {
   fpk: boolean;
   fpkStartPower: number;
   fpkIncrement: number;
+  /** the powered Z's motor steps per mm (BSL cards; 0 or none = not known, so jobs don't move Z) */
+  zStepsPerMm?: number;
   redDotOffsetX: number;
   redDotOffsetY: number;
   redDotScaleX: number;
