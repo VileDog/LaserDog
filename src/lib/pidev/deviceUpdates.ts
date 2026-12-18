@@ -214,6 +214,11 @@ export interface Changed {
   maker: unknown;
 }
 
+/** A mirror's settings (`galvo.galvo1` / `galvo2`) with this laser's own Scale: the Scale and Galvo lens tests set it
+ *  (with the field calibration, which isn't the manufacturer's either), so it's no change to take back. */
+const ownScale = (p: string, theirs: unknown, mine: unknown) =>
+  /^galvo\.galvo[12]$/.test(p) && isPlain(theirs) && isPlain(mine) ? { ...theirs, scale: mine.scale } : theirs;
+
 /** The manufacturer's settings this laser no longer has as given. */
 export function userChanges(profiles: Machine[], m: Machine): Changed[] {
   if (!m.deviceBase) return [];
@@ -223,8 +228,8 @@ export function userChanges(profiles: Machine[], m: Machine): Changed[] {
   return [...new Set([...Object.keys(m.deviceBase), ...Object.keys(now)])]
     // changed since the device gave it, and not what the manufacturer gives now (a value the user set that a newer
     // device version also has is no longer a change of theirs)
-    .filter((p) => counts(m, p) && !sameStamp(stamp(mine[p]), m.deviceBase![p] ?? "") && !sameStamp(stamp(mine[p]), stamp(now[p])))
-    .map((p) => ({ path: p, label: labelOf(p, (mine[p] ?? now[p]) as { name?: string }), mine: mine[p], maker: now[p] }));
+    .filter((p) => counts(m, p) && !sameStamp(stamp(mine[p]), m.deviceBase![p] ?? "") && !sameStamp(stamp(mine[p]), stamp(ownScale(p, now[p], mine[p]))))
+    .map((p) => ({ path: p, label: labelOf(p, (mine[p] ?? now[p]) as { name?: string }), mine: mine[p], maker: ownScale(p, now[p], mine[p]) }));
 }
 
 /** The laser with one setting (or all, no path) back to the manufacturer's value. */
@@ -249,7 +254,7 @@ const LABELS: Record<string, string> = {
   fixedPower: "Fixed power", "galvo.fieldSize": "Lens field", "galvo.cor": "Lens corrections",
   "galvo.correction": "Field calibration", "galvo.frameSpeed": "Frame speed", "galvo.jumpSpeed": "Jump speed",
   "galvo.maxSpeed": "Top marking speed", "galvo.minFreqKhz": "Lowest frequency", "galvo.maxFreqKhz": "Highest frequency",
-  "galvo.galvo2IsX": "Galvo 2 is X", "galvo.fpk": "First pulse killer", "galvo.tickle": "Tickle", "galvo.zStepsPerMm": "Z steps per mm",
+  "galvo.galvo2IsX": "Galvo 2 is X", "galvo.galvo1": "Galvo 1", "galvo.galvo2": "Galvo 2", "galvo.fpk": "First pulse killer", "galvo.tickle": "Tickle", "galvo.zStepsPerMm": "Z steps per mm",
   "galvo.sourceOutput": "Source output", "galvo.sourceHigh": "Level for blue", "galvo.irScale1": "Infrared scale, galvo 1", "galvo.irScale2": "Infrared scale, galvo 2", "galvo.jobOutput": "Output on during jobs",
 };
 

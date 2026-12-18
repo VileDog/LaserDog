@@ -74,6 +74,26 @@ export function withRulerSquare(m: Machine): Doc {
 /** Scale X or Y (%) after a square asked `asked` mm measured `measured` mm, from the scale it was burned with. */
 export const rulerScale = (pct: number, asked: number, measured: number) => Math.round(((1 + pct / 100) * (asked / measured) - 1) * 100 * 1000) / 1000;
 
+// ---- the galvo Scale test (Steve, 2026-12-18): squares of known sizes, one inside the other, measured with a ruler
+
+/** The squares' sides, smallest first: a quarter, half and three quarters of the field's shorter side, in 5 mm steps. */
+export const scaleSides = (m: Pick<Machine, "bedW" | "bedH">): number[] =>
+  [...new Set([0.25, 0.5, 0.75].map((k) => Math.max(5, Math.floor((k * Math.min(m.bedW, m.bedH)) / 5) * 5)))];
+
+/** The calibration page with just the Scale test's squares, in the field's middle. */
+export function withScaleSquares(m: Machine): Doc {
+  const doc = getState().doc;
+  const layer = doc.layers.find((l) => l.name === RULER_LAYER) ?? rulerLayer(m, doc.layers.length);
+  const items: Item[] = scaleSides(m).map((s) => {
+    const x = m.bedW / 2 - s / 2, y = m.bedH / 2 - s / 2;
+    return {
+      kind: "vector", id: newId(), layerId: layer.id, name: `Scale square ${s} mm`,
+      paths: [{ closed: true, pts: [{ x, y }, { x: x + s, y }, { x: x + s, y: y + s }, { x, y: y + s }] }],
+    };
+  });
+  return { ...doc, layers: [layer], items };
+}
+
 // ---- rotary scale (Calibrate Laser… ▸ Rotary, the user, 2026-12-09)
 
 export const ROTARY_LAYER = "Rotary square";

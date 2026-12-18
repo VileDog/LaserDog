@@ -1,12 +1,13 @@
 {
   "pidev": 1,
   "id": "com.commarker.omni-x",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "manufacturer": "ComMarker",
   "model": "Omni X",
   "author": "PiLight",
   "app": "ComMarker Studio",
-  "about": "UV galvo with a fixed-power source (speed and frequency set the mark), on a BSL card. Connects, frames and burns. Its power settings follow the ones worked out on ComMarker's COX, not yet checked on this laser: start low, on scrap.",
+  "about": "UV galvo with a fixed-power source (speed and frequency set the mark), on a BSL card. An owner confirmed it works with PiLight, with the 250 mm lens.",
+  "verified": true,
   "laser": {
     "kind": "uv",
     "motion": "galvo",

@@ -6,7 +6,7 @@ between earlier cuts) instead of measuring it by hand.
 
 ## Cameras PiLight works with
 
-PiLight works with two kinds of camera:
+PiLight works with three kinds of camera:
 
 - **A camera built into the laser.** Some lasers, such as several xTool and Aliencell models, have their own camera.
   PiLight asks the laser for a photo over its network connection (Wi-Fi or Ethernet), so the laser must be
@@ -16,6 +16,8 @@ PiLight works with two kinds of camera:
 - **A camera you add.** A USB camera (webcam) fixed above the bed, looking down. You can also use a photo of the bed
   taken from directly above, for example with a phone. Either way, you line it up with the laser once by burning a
   few squares (see [Lining up a USB camera or a photo](#lining-up-a-usb-camera-or-a-photo)).
+- **A network camera.** A camera with a web address that gives its picture. Some lasers share their built-in camera
+  this way over Wi-Fi, such as the Monport Mega series. You line it up like a USB camera.
 
 ## Setting up a camera
 
@@ -72,7 +74,8 @@ For a camera you've added, open **Tools ▸ Calibrate Laser… ▸ Camera** and 
 **Align camera** window has four steps.
 
 1. **Camera**: choose your camera from the list (**↻** looks for cameras again), or **Use a photo of the bed…** to
-   pick a photo taken from straight above. Press **Next**.
+   pick a photo taken from straight above. For a camera on the network, choose **Network camera…**, type the web
+   address of its picture and press **Take a picture**. Press **Next**.
 2. **Engrave squares**: lay a letter sheet (8.5 × 11 in) of black scratch paper landscape, close to the middle of the
    bed, and focus the laser on it. Press **Add alignment squares to the design**: nine squares go on a layer of
    their own, "Alignment squares". Engrave only that layer: switch the other layers' output off, change the layer's
@@ -87,6 +90,9 @@ For a camera you've added, open **Tools ▸ Calibrate Laser… ▸ Camera** and 
 
 > **Note:** The camera must not move after you line it up. Line it up again if you bump it or change the lid
 > height.
+
+> **Note:** If a network camera gets a new address, open **Align camera** again, type the new one, press
+> **Take a picture**, then **Same camera, new address: keep the alignment**. There's nothing to engrave again.
 
 > **Note:** A camera over the bed is lined up with where the laser burns, so it can't measure the laser's own
 > offset and scale. If your laser burns designs at the wrong size, use the **Scale** tab in

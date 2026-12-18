@@ -1,0 +1,74 @@
+{
+  "pidev": 1,
+  "id": "com.monport.mega-s",
+  "version": "1.0.0",
+  "manufacturer": "Monport",
+  "model": "Mega S",
+  "author": "PiLight",
+  "app": "M-Design Hub",
+  "about": "70 W CO2 laser, over USB or Wi-Fi. Before the first job, and for each new thickness, put the material under the ranging red light and press the Measure thickness macro in the Console. Every job starts with Monport's auto focus, which lowers the head to the thickness last measured, so an old measurement can put it at the wrong height. For Wi-Fi, join it to your network in M-Design Hub first. Camera: line it up in Calibrate Laser as a network camera at http://ADDRESS:8001/correctCapture, with the laser's IP address; if you've wired it to the computer, pick it as a USB camera. Rotary: choose A axis in the Rotary pane. Not tried with PiLight yet: start at low power on scrap.",
+  "laser": {
+    "kind": "co2",
+    "motion": "gantry",
+    "watts": [
+      70
+    ],
+    "workArea": {
+      "x": 690,
+      "y": 350,
+      "origin": "rearLeft"
+    },
+    "features": {
+      "camera": true
+    }
+  },
+  "driver": {
+    "id": "grbl",
+    "settings": {
+      "baud": 230400,
+      "sMax": 1000,
+      "maxRate": 30000,
+      "accel": 3000,
+      "gcode": {
+        "header": "",
+        "start": "MEGAAUTOFOCUS",
+        "end": "G0 X0Y0Z0\nM2",
+        "fireCodes": true,
+        "airOn": "",
+        "airOff": "",
+        "afterRapid": ""
+      }
+    }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "wifi": {
+      "port": 5000,
+      "setupVia": "usb",
+      "note": "Join the laser to your Wi-Fi first: in M-Design Hub, or over USB by typing BBB,WIFI,SET,name,password in PiLight's Console. BBB,WIFI,GET,IP then shows its address."
+    }
+  },
+  "macros": [
+    {
+      "id": "monport-measure",
+      "name": "Measure thickness",
+      "gcode": "BBB,FOCUS,SET,AUTO"
+    },
+    {
+      "id": "monport-focus-get",
+      "name": "Show focus settings",
+      "gcode": "BBB,FOCUS,GET,PARAM"
+    },
+    {
+      "id": "monport-led-on",
+      "name": "Red light on",
+      "gcode": "BBB,DEV,SET,LED,ON"
+    },
+    {
+      "id": "monport-led-off",
+      "name": "Red light off",
+      "gcode": "BBB,DEV,SET,LED,OFF"
+    }
+  ]
+}

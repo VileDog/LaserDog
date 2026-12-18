@@ -594,7 +594,7 @@ export const DEFAULT_GALVO: GalvoSettings = {
 
 /** Galvo lasers: the scan head and the laser source, as LightBurn's "Galvo and Basic Settings" and
  * "Ports and Laser Settings" pages. A catalog entry or a LightBurn device file fills them in. */
-/** What Calibrate Laser… saves (offset and scale, the galvo's lens correction, red dot and delays), from the saved
+/** What Calibrate Laser… saves (offset and scale, the galvo's mirror scales, lens correction, red dot and delays), from the saved
  *  laser onto `m`. */
 function withCalibration(m: Machine): Machine {
   const saved = getState().machines.find((x) => x.id === m.id);
@@ -606,6 +606,8 @@ function withCalibration(m: Machine): Machine {
       ...DEFAULT_GALVO, ...m.galvo,
       correction: sg.correction, redDotOffsetX: sg.redDotOffsetX, redDotOffsetY: sg.redDotOffsetY, redDotScaleX: sg.redDotScaleX,
       redDotScaleY: sg.redDotScaleY, laserOnDelay: sg.laserOnDelay, laserOffDelay: sg.laserOffDelay, polygonDelay: sg.polygonDelay,
+      // the mirrors' Scale comes from the Scale and Galvo lens tests
+      galvo1: { ...AXIS, ...m.galvo?.galvo1, scale: sg.galvo1?.scale ?? 100 }, galvo2: { ...AXIS, ...m.galvo?.galvo2, scale: sg.galvo2?.scale ?? 100 },
     };
   }
   return out;
@@ -627,7 +629,7 @@ function FieldCalibration({ m, up }: DeviceTabProps) {
     if (!path) return;
     try {
       await api.jczSaveCor({ ...m, galvo: g }, path);
-      toast(`Saved ${path.split(/[\\/]/).pop()}. In EZCAD or LightBurn, choose it as the lens correction file, with the same field settings as here.`);
+      toast(`Saved ${path.split(/[\\/]/).pop()}. In EZCAD or LightBurn, choose it as the lens correction file, with the same field settings as here, Scale included.`);
     } catch (e) {
       toast(String(e), "error");
     }
@@ -664,7 +666,7 @@ function GalvoTab({ m, up }: DeviceTabProps) {
   // opened from Help ▸ Set Up My Laser…
   const [checks, setChecks] = useState(() => getState().setupOpen);
   useEffect(() => { if (getState().setupOpen) setState({ setupOpen: false }); }, []);
-  const openTool = (id: CheckId) => openCalibrate(id === "field" ? "lens" : id === "redDot" || id === "timing" ? id : true);
+  const openTool = (id: CheckId) => openCalibrate(id === "field" ? "lens" : id === "scale" ? "ruler" : id === "redDot" || id === "timing" ? id : true);
   const axis = (k: "galvo1" | "galvo2", label: string) => {
     const a = { ...AXIS, ...g[k] };
     const setA = (p: Partial<GalvoAxis>) => set({ [k]: { ...a, ...p } });
@@ -674,10 +676,10 @@ function GalvoTab({ m, up }: DeviceTabProps) {
         <h3>{label} · moves {isX ? "X" : "Y"}</h3>
         <Toggle label="Reverse direction" value={a.reverse} onChange={(reverse) => setA({ reverse })} />
         <div className="grid2">
-          <Num label="Scale" unit="%" value={a.scale} min={1} step={0.1} digits={3} onChange={(scale) => setA({ scale })} />
-          <Num label="Bulge" value={a.bulge} min={0.5} max={1.5} step={0.001} digits={4} onChange={(bulge) => setA({ bulge })} hint="Barrel / pincushion correction (1 = none)" />
-          <Num label="Skew" value={a.skew} min={0.5} max={1.5} step={0.001} digits={4} onChange={(skew) => setA({ skew })} hint="1 = none" />
-          <Num label="Trapezoid" value={a.trapezoid} min={0.5} max={1.5} step={0.001} digits={4} onChange={(trapezoid) => setA({ trapezoid })} hint="1 = none" />
+          <Num label="Scale" unit="%" value={a.scale} min={1} step={0.1} digits={3} onChange={(scale) => setA({ scale })} hint="Burns too big: lower it. Tools ▸ Calibrate Laser… sets it, from the Scale or the Galvo lens test" />
+          <Num label="Bulge" value={a.bulge} min={0.5} max={1.5} step={0.001} digits={4} onChange={(bulge) => setA({ bulge })} hint="Barrel / pincushion correction (1 = none). Kept, not used: see below Galvo 2" />
+          <Num label="Skew" value={a.skew} min={0.5} max={1.5} step={0.001} digits={4} onChange={(skew) => setA({ skew })} hint="1 = none. Kept, not used: see below Galvo 2" />
+          <Num label="Trapezoid" value={a.trapezoid} min={0.5} max={1.5} step={0.001} digits={4} onChange={(trapezoid) => setA({ trapezoid })} hint="1 = none. Kept, not used: see below Galvo 2" />
         </div>
       </section>
     );
@@ -697,7 +699,7 @@ function GalvoTab({ m, up }: DeviceTabProps) {
           a LightBurn device file: most people never need to look here.
         </div>
         <div className="row">
-          <span className="muted-text" style={{ flex: 1 }}>New laser? Calibrate the field, align the red dot and test the timing, in that order (Tools ▸ Calibrate Laser…).</span>
+          <span className="muted-text" style={{ flex: 1 }}>New laser? Set the scale, calibrate the field, align the red dot and test the timing, in that order (Tools ▸ Calibrate Laser…).</span>
           <button className="btn small" onClick={() => setChecks(true)}>Setup checklist…</button>
         </div>
         {checks && <ChecklistDialog m={m} open={openTool} onClose={() => setChecks(false)} />}
@@ -736,6 +738,10 @@ function GalvoTab({ m, up }: DeviceTabProps) {
         <FieldCalibration m={m} up={up} />
         {axis("galvo1", "Galvo 1")}
         {axis("galvo2", "Galvo 2")}
+        <div className="muted-text">
+          Bulge, Skew and Trapezoid are kept from the manufacturer's settings, but PiLight doesn't use them: the Galvo lens test
+          measures the whole field and corrects those errors in the field calibration instead.
+        </div>
       </div>
       <div className="prefs-col">
         <section>

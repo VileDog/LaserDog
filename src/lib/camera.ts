@@ -11,7 +11,7 @@ export type Mat3 = [number, number, number, number, number, number, number, numb
 
 export interface CameraCalib {
   machineId: string;
-  /** "photo" or a browser camera deviceId */
+  /** "photo", a browser camera deviceId, or "net:" and a network camera's address */
   source: string;
   label: string;
   imageW: number;

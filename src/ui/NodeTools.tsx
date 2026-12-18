@@ -1,5 +1,5 @@
 // The rail's node-editing button and its flyout (the user, 2026-12-16; what it offers follows Inkscape's node tool):
-// the tools (edit, scissors, add, delete), then what can be done to the selected nodes, then where the node is. It
+// the tools (edit, add, delete; Scissors is with Measure, the user, 2026-12-18), then what can be done to the selected nodes, then where the node is. It
 // stays open for clicks on the design, so nodes can be picked while it's up. Right-click has the same (contextMenu.ts).
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { breakAtNode, deleteNodes, deleteSegments, joinEnds, moveNodeTo, parseKey, segmentsSelected, setNodeKind, setSegmentKind } from "../lib/actions";
@@ -7,14 +7,16 @@ import { nodesOf } from "../lib/bezier";
 import { upY } from "../lib/coords";
 import { t } from "../lib/i18n";
 import { tipKey, toolKeyLabel } from "../lib/shortcuts";
-import { isNodeTool, setState, useStore, type NodeTool } from "../lib/store";
+import { isNodeTool, setState, useStore, type NodeTool, type Tool } from "../lib/store";
 import type { VectorItem } from "../lib/types";
 import { Num } from "./fields";
 import { MenuIcon } from "./MenuIcon";
 
-const TOOLS: { id: NodeTool; label: string }[] = [
+type RailNodeTool = Exclude<NodeTool, "nodeCut">;
+const isRailNodeTool = (x: Tool): x is RailNodeTool => isNodeTool(x) && x !== "nodeCut";
+
+const TOOLS: { id: RailNodeTool; label: string }[] = [
   { id: "node", label: t("Edit nodes (or double-click a shape)") },
-  { id: "nodeCut", label: t("Scissors: click a line between two nodes to cut it out") },
   { id: "nodeAdd", label: t("Add nodes: click a line of the selected shape") },
   { id: "nodeDelete", label: t("Delete nodes: click a node of the selected shape") },
 ];
@@ -23,12 +25,12 @@ export function NodeToolsButton() {
   const tool = useStore((s) => s.tool);
   const keyMap = useStore((s) => s.keyMap);
   const [open, setOpen] = useState(false);
-  const [last, setLast] = useState<NodeTool>("node");
+  const [last, setLast] = useState<RailNodeTool>("node");
   const ref = useRef<HTMLDivElement>(null);
-  const active = isNodeTool(tool);
+  const active = isRailNodeTool(tool);
   // the button follows the tool picked last (also by keyboard); another tool closes the flyout
   useEffect(() => {
-    if (isNodeTool(tool)) setLast(tool);
+    if (isRailNodeTool(tool)) setLast(tool);
     else setOpen(false);
   }, [tool]);
   useEffect(() => {

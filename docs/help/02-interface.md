@@ -67,12 +67,12 @@ The column down the left side holds the drawing tools. Click one, or press its k
 
 | Tool | Key | What it does |
 |---|---|---|
-| {{tools.select}} Select & move / {{tools.eraser}} Eraser / {{tools.pan}} Pan | **V**, **X**, **H** | Select objects, then move, resize or rotate them; swipe over shapes to erase them; or drag to move your view of the work area. The top button shows the one you used last: click it again for the others |
+| {{tools.select}} Select & move / {{tools.pan}} Pan | **V**, **H** | Select objects, then move, resize or rotate them; or drag to move your view of the work area. The top button shows the one you used last: click it again for the other |
 | {{shape.rect}} Shapes | **R**, **E**, **O**, **S** | {{shape.rect}} Rectangle, {{shape.ellipse}} Ellipse, {{shape.polygon}} Polygon, {{shape.star}} Star; click the button again for more shapes |
 | {{tools.text}} Text | **T** | Click on the design and type |
 | {{tools.pen}} Freehand pen / {{tools.line}} Line / polyline / {{tools.curves}} Curves | **F**, **L**, **B** | Freehand pen: press and draw. Line: click to add points. Curves: click for corners, drag for curves. One button: it shows the one you used last, click it again for the others |
-| {{tools.node}} Edit nodes (flyout: scissors, add, delete) | **N** | Change a shape's points and curves (or double-click the shape) |
-| {{tools.measure}} Measure | **M** | Drag between two points to measure them |
+| {{tools.node}} Edit nodes (flyout: add, delete) | **N** | Change a shape's points and curves (or double-click the shape) |
+| {{tools.measure}} Measure / {{tools.nodeCut}} Scissors / {{tools.eraser}} Eraser | **M**, **X** (Eraser) | Drag between two points to measure them; click a line to cut it out of a shape; or swipe over shapes to erase them. One button: it shows the one you used last, click it again for the others |
 
 Below them are {{tools.array}} **Arrays & nesting** (copies in a grid, round a circle or along a path, and packing parts tightly
 onto the bed) and {{tools.apps}} **Apps** (QR code / barcode, Box Maker and your art library). A shape's corner radius, sides,
@@ -206,8 +206,8 @@ PiLight works in millimeters (mm), and speeds in millimeters per second (mm/s), 
 change them, open [Preferences](#preferences) and use **Units** on the **General** tab:
 
 - **Millimeters** or **Inches** for lengths.
-- **Speed** per second or per minute, such as mm/s or mm/min. With inches, speeds start out in inches per minute; pick
-  mm/s or mm/min to keep speeds in millimeters while lengths are in inches.
+- **Speed**: **mm/s**, **mm/min**, **in/s** or **in/min**, whichever length unit you use. Until you pick one, speeds are in
+  mm/s with millimeters and in/min with inches. The one you pick stays when you switch between millimeters and inches.
 
 Rulers, fields and readouts all follow your choice. Your designs themselves don't change: a 50 mm square stays
 50 mm when you switch to inches. The Welcome window (**Help ▸ Getting Started**) also has a quick

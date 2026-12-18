@@ -74,6 +74,8 @@ export const api = {
   writeText: (path: string, contents: string) => invoke<void>("write_text_file", { path, contents }),
   readText: (path: string) => invoke<string>("read_text_file", { path }),
   readB64: (path: string) => invoke<string>("read_file_b64", { path }),
+  /** a picture from a network camera's address, as a data URL */
+  cameraUrlPhoto: (url: string) => invoke<string>("camera_url_photo", { url }),
   writeB64: (path: string, b64: string) => invoke<void>("write_file_b64", { path, b64 }),
   listPorts: () => invoke<{ name: string; desc: string; vid?: number | null; pid?: number | null }[]>("list_ports"),
   /** Linux: why no USB serial port shows for a plugged-in laser ("brltty", "dialout"), or null */

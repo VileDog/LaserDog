@@ -106,10 +106,10 @@ manufacturer's file, if there is one. See [Galvo lens](10-calibration.md#galvo-l
 Once you've made one, **Laser Settings ▸ Advanced ▸ Field calibration** shows it:
 
 - **Use the field calibration** switches it on or off.
-- **Remove** deletes it.
+- **Remove** deletes it. Each mirror's **Scale**, which the calibration also set, stays.
 - **Save as .cor…** (JCZ cards) saves the calibration, plus the manufacturer's corrections if loaded, as one lens
   correction file for EZCAD or LightBurn on the same laser. It's only right if that program has the same field
-  settings as PiLight.
+  settings as PiLight, **Scale** included.
 
 If you change the field settings on that page after calibrating, it tells you to calibrate again.
 
@@ -198,10 +198,13 @@ sections above, it has:
 - **Field:** **Offset X**, **Offset Y** and **Rotation** of the whole field, and **Mirror that moves X** (**Galvo 1** or
   **Galvo 2**).
 - **Galvo 1** and **Galvo 2:** **Reverse direction**, **Scale**, **Bulge**, **Skew** and **Trapezoid** for each mirror.
+  The [Scale](10-calibration.md#scale-on-a-galvo) and [Galvo lens](10-calibration.md#galvo-lens) calibrations set
+  **Scale**. PiLight keeps Bulge, Skew and Trapezoid from the manufacturer's settings but doesn't use them: the lens
+  calibration measures and corrects those errors itself.
 - **Laser source:** frequency range, fiber source extras (tickle, first pulse killer) where your source has them.
 - **Red dot:** the pointer's **Offset X**, **Offset Y**, **Scale X** and **Scale Y**, set by the
   [Red dot](10-calibration.md#red-dot) calibration.
-- **Setup checklist…:** for a new laser, the order to calibrate in: the field, the red dot, then the timing. Each step
+- **Setup checklist…:** for a new laser, the order to calibrate in: the scale, the field, the red dot, then the timing. Each step
   opens the right tab of Calibrate Laser…. **Help ▸ Set Up My Laser…** opens it too.
 
 > **Note:** If a burn comes out mirrored, check **Reverse direction** and **Mirror that moves X** here, then frame to

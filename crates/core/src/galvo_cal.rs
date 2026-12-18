@@ -1213,6 +1213,9 @@ pub struct CalPoint {
     pub landed: (f64, f64),
 }
 
+/// For a laser whose sizes really are that far off (a JCZ laser burned 30 mm for 25, 2026-12).
+const SCALE_FIRST: &str = "If it's right, do the Scale test first, then burn the dots again.";
+
 /// Where each dot landed, mm from the crosses' middle with the top edge level, sized by the
 /// ruler reading (`top`: top-left cross to top-right cross). Photos without the printed sheet also
 /// need `left` (top-left cross to bottom-left cross): the crosses alone don't show the field's shape.
@@ -1224,7 +1227,7 @@ pub fn landed(layout: &Layout, read: &PhotoRead, top: f64, left: Option<f64>) ->
     // ever off) has the wrong DPI
     let top = if read.scan {
         if (on_sheet / asked - 1.0).abs() > 0.05 {
-            return Err(format!("At this DPI the crosses are {on_sheet:.0} mm apart, but they should be about {asked:.0} mm: check the DPI the scan was made at."));
+            return Err(format!("At this DPI the crosses are {on_sheet:.0} mm apart, but they should be about {asked:.0} mm: check the DPI the scan was made at. {SCALE_FIRST}"));
         }
         on_sheet
     } else {
@@ -1234,7 +1237,7 @@ pub fn landed(layout: &Layout, read: &PhotoRead, top: f64, left: Option<f64>) ->
         return Err("Type the top measurement first.".into());
     }
     if (top / asked - 1.0).abs() > 0.1 {
-        return Err(format!("The top measurement should be close to {asked:.0} mm (the photo suggests about {on_sheet:.0} mm): check it and try again."));
+        return Err(format!("The top measurement should be close to {asked:.0} mm (the photo suggests about {on_sheet:.0} mm): check it and try again. {SCALE_FIRST}"));
     }
     let (mx, my) = (c.iter().map(|p| p.0).sum::<f64>() / 4.0, c.iter().map(|p| p.1).sum::<f64>() / 4.0);
     let (ex, ey) = ((c[1].0 - c[0].0) / on_sheet, (c[1].1 - c[0].1) / on_sheet);
@@ -1245,7 +1248,7 @@ pub fn landed(layout: &Layout, read: &PhotoRead, top: f64, left: Option<f64>) ->
         let left = left.filter(|v| *v > 0.0).ok_or("This photo has no printed sheet: type the left edge too.")?;
         let tall = 2.0 * layout.hy;
         if (left / tall - 1.0).abs() > 0.1 {
-            return Err(format!("The left measurement should be close to {tall:.0} mm: check it and try again."));
+            return Err(format!("The left measurement should be close to {tall:.0} mm: check it and try again. {SCALE_FIRST}"));
         }
         // the crosses' height in this frame (top edge level)
         let down = |p: (f64, f64)| -(p.0 - c[0].0) * ey + (p.1 - c[0].1) * ex;
@@ -1284,7 +1287,7 @@ pub fn ruler_points(layout: &Layout, r: &RulerLengths) -> Result<Vec<CalPoint>, 
             return Err(format!("Type the {name} measurement too."));
         }
         if (v / want - 1.0).abs() > 0.1 {
-            return Err(format!("The {name} measurement should be close to {want:.0} mm: check it and try again."));
+            return Err(format!("The {name} measurement should be close to {want:.0} mm: check it and try again. {SCALE_FIRST}"));
         }
     }
     // top-left cross at 0, top-right on the x axis: the top length and the other two crosses are unknown

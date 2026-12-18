@@ -54,12 +54,12 @@ keyboard key. Buttons with a small solid triangle in the corner open a flyout wi
 
 | Button | Key | What it does |
 |---|---|---|
-| {{tools.select}} Select & move / {{tools.eraser}} Eraser / {{tools.pan}} Pan (flyout) | **V**, **X**, **H** | Select, move, resize and rotate objects; swipe over shapes to erase them; or drag to move the view |
+| {{tools.select}} Select & move / {{tools.pan}} Pan (flyout) | **V**, **H** | Select, move, resize and rotate objects; or drag to move the view |
 | {{shape.rect}} Shapes (flyout) | **R**, **E**, **O**, **S** | Rectangle, Ellipse, Polygon, Star, and a library of ready-made shapes |
 | {{tools.text}} **Text** | **T** | Place a line of text and type it |
 | {{tools.pen}} Freehand pen / {{tools.line}} Line / polyline / {{tools.curves}} Curves (flyout) | **F**, **L**, **B** | Freehand pen draws whatever your hand does; Line draws straight lines from point to point; Curves places curves and corners point by point |
-| {{tools.node}} Edit nodes / {{tools.nodeCut}} Scissors / {{tools.nodeAdd}} Add / {{tools.nodeDelete}} Delete (flyout) | **N** | Change a shape's outline point by point |
-| {{tools.measure}} **Measure** | **M** | Measure the distance between two points |
+| {{tools.node}} Edit nodes / {{tools.nodeAdd}} Add / {{tools.nodeDelete}} Delete (flyout) | **N** | Change a shape's outline point by point |
+| {{tools.measure}} Measure / {{tools.nodeCut}} Scissors / {{tools.eraser}} Eraser (flyout) | **M**, **X** (Eraser) | Measure the distance between two points; cut a line out of a shape; or swipe over shapes to erase them |
 | {{tools.array}} Arrays & nesting (flyout) | | Copies in a grid, round a circle or along a path; nest parts |
 | {{tools.apps}} Apps (flyout) | | QR code / barcode, Box Maker, Art library |
 
@@ -292,11 +292,13 @@ drawn shape turns it into a plain outline, so its corner radius can't be changed
 Click the node button again, or its corner triangle, to open the flyout. The top row has the tools:
 
 - {{tools.node}} **Edit nodes**: select and move nodes, handles and lines.
-- {{tools.nodeCut}} **Scissors**: click a line to cut it out of the shape, from one node to the next. It turns red before you
-  click. To cut out a shorter piece, add a node at each end of it first.
 - {{tools.nodeAdd}} **Add nodes**: click a line of the shape to add a node there. A dot shows where it will go. The shape
   stays the same until you move the node, which you can do with this tool too.
 - {{tools.nodeDelete}} **Delete nodes**: click a node to delete it. Its neighbors are joined.
+
+The {{tools.nodeCut}} **Scissors** are in the flyout of the {{tools.measure}} Measure button. Click a shape to show its nodes, then
+click a line to cut it out of the shape, from one node to the next. It turns red before you click. To cut out a shorter
+piece, add a node at each end of it first.
 
 Cutting a piece out of a closed shape leaves it open. That's fine for Line and Cut layers, but Fill layers only engrave
 closed shapes.
@@ -417,7 +419,7 @@ fewer nodes and smoother curves. Click **Smooth**.
 
 ### Eraser
 
-The {{tools.eraser}} **Eraser** (**X**) is in the flyout of the top button on the tool rail. A ring at the mouse shows how much it
+The {{tools.eraser}} **Eraser** (**X**) is in the flyout of the {{tools.measure}} Measure button on the tool rail. A ring at the mouse shows how much it
 covers.
 
 - **To make it bigger or smaller**, hold **⌘** (Ctrl on Windows and Linux) and scroll, or press **]** and **[**. PiLight remembers
