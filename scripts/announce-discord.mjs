@@ -41,7 +41,7 @@ function whatsNew(v) {
 const items = whatsNew(version);
 if (!items.length) { console.error(`README.md has no "### ${version}" list with **bold** titles under "## What's new".`); process.exit(1); }
 const headline = opt("--headline") ?? items[0];
-const rest = opt("--headline") ? items : items.slice(1);
+const rest = items.filter((x) => x !== headline);
 
 // ---- the message
 const message = [
@@ -70,7 +70,7 @@ const [kx, ky, kw, kh] = (opt("--crop") ?? `0,0,${shotW},${shotH}`).split(",").m
 const k = Math.min(810 / kw, 620 / kh);
 const shotHtml = shot ? `<div class="shot" style="width:${kw * k}px;height:${kh * k}px;top:${470 - (kh * k) / 2}px"><img src="data:image/png;base64,${shot}" style="width:${shotW * k}px;left:${-kx * k}px;top:${-ky * k}px"></div>` : "";
 const [cx, cy] = shot ? [1180, 470] : [1225, 533]; // where the light comes from
-const MAX = 6;
+const MAX = shot ? (headline.length > 20 ? 4 : 5) : 6; // a headline on two lines leaves room for fewer
 const shown = rest.slice(0, MAX);
 const more = rest.length - shown.length;
 // beams fanning out from the laser spot, drawn the same every time (no randomness)
