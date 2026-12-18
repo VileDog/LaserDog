@@ -554,25 +554,32 @@ group with such an object in it.
 - **Packing style**: how parts may turn to take up the smallest area.
   **Any angle** turns each part whichever way packs best. **90 degree increments** allows 0, 90, 180 and 270 degrees.
   **Maintain orientation** doesn't turn anything, for example to keep the wood's grain running one way.
-- **Part margin**: the least distance between any two parts' outlines, and between the parts and the edges of the work
-  area or the piece of material. At 0 they touch. Allow for the kerf.
+- **Page margin**: the space kept free along the edges of the work area or the piece of material, for example for clamps
+  or a rough edge. It's the same on every page.
+- **Part margin**: the least distance between any two parts' outlines. At 0 they touch. Allow for the kerf.
 - **Nest into**: **Work area** packs the parts anywhere on it. **Measured material** packs them into a piece of the
   **Width** and **Height** you give: the piece is drawn dashed, with its size, where the parts were, and the parts go in
   its top-left corner, so what's left of the piece stays in one part. Lay the material there on the laser, or move the
   nested parts to where it is.
-- **Group**: on, the nested parts go into one group, so they move together.
+- **Multipage**: on, parts that don't fit go onto new pages after this one and are nested there, as many pages as it
+  takes. While the panel is open the canvas zooms out and draws the new pages beside this one; **OK** adds them. Each has
+  this page's layers and settings, and you run them one by one: put in a new sheet, pick the next page and press **Start**.
+  One **Undo** on this page takes the new pages away and puts all the parts back.
+  Each page is made as full as possible before the next one starts, so you can stop after any of them with little waste.
+- **Group**: on, the nested parts go into one group, so they move together (one group on each page).
 
 The first result comes at once. For a tighter one, press **Keep Improving**: PiLight goes on trying other layouts and shows
 each better one it finds, with how much smaller it is or how many more parts fit. The longer it runs, the better the
 result tends to be. It stops when you press **Stop** or click **OK**, when you change the design or a setting, or after a
-minute without finding anything better. It uses most of the computer's processor while it looks.
+minute without finding anything better. With more pages it searches them one after another, 20 seconds without anything
+better on each, and packs the later pages again when more parts fit on an earlier one. It uses most of the computer's processor while it looks.
 
 Click **OK** to keep the result, or **Cancel** to put everything back. Groups nest as one piece, except the ones arrays and nesting make with their own **Group** setting: those
 are opened first, so you can nest an array's copies, or nest again. Nothing is placed inside holes.
 
-Parts that don't fit are lined up to the right of the work area, and the view zooms out to show them. They aren't burned
+With **Multipage** off, parts that don't fit are lined up to the right of the work area, and the view zooms out to show them. They aren't burned
 there, so you can run the job, put in a new sheet, delete the parts that are done and nest the rest. On a rotary
-that's past the object's end. If no part fits at all, nothing moves.
+that's past the object's end. With it on, only parts too big for any page go there. If no part fits at all, nothing moves.
 
 **Arrange ▸ Nest Parts…** (**⌥⌘N**, Ctrl+Alt+N), also on an object's right-click menu, opens the same panel with the settings
 you used last and the first result already showing.

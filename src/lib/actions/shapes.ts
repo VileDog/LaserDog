@@ -1,12 +1,12 @@
 // Shape clean-up: break apart, combine, convert to path or to a picture, image masks, join / dedupe, nesting.
 import { workArea } from "../workArea";
-import { parkParts, placeBox } from "../parkParts";
+import { parkParts, placeBox, sheetPlaces } from "../parkParts";
 import { zoomBus } from "./menu";
 import { fmtLen } from "../units";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, type NestOptions, type NestPlacement } from "../api";
 import { breakApartGroups, imageCorners, itemBox, rotateAbout, translate, unionBox } from "../geom";
-import { commit, finishEdit, getState, layerFor, newId, pickable, selectedItems, setState, toast, updateItems } from "../store";
+import { commit, commitWithPages, finishEdit, getState, layerFor, newId, nextPageNames, type NestSheets, pickable, selectedItems, setState, toast, updateItems } from "../store";
 import { getPrefs } from "../prefs";
 import { cacheImage } from "./importing";
 import type { BBox, ImageItem, Item, Path, VectorItem } from "../types";
@@ -214,6 +214,9 @@ export interface NestSettings {
   style: "any" | "right" | "keep";
   /** gap between parts, mm */
   margin: number;
+  /** from the parts to the edges of the work area or the piece of material, mm (the user, 2026-12-18: a margin of its
+   *  own; left out, the part margin) */
+  pageMargin?: number;
   /** put the nested parts in one group */
   group: boolean;
   /** pack into the whole work area, or a piece of material this size (the user, 2026-12-15) */
@@ -221,15 +224,18 @@ export interface NestSettings {
   /** the piece of material, mm */
   pieceW: number;
   pieceH: number;
+  /** parts that don't fit go onto new pages, as many as it takes (the user, 2026-12-18); off: beside the work area */
+  pages?: boolean;
 }
 
 const NEST_KEY = "pilight.nesting";
 export function nestSettings(): NestSettings {
-  const d: NestSettings = { style: "any", margin: 2, group: true, into: "area", pieceW: 300, pieceH: 300 };
+  const d: NestSettings = { style: "any", margin: 2, group: true, into: "area", pieceW: 300, pieceH: 300, pages: false };
   try {
-    return { ...d, ...JSON.parse(localStorage.getItem(NEST_KEY) ?? "{}") };
+    const s: NestSettings = { ...d, ...JSON.parse(localStorage.getItem(NEST_KEY) ?? "{}") };
+    return { ...s, pageMargin: s.pageMargin ?? s.margin };
   } catch {
-    return d;
+    return { ...d, pageMargin: d.margin };
   }
 }
 export function saveNestSettings(s: NestSettings) {
@@ -244,7 +250,8 @@ export function saveNestSettings(s: NestSettings) {
  * Pack the selected parts (everything, if nothing is selected, except on locked and hidden layers) into the smallest rectangle, which stays about
  * where they were, inside the work area.
  * A group nests as one part, but a group an array or nesting made is opened first. Parts that don't fit are lined up beside the
- * work area, where they aren't burned (the user, 2026-12-14); when nothing fits at all, nothing moves.
+ * work area, where they aren't burned (the user, 2026-12-14), or with `pages` nested on new pages after this one; when
+ * nothing fits at all, nothing moves.
  */
 export async function nestSelection(s: NestSettings = nestSettings()) {
   // what the panel is showing already
@@ -252,19 +259,32 @@ export async function nestSelection(s: NestSettings = nestSettings()) {
   shownPack = null;
   const done = ready ? null : packingShown();
   try {
-    const r = ready ?? (await packOnce(s));
+    const r = ready ?? (await packOnce(s, true));
     if (!r) return toast("Nothing to nest — add some parts first.", "error");
     const { moved } = r;
-    if (s.group && r.placed.size > 1) {
+    const on = new Map([...r.pages].flatMap((pg) => [...pg.items]));
+    if (s.group) for (const ids of r.groups) {
+      if (ids.length < 2) continue;
       const gid = autoGroupId();
-      for (const id of [...r.placed.values()].flat()) moved.set(id, pushGroup(moved.get(id)!, gid));
+      for (const id of ids.flat()) {
+        const m = moved.has(id) ? moved : on;
+        m.set(id, pushGroup(m.get(id)!, gid));
+      }
     }
-    const put = () => commit({ ...getState().doc, items: getState().doc.items.map((it) => moved.get(it.id) ?? it) });
+    const put = () => {
+      const st = getState(), doc = st.doc;
+      const items = doc.items.filter((it) => !on.has(it.id)).map((it) => moved.get(it.id) ?? it);
+      if (!r.pages.length) return commit({ ...doc, items });
+      const names = nextPageNames(r.pages.length);
+      // each new page has this one's layers and settings, and its objects in the order they had here
+      const pages = r.pages.map((pg, i) => ({ name: names[i], doc: { layers: structuredClone(doc.layers), items: doc.items.flatMap((it) => (pg.items.has(it.id) ? [on.get(it.id)!] : [])) } }));
+      commitWithPages({ ...doc, items }, pages, { selection: st.selection.filter((id) => !on.has(id)) });
+    };
     if (moved.size && !finishEdit(r.start, r.used, put)) return;
-    const placed = r.placed.size, missed = r.total - placed;
+    const placed = r.placed, missed = r.total - placed, pages = r.pages.length + 1;
     // leftovers out of sight would look lost: zoom out to them
     if (moved.size && missed && getState().tabId === r.start.tabId) zoomBus.forEach((f) => f("parked"));
-    toast(!placed ? "None of the parts fit, so nothing was moved." : missed ? `Nested ${placed} of ${r.total} parts. ${missed} didn't fit: ${missed === 1 ? "it's" : "they're"} to the right of the work area and won't be burned.` : `Nested ${placed} part${placed === 1 ? "" : "s"}.`, missed ? "error" : "info");
+    toast(!placed ? "None of the parts fit, so nothing was moved." : missed ? `Nested ${placed} of ${r.total} parts${pages > 1 ? ` on ${pages} pages` : ""}. ${missed} didn't fit: ${missed === 1 ? "it's" : "they're"} to the right of the work area and won't be burned.` : pages > 1 ? `Nested ${placed} parts on ${pages} pages: this one and ${pages === 2 ? "a new one" : `${pages - 1} new ones`} after it.` : `Nested ${placed} part${placed === 1 ? "" : "s"}.`, missed ? "error" : "info");
   } catch (e) {
     toast(`Nesting failed: ${e}`, "error");
   } finally {
@@ -272,33 +292,49 @@ export async function nestSelection(s: NestSettings = nestSettings()) {
   }
 }
 
+/** One page's worth of a packing: the parts it was given (numbers in the list of parts) and the packer's answer. */
+interface Sheet {
+  which: number[];
+  res: (NestPlacement | null)[];
+}
+/** The parts a sheet had no room for. */
+const leftOver = (x: Sheet) => x.which.filter((_, i) => !x.res[i]);
+/** More pages than this aren't added: what's left then goes beside the work area. */
+const MAX_PAGES = 100;
+
 /** A packing worked out, not yet in the design. */
 interface Pack {
   start: ReturnType<typeof getState>;
   /** the objects it was worked out from, as they are in the design */
   used: Item[];
-  /** where each goes, by id (empty when nothing fits) */
+  /** where each goes on this page, by id (empty when nothing fits) */
   moved: Map<string, Item>;
-  /** the parts that fit: their objects' ids */
-  placed: Map<number, string[]>;
+  /** the pages to add: what goes on each, by id, and the piece of material there */
+  pages: { items: Map<string, Item>; piece: BBox | null }[];
+  /** the parts that fit on each page, this one first: their objects' ids */
+  groups: string[][][];
+  /** how many parts fit, and how many there are */
+  placed: number;
   total: number;
   /** the piece of material they were packed into, where it lies on the work area */
   piece: BBox | null;
-  /** the rectangle the parts that fit take up, mm² */
+  /** the rectangle the parts on the last page take up, mm² */
   size: number;
-  /** what the packer was given, to look for something better from */
-  asked: { parts: Path[][]; options: NestOptions };
-  /** the packer's answer */
-  res: (NestPlacement | null)[];
-  /** the size and the parts that fit at first, before any improving */
-  quick: { size: number; placed: number };
-  /** the same for another answer from the packer */
-  as: (res: (NestPlacement | null)[]) => Pack;
+  /** what the packer answered, page by page */
+  sheets: Sheet[];
+  /** what to ask the packer for these parts, to look for something better */
+  ask: (which: number[]) => { parts: Path[][]; options: NestOptions };
+  /** pack these parts onto as many further pages as they take (none, unless the settings say so) */
+  fill: (which: number[], before: number) => Promise<Sheet[]>;
+  /** the same for other answers from the packer */
+  as: (sheets: Sheet[]) => Pack;
+  /** before any improving */
+  quick: { size: number; placed: number; pages: number };
 }
 /** What the panel shows now: OK puts in exactly that. */
 let shownPack: (Pack & { key: string }) | null = null;
 let packSeq = 0;
-const packKey = (s: NestSettings) => JSON.stringify([s.style, s.margin, workArea(getState().machine), s.into, s.pieceW, s.pieceH]);
+const packKey = (s: NestSettings) => JSON.stringify([s.style, s.margin, s.pageMargin ?? s.margin, workArea(getState().machine), s.into, s.pieceW, s.pieceH, !!s.pages]);
 
 /** Where the parts are packed: the work area, or the piece of material (no bigger than the work area). */
 function nestRegion(s: NestSettings, area: { w: number; h: number }) {
@@ -318,21 +354,46 @@ function packingShown() {
 /** The panel's, so closing it ends it. */
 let previewing: (() => void) | null = null;
 
-/** The packing being worked out: OK pressed meanwhile waits for it rather than starting over. */
-let running: { key: string; doc: unknown; selection: unknown; r: Promise<Pack | null> } | null = null;
-function packOnce(s: NestSettings): Promise<Pack | null> {
+/** The packing being worked out: OK pressed meanwhile waits for it rather than starting over. `keep`: OK wants it, so it
+ *  goes on when the panel closes; otherwise it ends at the next page once the panel asks for something else (`seq`). */
+interface Running { key: string; doc: unknown; selection: unknown; seq: number; keep: boolean; r: Promise<Pack | null> }
+let running: Running | null = null;
+function packOnce(s: NestSettings, keep = false): Promise<Pack | null> {
   const { doc, selection } = getState(), key = packKey(s);
-  if (running?.key === key && running.doc === doc && running.selection === selection) return running.r;
-  const mine = { key, doc, selection, r: pack(s) };
+  if (running?.key === key && running.doc === doc && running.selection === selection) {
+    running.seq = packSeq;
+    running.keep ||= keep;
+    return running.r;
+  }
+  const mine: Running = { key, doc, selection, seq: packSeq, keep, r: Promise.resolve(null) };
+  let shown = Date.now();
+  mine.r = pack(s, (p, page) => {
+    if (!mine.keep && mine.seq !== packSeq) return false;
+    if (getState().packing) setState({ packing: page });
+    // slow ones show the pages filled so far (not the first alone in place of an older result: the view would jump)
+    const st = getState();
+    if (!mine.keep && st.doc === doc && st.selection === selection && Date.now() - shown > 250 && (page > 2 || !st.nestPreview)) {
+      shown = Date.now();
+      setState({ nestPreview: previewOf(p) });
+    }
+    return true;
+  });
   running = mine;
   const over = () => { if (running === mine) running = null; };
   mine.r.then(over, over);
   return mine.r;
 }
 
+/** How many parts fit, on how many pages. */
+export interface NestFit {
+  placed: number;
+  total: number;
+  pages: number;
+}
+
 /** Show on the design how the parts would pack, while the nest panel is open. Returns how many fit, or null if a newer
  *  one was asked for meanwhile. */
-export async function previewNest(s: NestSettings): Promise<{ placed: number; total: number } | null> {
+export async function previewNest(s: NestSettings): Promise<NestFit | null> {
   stopImproving();
   const seq = ++packSeq;
   const key = packKey(s);
@@ -344,67 +405,127 @@ export async function previewNest(s: NestSettings): Promise<{ placed: number; to
   const st = getState();
   const now = r && st.doc === r.start.doc && st.selection === r.start.selection;
   showPack(now ? { ...r, key } : null);
-  return now ? { placed: r.placed.size, total: r.total } : { placed: 0, total: 0 };
+  return now ? { placed: r.placed, total: r.total, pages: r.sheets.length } : { placed: 0, total: 0, pages: 1 };
 }
 
 function showPack(p: (Pack & { key: string }) | null) {
   shownPack = p;
-  setState({ nestPreview: p && (p.moved.size || p.piece) ? { of: p.start.doc.items, items: p.moved, piece: p.piece } : null });
+  setState({ nestPreview: p && (p.moved.size || p.piece) ? previewOf(p) : null });
+}
+
+/** What the canvas draws: this page, and the pages to add beside it. */
+function previewOf(p: Pack): NonNullable<ReturnType<typeof getState>["nestPreview"]> {
+  const of = p.start.doc.items;
+  const seen = new Set(p.groups.flat(2));
+  const waiting = new Set(p.placed ? p.used.filter((i) => !seen.has(i.id) && !p.moved.has(i.id)).map((i) => i.id) : []);
+  if (!p.pages.length) return { of, items: p.moved, piece: p.piece, waiting };
+  const area = workArea(p.start.machine);
+  const items = new Map(p.moved);
+  const on = new Set(p.pages.flatMap((pg) => [...pg.items.keys()]));
+  // clear of what lies beside the work area on this page
+  const here = unionBox(of.filter((i) => !on.has(i.id)).map((i) => p.moved.get(i.id) ?? i));
+  const places = sheetPlaces(p.pages.length, area, here?.maxX ?? 0);
+  const names = nextPageNames(p.pages.length);
+  const frames: NestSheets["frames"] = p.pages.map((pg, i) => {
+    const at = places.at[i];
+    for (const [id, it] of pg.items) items.set(id, translate(it, at.x, at.y));
+    return { ...at, name: names[i], piece: pg.piece };
+  });
+  return { of, items, piece: p.piece, sheets: { frames, w: places.w, h: places.h }, waiting };
 }
 
 /** How an ongoing search for a tighter layout is doing, against the quick one. */
-export interface NestGain {
+export interface NestGain extends NestFit {
   going: boolean;
-  /** how much smaller the rectangle is, % */
+  /** how much smaller the rectangle is (on the last page, if there are more), % */
   smaller: number;
   /** how many more parts fit */
   more: number;
-  placed: number;
-  total: number;
+  /** how many fewer pages it takes */
+  fewer: number;
 }
-let improving: number | null = null;
-/** It ends by itself after this long without anything better, ms. */
-const NEST_PATIENCE = 60_000;
+/** The search going on, and the number of its present run (one per page). */
+let improving: { run: number } | null = null;
+let lastRun = 0;
+/** It ends by itself after this long without anything better, ms; with more pages, it goes on to the next one sooner. */
+const NEST_PATIENCE = 60_000, PAGE_PATIENCE = 20_000;
+
+/** With a page fuller than it was and those after it packed anew: better, unless it costs a part or a page. Full early
+ *  pages count for more than a small last one: the user may stop after any of them (the user, 2026-12-18). */
+const keepsUp = (a: Pack, b: Pack) => a.placed >= b.placed && a.sheets.length <= b.sheets.length;
 
 /**
  * Look for a tighter layout than the one the panel shows, and show each better one, until stopped (PiLight#32). OK puts
- * in the one shown.
+ * in the one shown. With more pages, each is searched in turn; when more fits on one, those after it are packed anew.
  */
 export async function improveNest(onGain: (g: NestGain) => void) {
   const first = shownPack;
   if (!first || improving) return;
-  const run = (improving = Date.now());
+  const me = (improving = { run: 0 });
   const { quick } = first;
-  const gainOf = (p: Pack, going: boolean): NestGain => ({ going, smaller: Math.max(0, (1 - p.size / quick.size) * 100), more: p.placed.size - quick.placed, placed: p.placed.size, total: p.total });
-  let gain = gainOf(first, true);
-  onGain(gain);
-  let timer = 0;
-  const wait = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => improving === run && stopImproving(), NEST_PATIENCE) as unknown as number;
+  const gainOf = (p: Pack, going: boolean): NestGain => ({
+    going, smaller: p.sheets.length === quick.pages ? Math.max(0, (1 - p.size / quick.size) * 100) : 0, more: p.placed - quick.placed, fewer: quick.pages - p.sheets.length,
+    placed: p.placed, total: p.total, pages: p.sheets.length,
+  });
+  let best: Pack = first;
+  onGain(gainOf(best, true));
+  const current = () => {
+    const st = getState();
+    return improving === me && st.doc === first.start.doc && st.selection === first.start.selection;
   };
-  wait();
+  const show = (p: Pack) => {
+    best = { ...p, quick };
+    showPack({ ...best, key: first.key });
+    onGain(gainOf(best, true));
+  };
+  let timer = 0;
   try {
-    await api.nestImprove(first.asked.parts, first.asked.options, first.res, run, (res) => {
-      const st = getState();
-      if (improving !== run || st.doc !== first.start.doc || st.selection !== first.start.selection) return;
-      const p = { ...first.as(res), quick };
-      showPack({ ...p, key: first.key });
-      gain = gainOf(p, true);
-      onGain(gain);
+    for (let k = 0; k < best.sheets.length && improving === me; k++) {
+      const run = (me.run = lastRun = Math.max(lastRun + 1, Date.now()));
+      const wait = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => api.nestStop(run).catch(() => {}), best.sheets.length > 1 ? PAGE_PATIENCE : NEST_PATIENCE) as unknown as number;
+      };
       wait();
-    });
+      const sheet = best.sheets[k];
+      const { parts, options } = best.ask(sheet.which);
+      // more parts on this page: the pages after it are packed anew, for the newest such layout only
+      let next: Sheet | null = null;
+      let repacking: Promise<void> | null = null;
+      const repack = async () => {
+        while (next && current()) {
+          const x: Sheet = next;
+          next = null;
+          const p = best.as([...best.sheets.slice(0, k), x, ...(await best.fill(leftOver(x), k + 1))]);
+          if (current() && keepsUp(p, best)) { show(p); wait(); }
+        }
+        repacking = null;
+      };
+      await api.nestImprove(parts, options, sheet.res, run, (res) => {
+        if (!current() || me.run !== run) return;
+        const x: Sheet = { which: sheet.which, res };
+        const last = k === best.sheets.length - 1;
+        if (String(leftOver(x)) === String(leftOver(best.sheets[k])) || (last && !leftOver(x).length)) {
+          show(best.as(best.sheets.map((o, i) => (i === k ? x : o))));
+          if (last) wait();
+        } else {
+          next = x;
+          repacking ??= repack();
+        }
+      });
+      await repacking;
+    }
   } catch (e) {
     toast(`Nesting failed: ${e}`, "error");
   } finally {
     clearTimeout(timer);
-    if (improving === run) improving = null;
-    onGain({ ...gain, going: false });
+    if (improving === me) improving = null;
+    onGain(gainOf(best, false));
   }
 }
 
 export function stopImproving() {
-  if (improving) api.nestStop(improving).catch(() => {});
+  if (improving) api.nestStop(improving.run).catch(() => {});
   improving = null;
 }
 
@@ -416,7 +537,8 @@ export function clearNestPreview() {
   if (getState().nestPreview) setState({ nestPreview: null });
 }
 
-async function pack(s: NestSettings): Promise<Pack | null> {
+/** `go`: told before each further page (its number) how it stands; false ends it. */
+async function pack(s: NestSettings, go: (p: Pack, page: number) => boolean): Promise<Pack | null> {
   const st = getState();
   const m = st.machine;
   const all = st.selection.length === 0;
@@ -439,21 +561,29 @@ async function pack(s: NestSettings): Promise<Pack | null> {
   const outline = (it: Item): Path[] => (it.kind === "image" ? [{ closed: true, pts: imageCorners(it) }] : it.paths);
   const area = workArea(m);
   const region = nestRegion(s, area);
-  // the part margin is kept from the edges too (the work area's, or the piece's): the packer gets the area inside it
-  const edge = Math.max(0, s.margin);
-  const asked = { parts: list.map((p) => p.flatMap(outline)), options: { areaW: region.w - 2 * edge, areaH: region.h - 2 * edge, margin: s.margin, style: s.style } };
+  // the page margin is kept from the edges (the work area's, or the piece's): the packer gets the area inside it
+  const edge = Math.max(0, s.pageMargin ?? s.margin);
+  const outlines = list.map((p) => p.flatMap(outline));
+  const options: NestOptions = { areaW: region.w - 2 * edge, areaH: region.h - 2 * edge, margin: s.margin, style: s.style, fill: !!s.pages };
+  const ask = (which: number[]) => ({ parts: which.map((i) => outlines[i]), options });
   const used = items.map((it) => before.get(it.id)!);
-  const as = (res: (NestPlacement | null)[]): Pack => {
+  const was = unionBox(items)!;
+  // a piece of material lies where the parts were, on the work area (at the same place on every page); the parts go in
+  // its top-left corner, so what's left of it stays in one piece
+  let piece: BBox | null = null;
+  if (s.into === "piece") {
+    const at = placeBox({ minX: 0, minY: 0, maxX: region.w, maxY: region.h }, was, area);
+    piece = { minX: at.dx, minY: at.dy, maxX: at.dx + region.w, maxY: at.dy + region.h };
+  }
+  /** One page's parts where they go on it, and the size of the rectangle they take. */
+  const lay = (sheet: Sheet) => {
     const moved = new Map<string, Item>();
-    const placed = new Map<number, string[]>();
-    const missedParts: Item[][] = [];
-    list.forEach((part, i) => {
-      const pl = res[i];
-      if (!pl) {
-        missedParts.push(part);
-        return;
-      }
-      placed.set(i, part.map((it) => it.id));
+    const ids: string[][] = [];
+    sheet.which.forEach((n, i) => {
+      const pl = sheet.res[i];
+      if (!pl) return;
+      const part = list[n];
+      ids.push(part.map((it) => it.id));
       const b = unionBox(part)!;
       const cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
       for (const it of part) {
@@ -461,28 +591,49 @@ async function pack(s: NestSettings): Promise<Pack | null> {
         moved.set(it.id, translate(r, pl.dx, pl.dy));
       }
     });
-    // a piece of material lies where the parts were, on the work area; the parts go in its top-left corner, so what's
-    // left of it stays in one piece
-    let piece: BBox | null = null;
-    if (s.into === "piece") {
-      const at = placeBox({ minX: 0, minY: 0, maxX: region.w, maxY: region.h }, unionBox(items)!, area);
-      piece = { minX: at.dx, minY: at.dy, maxX: at.dx + region.w, maxY: at.dy + region.h };
-    }
     let size = 0;
     if (moved.size) {
       const packed = unionBox([...moved.values()])!;
       size = (packed.maxX - packed.minX) * (packed.maxY - packed.minY);
-      const to = piece ? { dx: piece.minX + edge - packed.minX, dy: piece.minY + edge - packed.minY } : placeBox(packed, unionBox(items)!, area, edge);
+      const to = piece ? { dx: piece.minX + edge - packed.minX, dy: piece.minY + edge - packed.minY } : placeBox(packed, was, area, edge);
       for (const [id, it] of moved) moved.set(id, translate(it, to.dx, to.dy));
     }
-    if (moved.size && missedParts.length) {
+    return { moved, ids, size };
+  };
+  const build = (sheets: Sheet[], park: boolean): Pack => {
+    const laid = sheets.map(lay);
+    const { moved } = laid[0];
+    const missed = leftOver(sheets[sheets.length - 1]).map((n) => list[n]);
+    if (park && moved.size && missed.length) {
       const gone = new Set(list.flat().map((i) => i.id));
       // past what stays put, and past the nested parts
       const rest = [...st.doc.items.filter((i) => !gone.has(i.id)), ...moved.values()].map(itemBox);
-      const to = parkParts(missedParts.map((p) => unionBox(p)!), area, rest, s.margin);
-      missedParts.forEach((p, i) => p.forEach((it) => moved.set(it.id, translate(it, to[i].dx, to[i].dy))));
+      const to = parkParts(missed.map((p) => unionBox(p)!), area, rest, s.margin);
+      missed.forEach((p, i) => p.forEach((it) => moved.set(it.id, translate(it, to[i].dx, to[i].dy))));
     }
-    return { start: st, used, moved, placed, total: list.length, piece, size, quick: { size, placed: placed.size }, asked, res, as };
+    const { size } = laid[laid.length - 1];
+    const placed = laid.reduce((n, l) => n + l.ids.length, 0);
+    return {
+      start: st, used, moved, pages: laid.slice(1).map((l) => ({ items: l.moved, piece })), groups: laid.map((l) => l.ids), placed, total: list.length, piece, size,
+      sheets, ask, fill, as: (x) => build(x, true), quick: { size, placed, pages: sheets.length },
+    };
   };
-  return as(await api.nestParts(asked.parts, asked.options));
+  const fill = async (which: number[], n: number, each?: (sheets: Sheet[]) => boolean): Promise<Sheet[]> => {
+    const out: Sheet[] = [];
+    while (s.pages && which.length && n + out.length < MAX_PAGES) {
+      if (each && !each(out)) break;
+      const a = ask(which);
+      const sheet: Sheet = { which, res: await api.nestParts(a.parts, a.options) };
+      if (!sheet.res.some(Boolean)) break; // what's left is too big for any page
+      out.push(sheet);
+      which = leftOver(sheet);
+    }
+    return out;
+  };
+  const every = list.map((_, i) => i);
+  const one: Sheet = { which: every, res: await api.nestParts(outlines, options) };
+  if (!one.res.some(Boolean)) return build([one], true);
+  let wanted = true;
+  const more = await fill(leftOver(one), 1, (x) => (wanted = go(build([one, ...x], false), x.length + 2)));
+  return wanted ? build([one, ...more], true) : null;
 }

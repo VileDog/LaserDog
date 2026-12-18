@@ -534,6 +534,7 @@ const HANDLERS: Record<string, (a: Args) => Result | Promise<Result>> = {
     const ids = a.ids ? findItems(a.ids).map((i) => i.id) : [];
     const ns = { ...nestSettings() };
     if (a.margin !== undefined) ns.margin = Math.max(0, num(a.margin, "margin"));
+    if (a.page_margin !== undefined) ns.pageMargin = Math.max(0, num(a.page_margin, "page_margin"));
     if (a.style !== undefined) {
       if (!["any", "right", "keep"].includes(a.style)) throw new Error("style must be any, right or keep.");
       ns.style = a.style;
@@ -544,7 +545,12 @@ const HANDLERS: Record<string, (a: Args) => Result | Promise<Result>> = {
       ns.pieceW = num(a.piece_width, "piece_width");
       ns.pieceH = num(a.piece_height, "piece_height");
     } else ns.into = "area";
-    return onSelection(ids, () => nestSelection(ns));
+    if (a.more_pages !== undefined) ns.pages = !!a.more_pages;
+    const had = getState().pages.length;
+    return onSelection(ids, () => nestSelection(ns)).then((r) => {
+      const { pages, pageId } = getState(), n = pages.length - had, at = pages.findIndex((p) => p.id === pageId);
+      return n > 0 ? `${r} What didn't fit was nested on ${n} new page${n === 1 ? "" : "s"} after this one: ${pages.slice(at + 1, at + 1 + n).map((p) => p.name).join(", ")}.` : r;
+    });
   },
 
   add_layer: (a) => {

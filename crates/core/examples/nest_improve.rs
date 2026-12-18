@@ -43,7 +43,7 @@ fn main() {
     for (n, style, area) in [(12, PackStyle::Any, 600.0), (30, PackStyle::Any, 600.0), (30, PackStyle::Keep, 600.0), (80, PackStyle::Any, 900.0), (60, PackStyle::Any, 330.0)] {
         if only.is_some_and(|o| o != n) { continue }
         let parts: Vec<_> = (0..n).map(ornament).collect();
-        let o = NestOptions { area_w: area, area_h: area, margin: 2.0, style };
+        let o = NestOptions { area_w: area, area_h: area, margin: 2.0, style, ..Default::default() };
         let (w, h, fit) = size(&parts, &nest(&parts, &o));
         let was = w * h;
         println!("{n} parts, {style:?}, {area} mm: {w:.0} × {h:.0}, {fit} fit");

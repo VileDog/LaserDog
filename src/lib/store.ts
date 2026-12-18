@@ -36,6 +36,13 @@ export interface Page {
   doc: Doc;
 }
 
+/** The pages nesting would add, where the canvas draws them (mm, from this page's corner), and the room all take. */
+export interface NestSheets {
+  frames: { x: number; y: number; name: string; piece: import("./types").BBox | null }[];
+  w: number;
+  h: number;
+}
+
 export interface AppState {
   /** the laser tabs, in order (`tabs.ts`); this state is the front one's (`tabId`), the others are set aside */
   tabs: string[];
@@ -178,9 +185,18 @@ export interface AppState {
   ghosts: import("./types").Item[];
   /** the nest panel's result, shown in place of the parts until OK: `of` is the design it was worked out from (it only
    *  counts while that's still the design, `packedPreview`), `items` each part where it would go, by id */
-  /** nesting is being worked out: the canvas says so */
-  packing: boolean;
-  nestPreview: { of: import("./types").Item[]; items: Map<string, import("./types").Item>; piece?: import("./types").BBox | null } | null;
+  /** nesting is being worked out: the canvas says so (a number: which page is being filled) */
+  packing: boolean | number;
+  nestPreview: {
+    of: import("./types").Item[];
+    /** by id; parts going onto further pages lie where those are drawn (`sheets`) */
+    items: Map<string, import("./types").Item>;
+    piece?: import("./types").BBox | null;
+    /** the pages it would add, drawn beside this one */
+    sheets?: NestSheets | null;
+    /** parts not packed yet (the pages are filled one after another): not drawn */
+    waiting?: Set<string>;
+  } | null;
   /** Weld / Subtract / Intersect / Exclude result shown while the pointer is on its button */
   /** `lines`: an offset, drawn as outlines; `keep`: its originals stay, so they don't fade */
   boolPreview: { ids: string[]; paths: import("./types").Path[]; lines?: boolean; keep?: boolean } | null;
@@ -475,6 +491,8 @@ export function undo() {
   const d = undoStack.pop();
   if (!d) return;
   redoStack.push(state.doc);
+  const sp = spreads.get(state.doc);
+  if (sp?.before === d) takeSpread(sp);
   setState({ doc: d, selection: state.selection.filter((id) => d.items.some((i) => i.id === id)) });
 }
 
@@ -482,6 +500,11 @@ export function redo() {
   const d = redoStack.pop();
   if (!d) return;
   undoStack.push(state.doc);
+  const sp = spreads.get(d);
+  if (sp?.before === state.doc && sp.taken.length) {
+    insertPages(sp.taken);
+    sp.taken = [];
+  }
   setState({ doc: d });
 }
 
@@ -523,6 +546,47 @@ export function addPage(name: string, doc: Doc) {
   pages.splice(at, 0, { id, name, doc: withUniqueColors(doc) });
   setState({ pages, dirty: true });
   switchPage(id);
+}
+
+/** Put pages in after the current one, without going to them. */
+function insertPages(added: Page[]) {
+  const pages = allPages();
+  pages.splice(pages.findIndex((p) => p.id === state.pageId) + 1, 0, ...added);
+  setState({ pages, dirty: true });
+}
+
+/** A change to this page that also moved objects onto new pages (nesting), by the design it left here: undoing it takes
+ *  those pages away again (their objects are back on this one), and redoing it brings them back as they were. */
+interface Spread {
+  before: Doc;
+  added: Page[];
+  taken: Page[];
+}
+const spreads = new WeakMap<Doc, Spread>();
+
+/** Replace this page's design and add pages after it, as one undo step. */
+export function commitWithPages(doc: Doc, pages: { name: string; doc: Doc }[], extra: Partial<AppState> = {}) {
+  const before = state.doc;
+  const added = pages.map((p) => ({ id: newPageId(), name: p.name, doc: withUniqueColors(p.doc) }));
+  commit(doc, extra);
+  insertPages(added);
+  spreads.set(state.doc, { before, added, taken: [] });
+}
+
+function takeSpread(sp: Spread) {
+  const mine = new Map(sp.added.map((p) => [p.id, p.doc]));
+  sp.taken = state.pages.filter((p) => mine.has(p.id));
+  if (!sp.taken.length) return;
+  setState({ pages: state.pages.filter((p) => !mine.has(p.id)), dirty: true });
+  if (sp.taken.some((p) => p.doc !== mine.get(p.id))) toast(t("Undo took away the pages nesting added, with your changes on them. Redo brings them back."));
+}
+
+/** Names for `n` more pages: "Page 3", "Page 4"…, none taken yet. */
+export function nextPageNames(n: number): string[] {
+  const taken = new Set(state.pages.map((p) => p.name));
+  const out: string[] = [];
+  for (let k = state.pages.length + 1; out.length < n; k++) if (!taken.has(`Page ${k}`)) out.push(`Page ${k}`);
+  return out;
 }
 
 export function renamePage(id: string, name: string) {
@@ -809,6 +873,9 @@ export function inBurnOrder(doc: Pick<Doc, "layers" | "items">): Item[] {
 export const packedPreview = (s: AppState = state) => (s.nestPreview?.of === s.doc.items ? s.nestPreview.items : null);
 /** The piece of material the parts are shown packed into, while that's still the design. */
 export const packedPiece = (s: AppState = state) => (s.nestPreview?.of === s.doc.items ? s.nestPreview.piece ?? null : null);
+
+/** The pages nesting would add, while that's still the design. */
+export const packedSheets = (s: AppState = state) => (s.nestPreview?.of === s.doc.items ? s.nestPreview.sheets ?? null : null);
 
 /** Is this item drawn on the canvas? */
 export function shown(it: Item, doc: Doc = state.doc): boolean {

@@ -25,7 +25,7 @@ export function measureText(a: Pt, b: Pt, u: Units) {
   const deg = (Math.atan2(-dy, dx) * 180) / Math.PI;
   return `${f(Math.hypot(dx, dy))} ${u} · Δx ${f(Math.abs(dx))} Δy ${f(Math.abs(dy))} · ${deg.toFixed(1)}°`;
 }
-import { addItems, commit, getState, inBurnOrder, packedPiece, packedPreview, pickable, shown, isNodeTool, layerFor, newId, preview, pushHistory, setState, toast as toastMsg, useStore } from "../lib/store";
+import { addItems, commit, getState, inBurnOrder, packedPiece, packedPreview, packedSheets, pickable, shown, isNodeTool, layerFor, newId, preview, pushHistory, setState, toast as toastMsg, useStore } from "../lib/store";
 import { jobOrigin } from "../lib/frame";
 import { closestOnSeg, distSeg, hitDist, imageCorners, itemBox, touchesBox, pathSpec, rotateAbout, scaleAbout, shapePath, shapePaths, translate, unionBox } from "../lib/geom";
 import { addTangentCircle, canMeasureHeight, measureMaterial, stopTangentCircles, tangentAt } from "../lib/actions";
@@ -138,11 +138,13 @@ export function DesignCanvas() {
   // the nest panel's live result: its parts are drawn and picked where they'd go, until OK puts them in the design
   const packed = useStore((s) => packedPreview(s));
   const piece = useStore((s) => packedPiece(s));
+  const sheets = useStore((s) => packedSheets(s));
+  const waiting = useStore((s) => (packedPreview(s) ? s.nestPreview?.waiting : undefined));
   const packing = useStore((s) => s.packing);
   const swipes = [...rubbed.current, ...(drag.current?.kind === "erase" ? [drag.current.pts] : [])];
   // (a swipe is known by its first point: Shift makes a new line from it at every step)
   const wipe = wiped.current && swipes.some((s) => s[0] === wiped.current!.pts[0]) ? wiped.current : null;
-  const drawn = wipe ? { ...doc, items: wipe.items } : packed ? { ...doc, items: doc.items.map((i) => packed.get(i.id) ?? i) } : doc;
+  const drawn = wipe ? { ...doc, items: wipe.items } : packed ? { ...doc, items: doc.items.filter((i) => !waiting?.has(i.id)).map((i) => packed.get(i.id) ?? i) } : doc;
   const camShow = useStore((s) => s.cameraOverlay);
   const camOpacity = useStore((s) => s.cameraOpacity);
   useStore((s) => s.cameraFrameSeq);
@@ -181,13 +183,19 @@ export function DesignCanvas() {
   const onRotary = rotaryArea(machine);
   const PAD = 46;
 
-  const geo = useRef({ w: 0, h: 0, bedW, bedH });
-  geo.current = { w: size.w, h: size.h, bedW, bedH };
+  // allW, allH: the work area, with the pages nesting would add drawn beside it
+  const all = { allW: Math.max(bedW, sheets?.w ?? 0), allH: Math.max(bedH, sheets?.h ?? 0) };
+  const geo = useRef({ w: 0, h: 0, bedW, bedH, ...all });
+  geo.current = { w: size.w, h: size.h, bedW, bedH, ...all };
   const fitScale = () => {
     const g = geo.current;
     return Math.max(0.05, Math.min((g.w - PAD * 2) / g.bedW, (g.h - PAD * 2) / g.bedH));
   };
-  const clampScale = (s: number) => Math.max(fitScale() * 0.5, Math.min(200, s));
+  const allScale = () => {
+    const g = geo.current;
+    return Math.max(0.01, Math.min((g.w - PAD * 2) / g.allW, (g.h - PAD * 2) / g.allH));
+  };
+  const clampScale = (s: number) => Math.max(Math.min(fitScale() * 0.5, allScale()), Math.min(200, s));
   // Keep the work area in reach: anywhere wholly inside the panel where it fits (so zooming stays on the mouse), and
   // otherwise panned until its edge is in the middle of the panel, so what's at the edge or beside it can be worked on.
   const clampView = (v: { scale: number; ox: number; oy: number }) => {
@@ -197,7 +205,7 @@ export function DesignCanvas() {
       const a = PAD, b = panel - content - PAD, mid = panel / 2;
       return Math.min(Math.max(o, Math.min(a, b, mid - content)), Math.max(a, b, mid));
     };
-    return { scale, ox: axis(v.ox, g.w, g.bedW * scale), oy: axis(v.oy, g.h, g.bedH * scale) };
+    return { scale, ox: axis(v.ox, g.w, g.allW * scale), oy: axis(v.oy, g.h, g.allH * scale) };
   };
   /** zoom by k about a point on the panel, keeping that point still (k limited to the zoom range) */
   const zoomAbout = (k: number, mx: number, my: number) =>
@@ -227,6 +235,27 @@ export function DesignCanvas() {
     else setView((v) => v);
   }, [bedW, bedH, size.w, size.h]);
 
+  // The pages nesting would add: zoom out to show them all as they're filled, unless the user zooms or pans meanwhile,
+  // and back to how it was when they're gone (the user, 2026-12-18).
+  const unspread = useRef<{ view: typeof view; zoomed: boolean; shown: typeof view | null } | null>(null);
+  useEffect(() => {
+    const u = unspread.current;
+    if (!sheets) {
+      unspread.current = null;
+      if (!u) return;
+      userZoomed.current = u.zoomed;
+      if (u.zoomed) setView(() => u.view);
+      else fit();
+      return;
+    }
+    if (u && u.shown !== view) return;
+    const g = geo.current, s = allScale();
+    const to = clampView({ scale: s, ox: (g.w - g.allW * s) / 2, oy: (g.h - g.allH * s) / 2 });
+    unspread.current = { view: u?.view ?? view, zoomed: u?.zoomed ?? userZoomed.current, shown: to };
+    userZoomed.current = true;
+    setViewRaw(to);
+  }, [sheets?.w, sheets?.h]);
+
   /** Zoom to the selection (nothing selected: every shown design; none: the work area), with the margin. */
   const zoomToSel = () => {
     const st = getState();
@@ -252,7 +281,9 @@ export function DesignCanvas() {
     const g = geo.current;
     const x0 = Math.min(0, b.minX), y0 = Math.min(0, b.minY), x1 = Math.max(g.bedW, b.maxX), y1 = Math.max(g.bedH, b.maxY);
     const inSight = (o: number, k: number, a: number, z: number, panel: number) => o + a * k >= 0 && o + z * k <= panel;
-    if (inSight(view.ox, view.scale, b.minX, b.maxX, g.w) && inSight(view.oy, view.scale, b.minY, b.maxY, g.h)) return;
+    const v = unspread.current?.view ?? view; // the pages shown while nesting are about to go: the view goes back to this
+    if (inSight(v.ox, v.scale, b.minX, b.maxX, g.w) && inSight(v.oy, v.scale, b.minY, b.maxY, g.h)) return;
+    unspread.current = null;
     userZoomed.current = true;
     const s = clampScale(Math.min((g.w - PAD * 2) / (x1 - x0), (g.h - PAD * 2) / (y1 - y0)));
     setView(() => ({ scale: s, ox: PAD - x0 * s, oy: PAD - y0 * s }));
@@ -347,6 +378,32 @@ export function DesignCanvas() {
     for (let i = 1, mm = step; mm <= bedH + 1e-6; i++, mm = i * step) ctx.fillText(lab(mm), view.ox - 26, view.oy + (bedH - mm) * s + 3);
     ctx.strokeStyle = col("--grid-major");
     ctx.strokeRect(view.ox + 0.5, view.oy + 0.5, bedW * s, bedH * s);
+
+    // the pages nesting would add
+    if (sheets) {
+      ctx.save();
+      ctx.font = "600 12px ui-sans-serif, system-ui";
+      ctx.textBaseline = "bottom";
+      const here = getState();
+      const name = (text: string, x: number, y: number) => { ctx.fillStyle = col("--on-canvas-muted"); ctx.fillText(text, x, y - 5, bedW * s); };
+      name(here.pages.find((p) => p.id === here.pageId)?.name ?? "", view.ox, view.oy);
+      for (const f of sheets.frames) {
+        const a = toPx(f);
+        ctx.fillStyle = col("--bed");
+        ctx.fillRect(a.x, a.y, bedW * s, bedH * s);
+        ctx.strokeStyle = col("--grid-major");
+        ctx.strokeRect(a.x + 0.5, a.y + 0.5, bedW * s, bedH * s);
+        name(f.name, a.x, a.y);
+        if (f.piece) {
+          const b = toPx({ x: f.x + f.piece.minX, y: f.y + f.piece.minY });
+          ctx.strokeStyle = col("--accent");
+          ctx.setLineDash([6, 4]);
+          ctx.strokeRect(b.x, b.y, (f.piece.maxX - f.piece.minX) * s, (f.piece.maxY - f.piece.minY) * s);
+          ctx.setLineDash([]);
+        }
+      }
+      ctx.restore();
+    }
 
     // origin marker (the bed's: not on a rotary's surface)
     if (machine && !onRotary) {
@@ -1579,7 +1636,7 @@ export function DesignCanvas() {
         }}
         onWheel={onWheel}
       />
-      {packing && <div className="canvas-busy" role="status"><span className="spinner" />{t("Packing the parts…")}</div>}
+      {packing && <div className="canvas-busy" role="status"><span className="spinner" />{typeof packing === "number" ? t("Packing page {n}…", { n: packing }) : t("Packing the parts…")}</div>}
       <TextInPlace view={view} />
       {!packed && <TextBadge view={view} />}
       {!packed && <ShapeBadge view={view} />}

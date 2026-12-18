@@ -8,6 +8,8 @@
 //! the one whose rectangle has the smallest area wins, the squarer one when two
 //! are as good. The grid leaves more room than asked, so the best few layouts are then
 //! closed up with the real outlines (`close_up`): the gap is exactly the margin.
+//! When not all parts fit, what sticks out then is taken off, and the room that's left is filled with the parts left
+//! over, as long as any goes in (`top_up`).
 //! Nothing is random: the same parts always pack the same way.
 //!
 //! The grid is kept as bits, so a part is tried at 64 places across at a time, and a
@@ -42,11 +44,14 @@ pub struct NestOptions {
     /// the least distance between any two parts' outlines, mm (0 = touching)
     pub margin: f64,
     pub style: PackStyle,
+    /// the parts with no room here go onto further pages: use as much of this one as possible (or else, get as many
+    /// parts in as possible)
+    pub fill: bool,
 }
 
 impl Default for NestOptions {
     fn default() -> Self {
-        Self { area_w: 400.0, area_h: 400.0, margin: 2.0, style: PackStyle::Any }
+        Self { area_w: 400.0, area_h: 400.0, margin: 2.0, style: PackStyle::Any, fill: false }
     }
 }
 
@@ -309,6 +314,7 @@ struct Trial<'a> {
 #[derive(Clone)]
 struct Layout {
     placed: Vec<Option<(usize, Placement)>>,
+    /// what the parts left out are worth together; 0 = all are in
     missed: usize,
     score: f64,
 }
@@ -384,6 +390,8 @@ struct Packer<'a> {
     sets: Vec<Vec<Vec<usize>>>,
     orders: Vec<Vec<usize>>,
     shapes: std::sync::Mutex<Vec<Vec<Option<Outline>>>>,
+    /// what leaving each part out counts for: 1, or its area (0.1 mm²) when the page is to be as full as possible
+    worth: Vec<usize>,
 }
 
 /// What a layout was made with, to start changing it from.
@@ -468,7 +476,13 @@ fn new(parts: &'a [Vec<Path>], o: &'a NestOptions, fine: f64) -> Option<Self> {
     let mut orders = vec![order_by(&|k| cands[k][0].solid.cells as f64), order_by(&|k| boxes[k].0.max(boxes[k].1))];
     orders.dedup();
     let shapes = std::sync::Mutex::new(cands.iter().map(|c| c.iter().map(|_| None).collect()).collect());
-    Some(Self { parts, o, gap, centers, cands, kinds, total, res, grow, sets, orders, shapes })
+    // (from a grid of its own, so it's the same however fine this one is)
+    let worth = centers.iter().zip(&boxes).map(|(&(i, _), b)| {
+        if !o.fill { return 1 }
+        let res = (b.0.max(b.1) / 200.0).max(0.01);
+        mask(&parts[i], res, 0).map_or(1, |m| ((m.cells as f64 * res * res * 10.0) as usize).max(1))
+    }).collect();
+    Some(Self { parts, o, gap, centers, cands, kinds, total, res, grow, sets, orders, shapes, worth })
 }
 
 /// The quick answer: a fixed list of layouts, always the same for the same parts.
@@ -479,7 +493,7 @@ fn first(&self) -> Option<Found> {
     // takes that out again, and what's still too big then doesn't count.
     let across = (cands.len() as f64).sqrt().ceil() as usize;
     let mut win: Option<Found> = None;
-    for slack in [4 * across + 4, 4, 0] {
+    for slack in [4 * across + 4, 2 * across + 4, across + 4, 4, 0] {
         let (full_w, full_h) = ((o.area_w / res).floor() as usize + slack, (o.area_h / res).floor() as usize + slack);
         let mut trials = Vec::new();
         for (si, set) in sets.iter().enumerate() {
@@ -498,13 +512,13 @@ fn first(&self) -> Option<Found> {
         }
         // the best whole layout so far, so hopeless ones stop early. Only those within `CLOSE` of it are looked at
         // below, and they never stop early, so the result is always the same
-        let best = Best { score: AtomicU64::new(f64::INFINITY.to_bits()), missed: AtomicUsize::new(usize::MAX) };
+        let best = Best { score: AtomicU64::new(f64::INFINITY.to_bits()), missed: AtomicUsize::new(usize::MAX), near: NEAR };
         // the likeliest first (squarish ones), to have something good to beat early on
         let mut first: Vec<usize> = (0..trials.len()).collect();
         first.sort_by_key(|&t| (trials[t].width as f64 - total.sqrt() / res).abs() as usize);
         let found = in_parallel(trials.len(), |n| {
             let t = first[n];
-            let l = lay_out(&trials[t], cands, kinds, full_h, res, gap, &best)?;
+            let l = lay_out(&trials[t], cands, &self.worth, kinds, full_h, res, gap, &best)?;
             best.missed.fetch_min(l.missed, Ordering::Relaxed);
             if l.missed == 0 {
                 best.score.fetch_min(l.score.to_bits(), Ordering::Relaxed); // positive numbers' bits sort as the numbers do
@@ -515,12 +529,13 @@ fn first(&self) -> Option<Found> {
         let mut found: Vec<(Layout, f64, usize)> = found.into_iter().flatten().collect();
         found.sort_by(|a, b| (a.0.missed, a.0.score, a.2).partial_cmp(&(b.0.missed, b.0.score, b.2)).unwrap());
         let Some((missed, score)) = found.first().map(|(l, ..)| (l.missed, l.score)) else { continue };
-        found.retain(|(l, ..)| l.missed == missed && l.score <= score * CLOSE);
+        // with parts left over, any near the fullest: filling up may well turn them round
+        found.retain(|(l, ..)| if missed == 0 { l.missed == 0 && l.score <= score * CLOSE } else { l.missed as f64 <= missed as f64 * NEAR });
         found.truncate(16);
         // each closed up both ways round
         let closed = in_parallel(found.len() * 2, |n| {
             let (l, weight, t) = &found[n / 2];
-            self.close(l, *weight, n % 2 == 1).map(|l| (l, *t))
+            self.close(l, *weight, n % 2 == 1).map(|l| (self.top_up(l, *weight, n % 2 == 1), *t))
         });
         for (l, t) in closed.into_iter().flatten() {
             if win.as_ref().map_or(true, |(w, ..)| (l.missed, l.score) < (w.missed, w.score)) {
@@ -535,7 +550,45 @@ fn first(&self) -> Option<Found> {
     win
 }
 
-/// The layout with its parts moved together until their real outlines are the gap apart; None if it's too big.
+/// Fill the room a closed-up layout leaves with the parts it left out, the biggest first, as long as any goes in.
+fn top_up(&self, mut l: Layout, weight: f64, left_first: bool) -> Layout {
+    let every = self.sets.last().unwrap();
+    // a cell over the top and left edges, where the masks stick out past the outlines, and some over the others: what
+    // is too far out after closing up is taken off again
+    let (w, h) = ((self.o.area_w / self.res) as usize + 5, (self.o.area_h / self.res) as usize + 5);
+    let pad = self.cands.iter().flatten().map(|c| c.grown.w - c.solid.w.min(c.grown.w)).max().unwrap_or(0);
+    let mut left: Vec<usize> = (0..self.cands.len()).filter(|&k| !self.cands[k].is_empty()).collect();
+    left.sort_by_key(|&k| std::cmp::Reverse(self.cands[k][0].solid.cells));
+    while l.missed > 0 {
+        let mut sheet = Sheet::new(w, h, pad);
+        for (k, p) in l.placed.iter().enumerate() {
+            let Some((ci, p)) = p else { continue };
+            let m = &self.cands[k][*ci].solid;
+            let cell = |v: f64, most: usize| ((v / self.res).round() + 1.0).clamp(0.0, most as f64) as usize;
+            sheet.place(m, cell(p.dx + m.ox, w.saturating_sub(m.w)), cell(p.dy + m.oy, h.saturating_sub(m.h)));
+        }
+        let (mut blocked, mut smear) = (vec![0u64; sheet.words], vec![0u64; sheet.words]);
+        let mut from = vec![0; self.kinds];
+        let mut more = l.clone();
+        for &k in left.iter().filter(|&&k| l.placed[k].is_none()) {
+            let Some((x, y, ci)) = lowest_fit(&sheet, &self.cands[k], &every[k], &mut from, &mut blocked, &mut smear) else { continue };
+            let c = &self.cands[k][ci];
+            sheet.place(&c.solid, x, y);
+            let at = |v: usize| (v as f64 - 1.0) * self.res;
+            more.placed[k] = Some((ci, Placement { rotation: c.rot, dx: at(x) - c.solid.ox, dy: at(y) - c.solid.oy }));
+            more.missed -= self.worth[k];
+        }
+        if more.missed == l.missed { break }
+        match self.close(&more, weight, left_first) {
+            Some(c) if c.missed < l.missed => l = c,
+            _ => break,
+        }
+    }
+    l
+}
+
+/// The layout with its parts moved together until their real outlines are the gap apart, without those that still stick
+/// out; None if it's nothing then.
 fn close(&self, l: &Layout, weight: f64, left_first: bool) -> Option<Layout> {
     let mut at: Vec<(usize, Outline, (f64, f64))> = Vec::new();
     for (k, p) in l.placed.iter().enumerate() {
@@ -549,19 +602,29 @@ fn close(&self, l: &Layout, weight: f64, left_first: bool) -> Option<Layout> {
         at.push((k, shape, (p.dx, p.dy)));
     }
     close_up(&mut at, self.gap, left_first);
-    let used = at.iter().fold((f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY), |u, (_, s, d)| {
+    let round = |at: &[(usize, Outline, (f64, f64))]| at.iter().fold((f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY), |u, (_, s, d)| {
         (u.0.min(s.bx.0 + d.0), u.1.min(s.bx.1 + d.1), u.2.max(s.bx.2 + d.0), u.3.max(s.bx.3 + d.1))
     });
-    if used.2 - used.0 > self.o.area_w + 1e-3 || used.3 - used.1 > self.o.area_h + 1e-3 {
+    let all = round(&at);
+    let (mut placed, mut missed) = (l.placed.clone(), l.missed);
+    at.retain(|(k, s, d)| {
+        let on = s.bx.2 + d.0 - all.0 <= self.o.area_w + 1e-3 && s.bx.3 + d.1 - all.1 <= self.o.area_h + 1e-3;
+        if !on {
+            placed[*k] = None;
+            missed += self.worth[*k];
+        }
+        on
+    });
+    if at.is_empty() {
         return None;
     }
-    let mut placed = l.placed.clone();
+    let used = round(&at);
     for (k, _, d) in &at {
         if let Some((_, p)) = &mut placed[*k] {
             (p.dx, p.dy) = *d;
         }
     }
-    Some(Layout { placed, missed: l.missed, score: score_of(used, self.gap, weight) })
+    Some(Layout { placed, missed, score: score_of(used, self.gap, weight) })
 }
 
 /// A layout from its placements; None if a part is at an angle it can't have here.
@@ -575,8 +638,12 @@ fn known(&self, at: &[Option<Placement>]) -> Option<Layout> {
         used = (used.0.min(b.0 + p.dx), used.1.min(b.1 + p.dy), used.2.max(b.0 + b.2 + p.dx), used.3.max(b.1 + b.3 + p.dy));
         placed.push(Some((ci, p)));
     }
-    let missed = placed.iter().filter(|p| p.is_none()).count();
-    (missed < placed.len()).then(|| Layout { placed, missed, score: score_of(used, self.gap, 1.0) })
+    let missed = self.left_out(&placed);
+    placed.iter().any(|p| p.is_some()).then(|| Layout { placed, missed, score: score_of(used, self.gap, 1.0) })
+}
+
+fn left_out(&self, placed: &[Option<(usize, Placement)>]) -> usize {
+    placed.iter().zip(&self.worth).filter(|(p, _)| p.is_none()).map(|(_, w)| w).sum()
 }
 
 fn placements(&self, l: Option<&Layout>) -> Vec<Option<Placement>> {
@@ -593,11 +660,14 @@ fn search(&self, from: Option<&[Option<Placement>]>, go: &(impl Fn() -> bool + S
     if self.cands.len() < 2 {
         return;
     }
-    let nothing = Best { score: AtomicU64::new(f64::INFINITY.to_bits()), missed: AtomicUsize::new(usize::MAX) };
+    let nothing = Best { score: AtomicU64::new(f64::INFINITY.to_bits()), missed: AtomicUsize::new(usize::MAX), near: 1.0 };
     let t = Trial { width: plan.width, order: &plan.order, set: &plan.set, weight: 1.0 };
-    let Some(loose) = lay_out(&t, &self.cands, self.kinds, room.1, self.res, self.gap, &nothing) else { return };
+    let Some(loose) = lay_out(&t, &self.cands, &self.worth, self.kinds, room.1, self.res, self.gap, &nothing) else { return };
     // the coarse grid leaves more room than asked, which is most of what's left to gain with many parts
     let Some(fine) = Packer::new(self.parts, self.o, 3.0) else { return };
+    // with parts left over, the layout was filled up since: on from that, not from what it was made of
+    let topped = l.missed > 0;
+    let loose = if topped { l.clone() } else { loose };
     l.score = self.close(&l, 1.0, false).map_or(l.score, |c| c.score.min(l.score)); // without the set's weight
     plan.set = self.settled(&plan.set, &loose);
     let mut top = Top { layout: l, loose, plan };
@@ -611,7 +681,7 @@ fn search(&self, from: Option<&[Option<Placement>]>, go: &(impl Fn() -> bool + S
         (g, bits, ((g.o.area_w / g.res) as usize + slack, (g.o.area_h / g.res) as usize + slack))
     });
     // what's closed up already is a little too close for the grid: eased apart there, to go on from
-    if from.is_some() {
+    if topped || from.is_some() {
         let (g, bits, _) = &grids[1];
         let mut spots = g.spots(&top.loose);
         let (w, h) = g.extent(&spots);
@@ -641,8 +711,9 @@ fn offer(&self, l: &Layout, plan: Option<&Plan>, top: &std::sync::Mutex<Top>, be
         let mut b = top.lock().unwrap();
         if c.missed < b.layout.missed || (c.missed == b.layout.missed && c.score < b.layout.score * 0.9999) {
             better(self.placements(Some(&c)));
+            // (what was taken off again isn't in)
+            b.loose = if c.missed == l.missed { l.clone() } else { c.clone() };
             b.layout = c;
-            b.loose = l.clone();
             if let Some(p) = plan { b.plan = p.clone() }
         }
     }
@@ -672,9 +743,9 @@ fn shuffle(&self, mut dice: Dice, (full_w, full_h): (usize, usize), top: &std::s
             }
             // how much worse it may be and still be taken: settled first, so a hopeless one stops early
             let most = at.1 * (1.0 - heat * dice.part().max(1e-9).ln());
-            let limit = Best { score: AtomicU64::new((most / (CLOSE + 0.02)).to_bits()), missed: AtomicUsize::new(at.0) };
+            let limit = Best { score: AtomicU64::new((most / (CLOSE + 0.02)).to_bits()), missed: AtomicUsize::new(at.0), near: 1.0 };
             let t = Trial { width: next.width, order: &next.order, set: &next.set, weight: 1.0 };
-            let Some(l) = lay_out(&t, &self.cands, self.kinds, full_h, self.res, self.gap, &limit) else { continue };
+            let Some(l) = lay_out(&t, &self.cands, &self.worth, self.kinds, full_h, self.res, self.gap, &limit) else { continue };
             if l.missed == at.0 && l.score > most { continue }
             at = (l.missed, l.score);
             next.set = self.settled(&next.set, &l);
@@ -859,7 +930,7 @@ fn from_spots(&self, spots: &[Option<Spot>]) -> Layout {
         used = (used.0.min(bx), used.1.min(by), used.2.max(bx + c.bx.2), used.3.max(by + c.bx.3));
         (ci, p)
     })).collect();
-    Layout { missed: spots.iter().filter(|s| s.is_none()).count(), placed, score: score_of(used, self.gap, 1.0) }
+    Layout { missed: self.left_out(&placed), placed, score: score_of(used, self.gap, 1.0) }
 }
 
 /// The cells the parts reach to, across and down.
@@ -951,6 +1022,9 @@ impl Dice {
 
 /// How near the best a layout must be, on the grid, to be closed up and compared exactly.
 const CLOSE: f64 = 1.08;
+
+/// With parts left over: how many times as much as the fullest layout one may leave out and still be filled up.
+const NEAR: f64 = 1.1;
 
 /// How good a layout is (less is better): its area with the gap counted in, so a long row isn't "smaller" than a block
 /// of the same parts; a block wins a near tie.
@@ -1159,10 +1233,12 @@ pub(crate) fn in_parallel<T: Send>(n: usize, f: impl Fn(usize) -> Option<T> + Sy
 struct Best {
     score: AtomicU64,
     missed: AtomicUsize,
+    /// how many times as much may be left out
+    near: f64,
 }
 
 /// One layout on the grid; None if it can't come near `best`.
-fn lay_out(t: &Trial, cands: &[Vec<Cand>], kinds: usize, full_h: usize, res: f64, gap: f64, best: &Best) -> Option<Layout> {
+fn lay_out(t: &Trial, cands: &[Vec<Cand>], worth: &[usize], kinds: usize, full_h: usize, res: f64, gap: f64, best: &Best) -> Option<Layout> {
     let pad = cands.iter().flatten().map(|c| c.grown.w - c.solid.w.min(c.grown.w)).max().unwrap_or(0);
     let mut sheet = Sheet::new(t.width, full_h, pad);
     let mut blocked = vec![0u64; sheet.words];
@@ -1173,20 +1249,9 @@ fn lay_out(t: &Trial, cands: &[Vec<Cand>], kinds: usize, full_h: usize, res: f64
     let mut missed = 0;
     let mut used = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
     for &k in t.order {
-        let mut spot: Option<(usize, usize, usize, usize)> = None; // (bottom, x, cand, y)
-        for &ci in &t.set[k] {
-            let c = &cands[k][ci];
-            let lowest = spot.map_or(full_h, |b| b.0);
-            if let Some((x, y)) = first_fit(&sheet, c, lowest, &mut from[c.same], &mut blocked, &mut smear) {
-                let bottom = y + c.solid.h;
-                if spot.map_or(true, |b| (bottom, x) < (b.0, b.1)) {
-                    spot = Some((bottom, x, ci, y));
-                }
-            }
-        }
-        let Some((_, x, ci, y)) = spot else {
-            missed += 1;
-            if missed > best.missed.load(Ordering::Relaxed) {
+        let Some((x, y, ci)) = lowest_fit(&sheet, &cands[k], &t.set[k], &mut from, &mut blocked, &mut smear) else {
+            missed += worth[k];
+            if missed as f64 > best.missed.load(Ordering::Relaxed) as f64 * best.near {
                 return None;
             }
             continue;
@@ -1207,6 +1272,22 @@ fn lay_out(t: &Trial, cands: &[Vec<Cand>], kinds: usize, full_h: usize, res: f64
         return None;
     }
     Some(Layout { placed, missed, score: score_of(used, gap, t.weight) })
+}
+
+/// Where the part's bottom edge is highest, then furthest left, of the angles it may have: (x, y, which angle).
+fn lowest_fit(sheet: &Sheet, part: &[Cand], set: &[usize], from: &mut [usize], blocked: &mut [u64], smear: &mut [u64]) -> Option<(usize, usize, usize)> {
+    let mut spot: Option<(usize, usize, usize, usize)> = None; // (bottom, x, cand, y)
+    for &ci in set {
+        let c = &part[ci];
+        let lowest = spot.map_or(sheet.h, |b| b.0);
+        if let Some((x, y)) = first_fit(sheet, c, lowest, &mut from[c.same], blocked, smear) {
+            let bottom = y + c.solid.h;
+            if spot.map_or(true, |b| (bottom, x) < (b.0, b.1)) {
+                spot = Some((bottom, x, ci, y));
+            }
+        }
+    }
+    spot.map(|(_, x, ci, y)| (x, y, ci))
 }
 
 /// First spot (bottom edge no lower than `lowest`) where the grown mask is clear of other parts and the solid mask is on

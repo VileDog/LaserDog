@@ -223,6 +223,8 @@ export interface NestOptions {
   margin: number;
   /** how parts may turn: any angle, 90° steps, or not at all */
   style: "any" | "right" | "keep";
+  /** what doesn't fit goes on further pages: use as much of this one as possible (else: get as many parts in as possible) */
+  fill: boolean;
 }
 
 /** Rotate about the part's bounding-box center, then move. */

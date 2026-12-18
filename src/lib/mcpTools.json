@@ -573,7 +573,7 @@
   {
     "name": "nest",
     "title": "Nest parts",
-    "description": "Pack parts by their true shape into the smallest rectangle, which stays about where they were, inside the work area, or into a piece of material (piece_width × piece_height, mm), packed in its top-left corner. The margin is kept between parts and from the edges. Groups nest as one part. Parts that don't fit are moved beside the work area, where they aren't burned. Without ids, everything is nested.",
+    "description": "Pack parts by their true shape into the smallest rectangle, which stays about where they were, inside the work area, or into a piece of material (piece_width × piece_height, mm), packed in its top-left corner. margin is kept between parts, page_margin from the edges. Groups nest as one part. Parts that don't fit are moved beside the work area, where they aren't burned, or with more_pages nested on new pages. Without ids, everything is nested.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -585,7 +585,11 @@
         },
         "margin": {
           "type": "number",
-          "description": "mm between parts"
+          "description": "mm between parts; the user's own setting if left out"
+        },
+        "page_margin": {
+          "type": "number",
+          "description": "mm from the parts to the edges of the work area or the piece of material; the user's own setting if left out"
         },
         "style": {
           "type": "string",
@@ -603,6 +607,10 @@
         "piece_height": {
           "type": "number",
           "description": "Height of the piece of material, mm."
+        },
+        "more_pages": {
+          "type": "boolean",
+          "description": "Nest parts that don't fit on new pages after this one, as many as it takes; the user's own setting if left out"
         }
       }
     }

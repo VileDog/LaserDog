@@ -218,7 +218,7 @@ fn the_margin_is_exactly_the_gap_and_none_is_touching() {
 fn touching_parts_fill_the_work_area_completely() {
     let parts: Vec<Vec<Path>> = (0..16).map(|i| rect(i as f64, 0.0, 50.0, 50.0)).collect();
     for style in STYLES {
-        let r = nest(&parts, &NestOptions { area_w: 200.0, area_h: 200.0, margin: 0.0, style });
+        let r = nest(&parts, &NestOptions { area_w: 200.0, area_h: 200.0, margin: 0.0, style, ..Default::default() });
         assert!(r.iter().all(|p| p.is_some()), "{style:?}: {}", r.iter().flatten().count());
         let (w, h) = whole(&parts, &r);
         assert!((w - 200.0).abs() < 1e-3 && (h - 200.0).abs() < 1e-3, "{w} × {h}");
@@ -252,7 +252,7 @@ fn improving_only_gives_better_layouts_that_keep_the_rules() {
     let parts: Vec<_> = (0..16).map(|i| if i % 2 == 0 { star(18.0 + i as f64) } else { hook(0.6 + i as f64 * 0.04) }).collect();
     // with room for them all, and without
     for (style, area) in [(PackStyle::Any, 400.0), (PackStyle::Right, 400.0), (PackStyle::Keep, 400.0), (PackStyle::Any, 110.0)] {
-        let o = NestOptions { area_w: area, area_h: area, margin: 1.5, style };
+        let o = NestOptions { area_w: area, area_h: area, margin: 1.5, style, ..Default::default() };
         let worth = |r: &[Option<Placement>]| { let (w, h) = whole(&parts, r); (r.iter().flatten().count(), w * h) };
         let first = worth(&nest(&parts, &o));
         let found = std::sync::Mutex::new(Vec::new());
@@ -311,5 +311,80 @@ fn improving_copes_with_nothing_to_do() {
     for parts in [vec![], vec![vec![]], vec![rect(0.0, 0.0, 20.0, 20.0)], vec![rect(0.0, 0.0, 900.0, 900.0); 2], vec![rect(0.0, 0.0, 20.0, 20.0), rect(0.0, 0.0, 900.0, 900.0)]] {
         let t = std::time::Instant::now();
         improve(&parts, &NestOptions::default(), None, || t.elapsed().as_secs_f64() < 0.5, |_| {});
+    }
+}
+
+/// A two-headed arrow, 25 × 15.5 mm.
+fn arrow(s: f64) -> Vec<Path> {
+    let p = [(0.0, 7.75), (7.5, 0.0), (7.5, 4.6), (17.5, 4.6), (17.5, 0.0), (25.0, 7.75), (17.5, 15.5), (17.5, 10.9), (7.5, 10.9), (7.5, 15.5)];
+    vec![Path::new(p.iter().map(|p| Pt::new(p.0 * s, p.1 * s)).collect(), true)]
+}
+
+#[test]
+fn a_page_is_filled_as_long_as_parts_are_left() {
+    for (area, margin, least) in [(106.0, 0.1, 36), (108.0, 0.0, 36), (110.0, 0.3, 36), (110.0, 0.5, 36), (108.0, 1.0, 32)] {
+        for style in STYLES {
+            for fill in [false, true] {
+                let parts = vec![arrow(1.0); 70];
+                let r = nest(&parts, &NestOptions { area_w: area, area_h: area, margin, style, fill });
+                let n = r.iter().flatten().count();
+                assert!(n >= least, "{area} mm, {margin} apart, {style:?}: {n} of {least}");
+            }
+        }
+    }
+}
+
+#[test]
+fn filled_up_pages_keep_the_rules() {
+    let parts: Vec<Vec<Path>> = (0..60).map(|i| match i % 3 {
+        0 => arrow(0.7 + (i % 5) as f64 * 0.2),
+        1 => rect(0.0, 0.0, 6.0 + (i % 7) as f64 * 3.0, 9.0),
+        _ => turned(&arrow(0.6), i as f64 * 11.0),
+    }).collect();
+    for margin in [0.0, 1.5] {
+        for style in STYLES {
+            for fill in [false, true] {
+                let o = NestOptions { area_w: 100.0, area_h: 80.0, margin, style, fill };
+                let r = nest(&parts, &o);
+                assert_eq!(r, nest(&parts, &o), "the same each time");
+                let (w, h) = whole(&parts, &r);
+                assert!(w <= 100.0 + 2e-3 && h <= 80.0 + 2e-3, "{w} × {h}");
+                let on: Vec<Vec<Pt>> = r.iter().zip(&parts).filter_map(|(p, part)| p.map(|p| apply(part, &p))).collect();
+                assert!(on.len() > 5 && on.len() < 60, "{}", on.len());
+                for i in 0..on.len() {
+                    for j in 0..i {
+                        let d = apart(&on[i], &on[j]);
+                        assert!(d >= margin - 1e-6 && !holds(&on[j], on[i][0]) && !holds(&on[i], on[j][0]), "{margin}, {style:?}: {i} and {j} are {d} apart");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_fuller_page_goes_before_more_parts() {
+    // the big one, or four small ones that are less together
+    let parts: Vec<_> = (0..4).map(|_| rect(0.0, 0.0, 30.0, 30.0)).chain([rect(0.0, 0.0, 95.0, 95.0)]).collect();
+    let run = |fill| nest(&parts, &NestOptions { area_w: 100.0, area_h: 100.0, fill, ..Default::default() });
+    assert!(run(true)[4].is_some() && run(true).iter().flatten().count() == 1);
+}
+
+#[test]
+fn improving_a_full_page_never_empties_it() {
+    let parts: Vec<_> = (0..50).map(|i| arrow(if i < 5 { 1.7 } else { 1.0 })).collect();
+    let o = NestOptions { area_w: 106.0, area_h: 106.0, margin: 0.5, fill: true, ..Default::default() };
+    let used = |r: &[Option<Placement>]| r.iter().enumerate().filter(|(_, p)| p.is_some()).map(|(i, _)| if i < 5 { 2.89 } else { 1.0 }).sum::<f64>();
+    let first = nest(&parts, &o);
+    let found = std::sync::Mutex::new(vec![first.clone()]);
+    let t = std::time::Instant::now();
+    improve(&parts, &o, Some(&first), || t.elapsed().as_secs_f64() < 3.0, |r| found.lock().unwrap().push(r));
+    let found = found.into_inner().unwrap();
+    assert!(found.windows(2).all(|w| used(&w[1]) >= used(&w[0]) - 1e-6));
+    for r in &found {
+        let (w, h) = whole(&parts, r);
+        assert!(w <= 106.002 && h <= 106.002);
+        let on: Vec<Vec<Pt>> = r.iter().zip(&parts).filter_map(|(p, part)| p.map(|p| apply(part, &p))).collect();
+        assert!((0..on.len()).all(|i| (0..i).all(|j| apart(&on[i], &on[j]) >= 0.5 - 1e-6)));
     }
 }

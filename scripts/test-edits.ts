@@ -23,7 +23,7 @@ const invoke = async (cmd: string, a: any) => {
   if (/offset_items/.test(cmd)) return { items: a.items.map(() => ({ outward: a.options.outward ? box : [], inward: a.options.inward ? box : [] })), hasInner: false };
   if (/boolean|offset/.test(cmd)) return box;
   if (/clean/.test(cmd)) return [box, { pathsBefore: 4, pathsAfter: 1, openBefore: 2, openAfter: 0, duplicatesRemoved: 1, overlapMm: 1 }];
-  if (/nest/.test(cmd)) return a.parts.map((_: any, i: number) => (i < fits ? { dx: 100 + i * 20, dy: 0, rotation: 0 } : null));
+  if (/nest/.test(cmd)) return a.parts.map((p: any, i: number) => (i < fits && p[0].pts[1].x - p[0].pts[0].x < 100 ? { dx: 100 + i * 20, dy: 0, rotation: 0 } : null));
   return null;
 };
 Object.assign(globalThis, {
@@ -155,6 +155,12 @@ function check(ok: unknown, what: string) {
   check(!!pr && nested.areaW === 110 && nested.areaH === 70, `the packer gets the piece less the margin (${JSON.stringify(nested)})`);
   check(!!pc && pc.maxX - pc.minX === 120 && Math.abs((pc.minX + pc.maxX) / 2 - (was.minX + was.maxX) / 2) < 1e-6, `the piece lies where the parts were (${JSON.stringify(pc)})`);
   const pk = unionBox([...S.packedPreview()!.values()])!;
+  await C.previewNest({ style: "keep", margin: 5, pageMargin: 12, group: false, into: "piece", pieceW: 120, pieceH: 80 });
+  const pk2 = unionBox([...S.packedPreview()!.values()])!, pc2 = S.packedPiece()!;
+  check(nested.margin === 5 && nested.areaW === 96 && nested.areaH === 56 && Math.abs(pk2.minX - pc2.minX - 12) < 1e-6 && Math.abs(pk2.minY - pc2.minY - 12) < 1e-6, `a page margin of its own (${JSON.stringify(nested)})`);
+  reset([sq("a", 0), sq("b", 10)], ["a", "b"]);
+  await C.nestSelection({ style: "keep", margin: 1, pageMargin: 30, group: false });
+  check(nested.margin === 1 && nested.areaW === 340 && Math.abs(Math.min(boxOf("a").minX, boxOf("b").minX) - 30) < 1e-6 && Math.abs(boxOf("a").minY - 30) < 1e-6, "kept from the work area's edges too");
   check(!!pc && Math.abs(pk.minX - pc.minX - 5) < 1e-6 && Math.abs(pk.minY - pc.minY - 5) < 1e-6, "the parts sit in its top-left corner, the margin in from its edges");
   C.clearNestPreview();
   // the panel's live preview: shown, not in the design, gone once the design changes; OK puts in exactly that
@@ -230,6 +236,75 @@ function check(ok: unknown, what: string) {
   check(S.packedPreview() === null, "or once the design has changed");
   C.clearNestPreview();
   await s3;
+  // more pages: what doesn't fit is nested on new pages after this one, as one undo step
+  const many = { style: "any" as const, margin: 2, group: true, pages: true };
+  const wide = (id: string): any => ({ ...sq(id, 0), paths: [{ closed: true, pts: [{ x: 0, y: 0 }, { x: 150, y: 0 }, { x: 150, y: 5 }] }] });
+  const home1 = getState().pageId, had = getState().pages.length;
+  const five = () => reset(["a", "b", "c", "d", "e"].map((id, i) => sq(id, i * 10)).concat([wide("big"), sq("z", 300)]), ["a", "b", "c", "d", "e", "big"]);
+  fits = 2;
+  five();
+  const pf = await C.previewNest(many);
+  const sh = S.packedSheets()!;
+  check(nested.fill === true, "with more pages, each is to be as full as possible");
+  check(pf?.pages === 3 && pf.placed === 5 && pf.total === 6 && sh.frames.length === 2, `the preview says how many pages it takes (${JSON.stringify(pf)})`);
+  const drawnAt = (id: string) => itemBox(S.packedPreview()!.get(id)!);
+  const inside = (id: string, f: { x: number; y: number }) => drawnAt(id).minX >= f.x && drawnAt(id).maxX <= f.x + 400 && drawnAt(id).minY >= f.y && drawnAt(id).maxY <= f.y + 400;
+  check(inside("a", { x: 0, y: 0 }) && inside("c", sh.frames[0]) && inside("d", sh.frames[0]) && inside("e", sh.frames[1]), "each page's parts are drawn on it");
+  check(getState().pages.length === had && x("c") === 20, "and nothing is added by the preview");
+  asked = 0;
+  await C.nestSelection(many);
+  C.clearNestPreview();
+  const at1 = S.allPages().findIndex((p) => p.id === home1);
+  const now = S.allPages().slice(at1, at1 + 3);
+  check(asked === 0 && getState().pages.length === had + 2 && getState().pageId === home1, "OK adds the pages shown and stays on this one");
+  check(now.map((p) => p.doc.items.map((i) => i.id).join("")).join("|") === "abbigz|cd|e", `every part is on one page (${now.map((p) => p.doc.items.map((i) => i.id).join("")).join("|")})`);
+  check(now.slice(1).every((p) => p.doc.layers.length === layers.length && p.doc.items.every((i) => { const b = itemBox(i); return b.minX >= 0 && b.maxX <= 400; })), "on the work area there, with this page's layers");
+  check(boxOf("big").minX > 400, "what fits no page goes beside the work area");
+  check(now[0].doc.items[0].groupId !== now[1].doc.items[0].groupId && !!now[1].doc.items[0].groupId && now[1].doc.items[0].groupId === now[1].doc.items[1].groupId && !now[2].doc.items[0].groupId, "each page's parts are a group of their own");
+  check(new Set(S.allPages().map((p) => p.name)).size >= 3 && getState().selection.join() === "a,b,big" && /on 3 pages/.test(getState().toast!.text), `and it says so (${getState().toast!.text})`);
+  S.undo();
+  check(getState().pages.length === had && ids().join("") === "abcdebigz" && x("c") === 20, "undo takes the pages away and puts the parts back");
+  S.redo();
+  check(getState().pages.length === had + 2 && S.allPages()[at1 + 1].id === now[1].id && ids().join("") === "abbigz", "redo brings them back");
+  S.switchPage(now[1].id);
+  S.updateItems(["c"], () => sq("c", 5));
+  S.switchPage(home1);
+  S.undo();
+  check(getState().pages.length === had && /changes on them/.test(getState().toast!.text), "undo says so when the pages had been changed since");
+  S.redo();
+  check((S.allPages()[at1 + 1].doc.items[0] as any).paths[0].pts[0].x === 5, "and redo brings the changes back");
+  S.undo();
+  five();
+  await C.nestSelection({ ...many, pages: false });
+  check(getState().pages.length === had && ids().length === 7 && nested.fill === false, "off: no pages are added");
+  // a tighter first page: the pages after it are packed anew
+  five();
+  await C.previewNest(many);
+  const g4: any[] = [];
+  const s4 = C.improveNest((g) => g4.push(g));
+  improved!([0, 1, 2, 3, 4, 5].map((i) => (i < 3 ? { dx: 100 + i * 20, dy: 0, rotation: 0 } : null)));
+  await new Promise((r) => setTimeout(r, 30));
+  check(g4.at(-1).fewer === 1 && g4.at(-1).pages === 2 && S.packedSheets()!.frames.length === 1, `more on the first page: fewer pages (${JSON.stringify(g4.at(-1))})`);
+  // now "e" is on the first page in place of "a" and "b": fuller, but it would take a page more
+  fits = 1;
+  improved!([0, 1, 2, 3, 4, 5].map((i) => (i === 4 ? { dx: 100, dy: 0, rotation: 0 } : null)));
+  await new Promise((r) => setTimeout(r, 30));
+  check(g4.at(-1).pages === 2, "a fuller page isn't taken when it costs a page");
+  fits = 2;
+  endSearch();
+  await new Promise((r) => setTimeout(r, 5));
+  check(g4.at(-1).going && improvedFrom.length === 3, "then the next page is searched");
+  C.stopImproving();
+  await s4;
+  check(!g4.at(-1).going, "until it's stopped");
+  // closing the panel ends a long one
+  five();
+  asked = 0;
+  const p5 = C.previewNest(many);
+  C.clearNestPreview();
+  await p5;
+  check(asked === 1 && getState().nestPreview === null, "closing the panel packs no further pages");
+  fits = Infinity;
   const { speedUnitFor } = await import("../src/lib/units");
   const su = (u: "mm" | "in", speedTime: string, speedLen: "auto" | "mm" | "in") => speedUnitFor(u, { speedTime, speedLen });
   check([su("mm", "auto", "auto"), su("in", "auto", "auto"), su("in", "s", "auto"), su("mm", "min", "auto")].join() === "mm/s,in/min,in/s,mm/min", "speeds follow the length unit until one is picked");

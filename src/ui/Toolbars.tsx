@@ -7,7 +7,7 @@ import { objectsOf } from "../lib/groups";
 import { anchorOf, loadAnchor, loadSizeLock, onAnchor, saveAnchor, saveSizeLock, type Anchor } from "../lib/anchor";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Menu } from "@tauri-apps/api/menu";
-import { addPage, getState, removePage, type Page, renamePage, selectedItems, setState, switchPage, updateItems, useStore, type View } from "../lib/store";
+import { addPage, getState, nextPageNames, removePage, type Page, renamePage, selectedItems, setState, switchPage, updateItems, useStore, type View } from "../lib/store";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { scaleAbout, translate, unionBox } from "../lib/geom";
 import {
@@ -215,9 +215,6 @@ export function PagesBar() {
     if (!pages.some((p) => p.name === base)) return base;
     for (let n = 2; ; n++) if (!pages.some((p) => p.name === `${base} ${n}`)) return `${base} ${n}`;
   };
-  const nextName = () => {
-    for (let n = pages.length + 1; ; n++) if (!pages.some((p) => p.name === `Page ${n}`)) return `Page ${n}`;
-  };
   const finish = () => {
     if (!naming) return;
     const name = naming.name.trim();
@@ -280,7 +277,7 @@ export function PagesBar() {
       <button className="tb-btn" title={t("Rename this page")} onClick={() => setNaming({ mode: "rename", id: current.id, name: current.name })}>
         <MenuIcon id="page.rename" />
       </button>
-      <button className="tb-btn" title={t("Add a page (named; it starts with this page's layer settings)")} onClick={() => setNaming({ mode: "add", id: "", name: nextName() })}>
+      <button className="tb-btn" title={t("Add a page (named; it starts with this page's layer settings)")} onClick={() => setNaming({ mode: "add", id: "", name: nextPageNames(1)[0] })}>
         <MenuIcon id="page.add" />
       </button>
       <button className="tb-btn" title={t("Duplicate this page")} onClick={() => setNaming({ mode: "duplicate", id: "", name: unique(`${current.name} copy`) })}>

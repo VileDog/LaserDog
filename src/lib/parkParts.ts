@@ -25,9 +25,24 @@ export function parkParts(parts: BBox[], area: { w: number; h: number }, others:
 }
 
 /** How far to move the packed rectangle so it sits where the parts were (middle on middle), kept inside the work area and at
- *  least `margin` from its edges (the user, 2026-12-15: the part margin applies to the edges too). */
+ *  least `margin` from its edges (the page margin). */
 export function placeBox(packed: BBox, before: BBox, area: { w: number; h: number }, margin = 0): { dx: number; dy: number } {
   const along = (p0: number, p1: number, b0: number, b1: number, room: number) =>
     Math.max(margin, Math.min(room - margin - (p1 - p0), (b0 + b1) / 2 - (p1 - p0) / 2)) - p0;
   return { dx: along(packed.minX, packed.maxX, before.minX, before.maxX, area.w), dy: along(packed.minY, packed.maxY, before.minY, before.maxY, area.h) };
+}
+
+/**
+ * Where the canvas draws the `n` pages nesting would add: beside this one and below, in rows about as wide as the canvas
+ * usually is, clear of what lies beside this page's work area (`right`: how far it goes). `w`, `h`: the room all take.
+ */
+export function sheetPlaces(n: number, area: { w: number; h: number }, right: number): { at: { x: number; y: number }[]; w: number; h: number } {
+  const gap = Math.max(area.w, area.h) * 0.1;
+  const cols = Math.max(2, Math.round(Math.sqrt(((n + 1) * 1.4 * area.h) / area.w)));
+  const next = Math.max(area.w, right) + gap;
+  const at = Array.from({ length: n }, (_, i) => {
+    const c = (i + 1) % cols, r = Math.floor((i + 1) / cols);
+    return { x: c ? next + (c - 1) * (area.w + gap) : 0, y: r * (area.h + gap) };
+  });
+  return { at, w: Math.max(...at.map((p) => p.x)) + area.w, h: Math.max(...at.map((p) => p.y)) + area.h };
 }

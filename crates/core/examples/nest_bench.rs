@@ -22,7 +22,7 @@ fn main() {
     ];
     for (name, parts) in &sets {
         for style in [PackStyle::Keep, PackStyle::Right, PackStyle::Any] {
-            let o = NestOptions { area_w: 430.0, area_h: 390.0, margin: 2.0, style };
+            let o = NestOptions { area_w: 430.0, area_h: 390.0, margin: 2.0, style, ..Default::default() };
             let mut best = f64::INFINITY;
             let mut print = 0u64;
             for _ in 0..3 {

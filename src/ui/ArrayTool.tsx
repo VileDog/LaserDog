@@ -4,7 +4,7 @@ import { workArea } from "../lib/workArea";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getState, setState, useStore } from "../lib/store";
 import { unionBox } from "../lib/geom";
-import { alongPathCopies, circularCopies, clearNestPreview, commitCopies, improveNest, stopImproving, type NestGain, defaultRingCentre, gridCopies, nestSelection, nestSettings, pathGuide, previewNest, saveNestSettings, type NestSettings } from "../lib/actions";
+import { alongPathCopies, circularCopies, clearNestPreview, commitCopies, improveNest, stopImproving, type NestFit, type NestGain, defaultRingCentre, gridCopies, nestSelection, nestSettings, pathGuide, previewNest, saveNestSettings, type NestSettings } from "../lib/actions";
 import { fmtLenU } from "../lib/units";
 import { upY } from "../lib/coords";
 import { Num, Select, Toggle } from "./fields";
@@ -197,7 +197,7 @@ function NestPanel({ onDone }: { onDone: () => void }) {
   const doc = useStore((st) => st.doc);
   const machine = useStore((st) => st.machine);
   const area = workArea(machine);
-  const [fit, setFit] = useState<{ placed: number; total: number } | null>(null);
+  const [fit, setFit] = useState<NestFit | null>(null);
   const [gain, setGain] = useState<NestGain | null>(null);
   useEffect(() => {
     setGain(null);
@@ -205,7 +205,7 @@ function NestPanel({ onDone }: { onDone: () => void }) {
     // a short wait, so typing a number or dragging a part doesn't start one at every step
     const timer = setTimeout(() => { previewNest(s).then((r) => r && setFit(r)); }, 120);
     return () => clearTimeout(timer);
-  }, [doc, sel, s.style, s.margin, area.w, area.h, s.into, s.pieceW, s.pieceH]);
+  }, [doc, sel, s.style, s.margin, s.pageMargin, area.w, area.h, s.into, s.pieceW, s.pieceH, s.pages]);
   useEffect(() => clearNestPreview, []);
   // a search that was cut short by new settings doesn't report on them
   const search = useRef(0);
@@ -213,8 +213,8 @@ function NestPanel({ onDone }: { onDone: () => void }) {
     const n = ++search.current;
     improveNest((g) => { if (n === search.current) { setGain(g); setFit(g); } });
   };
-  useEffect(() => { search.current++; }, [doc, sel, s.style, s.margin, area.w, area.h, s.into, s.pieceW, s.pieceH]);
-  const better = !gain ? "" : gain.more > 0 ? t("{n} more parts fit", { n: gain.more }) : gain.smaller >= 0.1 ? t("{n}% smaller", { n: gain.smaller.toFixed(1) }) : "";
+  useEffect(() => { search.current++; }, [doc, sel, s.style, s.margin, s.pageMargin, area.w, area.h, s.into, s.pieceW, s.pieceH, s.pages]);
+  const better = !gain ? "" : gain.fewer > 0 ? (gain.fewer === 1 ? t("1 page fewer") : t("{n} pages fewer", { n: gain.fewer })) : gain.more > 0 ? t("{n} more parts fit", { n: gain.more }) : gain.smaller >= 0.1 ? (gain.pages > 1 ? t("last page {n}% smaller", { n: gain.smaller.toFixed(1) }) : t("{n}% smaller", { n: gain.smaller.toFixed(1) })) : "";
   // another page or tab, or a calibration's own page: this isn't about that one
   const page = useStore((st) => st.pageId);
   const opened = useRef(page);
@@ -230,7 +230,10 @@ function NestPanel({ onDone }: { onDone: () => void }) {
         options={[["any", t("Any angle")], ["right", t("90 degree increments")], ["keep", t("Maintain orientation")]]}
         hint={t("How parts may turn to take up the smallest area")}
       />
-      <Num label={t("Part margin")} unit="mm" value={s.margin} min={0} step={0.5} onChange={(margin) => up({ margin })} hint={t("Gap between parts, and from the edges (allow for the kerf)")} />
+      <div className="grid2">
+        <Num label={t("Page margin")} unit="mm" value={s.pageMargin ?? s.margin} min={0} step={0.5} onChange={(pageMargin) => up({ pageMargin })} hint={t("Space kept free along the edges of the work area or the piece of material")} />
+        <Num label={t("Part margin")} unit="mm" value={s.margin} min={0} step={0.5} onChange={(margin) => up({ margin })} hint={t("Gap between parts (allow for the kerf)")} />
+      </div>
       <Select<NestSettings["into"]>
         label={t("Nest into")}
         value={s.into}
@@ -244,6 +247,8 @@ function NestPanel({ onDone }: { onDone: () => void }) {
           <Num label={t("Height")} unit="mm" value={s.pieceH} min={1} max={area.h} step={10} onChange={(pieceH) => up({ pieceH })} hint={t("The piece of material's height")} />
         </div>
       )}
+      <Toggle label={t("Multipage")} value={!!s.pages} onChange={(pages) => up({ pages })} hint={t("Parts that don't fit go onto new pages after this one and are nested there, as many pages as it takes. Off: they go beside the work area")} />
+      {!!fit && fit.pages > 1 && <div className="muted-text">{fit.pages === 2 ? t("Takes 2 pages: OK adds a page after this one.") : t("Takes {n} pages: OK adds {m} after this one.", { n: fit.pages, m: fit.pages - 1 })}</div>}
       {left > 0 && <div className="muted-text">{s.into === "piece" ? t("{n} of {total} parts don't fit the piece of material.", { n: left, total: fit!.total }) : t("{n} of {total} parts don't fit the work area.", { n: left, total: fit!.total })}</div>}
       <Toggle label={t("Group")} value={s.group} onChange={(group) => up({ group })} hint={t("Put the nested parts in one group, so they move together")} />
       <div className="row nest-improve">
