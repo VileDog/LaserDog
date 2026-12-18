@@ -46,8 +46,8 @@ export interface Prefs {
   // units & grid
   /** speeds per second or per minute ("auto": mm/s with millimeters, in/min with inches); see units.ts */
   speedTime: "auto" | "s" | "min";
-  /** speeds stay in millimeters when lengths are in inches */
-  speedMm: boolean;
+  /** speeds in mm or inches whatever the lengths are in ("auto": the same as the lengths, until one is picked) */
+  speedLen: "auto" | "mm" | "in";
   showGrid: boolean;
   /** snapping (Preferences ▸ Editor); applies straight away and is remembered */
   snapGridDefault: boolean;
@@ -81,7 +81,7 @@ export const DEFAULT_PREFS: Prefs = {
   iconWeight: "regular",
   language: "auto",
   speedTime: "auto",
-  speedMm: false,
+  speedLen: "auto",
   autosaveMinutes: 0.5,
   selectAfterDraw: false,
   eraserSize: 20,
@@ -127,6 +127,9 @@ export function sanitizePrefs(raw: unknown): Prefs {
   if (p.theme === "light") p.theme = was("themeLight") || "pilight";
   if (p.theme === "dark") p.theme = was("themeDark") || "pilight-dark";
   if (!["auto", "s", "min"].includes(p.speedTime)) p.speedTime = "auto";
+  // 0.29.0 and 0.29.1 only had "speeds stay in millimeters"
+  if (r.speedLen === undefined && r.speedMm === true) p.speedLen = "mm";
+  if (!["auto", "mm", "in"].includes(p.speedLen)) p.speedLen = "auto";
   if (!p.customKeys || Array.isArray(p.customKeys)) p.customKeys = {};
   p.customKeys = Object.fromEntries(Object.entries(p.customKeys).filter(([k, v]) => typeof k === "string" && typeof v === "string"));
   p.eraserSize = Number.isFinite(p.eraserSize) ? Math.min(200, Math.max(4, p.eraserSize)) : 20;

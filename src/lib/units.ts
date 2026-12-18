@@ -18,10 +18,10 @@ export const defaultSpeedUnit = (u: Units): SpeedUnit => (u === "in" ? "in/min" 
 
 /** Per second or per minute (Preferences ▸ General ▸ Units ▸ Speed); "auto" = `defaultSpeedUnit`. */
 export type SpeedTime = "auto" | "s" | "min";
-/** The speed unit for these length units and the speed preferences: mm/s, mm/min, in/s or in/min. With `speedMm`
- *  speeds stay in millimeters when lengths are in inches (PiLight#25). */
-export const speedUnitFor = (u: Units, p: { speedTime: SpeedTime | string; speedMm: boolean }): SpeedUnit => {
-  const l = p.speedMm ? "mm" : u;
+/** The speed unit for these length units and the speed preferences: mm/s, mm/min, in/s or in/min. One that
+ *  was picked stays when the lengths switch between mm and inches (PiLight#25; `speedLen` "auto" follows them). */
+export const speedUnitFor = (u: Units, p: { speedTime: SpeedTime | string; speedLen: "auto" | Units }): SpeedUnit => {
+  const l = p.speedLen === "auto" ? u : p.speedLen;
   return p.speedTime === "s" || p.speedTime === "min" ? (`${l}/${p.speedTime}` as SpeedUnit) : defaultSpeedUnit(l);
 };
 

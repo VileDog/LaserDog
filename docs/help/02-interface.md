@@ -206,8 +206,8 @@ PiLight works in millimeters (mm), and speeds in millimeters per second (mm/s), 
 change them, open [Preferences](#preferences) and use **Units** on the **General** tab:
 
 - **Millimeters** or **Inches** for lengths.
-- **Speed** per second or per minute, such as mm/s or mm/min. With inches, speeds start out in inches per minute; pick
-  mm/s or mm/min to keep speeds in millimeters while lengths are in inches.
+- **Speed**: **mm/s**, **mm/min**, **in/s** or **in/min**, whichever length unit you use. Until you pick one, speeds are in
+  mm/s with millimeters and in/min with inches. The one you pick stays when you switch between millimeters and inches.
 
 Rulers, fields and readouts all follow your choice. Your designs themselves don't change: a 50 mm square stays
 50 mm when you switch to inches. The Welcome window (**Help ▸ Getting Started**) also has a quick

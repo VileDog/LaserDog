@@ -231,8 +231,11 @@ function check(ok: unknown, what: string) {
   C.clearNestPreview();
   await s3;
   const { speedUnitFor } = await import("../src/lib/units");
-  const su = (u: "mm" | "in", speedTime: string, speedMm: boolean) => speedUnitFor(u, { speedTime, speedMm });
-  check([su("in", "auto", false), su("in", "auto", true), su("in", "min", true), su("in", "s", false), su("mm", "min", true)].join() === "in/min,mm/s,mm/min,in/s,mm/min", "speeds can stay in millimeters with inches");
+  const su = (u: "mm" | "in", speedTime: string, speedLen: "auto" | "mm" | "in") => speedUnitFor(u, { speedTime, speedLen });
+  check([su("mm", "auto", "auto"), su("in", "auto", "auto"), su("in", "s", "auto"), su("mm", "min", "auto")].join() === "mm/s,in/min,in/s,mm/min", "speeds follow the length unit until one is picked");
+  check((["mm", "in"] as const).every((u) => [su(u, "s", "mm"), su(u, "min", "mm"), su(u, "s", "in"), su(u, "min", "in")].join() === "mm/s,mm/min,in/s,in/min"), "a picked speed stays with either length unit");
+  const { sanitizePrefs } = await import("../src/lib/prefs");
+  check([sanitizePrefs({ speedMm: true }), sanitizePrefs({ speedMm: false }), sanitizePrefs({ speedLen: "in", speedMm: true }), sanitizePrefs({ speedLen: "ft" })].map((x) => x.speedLen).join() === "mm,auto,in,auto", "speeds kept in mm by 0.29 stay so");
   const { placeBox } = await import("../src/lib/parkParts");
   const off = placeBox({ minX: 0, minY: 0, maxX: 100, maxY: 50 }, { minX: 380, minY: -40, maxX: 500, maxY: 0 }, { w: 400, h: 300 });
   check(off.dx === 300 && off.dy === 0, `parts lying off the work area are packed at its edge (${JSON.stringify(off)})`);

@@ -108,15 +108,15 @@ export function PreferencesDialog() {
                   <section>
                     <h3>Units</h3>
                     <Segmented<Units> value={units} onChange={setU} options={[["mm", "Millimeters"], ["in", "Inches"]]} />
-                    {/* per second or per minute; with inches, in either length unit */}
+                    {/* all four with either length unit, and the picked one stays (the user, 2026-12-18) */}
                     <div className="field">
                       <span className="field-label">Speed</span>
                       <Segmented<SpeedUnit>
                         value={speedUnitFor(units, p)}
-                        onChange={(su) => up({ speedTime: su.endsWith("/min") ? "min" : "s", ...(units === "in" ? { speedMm: su.startsWith("mm") } : {}) })}
+                        onChange={(su) => up({ speedTime: su.endsWith("/min") ? "min" : "s", speedLen: su.startsWith("mm") ? "mm" : "in" })}
                         options={[
-                          ...(units === "in" ? ([["in/s", "in/s", "Inches per second"], ["in/min", "in/min", "Inches per minute"]] as [SpeedUnit, string, string][]) : []),
                           ["mm/s", "mm/s", "Millimeters per second"], ["mm/min", "mm/min", "Millimeters per minute"],
+                          ["in/s", "in/s", "Inches per second"], ["in/min", "in/min", "Inches per minute"],
                         ]}
                       />
                     </div>
