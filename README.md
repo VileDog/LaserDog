@@ -57,6 +57,30 @@ core in a native desktop app (Tauri 2).
 
 ## What's new
 
+### 0.30.0
+
+- **Edit inside a group:** double-click a group, or right-click it and choose **Enter Group**, to select and change its
+  parts one by one. Click something outside the group, press **Esc** or choose **Exit Group** to leave.
+- **Your panels in their own window:** move the layers and laser panels out of the main window, for example to a second
+  screen, and the work area fills the room they leave. Click the window button beside the panels' **＋**, or choose
+  **View ▸ Panels in Their Own Window**. The same button puts them back.
+- **Nest over several pages:** with **Multipage** on, parts that don't fit go onto new pages and are nested there, with
+  each page as full as possible. The page margin and the part margin are now set apart.
+- **SVG files come in as separate shapes** in one group, so you can put each shape on its own layer. Before, the whole
+  file was a single object.
+- **Scale calibration for galvo lasers:** if a 25 mm square doesn't measure 25 mm, engrave three squares, type in what
+  they measure, and PiLight sets the size (**Calibrate Laser… ▸ Scale**, JCZ and BSL cards).
+- **Network cameras:** **Align camera** can take its photo from a camera's web address, for lasers that share their
+  built-in camera over Wi-Fi.
+- **New lasers:** Monport Mega S, Mega and Mega Lite. The ComMarker Omni X is marked as working.
+- **Creality Falcon A1 series and Falcon2 Pro models** have their camera switched on from the start. Line it up once with
+  **Tools ▸ Calibrate Laser…** before you take a photo.
+- **The ruler, scissors and eraser** share one button on the left toolbar.
+- **All four speed units** (mm/s, mm/min, in/s and in/min) can be used with millimeters or inches.
+
+The galvo scale calibration, network cameras, the Monport Mega lasers and the Falcon cameras haven't been tried on a real
+laser yet. Stay at the laser, and start with a small job at low power.
+
 ### 0.29.1
 
 - **Preferences shows a theme's true colors while you try it.** The window behind it was dimmed, so a light theme such as
@@ -700,7 +724,7 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
 | Bambu Lab R1 | File only | PiLight writes job files; no live connection |
 | ComMarker COX (BSL galvo) | USB | ✓ Jobs, framing, auto focus |
 | ComMarker Omni 1 (JCZ / EZCAD galvo) | USB | ✓ Jobs, framing, lens corrections, field calibration |
-| Fiber, MOPA and UV galvos on JCZ (EZCAD2) or BSL cards: ComMarker, Monport, Cloudray, OMTech, Thunder Laser, Gweike, AtomStack M4 | USB | Connect, frame and burn (✓ ComMarker B6 MOPA 60 W, Gweike G2 30 W). MOPA lasers on BSL cards haven't been tried yet: start low, on scrap |
+| Fiber, MOPA and UV galvos on JCZ (EZCAD2) or BSL cards: ComMarker, Monport, Cloudray, OMTech, Thunder Laser, Gweike, AtomStack M4 | USB | Connect, frame and burn (✓ ComMarker B6 MOPA 60 W, ComMarker Omni X, Gweike G2 30 W). MOPA lasers on BSL cards haven't been tried yet: start low, on scrap |
 | GRBL diode lasers: about 160 models from Atomstack, Creality, Longer, NEJE, Ortur, Sculpfun, TwoTrees and others | USB, network | ✓ (Ortur Aufero 2, Longer Nano, Sculpfun, Creality Falcon A1, AlgoLaser Delta 22 W, Acmer P1 (20 W), TwoTrees TTS-55 Pro, OMTech K40 with a GRBL board); the rest use the same GRBL driver |
 | CO2 lasers on a Ruida controller | Network (Ethernet), USB, or an `.rd` file on a USB stick | ✓ Cuts and engraves (owners' reports: Monport Effi9S, OMTech SH-G350). Framing and Current Position may not work right yet. Start stores the job on the laser and you start it at its panel. No grayscale pictures, motorized Z or rotary yet |
 | xTool D1 / D1 Pro, S1 | Wi-Fi, USB | S1: an owner connected, homed and framed over USB; the jog buttons didn't move it, and no burn has been reported yet. D1: built, not yet tried on the laser |
