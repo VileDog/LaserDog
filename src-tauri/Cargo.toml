@@ -40,6 +40,10 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Devices
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 
+# letting the main window's page open the panels' window by itself (main.rs); the version wry uses
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "2.0"
+
 [dev-dependencies]
 miniz_oxide = "0.8"
 # the session runner tests run a session against a mock app (no extra crates)

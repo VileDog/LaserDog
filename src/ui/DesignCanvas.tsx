@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { onPanelsPage, panelsWin } from "../lib/panelsWindow";
 import { fmtLenU, fmtSizeU, rulerSteps, snapPitch, type Units } from "../lib/units";
 import { isMac, LB_ALT_ARROWS, accelFromEvent, commandForKey } from "../lib/shortcuts";
 import { upY } from "../lib/coords";
@@ -1533,7 +1534,7 @@ export function DesignCanvas() {
       if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT") return;
       if (getState().view !== "design") return;
       // nothing acts on the design behind a dialog (a key meant for one of its fields that missed it)
-      if (document.querySelector(".modal-back")) return;
+      if (document.querySelector(".modal-back") || panelsWin()?.document.querySelector(".modal-back")) return;
       if (e.key === " ") { spaceDown.current = true; e.preventDefault(); return; }
       const lb = getPrefs().lightburnKeys;
       // ⌘ / Ctrl keys are the menus' or the app's (App.tsx, lib/shortcuts commandForKey)
@@ -1588,9 +1589,14 @@ export function DesignCanvas() {
       }
     };
     const ku = (e: KeyboardEvent) => { if (e.key === " ") spaceDown.current = false; };
-    window.addEventListener("keydown", kd);
-    window.addEventListener("keyup", ku);
-    return () => { window.removeEventListener("keydown", kd); window.removeEventListener("keyup", ku); };
+    const on = (w: Window) => {
+      w.addEventListener("keydown", kd);
+      w.addEventListener("keyup", ku);
+      return () => { w.removeEventListener("keydown", kd); w.removeEventListener("keyup", ku); };
+    };
+    // the panels' own window too: a key pressed after a click there does what it does here
+    const off = [on(window), onPanelsPage(on)];
+    return () => off.forEach((f) => f());
   }, []);
 
   const onCorner = drag.current?.kind === "corner" || (tool === "select" && !drag.current && !!cursor && !!cornerAt(cursor));

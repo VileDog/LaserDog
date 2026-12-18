@@ -1,6 +1,7 @@
 // The native menus: what each menu id does; units switching.
+import { activeDoc } from "../panelsWindow";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { PANES, closePane, getLayout, placeOf, showPane, type PaneId } from "../dock";
+import { PANES, closePane, getLayout, placeOf, setDetached, showPane, type PaneId } from "../dock";
 import { pickable, getState, redo, setState, toast, undo, type Tool } from "../store";
 import { closeTabAsking, newLaserTab } from "../tabs";
 import { t } from "../i18n";
@@ -34,7 +35,7 @@ export function setUnits(units: "mm" | "in") {
 export const zoomBus = new Set<(cmd: "in" | "out" | "fit" | "sel" | "parked") => void>();
 
 function inTextField() {
-  const a = document.activeElement as HTMLElement | null;
+  const a = activeDoc().activeElement as HTMLElement | null;
   return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.isContentEditable);
 }
 
@@ -50,7 +51,8 @@ export function handleMenu(id: string) {
     "file.newTab": () => void newLaserTab(),
     "file.closeTab": () => void closeTabAsking(getState().tabId),
     // asks about unsaved work, as the red button does (App's onCloseRequested)
-    "app.closeWindow": () => void getCurrentWindow().close(),
+    // (the panels' own window: closing it puts them back)
+    "app.closeWindow": () => (activeDoc() === document ? void getCurrentWindow().close() : setDetached(false)),
     "file.new": newProject,
     "file.open": openProject,
     "file.save": () => saveProject(false),
@@ -59,8 +61,8 @@ export function handleMenu(id: string) {
     "file.export": exportMachineFile,
     "app.quit": () => requestClose(),
     "file.exportSvg": exportArtworkSvg,
-    "edit.undo": () => (inTextField() ? document.execCommand("undo") : undo()),
-    "edit.redo": () => (inTextField() ? document.execCommand("redo") : redo()),
+    "edit.undo": () => (inTextField() ? activeDoc().execCommand("undo") : undo()),
+    "edit.redo": () => (inTextField() ? activeDoc().execCommand("redo") : redo()),
     "edit.duplicate": duplicateSelection,
     // (the Edit menu's own Cut / Copy / Paste are the OS's; these are for the context menu)
     "edit.cut": cutSelection,
@@ -68,13 +70,13 @@ export function handleMenu(id: string) {
     "edit.paste": pasteClipboard,
     "edit.delete": deleteSelection,
     "edit.selectAll": () => {
-      if (inTextField()) return (document.activeElement as HTMLInputElement).select?.();
+      if (inTextField()) return (activeDoc().activeElement as HTMLInputElement).select?.();
       // clicked into the console or the G-code view: select its text, as any app would
-      const pane = (document.activeElement as HTMLElement | null)?.closest?.(".console, .gcode-text");
+      const pane = (activeDoc().activeElement as HTMLElement | null)?.closest?.(".console, .gcode-text");
       if (pane) {
-        const r = document.createRange();
+        const r = activeDoc().createRange();
         r.selectNodeContents(pane);
-        const sel = window.getSelection();
+        const sel = activeDoc().getSelection();
         sel?.removeAllRanges();
         sel?.addRange(r);
         return;
@@ -161,6 +163,7 @@ export function handleMenu(id: string) {
   };
   if (id.startsWith("arrange.align") || id === "arrange.centerBed") return align(id.split(".")[1]);
   // View ▸ Panels toggles: show a hidden pane, or close a shown one.
+  if (id === "view.panel.window") return setDetached(!getLayout().detached);
   if (id.startsWith("view.panel.")) {
     const pane = id.slice("view.panel.".length) as PaneId;
     if (!(pane in PANES)) return; // a pane that's gone (an old menu): adding it would break the dock

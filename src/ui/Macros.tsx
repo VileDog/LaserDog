@@ -4,6 +4,8 @@
 // The editor offers ready-made ones and says in plain words what the commands
 // will do (laser on, relative moves left on, settings written). Macros that
 // turn the laser on always ask first.
+import { InMainWindow } from "./InMainWindow";
+import { popupMenu, useWin } from "../lib/panelsWindow";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Menu } from "@tauri-apps/api/menu";
@@ -30,6 +32,7 @@ export function MacroButton() {
   const theirs = (id: string) => mk?.list.find((x) => x.id === id);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Macro | null>(null);
+  const win = useWin();
   useEffect(() => { loadMacros().then(setStarting); }, []);
   const store = (list: Macro[]) => patchMachine({ macros: list });
   const wrap = useRef<HTMLDivElement>(null);
@@ -42,31 +45,31 @@ export function MacroButton() {
       const r = wrap.current?.getBoundingClientRect();
       if (!r) return;
       const gap = 6, edge = 12;
-      const below = window.innerHeight - r.bottom - gap - edge, above = r.top - gap - edge;
+      const below = win.innerHeight - r.bottom - gap - edge, above = r.top - gap - edge;
       // a pull-down where the pane happens to be; it pops up only when it doesn't fit below and there's more room above
       const need = menuRef.current?.scrollHeight ?? 0;
       const goDown = need <= below || below >= above;
       // line up with the button's left edge, or its right edge if the list would run off the window
       const w = menuRef.current?.offsetWidth ?? 360;
-      const x = r.left + w <= window.innerWidth - edge ? { left: Math.max(edge, r.left) } : { right: Math.max(edge, window.innerWidth - r.right) };
-      setPos(goDown ? { ...x, top: r.bottom + gap, maxHeight: below } : { ...x, bottom: window.innerHeight - r.top + gap, maxHeight: above });
+      const x = r.left + w <= win.innerWidth - edge ? { left: Math.max(edge, r.left) } : { right: Math.max(edge, win.innerWidth - r.right) };
+      setPos(goDown ? { ...x, top: r.bottom + gap, maxHeight: below } : { ...x, bottom: win.innerHeight - r.top + gap, maxHeight: above });
     };
     place();
     const again = requestAnimationFrame(place); // now that the list has drawn, its height is known
-    window.addEventListener("resize", place);
+    win.addEventListener("resize", place);
     // the pane scrolled or the dock moved: the list would be left behind, so close it
     const scrolled = (e: Event) => { if (!menuRef.current?.contains(e.target as Node)) setOpen(false); };
-    window.addEventListener("scroll", scrolled, true);
-    return () => { cancelAnimationFrame(again); window.removeEventListener("resize", place); window.removeEventListener("scroll", scrolled, true); };
+    win.addEventListener("scroll", scrolled, true);
+    return () => { cancelAnimationFrame(again); win.removeEventListener("resize", place); win.removeEventListener("scroll", scrolled, true); };
   }, [open]);
   // close on a click outside or Esc
   useEffect(() => {
     if (!open) return;
     const off = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node) && !menuRef.current?.contains(e.target as Node)) setOpen(false); };
     const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("pointerdown", off);
-    window.addEventListener("keydown", esc);
-    return () => { window.removeEventListener("pointerdown", off); window.removeEventListener("keydown", esc); };
+    win.addEventListener("pointerdown", off);
+    win.addEventListener("keydown", esc);
+    return () => { win.removeEventListener("pointerdown", off); win.removeEventListener("keydown", esc); };
   }, [open]);
 
   // the list opens without a laser too (to edit, reorder or put the manufacturer's back); running needs one
@@ -118,7 +121,7 @@ export function MacroButton() {
         { text: "Delete…", action: () => remove(m) },
       ],
     });
-    await menu.popup();
+    await popupMenu(menu);
   };
 
   if (!grbl) return null; // macros send G-code: GRBL lasers only
@@ -162,21 +165,23 @@ export function MacroButton() {
           )}
           <div className="macro-add" role="menuitem" onClick={() => edit({ id: newMacroId(), name: "", gcode: "" })}>＋ New macro…</div>
         </div>,
-        document.body,
+        win.document.body,
       )}
       {editing && (
-        <MacroEditor
-          macro={editing}
-          isNew={!macros.some((m) => m.id === editing.id)}
-          canRun={canRun}
-          onTry={(m) => run(m)}
-          onDelete={() => { store(macros.filter((m) => m.id !== editing.id)); setEditing(null); }}
-          onSave={(m) => {
-            store(macros.some((x) => x.id === m.id) ? macros.map((x) => (x.id === m.id ? m : x)) : [...macros, m]);
-            setEditing(null);
-          }}
-          onClose={() => setEditing(null)}
-        />
+        <InMainWindow>
+          <MacroEditor
+            macro={editing}
+            isNew={!macros.some((m) => m.id === editing.id)}
+            canRun={canRun}
+            onTry={(m) => run(m)}
+            onDelete={() => { store(macros.filter((m) => m.id !== editing.id)); setEditing(null); }}
+            onSave={(m) => {
+              store(macros.some((x) => x.id === m.id) ? macros.map((x) => (x.id === m.id ? m : x)) : [...macros, m]);
+              setEditing(null);
+            }}
+            onClose={() => setEditing(null)}
+          />
+        </InMainWindow>
       )}
     </div>
   );
@@ -186,6 +191,7 @@ function MacroEditor(props: {
   macro: Macro; isNew: boolean; canRun: boolean;
   onTry: (m: Macro) => void; onDelete: () => void; onSave: (m: Macro) => void; onClose: () => void;
 }) {
+  const win = useWin();
   const [m, setM] = useState<Macro>(props.macro);
   const lines = macroLines(m.gcode);
   const c = checkMacro(m.gcode);
@@ -196,8 +202,8 @@ function MacroEditor(props: {
       if (e.key === "Escape") props.onClose();
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
     };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    win.addEventListener("keydown", key);
+    return () => win.removeEventListener("keydown", key);
   });
   const notes = [
     c.fires && { warn: true, text: "Turns the laser on. PiLight always asks before running it." },

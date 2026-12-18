@@ -2,6 +2,7 @@ import { objectsOf } from "../lib/groups";
 // Right-click on the design: a native OS context menu for what was clicked.
 // Items run the same commands as the main menus (handleMenu ids), so they
 // behave exactly the same.
+import { popupMenu } from "../lib/panelsWindow";
 import { Menu, type IconMenuItemOptions, type MenuItemOptions, type PredefinedMenuItemOptions, type SubmenuOptions } from "@tauri-apps/api/menu";
 import { Image } from "@tauri-apps/api/image";
 import { invoke } from "@tauri-apps/api/core";
@@ -208,7 +209,7 @@ export async function showCanvasMenu(hit: Item | null) {
   // a section with nothing in it leaves no doubled separator
   const tidy = items.filter((it, i) => !(it === SEP && (i === 0 || items[i - 1] === SEP)));
   const menu = await Menu.new({ items: tidy });
-  await menu.popup();
+  await popupMenu(menu);
 }
 
 /** Right-click while editing nodes: what can be done to the selected nodes (or the whole path when none are).
@@ -255,7 +256,7 @@ export async function showNodeMenu(line?: { pi: number; seg: number; t: number }
     { text: t("Done Editing Nodes"), accelerator: "Escape", action: () => setState({ tool: "select", nodeSel: [] }), ...ic("tools.select") },
   ];
   const menu = await Menu.new({ items });
-  await menu.popup();
+  await popupMenu(menu);
 }
 
 /** Right-click in a text field (including typing in a text on the design): just the editing items, in
@@ -265,12 +266,12 @@ export async function showFieldMenu() {
   const menu = await Menu.new({
     items: [{ item: "Undo" }, { item: "Redo" }, SEP, { item: "Cut" }, { item: "Copy" }, { item: "Paste" }, { item: "SelectAll" }],
   });
-  await menu.popup();
+  await popupMenu(menu);
 }
 
 /** Right-click in the console: copy what's highlighted, select it all, or clear it. */
 export async function showConsoleMenu(box: HTMLElement, clear: () => void) {
-  const sel = window.getSelection();
+  const sel = box.ownerDocument.getSelection();
   const hasText = !!sel && !sel.isCollapsed && box.contains(sel.anchorNode) && sel.toString().length > 0;
   const items: Entry[] = [
     // the OS's own Copy: it copies the highlighted text
@@ -279,7 +280,7 @@ export async function showConsoleMenu(box: HTMLElement, clear: () => void) {
       text: t("Select All"),
       enabled: box.childElementCount > 0,
       action: () => {
-        const r = document.createRange();
+        const r = box.ownerDocument.createRange();
         r.selectNodeContents(box);
         sel?.removeAllRanges();
         sel?.addRange(r);
@@ -289,5 +290,5 @@ export async function showConsoleMenu(box: HTMLElement, clear: () => void) {
     { text: t("Clear Console"), enabled: box.childElementCount > 0, action: clear },
   ];
   const menu = await Menu.new({ items });
-  await menu.popup();
+  await popupMenu(menu);
 }

@@ -196,6 +196,11 @@ At first, **Layers** and **Console** share the top group, and **Laser**, **Job**
   resize. Its title bar has buttons to dock it at the top or the bottom again, or close it.
 - **Resize:** drag the line between the two groups to share the height differently, or the left edge of the panels
   to make them wider or narrower.
+- **Move all the panels to their own window:** click the window button beside the top group's **＋**, or choose
+  **View ▸ Panels in Their Own Window**. You can also drag the empty part of a group's tab strip off the panels. Put
+  the window anywhere, also on another screen; the work area fills the room they leave. It always opens with all of it
+  on a screen. To put the panels back, click
+  the same button, choose the menu item again, or close their window.
 - **Start again:** click **＋** in either group and choose **Reset Panel Layout**.
 
 PiLight remembers your panels between runs.

@@ -2,16 +2,22 @@
 // - Top and bottom halves each hold tabs; click a tab to show that pane.
 // - Drag a tab to the other half, or out over the design to float it.
 // - Drag a floating pane's title bar onto either half to snap it back.
+// - The button beside "+" (or dragging the strip off the window) moves it all to a window of its own, and back.
 // - "+" adds a hidden pane to that half; the splitter and left edge resize.
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { listen } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
 import { Menu } from "@tauri-apps/api/menu";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   PANES, PANE_IDS, activate, closePane, dockPane, floatPane, getLayout, moveFloat, openPanes, placeOf, raiseFloat, resetLayout, saveLayout,
-  setDrag, setSplit, setWidth, useDock, useDrag, type Float, type PaneId, type Where,
+  setDetached, setDrag, setSplit, setWidth, useDock, useDrag, type Drag, type Float, type PaneId, type Where,
 } from "../lib/dock";
+import { WinContext, learnPlaces, onScreen, openPanels, panelsWin, placeIn, popupMenu, useWin, type PageWindow } from "../lib/panelsWindow";
 import { api } from "../lib/api";
 import { t } from "../lib/i18n";
-import { useStore } from "../lib/store";
+import { setState, toast, useStore } from "../lib/store";
 import { LayersPanel } from "./LayersPanel";
 import { ConsolePane, HistoryPane, JobPane, LaserPane, MovePane, PrintCutPane, RotaryPane } from "./LaserPanel";
 
@@ -27,8 +33,14 @@ const CONTENT: Record<PaneId, () => ReactNode> = {
 };
 
 /** Which dock half (and tab slot) is under the pointer, ignoring floating panes and the drag ghost. */
-function dropTarget(x: number, y: number): { over: Where | null; index: number | null } {
-  for (const el of document.elementsFromPoint(x, y)) {
+function dropTarget(ev: MouseEvent): { over: Where | null; index: number | null } {
+  // the panels' own window lies in front of this one
+  const own = panelsWin();
+  const w = own && placeIn(own, ev) ? own : window;
+  const at = placeIn(w, ev);
+  if (!at) return { over: null, index: null };
+  const { x, y } = at;
+  for (const el of w.document.elementsFromPoint(x, y)) {
     const g = (el as HTMLElement).closest?.("[data-dock]") as HTMLElement | null;
     if (!g) continue;
     const over = g.dataset.dock as Where;
@@ -48,6 +60,7 @@ function dropTarget(x: number, y: number): { over: Where | null; index: number |
 /** Follow the mouse until it's released. */
 function track(e: React.MouseEvent, move: (ev: MouseEvent) => void, up: (ev: MouseEvent) => void) {
   e.preventDefault();
+  const window = e.view as unknown as Window, { document } = window; // the one the drag is in
   const mm = (ev: MouseEvent) => move(ev);
   const mu = (ev: MouseEvent) => {
     window.removeEventListener("mousemove", mm);
@@ -64,23 +77,48 @@ function track(e: React.MouseEvent, move: (ev: MouseEvent) => void, up: (ev: Mou
 function tabDown(e: React.MouseEvent, id: PaneId, where: Where) {
   if (e.button !== 0) return;
   const sx = e.clientX, sy = e.clientY;
+  void learnPlaces();
   let moved = false;
   track(
     e,
     (ev) => {
       if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
       moved = true;
-      setDrag({ id, x: ev.clientX, y: ev.clientY, ...dropTarget(ev.clientX, ev.clientY) });
+      setDrag({ id, x: ev.clientX, y: ev.clientY, own: ev.view !== window, ...dropTarget(ev) });
     },
     (ev) => {
       setDrag(null);
       if (!moved) return activate(where, id);
-      const hit = dropTarget(ev.clientX, ev.clientY);
-      if (hit.over) dockPane(id, hit.over, hit.index);
-      else floatPane(id, Math.max(8, ev.clientX - 60), Math.max(8, ev.clientY - 14));
+      const hit = dropTarget(ev);
+      if (hit.over) return dockPane(id, hit.over, hit.index);
+      // from the panels' own window it floats over the design only when it's dropped there
+      const at = ev.view === window ? { x: ev.clientX, y: ev.clientY } : placeIn(window, ev);
+      if (at) floatPane(id, Math.max(8, at.x - 60), Math.max(8, at.y - 14));
     },
   );
 }
+
+/** Press on the empty part of a tab strip: dragged off the dock, the whole dock goes to a window of its own there. */
+function stripDown(e: React.MouseEvent) {
+  if (e.button !== 0 || getLayout().detached) return;
+  const dock = (e.target as HTMLElement).closest(".dock")!.getBoundingClientRect();
+  void learnPlaces();
+  const grip = { x: e.clientX - dock.left, y: e.clientY - dock.top };
+  const off = (ev: MouseEvent) => ev.clientX < dock.left - 30 || ev.clientX > dock.right + 30 || ev.clientY < dock.top - 60 || ev.clientY > dock.bottom + 30;
+  track(
+    e,
+    (ev) => setDrag(off(ev) ? { id: "all", x: ev.clientX, y: ev.clientY, over: null, index: null } : null),
+    (ev) => {
+      setDrag(null);
+      if (!off(ev)) return;
+      const at = onScreen(ev);
+      openAt = at && { x: at.x - grip.x * at.k, y: at.y - grip.y * at.k };
+      setDetached(true);
+    },
+  );
+}
+/** Where a dock just dragged off goes, once (on the screen); otherwise its window opens where it was the last time. */
+let openAt: { x: number; y: number } | null = null;
 
 async function addMenu(where: Where) {
   const d = getLayout();
@@ -91,13 +129,16 @@ async function addMenu(where: Where) {
         ? hidden.map((id) => ({ text: PANES[id].title, action: () => dockPane(id, where) }))
         : [{ text: t("All panes are showing"), enabled: false }]),
       { item: "Separator" as const },
+      d.detached
+        ? { text: t("Put the Panels Back"), action: () => setDetached(false) }
+        : { text: t("Move Panels to Their Own Window"), action: () => setDetached(true) },
       { text: t("Reset Panel Layout"), action: resetLayout },
     ],
   });
-  await menu.popup();
+  await popupMenu(menu);
 }
 
-function DockGroup({ where, grow, minHeight }: { where: Where; grow: number; minHeight?: number }) {
+function DockGroup({ where, grow, minHeight, first }: { where: Where; grow: number; minHeight?: number; first?: boolean }) {
   const d = useDock();
   const drag = useDrag();
   const g = d[where];
@@ -121,7 +162,20 @@ function DockGroup({ where, grow, minHeight }: { where: Where; grow: number; min
           </Fragment>
         ))}
         {dropping && drag?.index === g.tabs.length && <span className="dock-caret" />}
-        <span className="spacer" />
+        <span className={`spacer${d.detached ? "" : " dock-grip"}`} title={d.detached ? undefined : t("Drag off to move the panels to their own window")} onMouseDown={stripDown} />
+        {first && (
+          <button
+            className="dock-btn dock-window"
+            title={d.detached ? t("Put the panels back in the main window") : t("Move the panels to their own window")}
+            onClick={() => setDetached(!d.detached)}
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+              {d.detached
+                ? <><path d="M2 3h12v10H2zM10 3v10" /><path d="M4 8h4M6.2 6.2L8 8L6.2 9.8" /></>
+                : <><path d="M8 3H2v10h10V8" /><path d="M10 2h4v4M14 2L8 8" /></>}
+            </svg>
+          </button>
+        )}
         <button className="dock-btn" title={t("Show another pane here")} onClick={() => addMenu(where)}>＋</button>
       </div>
       {g.tabs.length ? (
@@ -145,9 +199,10 @@ const GROWS = new Set<PaneId>(["console", "history", "layers"]);
 /** The right-hand side of the window. */
 export function DockSidebar() {
   const d = useDock();
+  const win = useWin();
   // keep the View menu's panel checkmarks in step with what's open
   useEffect(() => {
-    api.setOpenPanels(openPanes(d)).catch(() => {});
+    api.setOpenPanels([...openPanes(d), ...(d.detached ? ["window"] : [])]).catch(() => {});
   }, [d]);
   const ref = useRef<HTMLElement>(null);
   const topN = d.top.tabs.length, botN = d.bottom.tabs.length;
@@ -168,17 +223,17 @@ export function DockSidebar() {
         const top = b.getBoundingClientRect().top - b.scrollTop;
         let end = 0;
         for (const c of Array.from(b.children)) end = Math.max(end, c.getBoundingClientRect().bottom - top);
-        const pad = parseFloat(getComputedStyle(b).paddingBottom) || 0;
+        const pad = parseFloat(win.getComputedStyle(b).paddingBottom) || 0;
         tallest = Math.max(tallest, end + pad);
       });
       setBotMin(Math.min(tabs + tallest, Math.max(0, aside.clientHeight - 140)));
     };
     measure();
-    const ro = new ResizeObserver(measure);
+    const ro = new win.ResizeObserver(measure);
     ro.observe(aside);
     bottom.querySelectorAll(".dock-body > *").forEach((el) => ro.observe(el));
     return () => ro.disconnect();
-  }, [d, topN, botN]);
+  }, [d, topN, botN, win]);
   // an empty half shrinks to its tab strip; the other takes the room
   const [gt, gb] = topN && botN ? [d.split, 1 - d.split] : topN ? [1, 0] : botN ? [0, 1] : [0.5, 0.5];
   const splitDown = (e: React.MouseEvent) => {
@@ -190,9 +245,9 @@ export function DockSidebar() {
     track(e, (ev) => setWidth(right - ev.clientX), saveLayout);
   };
   return (
-    <aside className="sidebar dock" ref={ref} style={{ width: d.width }}>
-      <div className="dock-resize" title={t("Drag to resize")} onMouseDown={widthDown} />
-      <DockGroup where="top" grow={gt} />
+    <aside className={`sidebar dock${win === window ? "" : " own"}`} ref={ref} style={win === window ? { width: d.width } : undefined}>
+      {win === window && <div className="dock-resize" title={t("Drag to resize")} onMouseDown={widthDown} />}
+      <DockGroup where="top" grow={gt} first />
       {topN > 0 && botN > 0 && <div className="dock-split" title={t("Drag to resize")} onMouseDown={splitDown} />}
       <DockGroup where="bottom" grow={gb} minHeight={botMin || undefined} />
     </aside>
@@ -201,6 +256,7 @@ export function DockSidebar() {
 
 function FloatingPane({ f, z }: { f: Float; z: number }) {
   const titleDown = (e: React.MouseEvent) => {
+    void learnPlaces();
     if (e.button !== 0) return;
     raiseFloat(f.id);
     const ox = e.clientX - f.x, oy = e.clientY - f.y;
@@ -210,11 +266,11 @@ function FloatingPane({ f, z }: { f: Float; z: number }) {
         const x = Math.min(window.innerWidth - 60, Math.max(0, ev.clientX - ox));
         const y = Math.min(window.innerHeight - 30, Math.max(0, ev.clientY - oy));
         moveFloat(f.id, { x, y });
-        setDrag({ id: f.id, x: ev.clientX, y: ev.clientY, ...dropTarget(ev.clientX, ev.clientY) });
+        setDrag({ id: f.id, x: ev.clientX, y: ev.clientY, ...dropTarget(ev) });
       },
       (ev) => {
         setDrag(null);
-        const hit = dropTarget(ev.clientX, ev.clientY);
+        const hit = dropTarget(ev);
         if (hit.over) dockPane(f.id, hit.over, hit.index); // snap back into the dock
         else saveLayout();
       },
@@ -248,12 +304,75 @@ export function FloatingPanes() {
   return (
     <>
       {d.floating.map((f, i) => <FloatingPane key={f.id} f={f} z={i} />)}
-      {drag && !dragFloating && (
-        <div className="dock-ghost" style={{ left: drag.x + 12, top: drag.y + 8 }}>
-          {PANES[drag.id].title}
-          <small>{drag.over === "top" ? t("Dock at the top") : drag.over ? t("Dock at the bottom") : t("Float here")}</small>
-        </div>
-      )}
+      {drag && !drag.own && !dragFloating && <Ghost drag={drag} />}
     </>
+  );
+}
+
+function Ghost({ drag }: { drag: Drag }) {
+  return (
+    <div className="dock-ghost" style={{ left: drag.x + 12, top: drag.y + 8 }}>
+      {drag.id === "all" ? t("Panels") : PANES[drag.id].title}
+      <small>{drag.id === "all" ? t("Let go to open them in their own window") : drag.over === "top" ? t("Dock at the top") : drag.over ? t("Dock at the bottom") : t("Float over the design")}</small>
+    </div>
+  );
+}
+
+/** The right-hand side of the main window; empty while the panels are in a window of their own, so the design has the room. */
+export const DockPlace = () => (useDock().detached ? null : <DockSidebar />);
+
+/** The panels in a window of their own, while they're detached. */
+export function PanelsWindow() {
+  const { detached } = useDock();
+  const drag = useDrag();
+  const message = useStore((s) => s.toast);
+  const [behind, setBehind] = useState(false); // a dialog is open in the main window
+  const [page, setPage] = useState<{ root: HTMLElement; win: PageWindow } | null>(null);
+  useEffect(() => {
+    // its close button puts the panels back
+    const un = listen("panels-closed", () => setDetached(false));
+    return () => void un.then((f) => f());
+  }, []);
+  useEffect(() => {
+    if (!detached) return;
+    const h = document.querySelector(".tab-body")?.clientHeight ?? window.innerHeight;
+    const close = openPanels({ w: getLayout().width, h }, t("PiLight Panels"), (root, win) => setPage(root && win ? { root, win } : null), () => {
+      setDetached(false);
+      toast("The panels couldn't be moved to their own window.", "error");
+    });
+    // all of it on a screen, also where it was the last time (that screen may be gone); once more when it has settled, as
+    // another screen's scale can change its size
+    void invoke("place_panels_window", openAt ?? {}).catch(() => {});
+    const again = setTimeout(() => void invoke("place_panels_window", {}).catch(() => {}), 400);
+    openAt = null;
+    return () => {
+      clearTimeout(again);
+      close();
+    };
+  }, [detached]);
+  useEffect(() => {
+    if (!page) return;
+    // a dialog opened from the panels (Laser Settings…) is in the main window: that one takes the keyboard then, and
+    // the panels can't be used behind it, as in the main window (Start least of all)
+    let open = !!document.querySelector(".modal-back");
+    setBehind(open);
+    const watch = new MutationObserver(() => {
+      const now = !!document.querySelector(".modal-back");
+      if (now && !open && page.win.document.hasFocus()) void getCurrentWindow().setFocus().catch(() => {});
+      if (now !== open) setBehind(now);
+      open = now;
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, [page]);
+  if (!page || !detached) return null;
+  return createPortal(
+    <WinContext.Provider value={page.win}>
+      <DockSidebar />
+      {behind && <div className="panels-behind" onMouseDown={() => void getCurrentWindow().setFocus().catch(() => {})} />}
+      {drag?.own && <Ghost drag={drag} />}
+      {message && <div className={`toast ${message.kind}`} onClick={() => setState({ toast: null })}>{message.text}</div>}
+    </WinContext.Provider>,
+    page.root,
   );
 }

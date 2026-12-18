@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useWin } from "../lib/panelsWindow";
 import { createPortal } from "react-dom";
 import { holdHistory, useStore } from "../lib/store";
 import { displayDigits, fromDisplay, niceStep, speedUnitFor, toDisplay, unitLabel, type SpeedUnit } from "../lib/units";
@@ -102,6 +103,7 @@ function NumField(props: NumProps & { precision?: number }) {
   };
   // a spinner button held down repeats (the user, 2026-12-08): after 0.4 s, 12 steps a second, 30 after 2 s; the
   // whole hold is one undo step
+  const win = useWin();
   const hold = useRef<{ timer: number; stop: () => void } | null>(null);
   const stopHold = () => hold.current?.stop();
   useEffect(() => stopHold, []);
@@ -118,14 +120,14 @@ function NumField(props: NumProps & { precision?: number }) {
       timer: window.setTimeout(tick, 400),
       stop: () => {
         window.clearTimeout(h.timer);
-        window.removeEventListener("pointerup", h.stop);
-        window.removeEventListener("blur", h.stop);
+        win.removeEventListener("pointerup", h.stop);
+        win.removeEventListener("blur", h.stop);
         hold.current = null;
         release();
       },
     };
-    window.addEventListener("pointerup", h.stop);
-    window.addEventListener("blur", h.stop);
+    win.addEventListener("pointerup", h.stop);
+    win.addEventListener("blur", h.stop);
     hold.current = h;
   };
   return (
@@ -232,6 +234,7 @@ export function PopSelect(props: {
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const win = useWin();
   const [hi, setHi] = useState(0);
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
@@ -240,11 +243,11 @@ export function PopSelect(props: {
   useLayoutEffect(() => {
     if (!open || !btn.current) return;
     const r = btn.current.getBoundingClientRect();
-    const below = window.innerHeight - r.bottom - 12, above = r.top - 12;
+    const below = win.innerHeight - r.bottom - 12, above = r.top - 12;
     const want = Math.min(320, props.options.length * 30 + 12);
     setAt(below >= want || below >= above
       ? { left: r.left, width: r.width, top: r.bottom + 4, maxHeight: Math.max(80, Math.min(320, below)) }
-      : { left: r.left, width: r.width, bottom: window.innerHeight - r.top + 4, maxHeight: Math.max(80, Math.min(320, above)) });
+      : { left: r.left, width: r.width, bottom: win.innerHeight - r.top + 4, maxHeight: Math.max(80, Math.min(320, above)) });
   }, [open, props.options.length]);
   useEffect(() => {
     if (!open) return;
@@ -255,15 +258,15 @@ export function PopSelect(props: {
     // scrolling what's behind it, or resizing the window, would leave the list away from its button
     const away = (e: Event) => { if (!pop.current?.contains(e.target as Node)) setOpen(false); };
     const resize = () => setOpen(false);
-    document.addEventListener("mousedown", f);
-    document.addEventListener("scroll", away, true);
-    window.addEventListener("resize", resize);
+    win.document.addEventListener("mousedown", f);
+    win.document.addEventListener("scroll", away, true);
+    win.addEventListener("resize", resize);
     return () => {
-      document.removeEventListener("mousedown", f);
-      document.removeEventListener("scroll", away, true);
-      window.removeEventListener("resize", resize);
+      win.document.removeEventListener("mousedown", f);
+      win.document.removeEventListener("scroll", away, true);
+      win.removeEventListener("resize", resize);
     };
-  }, [open]);
+  }, [open, win]);
   const pick = (v: string) => { setOpen(false); if (v !== props.value) props.onChange(v); btn.current?.focus(); };
   const usable = (i: number) => !!props.options[i] && !props.options[i].disabled;
   const show = () => {
@@ -335,7 +338,7 @@ export function PopSelect(props: {
             </Fragment>
           ))}
         </div>,
-        document.body,
+        win.document.body,
       )}
     </>
   );

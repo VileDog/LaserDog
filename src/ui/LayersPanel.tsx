@@ -1,4 +1,5 @@
 import { addSubLayer, commit, getState, layerName, makeLayer, removeSubLayer, setState, toast, updateLayer, useStore } from "../lib/store";
+import { useWin } from "../lib/panelsWindow";
 import { canClean, findLayer, isSubKey, moveSub, runLastSubs, splitKey, subKey } from "../lib/subLayers";
 import { MenuIcon } from "./MenuIcon";
 import type { Dither, Layer, SubLayer } from "../lib/types";
@@ -120,6 +121,7 @@ export function LayersPanel() {
     listRef.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(active)}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active, layers.length, activeLast]);
   const [dropAt, setDropAt] = useState<number | null>(null); // insertion index while dragging
+  const win = useWin();
   const dragging = useRef<{ id: string; y0: number; moved: boolean; at: number | null } | null>(null);
   const swallowClick = useRef(false);
   const rowDown = (e: React.PointerEvent, id: string) => {
@@ -130,7 +132,7 @@ export function LayersPanel() {
       if (!d) return;
       if (!d.moved && Math.abs(ev.clientY - d.y0) < 5) return;
       d.moved = true;
-      document.body.classList.add("dragging-layer");
+      win.document.body.classList.add("dragging-layer");
       const rows = [...(listRef.current?.querySelectorAll<HTMLElement>(".layer-row:not(.sub)") ?? [])];
       let at = rows.length;
       for (let k = 0; k < rows.length; k++) {
@@ -141,9 +143,9 @@ export function LayersPanel() {
       setDropAt(at);
     };
     const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      document.body.classList.remove("dragging-layer");
+      win.removeEventListener("pointermove", onMove);
+      win.removeEventListener("pointerup", onUp);
+      win.document.body.classList.remove("dragging-layer");
       const d = dragging.current;
       dragging.current = null;
       setDropAt(null);
@@ -158,8 +160,8 @@ export function LayersPanel() {
       ls.splice(to, 0, l);
       commit({ ...getState().doc, layers: ls });
     };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
+    win.addEventListener("pointermove", onMove);
+    win.addEventListener("pointerup", onUp);
   };
   // drag a sub-layer up or down among its layer's sub-layers (the order they run in); a short press is a click
   const [subDrop, setSubDrop] = useState<{ parent: string; last: boolean; at: number } | null>(null);
@@ -172,7 +174,7 @@ export function LayersPanel() {
     const onMove = (ev: PointerEvent) => {
       if (!moved && Math.abs(ev.clientY - y0) < 5) return;
       moved = true;
-      document.body.classList.add("dragging-layer");
+      win.document.body.classList.add("dragging-layer");
       const rows = rowsOf();
       at = rows.length;
       for (let k = 0; k < rows.length; k++) {
@@ -182,9 +184,9 @@ export function LayersPanel() {
       setSubDrop({ parent: parentId, last: !!sub.runLast, at });
     };
     const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      document.body.classList.remove("dragging-layer");
+      win.removeEventListener("pointermove", onMove);
+      win.removeEventListener("pointerup", onUp);
+      win.document.body.classList.remove("dragging-layer");
       setSubDrop(null);
       if (!moved || at == null) return;
       swallowClick.current = true;
@@ -195,8 +197,8 @@ export function LayersPanel() {
       if (!subs) return;
       commit({ ...doc, layers: doc.layers.map((x) => (x.id === parentId ? { ...x, subs } : x)) });
     };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
+    win.addEventListener("pointermove", onMove);
+    win.addEventListener("pointerup", onUp);
   };
   // layers that hold something selected (marked in the list)
   const selLayers = new Set(items.filter((it) => sel.includes(it.id)).map((it) => it.layerId));

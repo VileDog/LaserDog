@@ -760,6 +760,12 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 /* ---------- dock: right-hand tab groups and floating panes */
 .sidebar.dock { position: relative; display: flex; flex-direction: column; overflow: hidden; padding: 0; }
 .dock-resize { position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; cursor: ew-resize; z-index: 5; }
+/* the dock in a window of its own */
+.panels-page { display: flex; height: 100%; }
+.sidebar.dock.own { width: 100%; flex: 1; border-left: 0; }
+.panels-behind { position: fixed; inset: 0; background: var(--scrim); z-index: 50; }
+.dock-grip { align-self: stretch; cursor: grab; }
+.dock-window { display: flex; align-items: center; }
 .dock-group { display: flex; flex-direction: column; min-height: 31px; flex-basis: 0; overflow: hidden; position: relative; }
 .dock-group.empty { flex-grow: 0 !important; }
 .dock-group.drop { outline: 2px solid var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }

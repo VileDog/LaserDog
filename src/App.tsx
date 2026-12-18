@@ -12,7 +12,8 @@ import {
 import { DesignCanvas } from "./ui/DesignCanvas";
 import { LaserTabs } from "./ui/LaserTabs";
 import { nextTab } from "./lib/tabs";
-import { DockSidebar, FloatingPanes } from "./ui/Dock";
+import { DockPlace, FloatingPanes, PanelsWindow } from "./ui/Dock";
+import { activeDoc, onPanelsPage, panelsWin } from "./lib/panelsWindow";
 import { Toolbars } from "./ui/Toolbars";
 import { DiscordButton } from "./ui/DiscordButton";
 import { CoffeeButton } from "./ui/CoffeeButton";
@@ -102,13 +103,13 @@ const TOOLS: { id: Tool; icon: ReactNode; label: string }[] = [
 ];
 
 function inField() {
-  const a = document.activeElement as HTMLElement | null;
+  const a = activeDoc().activeElement as HTMLElement | null;
   return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA");
 }
 
 /** Text highlighted on the page (the console, the G-code view…): Copy copies that, not the design. */
 function textSelected() {
-  const sel = window.getSelection();
+  const sel = activeDoc().getSelection();
   return !!sel && !sel.isCollapsed && sel.toString().length > 0;
 }
 
@@ -267,18 +268,16 @@ export default function App() {
       const a = accelFromEvent(e);
       if (!a) return;
       const st = getState();
-      const id = commandForKey(st.keyMap, new Set(st.menuItems.map(([i]) => i)), a, true);
+      // (the panels' own window has no menu bar on Windows and Linux, so the menus' keys are taken here too)
+      const noMenu = !!e.view && e.view === panelsWin() && !/Mac/.test(navigator.platform);
+      const id = commandForKey(st.keyMap, new Set(noMenu ? [] : st.menuItems.map(([i]) => i)), a, true);
       if (!id) return;
       e.preventDefault();
       runCommand(id);
     };
-    window.addEventListener("keydown", laserKeys);
     const copy = (e: ClipboardEvent) => { if (!inField() && !textSelected()) { copySelection(); e.preventDefault(); } };
     const cut = (e: ClipboardEvent) => { if (!inField()) { cutSelection(); e.preventDefault(); } };
     const paste = (e: ClipboardEvent) => { if (!inField()) { pasteClipboard(); e.preventDefault(); } };
-    document.addEventListener("copy", copy);
-    document.addEventListener("cut", cut);
-    document.addEventListener("paste", paste);
     // no browser menu (Reload, Inspect, Look Up…) anywhere; text fields get PiLight's own edit menu
     const noBrowserMenu = (e: MouseEvent) => {
       if (e.defaultPrevented) return; // a menu of PiLight's own is already showing
@@ -286,7 +285,23 @@ export default function App() {
       e.preventDefault();
       if (t?.closest("input, textarea, [contenteditable='true']")) showFieldMenu().catch(() => {});
     };
-    document.addEventListener("contextmenu", noBrowserMenu);
+    const listenOn = (w: Window) => {
+      const d = w.document;
+      w.addEventListener("keydown", laserKeys);
+      d.addEventListener("copy", copy);
+      d.addEventListener("cut", cut);
+      d.addEventListener("paste", paste);
+      d.addEventListener("contextmenu", noBrowserMenu);
+      return () => {
+        w.removeEventListener("keydown", laserKeys);
+        d.removeEventListener("copy", copy);
+        d.removeEventListener("cut", cut);
+        d.removeEventListener("paste", paste);
+        d.removeEventListener("contextmenu", noBrowserMenu);
+      };
+    };
+    const unListen = listenOn(window);
+    const unPanels = onPanelsPage(listenOn);
     return () => {
       subs.forEach((p) => p.then((u) => u()));
       dd.then((u) => u());
@@ -295,11 +310,8 @@ export default function App() {
       unSim();
       unMcp();
       unClose.then((u) => u());
-      document.removeEventListener("copy", copy);
-      window.removeEventListener("keydown", laserKeys);
-      document.removeEventListener("cut", cut);
-      document.removeEventListener("paste", paste);
-      document.removeEventListener("contextmenu", noBrowserMenu);
+      unListen();
+      unPanels();
     };
   }, []);
 
@@ -402,11 +414,12 @@ export default function App() {
               {view === "design" && <DesignCanvas />}
               {view === "gcode" && <GcodeView />}
             </main>
-            <DockSidebar />
+            <DockPlace />
           </div>
         </div>
       </div>
       <FloatingPanes />
+      <PanelsWindow />
       <BoxMaker />
       <BarcodeDialog />
       <ShortcutsEditor />

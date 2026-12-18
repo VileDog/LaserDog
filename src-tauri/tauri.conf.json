@@ -13,6 +13,8 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
+        "acceptFirstMouse": true,
         "title": "PiLight",
         "width": 1280,
         "height": 1240,

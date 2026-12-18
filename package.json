@@ -22,6 +22,7 @@
     "clb-to-materials": "esbuild scripts/clb-to-materials.ts --bundle --platform=node --format=esm --outfile=target/clb-to-materials.mjs --log-level=warning && node target/clb-to-materials.mjs",
     "test-camera": "esbuild scripts/test-camera.ts --bundle --platform=node --format=esm --outfile=target/test-camera.mjs --log-level=warning && node target/test-camera.mjs",
     "test-tabs": "esbuild scripts/test-tabs.ts --bundle --platform=node --format=esm --outfile=target/test-tabs.mjs --log-level=warning && node target/test-tabs.mjs",
+    "test-dock": "esbuild scripts/test-dock.ts --bundle --platform=node --format=esm --outfile=target/test-dock.mjs --log-level=warning && node target/test-dock.mjs",
     "test-jobs": "esbuild scripts/test-jobs.ts --bundle --platform=node --format=esm --outfile=target/test-jobs.mjs --log-level=warning && node target/test-jobs.mjs",
     "test-text": "esbuild scripts/test-text.ts --bundle --platform=node --format=esm --outfile=target/test-text.mjs --log-level=warning && node target/test-text.mjs",
     "test-edits": "esbuild scripts/test-edits.ts --bundle --platform=node --format=esm --outfile=target/test-edits.mjs --log-level=warning && node target/test-edits.mjs",

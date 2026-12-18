@@ -838,7 +838,7 @@ async fn open_sim_window(app: AppHandle) -> R<()> {
         .min_inner_size(480.0, 360.0)
         // hidden while its tab is in the back, it must go on taking the burns
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled);
-    // it stays in front of the main window (the main window owns it; macOS: `keep_sim_in_front`)
+    // it stays in front of the main window (the main window owns it; macOS: `keep_in_front`)
     #[cfg(not(target_os = "macos"))]
     let b = match app.get_webview_window("main") {
         Some(main) => b.parent(&main).map_err(|e| e.to_string())?,
@@ -853,15 +853,186 @@ async fn open_sim_window(app: AppHandle) -> R<()> {
     Ok(())
 }
 
+/// Whether the panels' window has a place to come back to: it was open before.
+static PANELS_PLACED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The main window (tauri.conf.json; made here, not by Tauri, for `on_new_window`). The one window its page opens is
+/// "panels": the right-hand panels in a window of their own, which that page draws (src/lib/panelsWindow.ts).
+fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
+    let Some(conf) = app.config().app.windows.iter().find(|w| w.label == "main").cloned() else { return Ok(()) };
+    let handle = app.clone();
+    let main = tauri::WebviewWindowBuilder::from_config(app, &conf)?
+        .on_new_window(move |url, features| {
+            use tauri::webview::NewWindowResponse;
+            if url.as_str() != "about:blank" || handle.get_webview_window("panels").is_some() {
+                return NewWindowResponse::Deny;
+            }
+            let b = tauri::WebviewWindowBuilder::new(&handle, "panels", tauri::WebviewUrl::External(url))
+                .title("PiLight Panels")
+                .inner_size(360.0, 900.0)
+                .window_features(features)
+                // a click there works at once when the main window has the keyboard, and the other way round (tauri.conf.json)
+                .accept_first_mouse(true)
+                .min_inner_size(260.0, 360.0);
+            // in front of the main window, as the Virtual Laser is (macOS: `keep_in_front`)
+            #[cfg(not(target_os = "macos"))]
+            let b = match handle.get_webview_window("main") {
+                Some(main) => match b.parent(&main) {
+                    Ok(b) => b,
+                    Err(_) => return NewWindowResponse::Deny,
+                },
+                None => b,
+            };
+            match b.build() {
+                Ok(window) => {
+                    #[cfg(not(target_os = "macos"))]
+                    let _ = window.remove_menu();
+                    // (the place the page asks for isn't right with several screens)
+                    if !PANELS_PLACED.swap(true, Ordering::Relaxed) {
+                        place_panels_first(&handle, &window);
+                    }
+                    NewWindowResponse::Create { window }
+                }
+                Err(_) => NewWindowResponse::Deny,
+            }
+        });
+    let main = main.build()?;
+    // WebKitGTK lets a page open windows only right after a click, unless told: not at start or from the View menu
+    #[cfg(target_os = "linux")]
+    main.with_webview(|w| {
+        use webkit2gtk::{SettingsExt, WebViewExt};
+        if let Some(s) = WebViewExt::settings(&w.inner()) {
+            s.set_javascript_can_open_windows_automatically(true);
+        }
+    })?;
+    #[cfg(not(target_os = "linux"))]
+    let _ = main;
+    Ok(())
+}
+
+/// The panels are back in the main window: theirs goes.
+#[tauri::command]
+fn close_panels_window(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("panels") {
+        let _ = w.destroy();
+    }
+}
+
+/// A window or screen as (left, top, width, height), in what the system lays its screens out in: points on macOS, else pixels.
+type Area = (f64, f64, f64, f64);
+
+/// What one of those units is in pixels, for a window or screen with this scale factor.
+fn per_unit(scale: f64) -> f64 {
+    if cfg!(target_os = "macos") {
+        scale
+    } else {
+        1.0
+    }
+}
+
+fn window_area(w: &tauri::WebviewWindow) -> tauri::Result<Area> {
+    let (p, s, k) = (w.outer_position()?, w.outer_size()?, per_unit(w.scale_factor()?));
+    Ok((p.x as f64 / k, p.y as f64 / k, s.width as f64 / k, s.height as f64 / k))
+}
+
+/// The same window, all of it on a screen (the user, 2026-12-18): moved onto the one it's mostly on, or the nearest, and
+/// made smaller if it's bigger than that. `screens` are their usable areas.
+fn on_a_screen(w: Area, screens: &[Area]) -> Area {
+    let shared = |s: &Area| {
+        let x = (w.0 + w.2).min(s.0 + s.2) - w.0.max(s.0);
+        let y = (w.1 + w.3).min(s.1 + s.3) - w.1.max(s.1);
+        // apart: below zero, the more the farther
+        if x > 0.0 && y > 0.0 { x * y } else { x.min(0.0) + y.min(0.0) }
+    };
+    let Some(s) = screens.iter().copied().max_by(|a, b| shared(a).total_cmp(&shared(b))) else { return w };
+    let (width, height) = (w.2.min(s.2), w.3.min(s.3));
+    (w.0.clamp(s.0, s.0 + s.2 - width), w.1.clamp(s.1, s.1 + s.3 - height), width, height)
+}
+
+/// Put the panels' window there, all of it on a screen.
+fn put_panels(w: &tauri::WebviewWindow, at: Area) -> tauri::Result<()> {
+    let screens: Vec<Area> = w
+        .available_monitors()?
+        .iter()
+        .map(|m| {
+            let (a, k) = (m.work_area(), per_unit(m.scale_factor()));
+            (a.position.x as f64 / k, a.position.y as f64 / k, a.size.width as f64 / k, a.size.height as f64 / k)
+        })
+        .collect();
+    let to = on_a_screen(at, &screens);
+    let (outer, inner, k) = (w.outer_size()?, w.inner_size()?, per_unit(w.scale_factor()?));
+    if (to.2 - outer.width as f64 / k).abs() >= 1.0 || (to.3 - outer.height as f64 / k).abs() >= 1.0 {
+        // set without the borders and title bar
+        let (width, height) = (to.2 - (outer.width - inner.width) as f64 / k, to.3 - (outer.height - inner.height) as f64 / k);
+        if cfg!(target_os = "macos") {
+            w.set_size(tauri::LogicalSize::new(width, height))?;
+        } else {
+            w.set_size(tauri::PhysicalSize::new(width as u32, height as u32))?;
+        }
+    }
+    if cfg!(target_os = "macos") {
+        w.set_position(tauri::LogicalPosition::new(to.0, to.1))
+    } else {
+        w.set_position(tauri::PhysicalPosition::new(to.0.round() as i32, to.1.round() as i32))
+    }
+}
+
+/// The panels' window, now open: where the panels were let go when dragged off the main window ((x, y) is its page's
+/// corner), else where it is (where it was the last time); all of it on a screen either way.
+#[tauri::command]
+fn place_panels_window(app: AppHandle, x: Option<f64>, y: Option<f64>) -> R<()> {
+    let Some(w) = app.get_webview_window("panels") else { return Ok(()) };
+    let place = || -> tauri::Result<()> {
+        let mut at = window_area(&w)?;
+        if let (Some(x), Some(y)) = (x, y) {
+            let (i, k) = (w.inner_position()?, per_unit(w.scale_factor()?)); // less the borders and title bar
+            at = (x - (i.x as f64 / k - at.0), y - (i.y as f64 / k - at.1), at.2, at.3);
+        }
+        put_panels(&w, at)
+    };
+    place().map_err(|e| e.to_string())
+}
+
+/// Where the panels' window goes the first time, across the screen: beside the main window on either side if the screen
+/// has room, else over the place the panels had. `main` and `screen` are (left, width).
+fn first_panels_x(main: (f64, f64), screen: (f64, f64), width: f64) -> f64 {
+    const GAP: f64 = 8.0;
+    let right = main.0 + main.1;
+    if right + GAP + width <= screen.0 + screen.1 {
+        right + GAP
+    } else if main.0 - GAP - width >= screen.0 {
+        main.0 - GAP - width
+    } else {
+        right - width
+    }
+}
+
+/// The panels' window, opened for the first time, next to the main one; their bottoms in line, as the panels were.
+fn place_panels_first(app: &AppHandle, w: &tauri::WebviewWindow) -> Option<()> {
+    let main = app.get_webview_window("main")?;
+    let (m, own) = (window_area(&main).ok()?, window_area(w).ok()?);
+    let screen = main.current_monitor().ok()??;
+    let (a, k) = (screen.work_area(), per_unit(screen.scale_factor()));
+    let x = first_panels_x((m.0, m.2), (a.position.x as f64 / k, a.size.width as f64 / k), own.2);
+    put_panels(w, (x, m.1 + m.3 - own.3, own.2, own.3)).ok()
+}
+
 /// The Virtual Laser window, if it's showing, floats above the main window while PiLight is the app in use, so it doesn't
 /// get lost behind (the user, 2026-12-12); with another app in use it's an ordinary window just in front of PiLight's, and
-/// doesn't cover that app. A window level, not putting it back in front each time: every click on the main window raises
+/// doesn't cover that app. So does the panels' own window. A window level, not putting it back in front each time: every click on the main window raises
 /// that one, also when it has the keyboard already and no event says so (Pause hid the Virtual Laser). Not a child window:
 /// macOS moves those along with their parent, and lets go of them when they're hidden. Main thread only.
 #[cfg(target_os = "macos")]
-fn keep_sim_in_front(app: &AppHandle) {
+fn keep_in_front(app: &AppHandle) {
+    for label in ["panels", "sim"] {
+        keep_window_in_front(app, label);
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn keep_window_in_front(app: &AppHandle, label: &str) {
     use objc2::{class, msg_send, runtime::AnyObject};
-    let (Some(main), Some(sim)) = (app.get_webview_window("main"), app.get_webview_window("sim")) else { return };
+    let (Some(main), Some(sim)) = (app.get_webview_window("main"), app.get_webview_window(label)) else { return };
     let Ok(win) = sim.ns_window() else { return };
     let win = win as *mut AnyObject;
     const NORMAL: isize = 0; // NSNormalWindowLevel
@@ -1396,6 +1567,31 @@ fn migrate_old_data(app: &AppHandle) {
     let _ = std::fs::write(&marker, "Settings were copied here from the SME-Burn data folder.\n");
 }
 
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn panels_window_opens_beside_the_main_one() {
+        let x = super::first_panels_x;
+        assert_eq!(x((100.0, 1280.0), (0.0, 2560.0), 360.0), 1388.0); // room on the right
+        assert_eq!(x((1200.0, 1280.0), (0.0, 2560.0), 360.0), 832.0); // only on the left
+        assert_eq!(x((0.0, 2560.0), (0.0, 2560.0), 360.0), 2200.0); // none: where the panels were
+        assert_eq!(x((-1920.0, 1280.0), (-2560.0, 2560.0), 360.0), -632.0); // a screen to the left of the first
+    }
+
+    #[test]
+    fn panels_window_stays_all_on_a_screen() {
+        let fit = super::on_a_screen;
+        let two = [(0.0, 30.0, 2560.0, 1380.0), (-1920.0, 0.0, 1920.0, 1080.0)];
+        assert_eq!(fit((100.0, 100.0, 360.0, 900.0), &two), (100.0, 100.0, 360.0, 900.0)); // it was
+        assert_eq!(fit((2400.0, 900.0, 360.0, 900.0), &two), (2200.0, 510.0, 360.0, 900.0)); // off the right and bottom
+        assert_eq!(fit((100.0, -50.0, 360.0, 900.0), &two), (100.0, 30.0, 360.0, 900.0)); // under the menu bar
+        assert_eq!(fit((-200.0, 100.0, 360.0, 900.0), &two), (-360.0, 100.0, 360.0, 900.0)); // across two: the one with more of it
+        assert_eq!(fit((-1500.0, 500.0, 360.0, 1200.0), &two), (-1500.0, 0.0, 360.0, 1080.0)); // taller than the screen
+        assert_eq!(fit((5000.0, 100.0, 360.0, 900.0), &two), (2200.0, 100.0, 360.0, 900.0)); // its screen is gone
+        assert_eq!(fit((5.0, 5.0, 360.0, 900.0), &[]), (5.0, 5.0, 360.0, 900.0));
+    }
+}
+
 fn main() {
     // `pilight --mcp`: an AI assistant's connection to the running PiLight (no window)
     if std::env::args().skip(1).any(|a| a == "--mcp") {
@@ -1419,6 +1615,7 @@ fn main() {
         )
         .setup(|app| {
             migrate_old_data(app.handle());
+            create_main_window(app.handle())?;
             // the connection log sees the xTool clients' traffic and everything shown in the Console
             xtool::trace::set(|dir, text| connlog::line(dir, text));
             recorder::set_notes(|text| connlog::line("·", text));
@@ -1441,6 +1638,7 @@ fn main() {
             });
             // first start (no size saved yet): the default size, but never bigger than the screen
             let saved = app.path().app_config_dir().ok().and_then(|d| std::fs::read_to_string(d.join(".window-state.json")).ok());
+            PANELS_PLACED.store(saved.as_ref().is_some_and(|s| s.contains("\"panels\"")), Ordering::Relaxed);
             if !saved.is_some_and(|s| s.contains("\"main\"")) {
                 if let Some(w) = app.get_webview_window("main") {
                     fit_default_window(&w);
@@ -1485,19 +1683,24 @@ fn main() {
                 let _ = w.hide();
                 let _ = w.app_handle().emit_to("main", "sim-closed", ());
             }
+            // closing the panels' window puts them back in the main one, which then takes the window away
+            if let (tauri::WindowEvent::CloseRequested { api, .. }, "panels") = (e, w.label()) {
+                api.prevent_close();
+                let _ = w.app_handle().emit_to("main", "panels-closed", ());
+            }
             #[cfg(target_os = "macos")]
             if let tauri::WindowEvent::Focused(_) = e {
                 // either window, coming or going: PiLight may have become, or stopped being, the app in use
                 let app = w.app_handle().clone();
-                keep_sim_in_front(&app);
+                keep_in_front(&app);
                 // again once macOS has finished switching apps
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_millis(60));
                     let a = app.clone();
-                    let _ = app.run_on_main_thread(move || keep_sim_in_front(&a));
+                    let _ = app.run_on_main_thread(move || keep_in_front(&a));
                 });
             }
-            // the virtual laser window goes when the main window does
+            // the other windows go when the main window does
             if let tauri::WindowEvent::Destroyed = e {
                 if w.label() == "main" {
                     // keep the window sizes now, not only when the app exits
@@ -1505,8 +1708,10 @@ fn main() {
                         use tauri_plugin_window_state::{AppHandleExt, StateFlags};
                         let _ = w.app_handle().save_window_state(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED | StateFlags::FULLSCREEN);
                     }
-                    if let Some(sim) = w.app_handle().get_webview_window("sim") {
-                        let _ = sim.destroy();
+                    for label in ["sim", "panels"] {
+                        if let Some(w) = w.app_handle().get_webview_window(label) {
+                            let _ = w.destroy();
+                        }
                     }
                 }
             }
@@ -1529,6 +1734,8 @@ fn main() {
             galvo_cal_cmd::galvo_cal_ruler,
             open_sim_window,
             set_sim_visible,
+            close_panels_window,
+            place_panels_window,
             reset_main_window,
             min_overscan,
             find_usb_lasers,

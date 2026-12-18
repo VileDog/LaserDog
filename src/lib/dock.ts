@@ -21,9 +21,14 @@ export const PANE_IDS = Object.keys(PANES) as PaneId[];
 
 export type Group = { tabs: PaneId[]; active: PaneId | null };
 export type Float = { id: PaneId; x: number; y: number; w: number; h: number };
-export type DockLayout = { top: Group; bottom: Group; floating: Float[]; split: number; width: number };
+export type DockLayout = { top: Group; bottom: Group; floating: Float[]; split: number; width: number; /** the whole dock is in a window of its own */ detached: boolean };
 /** A pane being dragged, and the dock group (and tab slot) under the pointer. */
-export type Drag = { id: PaneId; x: number; y: number; over: Where | null; index: number | null };
+export type Drag = {
+  /** "all": the whole dock, on its way to a window of its own */
+  id: PaneId | "all"; x: number; y: number; over: Where | null; index: number | null;
+  /** the drag began in the panels' own window (x and y are on its page) */
+  own?: boolean;
+};
 
 /** The layout on a first start (and after Reset Panel Layout): the user's own, 2026-12-05, sizes 2026-12-15
  *  (opening on Layers and Laser rather than the tabs they last had in front). */
@@ -33,6 +38,7 @@ export const DEFAULT_LAYOUT: DockLayout = {
   floating: [],
   split: 0.82, // the top group gets about four fifths
   width: 360,
+  detached: false,
 };
 
 const KEY = "pilight.dock";
@@ -55,6 +61,7 @@ export function sanitize(raw: unknown): DockLayout {
     : [];
   if (typeof r.split === "number") d.split = Math.min(0.85, Math.max(0.15, r.split));
   if (typeof r.width === "number") d.width = Math.min(560, Math.max(260, r.width));
+  d.detached = r.detached === true;
   return d;
 }
 
@@ -151,6 +158,8 @@ export const dockPane = (id: PaneId, where: Where, index?: number | null) => upd
 export const floatPane = (id: PaneId, x: number, y: number) => update((d) => floatAt(d, id, x, y));
 export const closePane = (id: PaneId) => update((d) => void detach(d, id));
 export const activate = (where: Where, id: PaneId) => update((d) => void (d[where].active = id));
+/** Move the whole dock to a window of its own, or put it back. */
+export const setDetached = (on: boolean) => { if (layout.detached !== on) update((d) => void (d.detached = on)); };
 export const resetLayout = () => set(clone(DEFAULT_LAYOUT));
 export const setSplit = (split: number, persist = false) => update((d) => void (d.split = Math.min(0.85, Math.max(0.15, split))), persist);
 export const setWidth = (width: number, persist = false) => update((d) => void (d.width = Math.min(560, Math.max(260, width))), persist);

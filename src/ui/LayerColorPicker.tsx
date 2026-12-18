@@ -1,6 +1,7 @@
 // The layer color picker. No two layers on a page may share a color, so colors another layer
 // already has are shown crossed out and can't be picked (a custom color that's taken is refused).
 
+import { useWin } from "../lib/panelsWindow";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Layer } from "../lib/types";
@@ -14,12 +15,13 @@ export function LayerColorPicker({ layer, layers, onPick }: { layer: Layer; laye
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   const mine = normColor(layer.color);
+  const win = useWin();
 
   useLayoutEffect(() => {
     if (!open || !btn.current) return;
     const r = btn.current.getBoundingClientRect();
     const w = 248;
-    setAt({ left: Math.max(8, Math.min(r.left, window.innerWidth - w - 8)), top: r.bottom + 4 });
+    setAt({ left: Math.max(8, Math.min(r.left, win.innerWidth - w - 8)), top: r.bottom + 4 });
   }, [open]);
   useEffect(() => {
     if (!open) return;
@@ -28,9 +30,9 @@ export function LayerColorPicker({ layer, layers, onPick }: { layer: Layer; laye
       if (!pop.current?.contains(t) && !btn.current?.contains(t)) setOpen(false);
     };
     const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("pointerdown", down, true);
-    window.addEventListener("keydown", key);
-    return () => { window.removeEventListener("pointerdown", down, true); window.removeEventListener("keydown", key); };
+    win.addEventListener("pointerdown", down, true);
+    win.addEventListener("keydown", key);
+    return () => { win.removeEventListener("pointerdown", down, true); win.removeEventListener("keydown", key); };
   }, [open]);
 
   /** Use `c` unless another layer has it. */
@@ -68,7 +70,7 @@ export function LayerColorPicker({ layer, layers, onPick }: { layer: Layer; laye
           </label>
           <div className="lcp-note">Crossed-out colors are used by other layers on this page.</div>
         </div>,
-        document.body,
+        win.document.body,
       )}
     </>
   );

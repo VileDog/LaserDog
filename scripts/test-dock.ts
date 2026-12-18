@@ -1,0 +1,50 @@
+// Checks the panels' layout (src/lib/dock.ts): moving them to a window of their own and back keeps how they're arranged,
+// and is remembered; panels can be shown and closed meanwhile; a stored layout that's odd is put right.
+// Run with `npm run test-dock` (bundled by esbuild, run by node).
+const kept: Record<string, string> = {};
+(globalThis as Record<string, unknown>).localStorage = {
+  getItem: (k: string) => kept[k] ?? null,
+  setItem: (k: string, v: string) => void (kept[k] = v),
+  removeItem: (k: string) => void delete kept[k],
+};
+// an older version's layout: nothing about a window in it
+kept["pilight.dock"] = JSON.stringify({ top: { tabs: ["layers"], active: "layers" }, bottom: { tabs: ["laser", "job"], active: "job" }, floating: [], split: 0.5, width: 400 });
+
+const { closePane, dockPane, getLayout, openPanes, placeOf, resetLayout, setDetached, showPane } = await import("../src/lib/dock");
+
+let failed = 0;
+let checks = 0;
+function check(ok: unknown, what: string) {
+  checks++;
+  if (!ok) {
+    failed++;
+    console.error(`✗ ${what}`);
+  }
+}
+const stored = () => JSON.parse(kept["pilight.dock"]);
+
+check(getLayout().detached === false, "an older layout has its panels in the main window");
+check(getLayout().width === 400 && getLayout().bottom.active === "job", "an older layout is kept");
+
+const before = JSON.stringify({ ...getLayout(), detached: null });
+setDetached(true);
+check(getLayout().detached && stored().detached === true, "moved to their own window, and remembered");
+check(JSON.stringify({ ...getLayout(), detached: null }) === before, "arranged as they were");
+
+showPane("rotary");
+check(placeOf(getLayout(), "rotary") && getLayout().detached, "a panel shown while they're in their own window goes there");
+dockPane("job", "top", 0);
+check(getLayout().top.tabs[0] === "job" && getLayout().detached, "tabs move between the groups there");
+closePane("job");
+check(!openPanes(getLayout()).includes("job") && getLayout().detached, "and close there");
+
+setDetached(false);
+check(!getLayout().detached && stored().detached === false, "put back, and remembered");
+check(openPanes(getLayout()).includes("rotary") && !openPanes(getLayout()).includes("job"), "what changed in their own window stays");
+
+setDetached(true);
+resetLayout();
+check(!getLayout().detached, "Reset Panel Layout puts them back in the main window");
+
+console.log(failed ? `${failed} of ${checks} dock checks failed` : `${checks} dock checks passed`);
+process.exit(failed ? 1 : 0);
