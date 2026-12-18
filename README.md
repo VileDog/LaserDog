@@ -57,6 +57,27 @@ core in a native desktop app (Tauri 2).
 
 ## What's new
 
+### 0.29.0
+
+- **Fiber and MOPA lasers on BSL cards fire again** (Gweike G2 / G2 Pro, AtomStack M4, Monport GA and GM Pro MOPA). 0.28.1
+  sent two of their settings wrong, so they didn't engrave at all. A Gweike G2 owner has confirmed the power control.
+  **If you raised the power to make up for a weak engraving in 0.28.0 or earlier, start again at 10 to 20 % on scrap: the
+  same settings can now be much stronger.**
+- **Nesting that keeps improving:** **Keep Improving** in the nest panel goes on looking for a tighter layout and shows each
+  better one, until you stop it or a minute passes with nothing better. It saved 7 to 15 % of the sheet in our tests.
+- **Inches with mm speeds:** with inches for lengths, speeds can be in/s, in/min, mm/s or mm/min (Preferences ▸ General ▸
+  Units).
+- **Cleaning passes between 3D slices:** add a **Fill** sub-layer to a 3D slices layer and set **Clean every** to clear the
+  debris after every so many slices, with its own speed, power and frequency. LightBurn projects bring theirs along.
+- **The offset pattern can start from the middle** and work out to the edge.
+- **Longer Ray5 mini:** its Wi-Fi port is filled in for you, and you can pick its power.
+- **OMTech SH-G350 and Polar 350** are now two lasers in the list. If you added the SH-G350 before, add it again: it's 40 W
+  and 500 × 300 mm.
+- The Gweike G2 / G2 Pro is marked as working.
+
+MOPA lasers on BSL cards, the cleaning passes, the offset pattern from the middle and the Ray5 mini's Wi-Fi haven't been
+tried on a real laser yet. Stay at the laser, and start with a small job at low power.
+
 ### 0.28.1
 
 - **Fiber and MOPA lasers on BSL cards get their own power control** (Gweike G2 / G2 Pro, AtomStack M4, Monport GA and GM
@@ -673,7 +694,7 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
 | Bambu Lab R1 | File only | PiLight writes job files; no live connection |
 | ComMarker COX (BSL galvo) | USB | ✓ Jobs, framing, auto focus |
 | ComMarker Omni 1 (JCZ / EZCAD galvo) | USB | ✓ Jobs, framing, lens corrections, field calibration |
-| Fiber, MOPA and UV galvos on JCZ (EZCAD2) or BSL cards: ComMarker, Monport, Cloudray, OMTech, Thunder Laser, Gweike, AtomStack M4 | USB | Connect, frame and burn (✓ ComMarker B6 MOPA 60 W). On BSL cards, fiber and MOPA power control is new and not yet tried on a laser: start low, on scrap |
+| Fiber, MOPA and UV galvos on JCZ (EZCAD2) or BSL cards: ComMarker, Monport, Cloudray, OMTech, Thunder Laser, Gweike, AtomStack M4 | USB | Connect, frame and burn (✓ ComMarker B6 MOPA 60 W, Gweike G2 30 W). MOPA lasers on BSL cards haven't been tried yet: start low, on scrap |
 | GRBL diode lasers: about 160 models from Atomstack, Creality, Longer, NEJE, Ortur, Sculpfun, TwoTrees and others | USB, network | ✓ (Ortur Aufero 2, Longer Nano, Sculpfun, Creality Falcon A1, AlgoLaser Delta 22 W, Acmer P1 (20 W), TwoTrees TTS-55 Pro, OMTech K40 with a GRBL board); the rest use the same GRBL driver |
 | CO2 lasers on a Ruida controller | Network (Ethernet), USB, or an `.rd` file on a USB stick | ✓ Cuts and engraves (owners' reports: Monport Effi9S, OMTech SH-G350). Framing and Current Position may not work right yet. Start stores the job on the laser and you start it at its panel. No grayscale pictures, motorized Z or rotary yet |
 | xTool D1 / D1 Pro, S1 | Wi-Fi, USB | S1: an owner connected, homed and framed over USB; the jog buttons didn't move it, and no burn has been reported yet. D1: built, not yet tried on the laser |

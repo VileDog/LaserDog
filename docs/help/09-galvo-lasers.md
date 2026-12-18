@@ -41,9 +41,9 @@ manufacturer's software installed on it, so you don't need to change the driver 
 EZCAD card on Windows still needs the WinUSB driver, which is a different driver from the one the manufacturer's
 software installs.
 
-> **Note:** on a BSL card, PiLight sets the power the way it learned on ComMarker's COX, a CO2 laser. On fiber, MOPA
-> and UV lasers with a BSL card that isn't checked yet, so make your first burns at a low power on scrap, and tell us
-> how they came out (Help ▸ Test My Laser…). PiLight doesn't send a MOPA's pulse width to a BSL card yet.
+> **Note:** on a BSL card, power control works on CO2 (ComMarker COX) and fiber (Gweike G2) lasers. MOPA and UV
+> lasers with a BSL card haven't been tried yet, so make your first engravings at a low power on scrap, and tell us how
+> they came out (Help ▸ Test My Laser…).
 >
 > PiLight won't start a job on an EZCAD card when it doesn't yet know how that card sets the power of your laser's
 > source. It tells you so when you press **Start**; framing still works.

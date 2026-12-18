@@ -123,7 +123,7 @@ pub fn pulse(freq_khz: f64, power: f64) -> (u32, u32) {
 
 /// What a fiber or MOPA source is set to. These sources don't use the pulse on-time of `laser_rec`: power is a level
 /// of its own. The record layouts are from a USB recording of a Gweike G2 (fiber, 2026-12-18) and, for MOPA, facts read
-/// from schmnr/beambench (Gweike G3); mirecta/sealaser-galvo (G2) agrees with both. Not yet tried with PiLight.
+/// from schmnr/beambench (Gweike G3); mirecta/sealaser-galvo (G2) agrees with both. Works on a G2; MOPA not yet tried.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FiberSet {
     /// the pulse period, 48 MHz ticks
