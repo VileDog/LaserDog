@@ -24,7 +24,7 @@ export type TestPlace = { at: "center" } | { at: "position"; x: number; y: numbe
 export async function buildTest(spec: TestSpec, first: number): Promise<{ layers: Layer[]; items: Item[] }> {
   const m = getState().machine;
   const galvo = m?.motion === "galvo";
-  const plan = planTest(spec, speedUnitFor(getState().units, getPrefs().speedTime));
+  const plan = planTest(spec, speedUnitFor(getState().units, getPrefs()));
   const layers: Layer[] = [];
   const items: Item[] = [];
   const gid = newId("g");

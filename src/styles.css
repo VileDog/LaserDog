@@ -906,6 +906,7 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .array-kinds button.on { color: var(--sel-text); border-color: var(--sel-line); background: var(--sel); }
 .array-ok { border-top: 1px solid var(--line); padding-top: 8px; }
 .array-ok { gap: 6px; }
+.nest-improve { flex-direction: column; align-items: stretch; gap: 4px; }
 .array-ok .btn { flex: 1; min-width: 0; }
 
 /* node editing: the tools, then what can be done to the selected nodes */

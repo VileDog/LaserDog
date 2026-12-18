@@ -1,6 +1,6 @@
 import type { Blob, DotSeen } from "./xcamAlign";
 // Thin bridge to the Rust backend (Tauri commands + events).
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { CalCard, CalFit, CalPhoto, Paper, PhotoRead, RulerLengths } from "./galvoCal";
 import type { MeasureHow } from "./caps";
@@ -45,6 +45,13 @@ export const api = {
     invoke<Path[]>("trace_centerline", { imageId, x, y, w, h, threshold, spurMm }),
   barcodePaths: (spec: BarcodeSpec) => invoke<Path[]>("barcode_paths", { spec }),
   nestParts: (parts: Path[][], options: NestOptions) => invoke<(NestPlacement | null)[]>("nest_parts", { parts, options }),
+  /** look for tighter layouts than `from` until `nestStop(run)`; `run` is the time it began. Done when it has stopped */
+  nestImprove: (parts: Path[][], options: NestOptions, from: (NestPlacement | null)[], run: number, onBetter: (r: (NestPlacement | null)[]) => void) => {
+    const better = new Channel<(NestPlacement | null)[]>();
+    better.onmessage = onBetter;
+    return invoke<void>("nest_improve", { parts, options, from, run, better });
+  },
+  nestStop: (run: number) => invoke<void>("nest_stop", { run }),
   /** the Offset form: each object outward, inward or both; `hasInner`: there are holes or objects inside others */
   offsetItems: (items: Path[][], options: { distance: number; outward: boolean; inward: boolean; corners: "round" | "bevel" | "sharp"; outerOnly: boolean }) =>
     invoke<{ items: { outward: Path[]; inward: Path[] }[]; hasInner: boolean }>("offset_items", { items, options }),

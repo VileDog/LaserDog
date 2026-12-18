@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { getState, setState, useStore } from "../lib/store";
 import { DEFAULT_PREFS, getPrefs, setPrefs, type Prefs } from "../lib/prefs";
 import { setUnits } from "../lib/actions";
-import { speedUnitFor, type Units } from "../lib/units";
+import { speedUnitFor, type SpeedUnit, type Units } from "../lib/units";
 import { Num, Segmented, Toggle, PopSelect } from "./fields";
 import { FontPicker } from "./FontPicker";
 import { invoke } from "@tauri-apps/api/core";
@@ -107,13 +107,16 @@ export function PreferencesDialog() {
                   <section>
                     <h3>Units</h3>
                     <Segmented<Units> value={units} onChange={setU} options={[["mm", "Millimeters"], ["in", "Inches"]]} />
-                    {/* per second or per minute, named in the length unit picked above */}
+                    {/* per second or per minute; with inches, in either length unit */}
                     <div className="field">
                       <span className="field-label">Speed</span>
-                      <Segmented<"s" | "min">
-                        value={speedUnitFor(units, p.speedTime).endsWith("/min") ? "min" : "s"}
-                        onChange={(speedTime) => up({ speedTime })}
-                        options={[["s", `${units}/s`, "Per second"], ["min", `${units}/min`, "Per minute"]]}
+                      <Segmented<SpeedUnit>
+                        value={speedUnitFor(units, p)}
+                        onChange={(su) => up({ speedTime: su.endsWith("/min") ? "min" : "s", ...(units === "in" ? { speedMm: su.startsWith("mm") } : {}) })}
+                        options={[
+                          ...(units === "in" ? ([["in/s", "in/s", "Inches per second"], ["in/min", "in/min", "Inches per minute"]] as [SpeedUnit, string, string][]) : []),
+                          ["mm/s", "mm/s", "Millimeters per second"], ["mm/min", "mm/min", "Millimeters per minute"],
+                        ]}
                       />
                     </div>
                   </section>

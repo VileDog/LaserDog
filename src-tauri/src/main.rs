@@ -381,6 +381,22 @@ async fn nest_parts(parts: Vec<Vec<Path>>, options: pilight_core::nest::NestOpti
     tauri::async_runtime::spawn_blocking(move || pilight_core::nest::nest(&parts, &options)).await.map_err(|e| e.to_string())
 }
 
+/// The newest search for a better nesting that was told to stop (they're numbered by the time they began).
+static NEST_STOPPED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Look for tighter layouts than `from` (what `nest_parts` or this gave before) until `nest_stop`, sending each one found.
+#[tauri::command]
+async fn nest_improve(parts: Vec<Vec<Path>>, options: pilight_core::nest::NestOptions, from: Vec<Option<pilight_core::nest::Placement>>, run: u64, better: tauri::ipc::Channel<Vec<Option<pilight_core::nest::Placement>>>) -> R<()> {
+    use std::sync::atomic::Ordering;
+    let go = move || NEST_STOPPED.load(Ordering::Relaxed) < run;
+    tauri::async_runtime::spawn_blocking(move || pilight_core::nest::improve(&parts, &options, Some(&from), go, |r| { let _ = better.send(r); })).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn nest_stop(run: u64) {
+    NEST_STOPPED.fetch_max(run, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// The Offset form: each object outward, inward or both ways.
 #[tauri::command]
 async fn offset_items(items: Vec<Vec<Path>>, options: pilight_core::shapes::OffsetOptions) -> R<pilight_core::shapes::OffsetResult> {
@@ -1535,6 +1551,8 @@ fn main() {
             pdf_page_count,
             offset_items,
             nest_parts,
+            nest_improve,
+            nest_stop,
             barcode_paths,
             clean_paths,
             menu_shortcuts,

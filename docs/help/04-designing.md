@@ -560,6 +560,11 @@ group with such an object in it.
   nested parts to where it is.
 - **Group**: on, the nested parts go into one group, so they move together.
 
+The first result comes at once. For a tighter one, press **Keep Improving**: PiLight goes on trying other layouts and shows
+each better one it finds, with how much smaller it is or how many more parts fit. The longer it runs, the better the
+result tends to be. It stops when you press **Stop** or click **OK**, when you change the design or a setting, or after a
+minute without finding anything better. It uses most of the computer's processor while it looks.
+
 Click **OK** to keep the result, or **Cancel** to put everything back. Groups nest as one piece, except the ones arrays and nesting make with their own **Group** setting: those
 are opened first, so you can nest an array's copies, or nest again. Nothing is placed inside holes.
 
@@ -567,7 +572,7 @@ Parts that don't fit are lined up to the right of the work area, and the view zo
 there, so you can run the job, put in a new sheet, delete the parts that are done and nest the rest. On a rotary
 that's past the object's end. If no part fits at all, nothing moves.
 
-**Arrange ▸ Nest Parts** (**⌥⌘N**, Ctrl+Alt+N) nests straight away with the settings you used last.
+**Arrange ▸ Nest Parts** (**⌥⌘N**, Ctrl+Alt+N) nests straight away with the settings you used last; it gives the first result, without improving it.
 
 ## Importing artwork
 

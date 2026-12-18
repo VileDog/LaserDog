@@ -5,7 +5,16 @@ let during: () => void = () => {};
 let fits = Infinity; // how many parts the stand-in nesting finds room for
 let asked = 0; // how often it was
 let nested: any = null; // what nesting was last asked for
+let improved: ((r: any) => void) | null = null; // the search for a tighter nesting: sends a better one
+let improvedFrom: any[] = [];
+let endSearch: () => void = () => {};
 const invoke = async (cmd: string, a: any) => {
+  if (cmd === "nest_improve") {
+    improvedFrom = a.from;
+    improved = a.better.onmessage;
+    return new Promise<void>((r) => (endSearch = r));
+  }
+  if (cmd === "nest_stop") return endSearch();
   if (/nest/.test(cmd)) { nested = a.options; asked++; }
   await new Promise((r) => setTimeout(r, 5));
   during();
@@ -187,6 +196,43 @@ function check(ok: unknown, what: string) {
   check(getState().packing, "OK pressed meanwhile keeps saying so");
   await Promise.all([p2, p3]);
   check(asked === 0 && !getState().packing && getState().nestPreview === null && /^Nested 2/.test(getState().toast!.text), "and takes the packing already running");
+  // Keep Improving: each better one shows, OK puts in the newest, and what comes after a stop or an edit doesn't
+  reset([sq("a", 100), sq("b", 160), sq("z", 300)], ["a", "b"]);
+  const spot = (gap: number) => [{ dx: 0, dy: 0, rotation: 0 }, { dx: -60 + gap, dy: 0, rotation: 0 }];
+  const apart = () => (S.packedPreview()!.get("b") as any).paths[0].pts[0].x - (S.packedPreview()!.get("a") as any).paths[0].pts[0].x;
+  await C.previewNest(set);
+  const gains: any[] = [];
+  const s1 = C.improveNest((g) => gains.push(g));
+  improved!(spot(14));
+  check(apart() === 14 && gains.at(-1).going && gains.at(-1).smaller > 0 && x("b") === 160, `a tighter layout is shown, not put in (${JSON.stringify(gains.at(-1))})`);
+  improved!(spot(12));
+  C.stopImproving();
+  await s1;
+  const s1b = C.improveNest((g) => gains.push(g));
+  check(improvedFrom[1].dx === -48 && gains.at(-1).smaller > 0, "improving again goes on from what's shown, against the quick one");
+  improved!(spot(11));
+  const shown = (S.packedPreview()!.get("b") as any).paths[0].pts[0].x;
+  await C.nestSelection(set);
+  C.clearNestPreview();
+  await s1b;
+  check(x("b") === shown && !gains.at(-1).going, "OK puts in the newest and ends the search");
+  reset([sq("a", 100), sq("b", 160)], ["a", "b"]);
+  await C.previewNest(set);
+  const s2 = C.improveNest(() => {});
+  C.stopImproving();
+  await s2;
+  const before = apart();
+  improved!(spot(11));
+  check(apart() === before, "nothing changes once it's stopped");
+  const s3 = C.improveNest(() => {});
+  S.updateItems(["a"], () => sq("a", 33));
+  improved!(spot(11));
+  check(S.packedPreview() === null, "or once the design has changed");
+  C.clearNestPreview();
+  await s3;
+  const { speedUnitFor } = await import("../src/lib/units");
+  const su = (u: "mm" | "in", speedTime: string, speedMm: boolean) => speedUnitFor(u, { speedTime, speedMm });
+  check([su("in", "auto", false), su("in", "auto", true), su("in", "min", true), su("in", "s", false), su("mm", "min", true)].join() === "in/min,mm/s,mm/min,in/s,mm/min", "speeds can stay in millimeters with inches");
   const { placeBox } = await import("../src/lib/parkParts");
   const off = placeBox({ minX: 0, minY: 0, maxX: 100, maxY: 50 }, { minX: 380, minY: -40, maxX: 500, maxY: 0 }, { w: 400, h: 300 });
   check(off.dx === 300 && off.dy === 0, `parts lying off the work area are packed at its edge (${JSON.stringify(off)})`);

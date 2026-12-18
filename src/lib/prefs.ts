@@ -46,6 +46,8 @@ export interface Prefs {
   // units & grid
   /** speeds per second or per minute ("auto": mm/s with millimeters, in/min with inches); see units.ts */
   speedTime: "auto" | "s" | "min";
+  /** speeds stay in millimeters when lengths are in inches */
+  speedMm: boolean;
   showGrid: boolean;
   /** snapping (Preferences ▸ Editor); applies straight away and is remembered */
   snapGridDefault: boolean;
@@ -79,6 +81,7 @@ export const DEFAULT_PREFS: Prefs = {
   iconWeight: "regular",
   language: "auto",
   speedTime: "auto",
+  speedMm: false,
   autosaveMinutes: 0.5,
   selectAfterDraw: false,
   eraserSize: 20,

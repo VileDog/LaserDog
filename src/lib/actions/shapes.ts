@@ -4,7 +4,7 @@ import { parkParts, placeBox } from "../parkParts";
 import { zoomBus } from "./menu";
 import { fmtLen } from "../units";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api } from "../api";
+import { api, type NestOptions, type NestPlacement } from "../api";
 import { breakApartGroups, imageCorners, itemBox, rotateAbout, translate, unionBox } from "../geom";
 import { commit, finishEdit, getState, layerFor, newId, pickable, selectedItems, setState, toast, updateItems } from "../store";
 import { getPrefs } from "../prefs";
@@ -284,6 +284,16 @@ interface Pack {
   total: number;
   /** the piece of material they were packed into, where it lies on the work area */
   piece: BBox | null;
+  /** the rectangle the parts that fit take up, mm² */
+  size: number;
+  /** what the packer was given, to look for something better from */
+  asked: { parts: Path[][]; options: NestOptions };
+  /** the packer's answer */
+  res: (NestPlacement | null)[];
+  /** the size and the parts that fit at first, before any improving */
+  quick: { size: number; placed: number };
+  /** the same for another answer from the packer */
+  as: (res: (NestPlacement | null)[]) => Pack;
 }
 /** What the panel shows now: OK puts in exactly that. */
 let shownPack: (Pack & { key: string }) | null = null;
@@ -323,6 +333,7 @@ function packOnce(s: NestSettings): Promise<Pack | null> {
 /** Show on the design how the parts would pack, while the nest panel is open. Returns how many fit, or null if a newer
  *  one was asked for meanwhile. */
 export async function previewNest(s: NestSettings): Promise<{ placed: number; total: number } | null> {
+  stopImproving();
   const seq = ++packSeq;
   const key = packKey(s);
   previewing?.();
@@ -332,12 +343,73 @@ export async function previewNest(s: NestSettings): Promise<{ placed: number; to
   if (seq !== packSeq) return null;
   const st = getState();
   const now = r && st.doc === r.start.doc && st.selection === r.start.selection;
-  shownPack = now ? { ...r, key } : null;
-  setState({ nestPreview: now && (r.moved.size || r.piece) ? { of: r.start.doc.items, items: r.moved, piece: r.piece } : null });
+  showPack(now ? { ...r, key } : null);
   return now ? { placed: r.placed.size, total: r.total } : { placed: 0, total: 0 };
 }
 
+function showPack(p: (Pack & { key: string }) | null) {
+  shownPack = p;
+  setState({ nestPreview: p && (p.moved.size || p.piece) ? { of: p.start.doc.items, items: p.moved, piece: p.piece } : null });
+}
+
+/** How an ongoing search for a tighter layout is doing, against the quick one. */
+export interface NestGain {
+  going: boolean;
+  /** how much smaller the rectangle is, % */
+  smaller: number;
+  /** how many more parts fit */
+  more: number;
+  placed: number;
+  total: number;
+}
+let improving: number | null = null;
+/** It ends by itself after this long without anything better, ms. */
+const NEST_PATIENCE = 60_000;
+
+/**
+ * Look for a tighter layout than the one the panel shows, and show each better one, until stopped (PiLight#32). OK puts
+ * in the one shown.
+ */
+export async function improveNest(onGain: (g: NestGain) => void) {
+  const first = shownPack;
+  if (!first || improving) return;
+  const run = (improving = Date.now());
+  const { quick } = first;
+  const gainOf = (p: Pack, going: boolean): NestGain => ({ going, smaller: Math.max(0, (1 - p.size / quick.size) * 100), more: p.placed.size - quick.placed, placed: p.placed.size, total: p.total });
+  let gain = gainOf(first, true);
+  onGain(gain);
+  let timer = 0;
+  const wait = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => improving === run && stopImproving(), NEST_PATIENCE) as unknown as number;
+  };
+  wait();
+  try {
+    await api.nestImprove(first.asked.parts, first.asked.options, first.res, run, (res) => {
+      const st = getState();
+      if (improving !== run || st.doc !== first.start.doc || st.selection !== first.start.selection) return;
+      const p = { ...first.as(res), quick };
+      showPack({ ...p, key: first.key });
+      gain = gainOf(p, true);
+      onGain(gain);
+      wait();
+    });
+  } catch (e) {
+    toast(`Nesting failed: ${e}`, "error");
+  } finally {
+    clearTimeout(timer);
+    if (improving === run) improving = null;
+    onGain({ ...gain, going: false });
+  }
+}
+
+export function stopImproving() {
+  if (improving) api.nestStop(improving).catch(() => {});
+  improving = null;
+}
+
 export function clearNestPreview() {
+  stopImproving();
   packSeq++;
   shownPack = null;
   previewing?.();
@@ -369,42 +441,48 @@ async function pack(s: NestSettings): Promise<Pack | null> {
   const region = nestRegion(s, area);
   // the part margin is kept from the edges too (the work area's, or the piece's): the packer gets the area inside it
   const edge = Math.max(0, s.margin);
-  const res = await api.nestParts(list.map((p) => p.flatMap(outline)), { areaW: region.w - 2 * edge, areaH: region.h - 2 * edge, margin: s.margin, style: s.style });
-  const moved = new Map<string, Item>();
-  const placed = new Map<number, string[]>();
-  const missedParts: Item[][] = [];
-  list.forEach((part, i) => {
-    const pl = res[i];
-    if (!pl) {
-      missedParts.push(part);
-      return;
+  const asked = { parts: list.map((p) => p.flatMap(outline)), options: { areaW: region.w - 2 * edge, areaH: region.h - 2 * edge, margin: s.margin, style: s.style } };
+  const used = items.map((it) => before.get(it.id)!);
+  const as = (res: (NestPlacement | null)[]): Pack => {
+    const moved = new Map<string, Item>();
+    const placed = new Map<number, string[]>();
+    const missedParts: Item[][] = [];
+    list.forEach((part, i) => {
+      const pl = res[i];
+      if (!pl) {
+        missedParts.push(part);
+        return;
+      }
+      placed.set(i, part.map((it) => it.id));
+      const b = unionBox(part)!;
+      const cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
+      for (const it of part) {
+        const r = pl.rotation ? rotateAbout(it, cx, cy, pl.rotation) : it;
+        moved.set(it.id, translate(r, pl.dx, pl.dy));
+      }
+    });
+    // a piece of material lies where the parts were, on the work area; the parts go in its top-left corner, so what's
+    // left of it stays in one piece
+    let piece: BBox | null = null;
+    if (s.into === "piece") {
+      const at = placeBox({ minX: 0, minY: 0, maxX: region.w, maxY: region.h }, unionBox(items)!, area);
+      piece = { minX: at.dx, minY: at.dy, maxX: at.dx + region.w, maxY: at.dy + region.h };
     }
-    placed.set(i, part.map((it) => it.id));
-    const b = unionBox(part)!;
-    const cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
-    for (const it of part) {
-      const r = pl.rotation ? rotateAbout(it, cx, cy, pl.rotation) : it;
-      moved.set(it.id, translate(r, pl.dx, pl.dy));
+    let size = 0;
+    if (moved.size) {
+      const packed = unionBox([...moved.values()])!;
+      size = (packed.maxX - packed.minX) * (packed.maxY - packed.minY);
+      const to = piece ? { dx: piece.minX + edge - packed.minX, dy: piece.minY + edge - packed.minY } : placeBox(packed, unionBox(items)!, area, edge);
+      for (const [id, it] of moved) moved.set(id, translate(it, to.dx, to.dy));
     }
-  });
-  // a piece of material lies where the parts were, on the work area; the parts go in its top-left corner, so what's
-  // left of it stays in one piece
-  let piece: BBox | null = null;
-  if (s.into === "piece") {
-    const at = placeBox({ minX: 0, minY: 0, maxX: region.w, maxY: region.h }, unionBox(items)!, area);
-    piece = { minX: at.dx, minY: at.dy, maxX: at.dx + region.w, maxY: at.dy + region.h };
-  }
-  if (moved.size) {
-    const packed = unionBox([...moved.values()])!;
-    const to = piece ? { dx: piece.minX + edge - packed.minX, dy: piece.minY + edge - packed.minY } : placeBox(packed, unionBox(items)!, area, edge);
-    for (const [id, it] of moved) moved.set(id, translate(it, to.dx, to.dy));
-  }
-  if (moved.size && missedParts.length) {
-    const gone = new Set(list.flat().map((i) => i.id));
-    // past what stays put, and past the nested parts
-    const rest = [...st.doc.items.filter((i) => !gone.has(i.id)), ...moved.values()].map(itemBox);
-    const to = parkParts(missedParts.map((p) => unionBox(p)!), area, rest, s.margin);
-    missedParts.forEach((p, i) => p.forEach((it) => moved.set(it.id, translate(it, to[i].dx, to[i].dy))));
-  }
-  return { start: st, used: items.map((it) => before.get(it.id)!), moved, placed, total: list.length, piece };
+    if (moved.size && missedParts.length) {
+      const gone = new Set(list.flat().map((i) => i.id));
+      // past what stays put, and past the nested parts
+      const rest = [...st.doc.items.filter((i) => !gone.has(i.id)), ...moved.values()].map(itemBox);
+      const to = parkParts(missedParts.map((p) => unionBox(p)!), area, rest, s.margin);
+      missedParts.forEach((p, i) => p.forEach((it) => moved.set(it.id, translate(it, to[i].dx, to[i].dy))));
+    }
+    return { start: st, used, moved, placed, total: list.length, piece, size, quick: { size, placed: placed.size }, asked, res, as };
+  };
+  return as(await api.nestParts(asked.parts, asked.options));
 }

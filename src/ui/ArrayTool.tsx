@@ -4,7 +4,7 @@ import { workArea } from "../lib/workArea";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getState, setState, useStore } from "../lib/store";
 import { unionBox } from "../lib/geom";
-import { alongPathCopies, circularCopies, clearNestPreview, commitCopies, defaultRingCentre, gridCopies, nestSelection, nestSettings, pathGuide, previewNest, saveNestSettings, type NestSettings } from "../lib/actions";
+import { alongPathCopies, circularCopies, clearNestPreview, commitCopies, improveNest, stopImproving, type NestGain, defaultRingCentre, gridCopies, nestSelection, nestSettings, pathGuide, previewNest, saveNestSettings, type NestSettings } from "../lib/actions";
 import { fmtLenU } from "../lib/units";
 import { upY } from "../lib/coords";
 import { Num, Select, Toggle } from "./fields";
@@ -194,12 +194,23 @@ function NestPanel({ onDone }: { onDone: () => void }) {
   const machine = useStore((st) => st.machine);
   const area = workArea(machine);
   const [fit, setFit] = useState<{ placed: number; total: number } | null>(null);
+  const [gain, setGain] = useState<NestGain | null>(null);
   useEffect(() => {
+    setGain(null);
+    setFit(null);
     // a short wait, so typing a number or dragging a part doesn't start one at every step
     const timer = setTimeout(() => { previewNest(s).then((r) => r && setFit(r)); }, 120);
     return () => clearTimeout(timer);
   }, [doc, sel, s.style, s.margin, area.w, area.h, s.into, s.pieceW, s.pieceH]);
   useEffect(() => clearNestPreview, []);
+  // a search that was cut short by new settings doesn't report on them
+  const search = useRef(0);
+  const improve = () => {
+    const n = ++search.current;
+    improveNest((g) => { if (n === search.current) { setGain(g); setFit(g); } });
+  };
+  useEffect(() => { search.current++; }, [doc, sel, s.style, s.margin, area.w, area.h, s.into, s.pieceW, s.pieceH]);
+  const better = !gain ? "" : gain.more > 0 ? t("{n} more parts fit", { n: gain.more }) : gain.smaller >= 0.1 ? t("{n}% smaller", { n: gain.smaller.toFixed(1) }) : "";
   // another page or tab, or a calibration's own page: this isn't about that one
   const page = useStore((st) => st.pageId);
   const opened = useRef(page);
@@ -231,6 +242,15 @@ function NestPanel({ onDone }: { onDone: () => void }) {
       )}
       {left > 0 && <div className="muted-text">{s.into === "piece" ? t("{n} of {total} parts don't fit the piece of material.", { n: left, total: fit!.total }) : t("{n} of {total} parts don't fit the work area.", { n: left, total: fit!.total })}</div>}
       <Toggle label={t("Group")} value={s.group} onChange={(group) => up({ group })} hint={t("Put the nested parts in one group, so they move together")} />
+      <div className="row nest-improve">
+        <button
+          className="btn small"
+          disabled={!fit || fit.total < 2}
+          title={t("Keep looking for a tighter layout until you stop it, click OK, or nothing better turns up for a minute")}
+          onClick={() => (gain?.going ? stopImproving() : improve())}
+        >{gain?.going ? t("Stop") : t("Keep Improving")}</button>
+        {gain && <span className="muted-text">{gain.going ? (better ? `${better}…` : t("Looking…")) : better || t("Nothing tighter found")}</span>}
+      </div>
       <div className="row array-ok">
         <button className="btn small" title={t("Close without changing the design (Esc)")} onClick={onDone}>{t("Cancel")}</button>
         <button className="btn small primary" title={[t("Nest the parts with these settings (Esc cancels)"), t("Groups nest as one piece. Nothing is placed inside holes. Parts that don't fit go beside the work area and aren't burned.")].join("\n")} onClick={() => { nestSelection(s); onDone(); }}>OK</button>

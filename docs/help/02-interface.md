@@ -206,7 +206,8 @@ PiLight works in millimeters (mm), and speeds in millimeters per second (mm/s), 
 change them, open [Preferences](#preferences) and use **Units** on the **General** tab:
 
 - **Millimeters** or **Inches** for lengths.
-- **Speed** per second or per minute, such as mm/s or mm/min. With inches, speeds start out in inches per minute.
+- **Speed** per second or per minute, such as mm/s or mm/min. With inches, speeds start out in inches per minute; pick
+  mm/s or mm/min to keep speeds in millimeters while lengths are in inches.
 
 Rulers, fields and readouts all follow your choice. Your designs themselves don't change: a 50 mm square stays
 50 mm when you switch to inches. The Welcome window (**Help ▸ Getting Started**) also has a quick
@@ -295,7 +296,7 @@ It happens straight away, without waiting for **OK**.
 ### General
 
 - **Themes:** see [Themes](#themes).
-- **Units:** **Millimeters** or **Inches**, and **Speed** per second or per minute. See [Units](#units).
+- **Units:** **Millimeters** or **Inches**, and the unit for **Speed**. See [Units](#units).
 - **Keyboard shortcuts:** **PiLight** (single keys such as V, N, B, R and E pick the tools) or **LightBurn**
   (LightBurn's keys for the commands PiLight has: L, R, T, B, C and E align, and ⌘ / Ctrl + L, R, E and T pick
   drawing tools). The laser keys stay the same either way. **Tools ▸ Keyboard Shortcuts…** gives any command a key of

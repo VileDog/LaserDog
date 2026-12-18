@@ -2,7 +2,7 @@
 //! concave space (true-shape, not bounding boxes).
 
 use pilight_core::model::{Path, Pt};
-use pilight_core::nest::{nest, NestOptions, PackStyle, Placement};
+use pilight_core::nest::{improve, nest, NestOptions, PackStyle, Placement};
 
 fn rect(x: f64, y: f64, w: f64, h: f64) -> Vec<Path> {
     vec![Path::new(vec![Pt::new(x, y), Pt::new(x + w, y), Pt::new(x + w, y + h), Pt::new(x, y + h)], true)]
@@ -222,5 +222,85 @@ fn touching_parts_fill_the_work_area_completely() {
         assert!(r.iter().all(|p| p.is_some()), "{style:?}: {}", r.iter().flatten().count());
         let (w, h) = whole(&parts, &r);
         assert!((w - 200.0).abs() < 1e-3 && (h - 200.0).abs() < 1e-3, "{w} × {h}");
+    }
+}
+
+/// The least distance between two outlines (0 if they cross).
+fn apart(a: &[Pt], b: &[Pt]) -> f64 {
+    let side = |p: Pt, q: Pt, r: Pt| (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    let to = |p: Pt, a: Pt, b: Pt| {
+        let (dx, dy) = (b.x - a.x, b.y - a.y);
+        let t = (((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy).max(1e-12)).clamp(0.0, 1.0);
+        p.dist(Pt::new(a.x + dx * t, a.y + dy * t))
+    };
+    let mut least = f64::INFINITY;
+    for i in 0..a.len() {
+        let (p, q) = (a[i], a[(i + 1) % a.len()]);
+        for j in 0..b.len() {
+            let (r, s) = (b[j], b[(j + 1) % b.len()]);
+            if side(p, q, r) * side(p, q, s) < 0.0 && side(r, s, p) * side(r, s, q) < 0.0 { return 0.0 }
+            least = least.min(to(p, r, s)).min(to(q, r, s)).min(to(r, p, q)).min(to(s, p, q));
+        }
+    }
+    least
+}
+
+#[test]
+fn improving_only_gives_better_layouts_that_keep_the_rules() {
+    let star = |r: f64| vec![Path::new((0..10).map(|k| { let (r, a) = (if k % 2 == 0 { r } else { r * 0.4 }, k as f64 * 0.62832); Pt::new(r * a.sin(), r * a.cos()) }).collect(), true)];
+    let hook = |s: f64| vec![Path::new([(0.0, 0.0), (10.0, 0.0), (10.0, 50.0), (40.0, 50.0), (40.0, 60.0), (0.0, 60.0)].map(|(x, y)| Pt::new(x * s, y * s)).to_vec(), true)];
+    let parts: Vec<_> = (0..16).map(|i| if i % 2 == 0 { star(18.0 + i as f64) } else { hook(0.6 + i as f64 * 0.04) }).collect();
+    // with room for them all, and without
+    for (style, area) in [(PackStyle::Any, 400.0), (PackStyle::Right, 400.0), (PackStyle::Keep, 400.0), (PackStyle::Any, 110.0)] {
+        let o = NestOptions { area_w: area, area_h: area, margin: 1.5, style };
+        let worth = |r: &[Option<Placement>]| { let (w, h) = whole(&parts, r); (r.iter().flatten().count(), w * h) };
+        let first = worth(&nest(&parts, &o));
+        let found = std::sync::Mutex::new(Vec::new());
+        let t = std::time::Instant::now();
+        improve(&parts, &o, None, || t.elapsed().as_secs_f64() < 2.0, |r| found.lock().unwrap().push(r));
+        assert!(t.elapsed().as_secs_f64() < 6.0, "it stops when told to");
+        let found = found.into_inner().unwrap();
+        assert!(!found.is_empty(), "{style:?} {area}: nothing better than {first:?}");
+        for r in &found {
+            let (w, h) = whole(&parts, r);
+            assert!(w <= area + 1e-2 && h <= area + 1e-2, "{w} × {h} in {area}");
+            let at: Vec<Vec<Pt>> = r.iter().zip(&parts).filter_map(|(p, part)| p.map(|p| apply(part, &p))).collect();
+            for i in 0..at.len() {
+                for j in i + 1..at.len() {
+                    assert!(apart(&at[i], &at[j]) >= 1.5 - 1e-4, "{style:?}: {} apart", apart(&at[i], &at[j]));
+                }
+            }
+            for p in r.iter().flatten() {
+                assert!(match style { PackStyle::Keep => p.rotation == 0.0, PackStyle::Right => p.rotation % 90.0 == 0.0, _ => true });
+            }
+        }
+        let last = worth(found.last().unwrap());
+        assert!(last.0 > first.0 || (last.0 == first.0 && last.1 < first.1 * 1.0), "{style:?}: {first:?} to {last:?}");
+    }
+}
+
+#[test]
+fn improving_goes_on_from_a_layout() {
+    let parts: Vec<_> = (0..14).map(|i| vec![Path::new([(0.0, 0.0), (30.0 + i as f64, 4.0), (12.0, 22.0 + i as f64 * 2.0)].map(|(x, y)| Pt::new(x, y)).to_vec(), true)]).collect();
+    let o = NestOptions::default();
+    let size = |r: &[Option<Placement>]| { let (w, h) = whole(&parts, r); w * h };
+    let run = |from: Option<&[Option<Placement>]>| {
+        let found = std::sync::Mutex::new(Vec::new());
+        let t = std::time::Instant::now();
+        improve(&parts, &o, from, || t.elapsed().as_secs_f64() < 1.5, |r| found.lock().unwrap().push(r));
+        found.into_inner().unwrap()
+    };
+    let first = run(None);
+    let best = first.last().unwrap();
+    for r in run(Some(best)) {
+        assert!(size(&r) < size(best) * 1.01, "never back to the quick one: {} after {}", size(&r), size(best));
+    }
+}
+
+#[test]
+fn improving_copes_with_nothing_to_do() {
+    for parts in [vec![], vec![vec![]], vec![rect(0.0, 0.0, 20.0, 20.0)], vec![rect(0.0, 0.0, 900.0, 900.0); 2], vec![rect(0.0, 0.0, 20.0, 20.0), rect(0.0, 0.0, 900.0, 900.0)]] {
+        let t = std::time::Instant::now();
+        improve(&parts, &NestOptions::default(), None, || t.elapsed().as_secs_f64() < 0.5, |_| {});
     }
 }

@@ -51,7 +51,7 @@ impl Default for NestOptions {
 }
 
 /// Rotate the part by `rotation` degrees about its bounding-box center, then move it by (dx, dy).
-#[derive(Clone, Copy, Debug, Serialize, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Placement {
     pub rotation: f64,
@@ -306,6 +306,7 @@ struct Trial<'a> {
     weight: f64,
 }
 
+#[derive(Clone)]
 struct Layout {
     placed: Vec<Option<(usize, Placement)>>,
     missed: usize,
@@ -353,14 +354,60 @@ fn tightest_angle(part: &[Path]) -> f64 {
 /// Place each part (a list of flattened paths) so that together they take the smallest rectangle, whose top-left corner
 /// is about 0, 0; None = no room for it.
 pub fn nest(parts: &[Vec<Path>], o: &NestOptions) -> Vec<Option<Placement>> {
-    let none = || vec![None; parts.len()];
+    match Packer::new(parts, o, 1.0) {
+        Some(p) => p.placements(p.first().as_ref().map(|(l, ..)| l)),
+        None => vec![None; parts.len()],
+    }
+}
+
+/// Look for better layouts than `from` (or else `nest`'s own) until `go` says no, calling `better` with each one found
+/// (from any thread, one at a time). What it finds depends on how long it runs.
+pub fn improve(parts: &[Vec<Path>], o: &NestOptions, from: Option<&[Option<Placement>]>, go: impl Fn() -> bool + Sync, better: impl Fn(Vec<Option<Placement>>) + Sync) {
+    if let Some(p) = Packer::new(parts, o, 1.0) {
+        p.search(from, &go, &better);
+    }
+}
+
+/// The parts made ready to lay out: their masks at each angle, and the orders and sets of angles to try.
+struct Packer<'a> {
+    parts: &'a [Vec<Path>],
+    o: &'a NestOptions,
+    gap: f64,
+    /// the parts with an outline: which, and the point they turn about
+    centers: Vec<(usize, Pt)>,
+    cands: Vec<Vec<Cand>>,
+    kinds: usize,
+    /// all the parts' boxes together, mm²
+    total: f64,
+    res: f64,
+    grow: usize,
+    sets: Vec<Vec<Vec<usize>>>,
+    orders: Vec<Vec<usize>>,
+    shapes: std::sync::Mutex<Vec<Vec<Option<Outline>>>>,
+}
+
+/// What a layout was made with, to start changing it from.
+#[derive(Clone)]
+struct Plan {
+    order: Vec<usize>,
+    /// the angles each part may have
+    set: Vec<Vec<usize>>,
+    width: usize,
+}
+
+/// The best layout, what it was made with, and the room on the grid it was found in (cells).
+type Found = (Layout, Plan, (usize, usize));
+
+impl<'a> Packer<'a> {
+/// `fine`: how many times smaller than usual the grid's cells are.
+fn new(parts: &'a [Vec<Path>], o: &'a NestOptions, fine: f64) -> Option<Self> {
     if o.area_w <= 0.0 || o.area_h <= 0.0 {
-        return none();
+        return None;
     }
     let gap = o.margin.max(0.0);
     let centers: Vec<(usize, Pt)> = parts.iter().enumerate().filter_map(|(i, p)| center(p).map(|c| (i, c))).collect();
     if centers.is_empty() {
-        return none();
+        return None;
     }
     // the angles to try, and the sets of them a layout may use: the plainest first
     let angles: Vec<Vec<f64>> = centers.iter().map(|&(i, _)| match o.style {
@@ -384,7 +431,7 @@ pub fn nest(parts: &[Vec<Path>], o: &NestOptions) -> Vec<Option<Placement>> {
         (b.2 + gap, b.3 + gap)
     }).collect();
     let total: f64 = boxes.iter().map(|b| b.0 * b.1).sum();
-    let res = (total.min(o.area_w * o.area_h).sqrt() / 400.0).clamp(0.1, 2.0);
+    let res = (total.min(o.area_w * o.area_h).sqrt() / 400.0).clamp(0.1, 2.0) / fine;
     let grow = (gap / res).ceil() as usize;
 
     let work: Vec<(usize, f64)> = angles.iter().enumerate().flat_map(|(k, a)| a.iter().map(move |&d| (k, d))).collect();
@@ -420,13 +467,18 @@ pub fn nest(parts: &[Vec<Path>], o: &NestOptions) -> Vec<Option<Placement>> {
     };
     let mut orders = vec![order_by(&|k| cands[k][0].solid.cells as f64), order_by(&|k| boxes[k].0.max(boxes[k].1))];
     orders.dedup();
+    let shapes = std::sync::Mutex::new(cands.iter().map(|c| c.iter().map(|_| None).collect()).collect());
+    Some(Self { parts, o, gap, centers, cands, kinds, total, res, grow, sets, orders, shapes })
+}
 
+/// The quick answer: a fixed list of layouts, always the same for the same parts.
+fn first(&self) -> Option<Found> {
+    let Self { o, gap, cands, kinds, total, res, grow, sets, orders, .. } = self;
+    let (gap, kinds, total, res, grow) = (*gap, *kinds, *total, *res, *grow);
     // With slack first: the grid rounds sizes up, so parts that just fit the work area would be refused. Closing up
     // takes that out again, and what's still too big then doesn't count.
     let across = (cands.len() as f64).sqrt().ceil() as usize;
-    let shapes: Vec<Vec<Option<Outline>>> = cands.iter().map(|c| c.iter().map(|_| None).collect()).collect();
-    let shapes = std::sync::Mutex::new(shapes);
-    let mut win: Option<Layout> = None;
+    let mut win: Option<Found> = None;
     for slack in [4 * across + 4, 4, 0] {
         let (full_w, full_h) = ((o.area_w / res).floor() as usize + slack, (o.area_h / res).floor() as usize + slack);
         let mut trials = Vec::new();
@@ -438,7 +490,7 @@ pub fn nest(parts: &[Vec<Path>], o: &NestOptions) -> Vec<Option<Placement>> {
             let mut widths: Vec<usize> = (0..20).map(|k| (ideal * 0.5 * 1.1f64.powi(k)) as usize).chain([least, row, full_w]).map(|w| w.clamp(least.min(full_w), row.max(least).min(full_w))).collect();
             widths.sort_unstable();
             widths.dedup();
-            for order in &orders {
+            for order in orders {
                 for &width in &widths {
                     trials.push(Trial { width, order, set, weight: 1.0 + 0.002 * si as f64 });
                 }
@@ -452,7 +504,7 @@ pub fn nest(parts: &[Vec<Path>], o: &NestOptions) -> Vec<Option<Placement>> {
         first.sort_by_key(|&t| (trials[t].width as f64 - total.sqrt() / res).abs() as usize);
         let found = in_parallel(trials.len(), |n| {
             let t = first[n];
-            let l = lay_out(&trials[t], &cands, kinds, full_h, res, gap, &best)?;
+            let l = lay_out(&trials[t], cands, kinds, full_h, res, gap, &best)?;
             best.missed.fetch_min(l.missed, Ordering::Relaxed);
             if l.missed == 0 {
                 best.score.fetch_min(l.score.to_bits(), Ordering::Relaxed); // positive numbers' bits sort as the numbers do
@@ -467,47 +519,434 @@ pub fn nest(parts: &[Vec<Path>], o: &NestOptions) -> Vec<Option<Placement>> {
         found.truncate(16);
         // each closed up both ways round
         let closed = in_parallel(found.len() * 2, |n| {
-            let (l, weight, _) = &found[n / 2];
-            let mut at: Vec<(usize, Outline, (f64, f64))> = Vec::new();
-            for (k, p) in l.placed.iter().enumerate() {
-                let Some((ci, p)) = p else { continue };
-                let known = shapes.lock().unwrap()[k][*ci].clone();
-                let shape = known.unwrap_or_else(|| {
-                    let made = Outline::new(&turned(&parts[centers[k].0], centers[k].1, cands[k][*ci].rot));
-                    shapes.lock().unwrap()[k][*ci] = Some(made.clone());
-                    made
-                });
-                at.push((k, shape, (p.dx, p.dy)));
-            }
-            close_up(&mut at, gap, n % 2 == 1);
-            let used = at.iter().fold((f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY), |u, (_, s, d)| {
-                (u.0.min(s.bx.0 + d.0), u.1.min(s.bx.1 + d.1), u.2.max(s.bx.2 + d.0), u.3.max(s.bx.3 + d.1))
-            });
-            if used.2 - used.0 > o.area_w + 1e-3 || used.3 - used.1 > o.area_h + 1e-3 {
-                return None;
-            }
-            let mut placed = l.placed.clone();
-            for (k, _, d) in &at {
-                if let Some((_, p)) = &mut placed[*k] {
-                    (p.dx, p.dy) = *d;
-                }
-            }
-            Some(Layout { placed, missed: l.missed, score: score_of(used, gap, *weight) })
+            let (l, weight, t) = &found[n / 2];
+            self.close(l, *weight, n % 2 == 1).map(|l| (l, *t))
         });
-        for l in closed.into_iter().flatten() {
-            if win.as_ref().map_or(true, |w| (l.missed, l.score) < (w.missed, w.score)) {
-                win = Some(l);
+        for (l, t) in closed.into_iter().flatten() {
+            if win.as_ref().map_or(true, |(w, ..)| (l.missed, l.score) < (w.missed, w.score)) {
+                let t = &trials[t];
+                win = Some((l, Plan { order: t.order.to_vec(), set: t.set.to_vec(), width: t.width }, (full_w, full_h)));
             }
         }
-        if win.as_ref().is_some_and(|w| w.missed == 0) {
+        if win.as_ref().is_some_and(|(w, ..)| w.missed == 0) {
             break;
         }
     }
-    let mut out = none();
-    for (k, p) in win.iter().flat_map(|l| l.placed.iter().enumerate()) {
-        out[centers[k].0] = p.map(|(_, p)| p);
+    win
+}
+
+/// The layout with its parts moved together until their real outlines are the gap apart; None if it's too big.
+fn close(&self, l: &Layout, weight: f64, left_first: bool) -> Option<Layout> {
+    let mut at: Vec<(usize, Outline, (f64, f64))> = Vec::new();
+    for (k, p) in l.placed.iter().enumerate() {
+        let Some((ci, p)) = p else { continue };
+        let known = self.shapes.lock().unwrap()[k][*ci].clone();
+        let shape = known.unwrap_or_else(|| {
+            let made = Outline::new(&turned(&self.parts[self.centers[k].0], self.centers[k].1, self.cands[k][*ci].rot));
+            self.shapes.lock().unwrap()[k][*ci] = Some(made.clone());
+            made
+        });
+        at.push((k, shape, (p.dx, p.dy)));
+    }
+    close_up(&mut at, self.gap, left_first);
+    let used = at.iter().fold((f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY), |u, (_, s, d)| {
+        (u.0.min(s.bx.0 + d.0), u.1.min(s.bx.1 + d.1), u.2.max(s.bx.2 + d.0), u.3.max(s.bx.3 + d.1))
+    });
+    if used.2 - used.0 > self.o.area_w + 1e-3 || used.3 - used.1 > self.o.area_h + 1e-3 {
+        return None;
+    }
+    let mut placed = l.placed.clone();
+    for (k, _, d) in &at {
+        if let Some((_, p)) = &mut placed[*k] {
+            (p.dx, p.dy) = *d;
+        }
+    }
+    Some(Layout { placed, missed: l.missed, score: score_of(used, self.gap, weight) })
+}
+
+/// A layout from its placements; None if a part is at an angle it can't have here.
+fn known(&self, at: &[Option<Placement>]) -> Option<Layout> {
+    let mut used = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+    let mut placed = Vec::new();
+    for (k, (i, _)) in self.centers.iter().enumerate() {
+        let Some(p) = at.get(*i).copied().flatten() else { placed.push(None); continue };
+        let ci = self.cands[k].iter().position(|c| (c.rot - p.rotation).abs() < 1e-6)?;
+        let b = self.cands[k][ci].bx;
+        used = (used.0.min(b.0 + p.dx), used.1.min(b.1 + p.dy), used.2.max(b.0 + b.2 + p.dx), used.3.max(b.1 + b.3 + p.dy));
+        placed.push(Some((ci, p)));
+    }
+    let missed = placed.iter().filter(|p| p.is_none()).count();
+    (missed < placed.len()).then(|| Layout { placed, missed, score: score_of(used, self.gap, 1.0) })
+}
+
+fn placements(&self, l: Option<&Layout>) -> Vec<Option<Placement>> {
+    let mut out = vec![None; self.parts.len()];
+    for (k, p) in l.iter().flat_map(|l| l.placed.iter().enumerate()) {
+        out[self.centers[k].0] = p.map(|(_, p)| p);
     }
     out
+}
+
+/// Two ways at once, on all cores but one: most `squeeze` the best layout, the rest `shuffle` the order it's laid out in.
+fn search(&self, from: Option<&[Option<Placement>]>, go: &(impl Fn() -> bool + Sync), better: &(impl Fn(Vec<Option<Placement>>) + Sync)) {
+    let Some((mut l, mut plan, room)) = self.first() else { return };
+    if self.cands.len() < 2 {
+        return;
+    }
+    let nothing = Best { score: AtomicU64::new(f64::INFINITY.to_bits()), missed: AtomicUsize::new(usize::MAX) };
+    let t = Trial { width: plan.width, order: &plan.order, set: &plan.set, weight: 1.0 };
+    let Some(loose) = lay_out(&t, &self.cands, self.kinds, room.1, self.res, self.gap, &nothing) else { return };
+    // the coarse grid leaves more room than asked, which is most of what's left to gain with many parts
+    let Some(fine) = Packer::new(self.parts, self.o, 3.0) else { return };
+    l.score = self.close(&l, 1.0, false).map_or(l.score, |c| c.score.min(l.score)); // without the set's weight
+    plan.set = self.settled(&plan.set, &loose);
+    let mut top = Top { layout: l, loose, plan };
+    if let Some(l) = from.and_then(|f| self.known(f)).filter(|l| (l.missed, l.score) < (top.layout.missed, top.layout.score)) {
+        top.loose = l.clone();
+        top.layout = l;
+    }
+    let grids = [self, &fine].map(|g| {
+        let bits: Vec<Vec<(Bits, Bits)>> = g.cands.iter().map(|c| c.iter().map(|c| (Bits::new(&c.solid), Bits::new(&c.grown))).collect()).collect();
+        let slack = 2 * (g.cands.len() as f64).sqrt().ceil() as usize;
+        (g, bits, ((g.o.area_w / g.res) as usize + slack, (g.o.area_h / g.res) as usize + slack))
+    });
+    // what's closed up already is a little too close for the grid: eased apart there, to go on from
+    if from.is_some() {
+        let (g, bits, _) = &grids[1];
+        let mut spots = g.spots(&top.loose);
+        let (w, h) = g.extent(&spots);
+        if g.part_them(&mut spots, (w + w / 80, h + h / 80), bits, g.sets.last().unwrap(), 100, &mut Dice(7), go) {
+            top.loose = g.from_spots(&spots);
+        }
+    }
+    let top = std::sync::Mutex::new(top);
+    let walkers = std::thread::available_parallelism().map_or(2, |c| c.get()).saturating_sub(1).max(1);
+    in_parallel(walkers, |who| {
+        let dice = Dice(0x9E37_79B9_7F4A_7C15u64.wrapping_mul(who as u64 + 1));
+        // the likeliest to help first, for computers with few cores; no one way is best for every set of parts
+        if who % 4 == 3 || self.cands.len() > 800 {
+            self.shuffle(dice, room, &top, go, better);
+        } else {
+            let (g, bits, room) = &grids[(who % 4 != 1) as usize];
+            g.squeeze(dice, if who % 8 < 4 { 60 } else { 200 }, *room, bits, &top, go, better);
+        }
+        None::<()>
+    });
+}
+
+/// Close a layout from the grid up, and keep and report it if it's the best yet.
+fn offer(&self, l: &Layout, plan: Option<&Plan>, top: &std::sync::Mutex<Top>, better: &(impl Fn(Vec<Option<Placement>>) + Sync)) {
+    for left_first in [false, true] {
+        let Some(c) = self.close(l, 1.0, left_first) else { continue };
+        let mut b = top.lock().unwrap();
+        if c.missed < b.layout.missed || (c.missed == b.layout.missed && c.score < b.layout.score * 0.9999) {
+            better(self.placements(Some(&c)));
+            b.layout = c;
+            b.loose = l.clone();
+            if let Some(p) = plan { b.plan = p.clone() }
+        }
+    }
+}
+
+/// Change what the layout is made with a little at a time (simulated annealing): another order, another angle for a part,
+/// a wider or narrower strip.
+fn shuffle(&self, mut dice: Dice, (full_w, full_h): (usize, usize), top: &std::sync::Mutex<Top>, go: &(impl Fn() -> bool + Sync), better: &(impl Fn(Vec<Option<Placement>>) + Sync)) {
+    let every = self.sets.last().unwrap();
+    let n = self.cands.len();
+    for lap in 0u32.. {
+        let mut now = top.lock().unwrap().plan.clone();
+        let mut at = (usize::MAX, f64::INFINITY);
+        let steps = (n * 10).max(200) << lap.min(4);
+        for step in 0..steps {
+            if !go() { return }
+            let heat = 0.02 * 0.02f64.powf(step as f64 / steps as f64);
+            let mut next = now.clone();
+            for _ in 0..if step > 0 { 1 + dice.below(2) } else { 0 } {
+                let (a, b) = (dice.below(next.order.len()), dice.below(next.order.len()));
+                match dice.below(20) {
+                    0..=7 => next.order.swap(a, b),
+                    8..=13 => { let k = next.order.remove(a); next.order.insert(b, k) }
+                    14..=17 => { let k = next.order[a]; next.set[k] = every[k].clone() }
+                    _ => next.width = (next.width as f64 * (0.92 + 0.16 * dice.part())).round().clamp(1.0, full_w as f64) as usize,
+                }
+            }
+            // how much worse it may be and still be taken: settled first, so a hopeless one stops early
+            let most = at.1 * (1.0 - heat * dice.part().max(1e-9).ln());
+            let limit = Best { score: AtomicU64::new((most / (CLOSE + 0.02)).to_bits()), missed: AtomicUsize::new(at.0) };
+            let t = Trial { width: next.width, order: &next.order, set: &next.set, weight: 1.0 };
+            let Some(l) = lay_out(&t, &self.cands, self.kinds, full_h, self.res, self.gap, &limit) else { continue };
+            if l.missed == at.0 && l.score > most { continue }
+            at = (l.missed, l.score);
+            next.set = self.settled(&next.set, &l);
+            now = next;
+            let best = { let b = top.lock().unwrap(); (b.layout.missed, b.layout.score) };
+            if l.missed < best.0 || (l.missed == best.0 && l.score <= best.1 * CLOSE) {
+                self.offer(&l, Some(&now), top, better);
+            }
+        }
+    }
+}
+
+/// Make the rectangle a little smaller (or put one more part in), which makes parts overlap, and move those about until
+/// none do.
+fn squeeze(&self, mut dice: Dice, patience: usize, room: (usize, usize), bits: &[Vec<(Bits, Bits)>], top: &std::sync::Mutex<Top>, go: &(impl Fn() -> bool + Sync), better: &(impl Fn(Vec<Option<Placement>>) + Sync)) {
+    let every = self.sets.last().unwrap();
+    let mut now = self.spots(&top.lock().unwrap().loose);
+    let mut failed = 0;
+    let mut fresh = false;
+    while go() {
+        // when this way leads nowhere, on from the best any core has, or all over again, so they don't all end up in the
+        // same dead end; now and then from the best anyway
+        if failed > 6 || (!fresh && dice.below(8) == 0) {
+            now = self.spots(&top.lock().unwrap().loose);
+            fresh = failed > 6 && dice.below(2) == 0;
+            failed = 0;
+            if fresh {
+                let (w, h) = self.extent(&now);
+                let more = 1.04 + 0.1 * dice.part();
+                let wide = ((w * h) as f64 * more * (0.7 + 0.7 * dice.part())).sqrt().min(room.0 as f64);
+                let size = (wide as usize, ((w * h) as f64 * more / wide).min(room.1 as f64) as usize);
+                let mut next = now.clone();
+                for (k, s) in next.iter_mut().enumerate() {
+                    if s.is_some() { *s = Some((every[k][dice.below(every[k].len())], dice.below(size.0), dice.below(size.1))) }
+                }
+                if self.part_them(&mut next, size, bits, every, patience, &mut dice, go) { now = next } else { fresh = false }
+            }
+        }
+        let mut next = now.clone();
+        let (w, h) = self.extent(&now);
+        let left: Vec<usize> = (0..now.len()).filter(|&k| now[k].is_none() && every[k].iter().any(|&c| bits[k][c].0.w <= room.0 && bits[k][c].0.h <= room.1)).collect();
+        let size = if now.iter().any(|s| s.is_none()) {
+            if left.is_empty() { return }
+            // one more part, the smaller ones first
+            let k = (0..3).map(|_| left[dice.below(left.len())]).min_by_key(|&k| self.cands[k][every[k][0]].solid.cells).unwrap();
+            let c = every[k][dice.below(every[k].len())];
+            next[k] = Some((c, dice.below(room.0), dice.below(room.1)));
+            room
+        } else {
+            let less = [0.03, 0.015, 0.007, 0.003][(failed / 2).min(3)] * (0.5 + dice.part());
+            let wide = ((w as f64 * (1.0 + 0.12 * (dice.part() - 0.5) * dice.part())).round() as usize).clamp(1, room.0);
+            let tall = ((w * h) as f64 * (1.0 - less) / wide as f64).floor() as usize;
+            (wide, tall.clamp(1, room.1))
+        };
+        // stuck: two parts trade places too
+        if failed > 2 {
+            let (a, b) = (dice.below(next.len()), dice.below(next.len()));
+            if let (Some(p), Some(q)) = (next[a], next[b]) {
+                next[a] = Some((p.0, q.1, q.2));
+                next[b] = Some((q.0, p.1, p.2));
+            }
+        }
+        for s in next.iter_mut().flatten() {
+            (s.1, s.2) = ((s.1 * size.0) / w.max(1), (s.2 * size.1) / h.max(1));
+        }
+        if !self.part_them(&mut next, size, bits, every, patience, &mut dice, go) {
+            failed += 1;
+            continue;
+        }
+        failed = 0;
+        now = next;
+        let l = self.from_spots(&now);
+        let best = { let b = top.lock().unwrap(); (b.layout.missed, b.layout.score) };
+        if l.missed < best.0 || (l.missed == best.0 && l.score <= best.1 * CLOSE) {
+            self.offer(&l, None, top, better);
+        }
+    }
+}
+
+/// Move overlapping parts about in a rectangle `size` (cells) until none overlap; false if that doesn't come off. Pairs
+/// that stay overlapped count for more and more, so it doesn't settle where nothing helps (guided local search).
+fn part_them(&self, spots: &mut [Option<Spot>], size: (usize, usize), bits: &[Vec<(Bits, Bits)>], every: &[Vec<usize>], patience: usize, dice: &mut Dice, go: &(impl Fn() -> bool + Sync)) -> bool {
+    let n = spots.len();
+    let fits = |k: usize, c: usize| bits[k][c].0.w <= size.0 && bits[k][c].0.h <= size.1;
+    let inside = |k: usize, c: usize, x: isize, y: isize| -> Spot {
+        let b = &bits[k][c].0;
+        (c, x.clamp(0, (size.0 - b.w) as isize) as usize, y.clamp(0, (size.1 - b.h) as isize) as usize)
+    };
+    for k in 0..n {
+        let Some(s) = spots[k] else { continue };
+        let Some(c) = (if fits(k, s.0) { Some(s.0) } else { every[k].iter().copied().find(|&c| fits(k, c)) }) else { return false };
+        spots[k] = Some(inside(k, c, s.1 as isize, s.2 as isize));
+    }
+    let mut heavy = vec![1.0f32; n * n];
+    let over = |spots: &[Option<Spot>], k: usize, j: usize, s: Spot| -> u32 {
+        let Some(o) = spots[j] else { return 0 };
+        bits[k][s.0].1.over(&bits[j][o.0].0, s, o, (bits[k][s.0].1.w - bits[k][s.0].0.w) / 2)
+    };
+    let mut least = (u64::MAX, 0);
+    for round in 0..patience * 6 {
+        if !go() { return false }
+        let mut order: Vec<usize> = (0..n).filter(|&k| spots[k].is_some()).collect();
+        for i in (1..order.len()).rev() { order.swap(i, dice.below(i + 1)) }
+        for &k in &order {
+            // how bad a place is for part k; stops counting at `most`
+            let cost = |s: Spot, most: f32| {
+                let mut sum = 0.0;
+                for j in 0..n {
+                    if j == k { continue }
+                    let v = over(spots, k, j, s);
+                    if v > 0 {
+                        sum += (v as f32 + 4.0) * heavy[k * n + j];
+                        if sum >= most { return f32::INFINITY }
+                    }
+                }
+                sum
+            };
+            let at = spots[k].unwrap();
+            let mut best = (cost(at, f32::INFINITY), at);
+            if best.0 == 0.0 { continue }
+            // from where it is, and from the best of some places all over
+            let mut far = (f32::INFINITY, at);
+            for t in 0..24 {
+                let c = if t % 2 == 0 { at.0 } else { every[k][dice.below(every[k].len())] };
+                if !fits(k, c) { continue }
+                let s = if t % 4 < 2 {
+                    (c, dice.below(size.0 - bits[k][c].0.w + 1), dice.below(size.1 - bits[k][c].0.h + 1))
+                } else {
+                    let reach = bits[k][c].0.w.max(bits[k][c].0.h) / 2 + 2;
+                    inside(k, c, at.1 as isize + dice.below(2 * reach) as isize - reach as isize, at.2 as isize + dice.below(2 * reach) as isize - reach as isize)
+                };
+                let v = cost(s, far.0);
+                if v < far.0 { far = (v, s) }
+            }
+            for mut p in [best, far] {
+                let mut step = 8isize;
+                while step > 0 && p.0 > 0.0 {
+                    let mut moved = false;
+                    for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (-1, 1), (1, -1)] {
+                        let s = inside(k, p.1 .0, p.1 .1 as isize + dx * step, p.1 .2 as isize + dy * step);
+                        let v = cost(s, p.0);
+                        if v < p.0 { p = (v, s); moved = true }
+                    }
+                    if !moved { step /= 2 }
+                }
+                if p.0 < best.0 { best = p }
+            }
+            spots[k] = Some(best.1);
+        }
+        let mut all = 0u64;
+        for a in 0..n {
+            let Some(s) = spots[a] else { continue };
+            for b in a + 1..n {
+                let v = over(spots, a, b, s).max(spots[b].map_or(0, |t| over(spots, b, a, t)));
+                all += v as u64;
+                let now = heavy[a * n + b];
+                let now = if v > 0 { (now * (1.1 + 0.5 * (v as f32 / 60.0).min(1.0))).min(1e6) } else { (now * 0.97).max(1.0) };
+                (heavy[a * n + b], heavy[b * n + a]) = (now, now);
+            }
+        }
+        if all == 0 { return true }
+        if all < least.0 { least = (all, round) }
+        if round - least.1 > patience { return false }
+    }
+    false
+}
+
+/// Where a layout's parts are on the grid.
+fn spots(&self, l: &Layout) -> Vec<Option<Spot>> {
+    l.placed.iter().enumerate().map(|(k, p)| p.map(|(ci, p)| {
+        let m = &self.cands[k][ci].solid;
+        (ci, ((p.dx + m.ox) / self.res).round().max(0.0) as usize, ((p.dy + m.oy) / self.res).round().max(0.0) as usize)
+    })).collect()
+}
+
+fn from_spots(&self, spots: &[Option<Spot>]) -> Layout {
+    let mut used = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+    let placed: Vec<_> = spots.iter().enumerate().map(|(k, s)| s.map(|(ci, x, y)| {
+        let c = &self.cands[k][ci];
+        let p = Placement { rotation: c.rot, dx: x as f64 * self.res - c.solid.ox, dy: y as f64 * self.res - c.solid.oy };
+        let (bx, by) = (c.bx.0 + p.dx, c.bx.1 + p.dy);
+        used = (used.0.min(bx), used.1.min(by), used.2.max(bx + c.bx.2), used.3.max(by + c.bx.3));
+        (ci, p)
+    })).collect();
+    Layout { missed: spots.iter().filter(|s| s.is_none()).count(), placed, score: score_of(used, self.gap, 1.0) }
+}
+
+/// The cells the parts reach to, across and down.
+fn extent(&self, spots: &[Option<Spot>]) -> (usize, usize) {
+    spots.iter().enumerate().filter_map(|(k, s)| s.map(|(c, x, y)| (x + self.cands[k][c].solid.w, y + self.cands[k][c].solid.h))).fold((0, 0), |a, b| (a.0.max(b.0), a.1.max(b.1)))
+}
+
+/// The angles the layout gave the parts, as the only ones they may have (a part left over keeps its choice).
+fn settled(&self, set: &[Vec<usize>], l: &Layout) -> Vec<Vec<usize>> {
+    set.iter().zip(&l.placed).map(|(s, p)| p.map_or_else(|| s.clone(), |(ci, _)| vec![ci])).collect()
+}
+}
+
+/// A part's place on the grid: which of its angles, and the cell its solid mask's corner is on.
+type Spot = (usize, usize, usize);
+
+/// The best layout yet, how it was before its parts were closed up, and what `shuffle` goes on from.
+struct Top {
+    layout: Layout,
+    loose: Layout,
+    plan: Plan,
+}
+
+/// A mask as rows of bits.
+struct Bits {
+    w: usize,
+    h: usize,
+    words: usize,
+    rows: Vec<u64>,
+}
+
+impl Bits {
+    fn new(m: &Mask) -> Self {
+        let words = m.w.div_ceil(64);
+        let mut rows = vec![0; words * m.h];
+        for (r, runs) in m.rows.iter().enumerate() {
+            for c in runs.iter().flat_map(|&(a, b)| a..b) {
+                rows[r * words + c / 64] |= 1 << (c % 64);
+            }
+        }
+        Self { w: m.w, h: m.h, words, rows }
+    }
+    /// How many cells of this grown mask, its part at `me`, are on the solid mask `it` at `at`.
+    fn over(&self, it: &Bits, me: Spot, at: Spot, grow: usize) -> u32 {
+        let (x, y) = (at.1 as isize - me.1 as isize + grow as isize, at.2 as isize - me.2 as isize + grow as isize);
+        let (from, to) = (y.max(0), (y + it.h as isize).min(self.h as isize));
+        if from >= to || x >= self.w as isize || x + it.w as isize <= 0 { return 0 }
+        let mut n = 0;
+        for r in from..to {
+            let mine = &self.rows[r as usize * self.words..][..self.words];
+            let its = &it.rows[(r - y) as usize * it.words..][..it.words];
+            // both from the column where they first meet
+            let (mut a, mut b) = (x.max(0) as usize, (-x).max(0) as usize);
+            while a < self.w && b < it.w {
+                n += (word(mine, a) & word(its, b)).count_ones();
+                a += 64;
+                b += 64;
+            }
+        }
+        n
+    }
+}
+
+/// 64 bits of a row from bit `at` on.
+fn word(row: &[u64], at: usize) -> u64 {
+    let (i, b) = (at / 64, at % 64);
+    let hi = if b > 0 && i + 1 < row.len() { row[i + 1] << (64 - b) } else { 0 };
+    row[i] >> b | hi
+}
+
+/// Random numbers that are the same each time (xorshift).
+struct Dice(u64);
+
+impl Dice {
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+    fn below(&mut self, n: usize) -> usize {
+        (self.next() >> 16) as usize % n.max(1)
+    }
+    /// 0 up to 1
+    fn part(&mut self) -> f64 {
+        (self.next() >> 11) as f64 / (1u64 << 53) as f64
+    }
 }
 
 /// How near the best a layout must be, on the grid, to be closed up and compared exactly.

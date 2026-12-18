@@ -34,7 +34,7 @@ interface NumProps {
 /** The speed unit for the current mm / inch and per second / per minute preferences. */
 export function useSpeedUnit(): SpeedUnit {
   const u = useStore((s) => s.units);
-  return speedUnitFor(u, usePrefs().speedTime);
+  return speedUnitFor(u, usePrefs());
 }
 
 export function Num(props: NumProps) {
