@@ -140,7 +140,7 @@ There are two kinds of USB connection, and PiLight picks the right one for your 
 1. Type the laser's **IP address**, four numbers with dots, such as 192.168.1.50.
 2. Don't know it? Press **Find it on the network** and click your laser in the list. You can also find the address
    on the laser's screen, in the manufacturer's app (device info) or in your router's list of devices.
-3. A GRBL laser on the network also has a **Port** (23 unless you change it).
+3. A GRBL laser on the network also has a **Port** (23 on most lasers; PiLight fills in another where it knows the laser uses one).
 
 For Wi-Fi the laser has to be on the same Wi-Fi network as your computer. For Ethernet, plug the laser into your
 router or network switch.

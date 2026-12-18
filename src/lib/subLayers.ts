@@ -70,8 +70,12 @@ function burnedBy(it: Item, mode: Layer["mode"]): Item | null {
   return v;
 }
 
+/** Whether a sub-layer can clean between its layer's slices (the user, 2026-12-18): a Fill under a 3D slices layer */
+export const canClean = (l: Layer, s: Pick<SubLayer, "mode">): boolean => l.mode === "image" && l.dither === "slices" && s.mode === "fill";
+
 /** The design as the planner takes it: each sub-layer an ordinary layer right after its parent, with copies of the
- *  parent's objects it burns; those set to run last come after every layer, in the list's order. A design without sub-layers comes back as it is. */
+ *  parent's objects it burns; those set to run last come after every layer, in the list's order, and one that cleans between its layer's slices
+ *  says so (`cleans`: the planner runs it in that layer's turn). A design without sub-layers comes back as it is. */
 export function expandSubLayers<D extends Pick<Doc, "layers" | "items">>(doc: D): D {
   if (!doc.layers.some((l) => l.subs?.length)) return doc;
   const layers: Layer[] = [];
@@ -85,7 +89,9 @@ export function expandSubLayers<D extends Pick<Doc, "layers" | "items">>(doc: D)
     for (const s of subs ?? []) {
       // a layer's output off turns off its sub-layers too (each keeps its own setting for when it's back on)
       const view: Layer & Pick<SubLayer, "runLast"> = { ...subAsLayer(l, s), name: `${l.name} ▸ ${s.name}`, enabled: l.enabled && s.enabled };
-      const { runLast, ...sl } = view;
+      const { runLast, cleanEvery, cleanWhole, ...own } = view as typeof view & Pick<SubLayer, "cleanEvery" | "cleanWhole">;
+      const cleans = !runLast && !!cleanEvery && canClean(l, s);
+      const sl = cleans ? { ...own, cleans: l.id, cleanEvery, cleanWhole: !!cleanWhole } : own;
       (runLast ? last : layers).push(sl);
       if (s.mode === "tool") continue;
       for (const it of doc.items) {

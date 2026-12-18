@@ -607,7 +607,9 @@ PiLight reads LightBurn project files (.lbrn and .lbrn2), so you can keep using 
 - **File ▸ Import Artwork…** adds its layers and objects to the design that's open.
 
 Each LightBurn layer becomes a PiLight layer with its settings (sub-layers too), and shapes, pictures and groups keep
-their places. A line layer with a kerf offset comes in as a **Cut** layer with the same number. Text comes in as the outlines LightBurn saved with it, so it can't be retyped. Text with no saved
+their places. A line layer with a kerf offset comes in as a **Cut** layer with the same number. A 3D sliced
+picture's cleanup comes in as a Fill sub-layer that cleans after the same number of slices; where it was switched off,
+so is the sub-layer. Text comes in as the outlines LightBurn saved with it, so it can't be retyped. Text with no saved
 outlines is skipped. Barcodes come in as PiLight barcodes you can still edit, at the same size and place; a turned one
 comes in as outlines, and types PiLight doesn't make (Aztec or PDF417, say) are skipped. PiLight tells you what it
 skipped. If the design doesn't fit your work area where it was, it's centered.

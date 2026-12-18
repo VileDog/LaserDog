@@ -148,6 +148,12 @@ export function fromCatalog(profiles: Machine[], maker: string, model: CatalogMo
   return { ...base, ...model.patch, ...(galvo ? { galvo } : {}), watts: w, maker, model: model.model, name: `${maker} ${own}${power}`, ...(device ? { device } : {}) };
 }
 
+/** The network port a laser's device file names for this way of connecting (`connect.wifi.port`), if any */
+export function devicePort(m: Pick<Machine, "device">, link: string | undefined): number | undefined {
+  const d = m.device && link ? LASER_CATALOG.flatMap((c) => c.models).find((x) => x.device?.id === m.device!.id)?.device : undefined;
+  return d?.connect?.[link!]?.port;
+}
+
 /** The measured xTool profile for a laser added from the catalog (by maker and model), if any. */
 export function xtoolProfileFor(m: { maker?: string; model?: string } | null | undefined): XtoolProfile | null {
   if (!m?.maker || !m.model) return null;

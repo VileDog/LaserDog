@@ -10,7 +10,7 @@ import { api, type NetLaser, type UsbLaser, type XtoolIdentified } from "../lib/
 import { getState, setState, toast, useStore, type ConnKind } from "../lib/store";
 import { catalog, forgetRemoved, newLaserId, removedLaserLike, saveMachine } from "../lib/machineSettings";
 import { giveBack, whatComesBack } from "../lib/keptLaser";
-import { LASER_CATALOG, catalogWith, fromCatalog, catalogOn, grblCatalog, guessMaker, variantsOf, UNVERIFIED_NOTE, type CatalogMaker, type CatalogModel } from "../lib/laserCatalog";
+import { LASER_CATALOG, catalogWith, devicePort, fromCatalog, catalogOn, grblCatalog, guessMaker, variantsOf, UNVERIFIED_NOTE, type CatalogMaker, type CatalogModel } from "../lib/laserCatalog";
 import { addEntries } from "../lib/libraryActions";
 import { addMakerMaterials } from "../lib/makerMaterials";
 import { DEFAULT_SETTINGS, entryId } from "../lib/library";
@@ -813,8 +813,11 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
       up({ link: l, connKind: kind, address: l === "usb" && kind !== "serial" ? USB_ADDRESS : kind === m.connKind ? m.address : "" });
     }
   }, []);
-  // the port box keeps what's typed (even empty) while the address drops a default :23
-  const [portText, setPortText] = useState((m.address ?? "").split(":")[1] ?? "23");
+  // the port box keeps what's typed (even empty) while the address drops a default :23. Until then it shows the port
+  // the laser's device file names for this connection (the Ray5 mini's Wi-Fi is on 8847); an address saved without a
+  // port is on 23
+  const [typedPort, setPortText] = useState<string | null>(() => { const [ip, port] = (m.address ?? "").split(":"); return port ?? (isIp(ip) ? "23" : null); });
+  const portText = typedPort ?? String(devicePort(m, link) ?? 23);
 
   // virtual and file-only lasers don't connect: just say what happens
   if (!Object.keys(links).length) {
@@ -835,7 +838,7 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
     const keep = (l === "usb") === (m.connKind === "serial") && kind === m.connKind && !isUsbAddress(m.address);
     up({ link: l, connKind: kind, address: keep ? m.address : "" });
   };
-  // GRBL over the network: IP address plus port (23 unless set)
+  // GRBL over the network: IP address plus port (23 unless the laser's device file or the user says otherwise)
   const tcp = m.connKind === "tcp" && link !== "usb";
   const [ip] = (m.address ?? "").split(":");
   const setAddr = (ip: string, port = portText) => up({ address: port && port !== "23" ? `${ip.trim()}:${port}` : ip.trim() });
@@ -881,6 +884,7 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
     const family = familyFor(m, n.connKind);
     if (family) up({ family, connKind: n.connKind, address: n.address });
     else if (n.connKind === "tcp" || n.connKind === "ruida") up({ connKind: n.connKind, address: n.address });
+    setPortText(n.address.split(":")[1] ?? "23"); // the one it answered on
     setNear(null);
   };
   const fits = (n: NetLaser) => !n.usb && fitsFound(m, n.connKind);
@@ -889,7 +893,7 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
   const brand = makerApp ? driverOf(m)!.label : "";
   const applyFound = (kind: ConnKind) => {
     const ip = (m.address ?? "").split(":")[0];
-    if (kind === "tcp") up({ controller: "grbl", family: "", connKind: "tcp", address: ip });
+    if (kind === "tcp") { up({ controller: "grbl", family: "", connKind: "tcp", address: ip }); setPortText("23"); }
     else up({ controller: "xtool", family: kind === "xtool-v2" ? "xtool-v2" : "xtool-d", connKind: kind, address: ip });
     setTest({ ok: true, text: kind === "tcp" ? "Switched to a GRBL laser on the network. Test it again to check." : "Switched to that xTool connection. Test it again to check." });
   };

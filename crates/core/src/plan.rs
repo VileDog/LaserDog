@@ -195,15 +195,33 @@ fn plan_holding(doc: &Doc, machine: &Machine, images: &ImageStore, hold: usize) 
     };
     let (sx, sy) = machine.to_design(0.0, 0.0);
     let start = Pt::new(sx, sy);
+    let mut b = Builder::at(start, false, crate::plugin::plugin_for(machine).rapid_feed(machine));
+    let mut sections: Vec<Section> = Vec::new();
+    let mut notes = Vec::new();
+    plan_layers(doc, machine, images, hold, &mut b, &mut sections, &mut notes)?;
+    let mut job = Job { sections, start };
+    place(&mut job, machine);
+    keep_on_bed(&mut job, machine);
+    Ok((job, notes))
+}
+
+/// The design's layers as sections, in order, added to `sections`. A layer that cleans between another's slices
+/// (`Layer::cleans`) is planned in that layer's turn.
+fn plan_layers(
+    doc: &Doc,
+    machine: &Machine,
+    images: &ImageStore,
+    hold: usize,
+    b: &mut Builder,
+    sections: &mut Vec<Section>,
+    notes: &mut Vec<String>,
+) -> Result<(), String> {
     // the laser's plug-in sets its rules: travel speed, speed caps and run-ups (docs/PLUGINS.md §4.3)
     let plugin = crate::plugin::plugin_for(machine);
     let rapid_feed = plugin.rapid_feed(machine);
-    let mut b = Builder::at(start, false, rapid_feed);
-    let mut sections: Vec<Section> = Vec::new();
-    let mut notes = Vec::new();
     let most = if plugin.pages_jobs(machine) { MAX_PAGED_MOVES } else { MAX_MOVES };
 
-    for layer in doc.layers.iter().filter(|l| l.burns()) {
+    for layer in doc.layers.iter().filter(|l| l.burns() && l.cleans.is_empty()) {
         // Overscan in % of the speed (LightBurn's way; new layers) → mm: of the speed the laser runs the layer at
         // (an X1 fill set faster than it scans runs at 600 mm/s, so its run-ups are a share of that, as the job
         // sent to it always had them; before 2026-12-06 the preview took the share of the layer's own speed)
@@ -257,25 +275,27 @@ fn plan_holding(doc: &Doc, machine: &Machine, images: &ImageStore, hold: usize) 
         let z_step = if sliced && machine.motion != crate::machine::Motion::Galvo { 0.0 } else { layer.z_step };
         let z_moves = machine.z_axis && (z_offset != 0.0 || z_step != 0.0);
         let planned = |b: &Builder, sections: &Vec<Section>| b.before.len() + b.moves.len() + sections.iter().map(|s: &Section| s.moves.len()).sum::<usize>();
-        let before = planned(&b, &sections);
+        let before = planned(b, sections);
         // what has to be held whatever the laser: everything but the pictures
         let lists_before = b.held() - b.pageable;
         // a laser that repeats layers itself gets one pass and the count, when every pass is the same
         // (relief slices differ from pass to pass, so they are never repeated)
         let repeat = if plugin.repeats_passes(machine) && !z_moves && layer.angle_step == 0.0 && !sliced { layer.passes.max(1) } else { 1 };
         let passes = layer.passes.max(1) / repeat;
+        let cleaners: Vec<&Layer> =
+            if sliced { doc.layers.iter().filter(|c| c.burns() && c.clean_every > 0 && c.cleans == layer.id).collect() } else { Vec::new() };
         // what each picture keeps from one pass to the next
         let mut kept: Vec<Kept> = imgs.iter().map(|_| Kept::Nothing).collect();
         for pass in 0..passes {
             match layer.mode {
                 LayerMode::Tool => {} // never burned (filtered out above)
-                LayerMode::Line => plan_lines(&mut b, &paths, layer),
+                LayerMode::Line => plan_lines(b, &paths, layer),
                 LayerMode::Fill | LayerMode::Image => {
                     if layer.angle_step != 0.0 && pass > 0 {
                         let turned = Layer { scan_angle: layer.scan_angle + pass as f64 * layer.angle_step, ..layer.clone() };
-                        plan_fill(&mut b, &paths, &turned);
+                        plan_fill(b, &paths, &turned);
                     } else {
-                        plan_fill(&mut b, &paths, layer);
+                        plan_fill(b, &paths, layer);
                     }
                     // Fill + Line: a crisp edge round what was just filled, as a section of its own: a driver that sets
                     // the speed or power once per section would run one of them at the other's (review, 2026-12-12)
@@ -295,7 +315,7 @@ fn plan_holding(doc: &Doc, machine: &Machine, images: &ImageStore, hold: usize) 
                             kerf_offset: 0.0,
                             ..layer.clone()
                         };
-                        plan_lines(&mut b, &paths, &line);
+                        plan_lines(b, &paths, &line);
                         let moves = b.take_section();
                         if !moves.is_empty() {
                             sections.push(Section { layer: line, moves, depth, repeat });
@@ -322,7 +342,7 @@ fn plan_holding(doc: &Doc, machine: &Machine, images: &ImageStore, hold: usize) 
             // too big? a relief's slices shrink pass by pass (its first is by far the biggest: the coin's 128 made
             // 29 million moves by the first × 128, far more than they do), so it counts its real moves after each
             // slice and stops once past the limit
-            if sliced && (planned(&b, &sections) > most || b.held() > MAX_MOVES) {
+            if sliced && (planned(b, sections) > most || b.held() > MAX_MOVES) {
                 return Err(format!(
                     "This job is too big: layer \"{}\" passed {} million moves by slice {} of {passes}, and PiLight stops there. \
                      Use fewer slices, a wider line interval or a smaller area on that layer.",
@@ -333,7 +353,7 @@ fn plan_holding(doc: &Doc, machine: &Machine, images: &ImageStore, hold: usize) 
             }
             // other layers: known after the first pass (each pass is about the same), not after all of them
             if pass == 0 && !sliced {
-                let one = planned(&b, &sections) - before;
+                let one = planned(b, sections) - before;
                 let passes = passes as usize;
                 let lists = (b.held() - b.pageable - lists_before).saturating_mul(passes);
                 let too_many = lists_before + lists > MAX_MOVES;
@@ -355,16 +375,54 @@ fn plan_holding(doc: &Doc, machine: &Machine, images: &ImageStore, hold: usize) 
                     sections.push(Section { layer: layer.clone(), moves, depth: z_offset + (pass / layer.z_every.max(1)) as f64 * z_step, repeat: 1 });
                 }
             }
+            // cleaning between the slices, at the depth they've reached, and once more after the last
+            for c in &cleaners {
+                let every = c.clean_every;
+                if !((pass + 1) % every == 0 || pass + 1 == passes) {
+                    continue;
+                }
+                let items = cleaned(doc, c, &imgs, images, ((pass - pass % every) as usize, passes as usize));
+                if items.is_empty() {
+                    continue;
+                }
+                let depth = if z_moves { z_offset + (pass / layer.z_every.max(1)) as f64 * z_step } else { 0.0 };
+                let moves = b.take_section();
+                if !moves.is_empty() {
+                    sections.push(Section { layer: layer.clone(), moves, depth, repeat: 1 });
+                }
+                let from = sections.len();
+                let own = Layer { cleans: String::new(), clean_every: 0, ..Layer::clone(c) };
+                plan_layers(&Doc { layers: vec![own], items, ..Default::default() }, machine, images, hold, b, sections, notes)?;
+                for s in &mut sections[from..] {
+                    s.depth += depth;
+                }
+            }
         }
         let moves = b.take_section();
         if !moves.is_empty() {
             sections.push(Section { layer: layer.clone(), moves, depth: 0.0, repeat });
         }
     }
-    let mut job = Job { sections, start };
-    place(&mut job, machine);
-    keep_on_bed(&mut job, machine);
-    Ok((job, notes))
+    Ok(())
+}
+
+/// What a cleaning layer covers after a relief's slices: the whole picture, or only where the first slice since the
+/// last clean burned (each slice burns inside the one before it), so finished high parts aren't gone over again.
+fn cleaned(doc: &Doc, cleaner: &Layer, imgs: &[&ImageItem], images: &ImageStore, slice: (usize, usize)) -> Vec<Item> {
+    let sub = cleaner.id.split_once('~').map_or("", |(_, s)| s);
+    let mut items: Vec<Item> = doc.items.iter().filter(|i| i.layer_id() == cleaner.id).cloned().collect();
+    if cleaner.clean_whole {
+        return items;
+    }
+    for it in &mut items {
+        let Item::Vector(v) = it else { continue };
+        let Some(im) = imgs.iter().find(|im| v.id.strip_prefix(im.id.as_str()).and_then(|r| r.strip_prefix('~')) == Some(sub)) else { continue };
+        if let Some(img) = images.get(&im.image_id) {
+            v.paths = crate::picture_outline::slice_outline(img, im, slice.0, slice.1);
+        }
+    }
+    items.retain(|it| !matches!(it, Item::Vector(v) if v.paths.is_empty()));
+    items
 }
 
 /// Whether the design is turned before planning: a galvo's rotary whose object lies front to back. Every other rotary's
@@ -949,7 +1007,11 @@ pub fn offset_rings(paths: &[Path], interval: f64) -> Vec<Vec<Path>> {
 fn plan_offset_fill(b: &mut Builder, paths: &[Path], layer: &Layer) {
     let feed = layer.speed * 60.0;
     let power = layer.power_max / 100.0;
-    for ring in offset_rings(paths, layer.interval) {
+    let mut rings = offset_rings(paths, layer.interval);
+    if layer.offset_from_inside {
+        rings.reverse();
+    }
+    for ring in rings {
         let mut todo: Vec<&Path> = ring.iter().collect();
         // nearest loop next, entered at its nearest point
         while !todo.is_empty() {

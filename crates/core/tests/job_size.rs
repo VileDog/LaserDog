@@ -47,6 +47,17 @@ fn big_reliefs_run_on_lasers_that_page_them() {
         assert!((out.preview.last().unwrap()[6] as f64 / out.stats.time_s - 1.0).abs() < 1e-3, "{id}: the timeline is the whole job's");
         assert!(out.warnings.iter().all(|w| !w.contains("GRBL")), "{id}: {:?}", out.warnings);
     }
+    // with cleaning between the slices too
+    let mut clean = doc.clone();
+    let Item::Image(im) = doc.items[0].clone() else { unreachable!() };
+    clean.layers.push(Layer { id: "a~s".into(), mode: LayerMode::Fill, interval: 0.02, cleans: "a".into(), clean_every: 10, ..Default::default() });
+    clean.items.push(Item::Vector(VectorItem { id: "p~s".into(), layer_id: "a~s".into(), name: String::new(), paths: vec![] }));
+    clean.picture_outlines.insert("p~s".into(), im);
+    for id in ["xtool-f2ultra", "commarker-cox", "commarker-omni1"] {
+        let out = generate(&clean, &laser(id), &images).unwrap();
+        assert_eq!(out.layer_ids.iter().filter(|l| *l == "a~s").count(), 20, "{id}");
+        assert!(out.listed_only && out.warnings.iter().all(|w| !w.contains("GRBL")), "{id}: {:?}", out.warnings);
+    }
     // one that needs its job whole says so
     let e = generate(&relief(2000, 20.0).0, &laser("xtool-d1pro"), &images).err().expect("refused");
     assert!(e.contains("too big") && e.contains("\"Coin\""), "{e}");

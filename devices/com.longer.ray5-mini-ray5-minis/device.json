@@ -1,12 +1,12 @@
 {
   "pidev": 1,
   "id": "com.longer.ray5-mini-ray5-minis",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "Longer",
   "model": "Ray5 mini / Ray5 miniS",
   "author": "PiLight",
   "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
-  "laser": { "kind": "diode", "motion": "gantry", "watts": [], "workArea": { "x": 130, "y": 140 } },
+  "laser": { "kind": "diode", "motion": "gantry", "watts": [2.5, 3.5, 5.5, 10], "workArea": { "x": 130, "y": 140 } },
   "driver": { "id": "grbl" },
-  "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }
+  "connect": { "start": "usb", "usb": {}, "wifi": { "port": 8847 }, "ethernet": {} }
 }

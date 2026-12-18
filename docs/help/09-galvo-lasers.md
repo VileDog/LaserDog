@@ -176,6 +176,9 @@ Deep reliefs go out of focus as they get deeper. On a laser whose head PiLight c
 passes lowers the head 0.05 mm after each 4 slices. Measure how deep a few slices burn on scrap and match it. On other
 galvo lasers, split the slices over a few runs and lower the focus by hand between them.
 
+To clear the debris as the relief gets deeper, add a **Fill** sub-layer and set **Clean every**: see
+[Cleaning between slices](05-layers.md#cleaning-between-slices).
+
 > **Tip:** Try a small piece on scrap first: reliefs take a long time, and the right speed and number of slices depend
 > on the material.
 

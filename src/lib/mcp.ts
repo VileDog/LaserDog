@@ -6,7 +6,7 @@
 // could fire the beam while a tool runs (moving the head only if the user allows it).
 import { simulating } from "./connKinds";
 import { workArea } from "./workArea";
-import { findLayer as findLayerOrSub, fullName, isSubKey, splitKey, subKey } from "./subLayers";
+import { canClean, findLayer as findLayerOrSub, fullName, isSubKey, splitKey, subKey } from "./subLayers";
 import { listen } from "@tauri-apps/api/event";
 import { api, inTauri } from "./api";
 import TOOLS from "./mcpTools.json";
@@ -175,7 +175,7 @@ async function onSelection(ids: string[], f: () => unknown): Promise<string> {
 const LAYER_KEYS: Record<string, keyof Layer> = {
   name: "name", speed: "speed", power_max: "powerMax", power_min: "powerMin", passes: "passes",
   interval: "interval", scan_angle: "scanAngle", crosshatch: "crosshatch", bidirectional: "bidir", dither: "dither",
-  air_assist: "airAssist", offset_pattern: "offsetFill", kerf_offset: "kerfOffset", enabled: "enabled", hidden: "hidden", locked: "locked",
+  air_assist: "airAssist", offset_pattern: "offsetFill", offset_from_inside: "offsetFromInside", kerf_offset: "kerfOffset", enabled: "enabled", hidden: "hidden", locked: "locked",
 };
 
 /** The layer types as the assistant names them (cut, line, engrave, image), the app's (fill), and the old score. */
@@ -199,21 +199,27 @@ function layerPatch(a: Args): Partial<Layer> {
   return p as Partial<Layer>;
 }
 
-const runLast = (a: Args): Pick<SubLayer, "runLast"> => (a.run_last === undefined ? {} : { runLast: !!a.run_last });
+/** What only a sub-layer has */
+const subOnly = (a: Args): Pick<SubLayer, "runLast" | "cleanEvery" | "cleanWhole"> => ({
+  ...(a.run_last === undefined ? {} : { runLast: !!a.run_last }),
+  ...(a.clean_every === undefined ? {} : { cleanEvery: Math.max(0, Math.round(num(a.clean_every, "clean_every"))) }),
+  ...(a.clean_whole === undefined ? {} : { cleanWhole: !!a.clean_whole }),
+});
 
 /** A sub-layer as the assistant sees it; its id is the key the other tools take */
 function subOut(l: Layer, sl: SubLayer) {
   return {
     id: subKey(l.id, sl.id), name: sl.name, type: typeName(sl), speed_mm_s: sl.speed, power_max: sl.powerMax, power_min: sl.powerMin,
     passes: sl.passes, ...(modeChoice(sl) === "cut" ? { kerf_offset: sl.kerfOffset ?? 0 } : {}), ...(sl.mode !== "line" ? { interval: sl.interval, scan_angle: sl.scanAngle } : {}),
-    ...(sl.runLast ? { run_last: true } : {}), output: sl.enabled, ...(l.enabled ? {} : { off_with_its_layer: true }),
+    ...(sl.mode === "fill" ? { offset_pattern: !!sl.offsetFill, ...(sl.offsetFill ? { offset_from_inside: !!sl.offsetFromInside } : {}) } : {}),
+    ...(sl.runLast ? { run_last: true } : sl.cleanEvery && canClean(l, sl) ? { clean_every: sl.cleanEvery, clean_whole: !!sl.cleanWhole } : {}), output: sl.enabled, ...(l.enabled ? {} : { off_with_its_layer: true }),
   };
 }
 
 function layerOut(l: Layer, count: number) {
   return {
     id: l.id, name: l.name, color: l.color, type: typeName(l), speed_mm_s: l.speed, power_max: l.powerMax, power_min: l.powerMin,
-    passes: l.passes, ...(modeChoice(l) === "cut" ? { kerf_offset: l.kerfOffset ?? 0 } : {}), ...(l.mode !== "line" ? { interval: l.interval, scan_angle: l.scanAngle } : {}), ...(l.mode === "fill" ? { offset_pattern: !!l.offsetFill } : {}),
+    passes: l.passes, ...(modeChoice(l) === "cut" ? { kerf_offset: l.kerfOffset ?? 0 } : {}), ...(l.mode !== "line" ? { interval: l.interval, scan_angle: l.scanAngle } : {}), ...(l.mode === "fill" ? { offset_pattern: !!l.offsetFill, ...(l.offsetFill ? { offset_from_inside: !!l.offsetFromInside } : {}) } : {}),
     output: l.enabled, ...(l.hidden ? { hidden: true } : {}), ...(l.locked ? { locked: true } : {}),
     ...(l.material ? { material: l.material.label } : {}), objects: count,
     // sub-layers: more passes over this layer's objects, run right after it, in this order (run_last: after every layer)
@@ -552,13 +558,14 @@ const HANDLERS: Record<string, (a: Args) => Result | Promise<Result>> = {
     if (typeof a.id === "string" && isSubKey(a.id)) {
       findSettings(a.id);
       noOwnLook(a);
-      updateLayer(a.id, { ...layerPatch(a), ...runLast(a) });
+      updateLayer(a.id, { ...layerPatch(a), ...subOnly(a) });
       const [lid, sid] = splitKey(a.id);
       const now = getState().doc.layers.find((x) => x.id === lid)!;
       return subOut(now, now.subs!.find((x) => x.id === sid)!);
     }
     const l = findLayer(a.id);
     if (a.run_last !== undefined) throw new Error("run_last is for sub-layers; a layer runs where it is in the list.");
+    if (a.clean_every !== undefined || a.clean_whole !== undefined) throw new Error("clean_every and clean_whole are for engrave sub-layers of a 3D slices layer.");
     const patch = layerPatch(a);
     if (patch.mode && (patch.mode === "image") !== (l.mode === "image") && getState().doc.items.some((i) => i.layerId === l.id)) {
       throw new Error("A layer with objects on it can't switch between pictures and outlines.");
@@ -573,7 +580,7 @@ const HANDLERS: Record<string, (a: Args) => Result | Promise<Result>> = {
     if (l.mode === "tool") throw new Error(`${l.name} is a tool layer: it isn't burned, so it has no sub-layers.`);
     noOwnLook(a);
     const had = new Set((l.subs ?? []).map((x) => x.id));
-    addSubLayer(l.id, { ...(layerPatch(a) as Partial<SubLayer>), ...runLast(a) });
+    addSubLayer(l.id, { ...(layerPatch(a) as Partial<SubLayer>), ...subOnly(a) });
     const now = getState().doc.layers.find((x) => x.id === l.id)!;
     return subOut(now, now.subs!.find((x) => !had.has(x.id))!);
   },

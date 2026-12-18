@@ -756,12 +756,12 @@ export function updateItems(ids: string[], f: (it: Item) => Item) {
 }
 
 /** Change a layer, or a sub-layer by its key ("<layer>~<sub>", src/lib/subLayers.ts) */
-export function updateLayer(id: string, patch: Partial<Layer> & Pick<SubLayer, "runLast">) {
+export function updateLayer(id: string, patch: Partial<Layer> & Pick<SubLayer, "runLast" | "cleanEvery" | "cleanWhole">) {
   if (isSubKey(id)) {
     const { color: _c, hidden: _h, locked: _l, subs: _s, ...p } = patch;
     return commit({ ...state.doc, layers: patchSub(state.doc.layers, id, p) });
   }
-  const { runLast: _r, ...p } = patch; // a sub-layer's only
+  const { runLast: _r, cleanEvery: _e, cleanWhole: _w, ...p } = patch; // a sub-layer's only
   commit({ ...state.doc, layers: state.doc.layers.map((l) => (l.id === id ? { ...l, ...p } : l)) });
 }
 

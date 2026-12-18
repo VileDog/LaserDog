@@ -1,5 +1,5 @@
 import { addSubLayer, commit, getState, layerName, makeLayer, removeSubLayer, setState, toast, updateLayer, useStore } from "../lib/store";
-import { findLayer, isSubKey, moveSub, runLastSubs, splitKey, subKey } from "../lib/subLayers";
+import { canClean, findLayer, isSubKey, moveSub, runLastSubs, splitKey, subKey } from "../lib/subLayers";
 import { MenuIcon } from "./MenuIcon";
 import type { Dither, Layer, SubLayer } from "../lib/types";
 import { Num, Section, Select, Toggle, useSpeedUnit, PopSelect } from "./fields";
@@ -111,6 +111,9 @@ export function LayersPanel() {
   };
   // drag a layer up or down to change the order layers run in (top first); a short press is a click
   const listRef = useRef<HTMLDivElement>(null);
+  const parent = layers.find((l) => l.id === parentId);
+  // the active sub-layer, when it can clean between its layer's slices
+  const cleaner = isSub && parent ? parent.subs?.find((s) => subKey(parent.id, s.id) === layer!.id && canClean(parent, s)) : undefined;
   const activeLast = runLastSubs(layers).some((x) => subKey(x.layer.id, x.sub.id) === active); // its row moves to the bottom
   // the list scrolls past six layers: keep the active one in view
   useEffect(() => {
@@ -678,6 +681,7 @@ export function LayersPanel() {
             {layer.mode === "fill" && <Toggle label={t("Outline after engraving")} value={layer.outline} onChange={(outline) => up({ outline })} hint={t("Trace the shapes' edges after engraving them, for a crisp border")} />}
             {layer.mode === "fill" && <Toggle label={t("Use offset pattern")} value={layer.offsetFill} onChange={(offsetFill) => up({ offsetFill })} hint={t("Trace each shape's outline inward ring by ring instead of scanning back and forth: crisp edges, and fast on galvos")} />}
             {layer.mode === "fill" && !layer.offsetFill && <Toggle label={t("Crosshatch")} value={layer.crosshatch} onChange={(crosshatch) => up({ crosshatch })} />}
+            {layer.mode === "fill" && layer.offsetFill && <Toggle label={t("Start from the middle")} value={!!layer.offsetFromInside} onChange={(offsetFromInside) => up({ offsetFromInside })} hint={t("Burn the innermost ring first and work out to the edge, instead of from the edge in")} />}
           </div>
           {layer.mode === "fill" && layer.outline && (
             <div className="grid2">
@@ -685,7 +689,27 @@ export function LayersPanel() {
               {has("power") && <Num label={t("Outline power")} unit="%" value={layer.outlinePower} min={rng("power").min ?? 0} max={rng("power").max ?? 100} step={1} onChange={(outlinePower) => up({ outlinePower })} />}
             </div>
           )}
-          {isSub && (
+          {/* a Fill under 3D slices can clean between them; waiting until every layer is done rules that out */}
+          {cleaner && !activeLast && (
+            <>
+              <Num
+                spin
+                label={t("Clean every")}
+                unit={t("slices")}
+                value={cleaner.cleanEvery ?? 0}
+                min={0}
+                max={256}
+                step={1}
+                onChange={(v) => updateLayer(layer.id, { cleanEvery: Math.max(0, Math.round(v)) })}
+                hint={t("Run this sub-layer after every so many slices, and once more after the last, to clear the debris as the relief gets deeper. 0 = only after the last slice")}
+              />
+              {!!cleaner.cleanEvery && (
+                <Toggle label={t("Clean the whole picture")} value={!!cleaner.cleanWhole} onChange={(cleanWhole) => updateLayer(layer.id, { cleanWhole })}
+                  hint={t("Go over the whole picture each time. Off: only where the slices since the last cleaning burned, so finished high parts aren't dulled")} />
+              )}
+            </>
+          )}
+          {isSub && !(cleaner?.cleanEvery && !activeLast) && (
             <Toggle label={t("Run last")} value={activeLast} onChange={(runLast) => layer && updateLayer(layer.id, { runLast })}
               hint={t("Burn this sub-layer after every other layer instead of right after its own, for example a cut that has to wait until everything is engraved")} />
           )}

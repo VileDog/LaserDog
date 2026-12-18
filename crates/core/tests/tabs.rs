@@ -150,6 +150,20 @@ fn offset_fill_traces_inward_rings() {
 }
 
 #[test]
+fn offset_fill_can_start_from_the_middle() {
+    let run = |offset_from_inside| {
+        let layer = Layer { mode: LayerMode::Fill, offset_fill: true, offset_from_inside, interval: 1.0, ..Default::default() };
+        let out = generate(&doc_with(layer, vec![square("o", 50.0, 50.0, 20.0)]), &machine::presets().remove(0), &ImageStore::new()).unwrap();
+        // how far each burn is from the square's middle: its ring
+        out.preview.iter().filter(|s| s[4] > 0.0).map(|s| (s[0] - 60.0).abs().max((s[1] - 60.0).abs())).collect::<Vec<_>>()
+    };
+    let (out_in, in_out) = (run(false), run(true));
+    assert!(out_in.windows(2).all(|w| w[1] <= w[0] + 0.01) && out_in[0] > 9.0, "{out_in:?}");
+    assert!(in_out.windows(2).all(|w| w[1] >= w[0] - 0.01) && in_out[0] < 1.0, "{in_out:?}");
+    assert_eq!(out_in.len(), in_out.len(), "the same rings");
+}
+
+#[test]
 fn offset_fill_stays_inside_and_around_holes() {
     // 40 mm frame with a 20 mm hole: burns only in the 10 mm band
     let outer = square("o", 100.0, 100.0, 40.0);

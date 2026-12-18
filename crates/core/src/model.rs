@@ -231,6 +231,8 @@ pub struct Layer {
     pub crosshatch: bool,
     /// fill by tracing inward outlines (one per interval) instead of scan lines
     pub offset_fill: bool,
+    /// offset pattern: burn the innermost outline first and work out to the edge
+    pub offset_from_inside: bool,
     /// turn the scan angle this many degrees on each further pass (deep engraving)
     pub angle_step: f64,
     /// fill each shape (with its holes) on its own, nearest next, instead of
@@ -265,6 +267,13 @@ pub struct Layer {
     pub halftone_angle: f64,
     /// a Tool layer drawn as a line for a frame: traced, but the job isn't placed by it (`plan::place`)
     pub guide: bool,
+    // ---- cleaning between a relief's slices ----
+    /// The relief layer this one cleans: it runs after every `clean_every` of its slices (and after the last) instead
+    /// of on its own. Set for a sub-layer as its job is made (src/lib/subLayers.ts), never saved.
+    pub cleans: String,
+    pub clean_every: u32,
+    /// clean the whole picture each time, not only what the slices since the last clean burned
+    pub clean_whole: bool,
 }
 
 impl Layer {
@@ -309,6 +318,7 @@ impl Default for Layer {
             tabs_skip_inner: true,
             crosshatch: false,
             offset_fill: false,
+            offset_from_inside: false,
             angle_step: 0.0,
             fill_individually: false,
             z_offset: 0.0,
@@ -324,6 +334,9 @@ impl Default for Layer {
             halftone_cell: 0.8,
             halftone_angle: 45.0,
             guide: false,
+            cleans: String::new(),
+            clean_every: 0,
+            clean_whole: false,
             cut: false,
             kerf_offset: 0.0,
             overcut: 0.0,

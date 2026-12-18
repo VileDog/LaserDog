@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { buildIndex } from "./device-index";
 import { onlineState } from "../src/lib/pidev/online";
 import { join, relative } from "node:path";
-import { LASER_CATALOG, addDevice, fromCatalog, removeDevice, type CatalogMaker, type CatalogModel } from "../src/lib/laserCatalog";
+import { LASER_CATALOG, addDevice, devicePort, fromCatalog, removeDevice, type CatalogMaker, type CatalogModel } from "../src/lib/laserCatalog";
 import { devicesMatching, matchCatalog } from "../src/lib/pidev/match";
 import { pickSerialPort, socketOf } from "../src/lib/serialPorts";
 import { entriesOf } from "../src/ui/LaserTree";
@@ -986,6 +986,17 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   ok(lb.settings.mode === "fill" && lb.settings.speed === 400, "the layer itself");
   ok(lb.subs.length === 2 && lb.subs[0].mode === "line" && lb.subs[0].speed === 12 && lb.subs[0].powerMax === 40 && lb.subs[0].name === "Outline", `its sub-layer (${JSON.stringify(lb.subs[0])})`);
   ok(lb.subs[1].enabled === false && lb.subs[1].name === "Sub-layer 2", "a sub-layer with its output off");
+  // cleaning between a relief's slices (2026-12-18)
+  const clean = (dither: string, over: object) => expandSubLayers({ layers: [{ ...L("A", "image", [{ ...sub("s1"), mode: "fill", cleanEvery: 5, ...over } as never]), dither } as never], items: [img("p1", "A")] }).layers[1] as never as Record<string, unknown>;
+  ok(clean("slices", {}).cleans === "A" && clean("slices", {}).cleanEvery === 5 && clean("slices", {}).cleanWhole === false, "a Fill under 3D slices cleans every so many of them");
+  ok([clean("jarvis", {}), clean("slices", { mode: "line" }), clean("slices", { cleanEvery: 0 }), clean("slices", { runLast: true })].every((l) => !("cleans" in l) && !("cleanEvery" in l)), "…and nothing else does");
+  const cut = (dither: string, pass: string) => parseLbrn(`<LightBurnProject><CutSetting_Img type="Image"><index Value="0"/><numPasses Value="256"/><ditherMode Value="${dither}"/>${pass}
+      <SubLayer type="Scan" index="1"><speed Value="4000"/><numPasses Value="10"/><isCleanup Value="1"/><subname Value="Cleanup"/></SubLayer></CutSetting_Img></LightBurnProject>`).layers[0];
+  const lbClean = cut("3dslice", '<cleanupPass Value="1"/>');
+  ok(lbClean.settings.passes === 256 && lbClean.subs[0].cleanEvery === 10 && lbClean.subs[0].passes === 1 && lbClean.subs[0].enabled !== false, `LightBurn's cleanup runs once every 10 slices (${JSON.stringify(lbClean.subs[0])})`);
+  ok(cut("3dslice", "").subs[0].enabled === false && cut("grayscale", '<cleanupPass Value="1"/>').subs[0].enabled === false, "…and is off where LightBurn doesn't run it");
+  const mini = LASER_CATALOG.flatMap((c) => c.models).find((x) => x.device?.id === "com.longer.ray5-mini-ray5-minis")!.device!;
+  ok(devicePort({ device: mini } as never, "wifi") === 8847 && devicePort({ device: mini } as never, "usb") === undefined && devicePort({}, "wifi") === undefined, "a device file's network port");
 }
 
 // USB serial ports: the chip doesn't matter, but macOS renames a CH340's port when its driver changes

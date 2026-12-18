@@ -631,6 +631,10 @@
           "type": "boolean",
           "description": "engrave layers: fill by tracing the outline inward ring by ring instead of scanning back and forth"
         },
+        "offset_from_inside": {
+          "type": "boolean",
+          "description": "offset_pattern: burn the innermost ring first and work out to the edge (off: from the edge in)"
+        },
         "speed": {
           "type": "number",
           "description": "mm/s"
@@ -725,6 +729,10 @@
           "type": "boolean",
           "description": "engrave layers: fill by tracing the outline inward ring by ring instead of scanning back and forth"
         },
+        "offset_from_inside": {
+          "type": "boolean",
+          "description": "offset_pattern: burn the innermost ring first and work out to the edge (off: from the edge in)"
+        },
         "speed": {
           "type": "number",
           "description": "mm/s"
@@ -792,6 +800,14 @@
         "run_last": {
           "type": "boolean",
           "description": "Sub-layers only: burn after every layer instead of right after its own, e.g. a cut that must wait until another layer is engraved"
+        },
+        "clean_every": {
+          "type": "integer",
+          "description": "Engrave sub-layers of an image layer with dither slices: clean after every this many slices, and after the last; 0 = only after the last. Not together with run_last"
+        },
+        "clean_whole": {
+          "type": "boolean",
+          "description": "With clean_every: go over the whole picture each time, not only what the slices since the last clean burned"
         }
       },
       "required": [
@@ -826,6 +842,10 @@
         "offset_pattern": {
           "type": "boolean",
           "description": "engrave layers: fill by tracing the outline inward ring by ring instead of scanning back and forth"
+        },
+        "offset_from_inside": {
+          "type": "boolean",
+          "description": "offset_pattern: burn the innermost ring first and work out to the edge (off: from the edge in)"
         },
         "speed": {
           "type": "number",
@@ -886,6 +906,14 @@
         "run_last": {
           "type": "boolean",
           "description": "Sub-layers only: burn after every layer instead of right after its own, e.g. a cut that must wait until another layer is engraved"
+        },
+        "clean_every": {
+          "type": "integer",
+          "description": "Engrave sub-layers of an image layer with dither slices: clean after every this many slices, and after the last; 0 = only after the last. Not together with run_last"
+        },
+        "clean_whole": {
+          "type": "boolean",
+          "description": "With clean_every: go over the whole picture each time, not only what the slices since the last clean burned"
         }
       },
       "required": [

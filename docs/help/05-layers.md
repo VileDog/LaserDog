@@ -80,7 +80,8 @@ Things to know:
 - Which objects a sub-layer burns depends on its mode. An **Image** sub-layer burns the layer's pictures. A
   **Cut**, **Line** or **Fill** sub-layer burns its shapes and text, and the outline of each picture: what the picture
   actually burns, with white and see-through parts left out. So a **Cut** or **Line** sub-layer under a picture traces round it,
-  and a **Fill** sub-layer makes a cleanup pass over it.
+  and a **Fill** sub-layer makes a cleanup pass over it. Under [3D slices](#3d-slices-relief) it can also clean
+  between the slices.
 
 ## Modes
 
@@ -330,6 +331,9 @@ With several passes, the outline is traced after each pass.
 of scanning back and forth. Edges come out crisp, and it's fast on galvo lasers. With it on, **Overscan**, **Scan
 angle**, **Bi-directional**, **Ramp**, **Rotate scan every pass** and **Crosshatch** don't apply and are hidden.
 
+It starts at the edge and works inward. Turn on **Start from the middle** to engrave the innermost ring first and work
+out to the edge.
+
 The offset pattern is part of the layer, not of a material setting, so the Material Library doesn't save or change
 it.
 
@@ -399,8 +403,21 @@ not at all. It's offered on galvo lasers only.
 A relief with many slices can make a very large job. If it's too big, PiLight stops and tells you which layer and
 slice it reached: use fewer slices, a wider line interval or a smaller area.
 
-> **Tip:** Add a **Fill** sub-layer to clean up the bottom of the relief after the slices (see
-> [Sub-layers](#sub-layers)).
+#### Cleaning between slices
+
+Deep engraving leaves debris that gets in the way of the next slices. A cleaning pass, usually faster, with less power
+and a higher frequency, clears it:
+
+1. Select the 3D slices layer and click {{layer.addSub}} **Add sub-layer**.
+2. Set the sub-layer's mode to **Fill**, and give it its own speed, power, frequency, line interval and scan angle.
+3. Set **Clean every** to how many slices to engrave between cleanings. 10 cleans after every 10 slices, and once more
+   after the last. 0 cleans only once, after the last slice.
+
+Each cleaning goes only where the slices since the last one engraved, so finished high parts aren't dulled. Turn on
+**Clean the whole picture** to go over all of it each time. The sub-layer's **Passes** is how many times each cleaning
+goes over it. On a laser that steps the focus down, the cleaning happens at the depth the slices have reached.
+
+**Run last** isn't offered while **Clean every** is set. Cleaning adds time: check the estimate before you start.
 
 ## Galvo and fiber laser settings
 

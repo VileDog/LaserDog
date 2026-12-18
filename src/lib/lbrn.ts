@@ -7,7 +7,7 @@
 // comes out the way LightBurn showed it, measured from LightBurn's origin; lbrnPlace puts it on the bed.
 import { ellipseNodes, filletNodes, flattenNodes } from "./bezier";
 import { modePatch } from "./layerMode";
-import type { BarcodeSpec, BarKind, CurveNode, Dither, Layer, Path, Pt } from "./types";
+import type { BarcodeSpec, BarKind, CurveNode, Dither, Layer, Path, Pt, SubLayer } from "./types";
 
 // ---------------------------------------------------------------- XML
 
@@ -219,7 +219,7 @@ const DITHER: Record<string, Dither> = {
 
 /** `subs`: its sub-layers (LightBurn's <SubLayer>, read like a layer of their own: what isn't saved is LightBurn's
  *  default, not the layer's), in order */
-export type LbLayer = { index: number; priority: number; settings: Partial<Layer>; subs: Partial<Layer>[] };
+export type LbLayer = { index: number; priority: number; settings: Partial<Layer>; subs: Partial<SubLayer>[] };
 
 function readCut(e: XEl): LbLayer {
   const index = num(val(e, "index"), num(e.attrs.index, 0));
@@ -281,7 +281,15 @@ function readCut(e: XEl): LbLayer {
   if (f > 0) s.frequencyKhz = f >= 1000 ? f / 1000 : f;
   const q = num(val(e, "QPulseWidth"), 0);
   if (q > 0) s.pulseNs = q;
-  const subs = e.children.filter((c) => c.name === "SubLayer").map((c) => readCut(c).settings);
+  const subs = e.children.filter((c) => c.name === "SubLayer").map((c): Partial<SubLayer> => {
+    const sub = readCut(c).settings;
+    if (!bool(val(c, "isCleanup"), false)) return sub;
+    // 3D slices' cleanup: its passes are "Clean after # of passes", how many slices between cleans, and it runs only
+    // while the layer's own "Enable cleanup pass" is on. (The pass count is read from saved files, where it's always a
+    // likely number of slices, 2 to 10; LightBurn doesn't document it.)
+    const on = s.dither === "slices" && bool(val(e, "cleanupPass"), false);
+    return { ...sub, passes: 1, cleanEvery: sub.passes, enabled: on && sub.enabled !== false };
+  });
   return { index, priority: num(val(e, "priority"), index), settings: s, subs };
 }
 

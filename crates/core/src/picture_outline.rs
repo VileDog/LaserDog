@@ -20,6 +20,21 @@ const MIN_AREA_MM2: f64 = 0.5;
 /// The outer outlines of the area a picture burns, in design mm (turned and mirrored as the picture is). Holes
 /// inside are filled: the area within the outline is covered whole. Empty when the picture burns nothing.
 pub fn burn_outline(img: &GrayImage, im: &ImageItem) -> Vec<Path> {
+    outline(img, im, WHITE, true)
+}
+
+/// The area one slice of a relief burns (`dither::slice`: pass `k` of `n`), in design mm: its holes are left open, as
+/// what's higher there was finished before this slice, and nothing outside the picture's mask.
+pub fn slice_outline(img: &GrayImage, im: &ImageItem, k: usize, n: usize) -> Vec<Path> {
+    let paths = outline(img, im, WHITE.min(1.0 - k as f32 / n.max(1) as f32), false);
+    if im.mask.is_empty() || paths.is_empty() {
+        return paths;
+    }
+    let mask = im.mask.iter().map(|p| p.resolved(crate::plan::CURVE_TOL)).collect();
+    crate::shapes::boolean(&[paths, mask], crate::shapes::BoolOp::Intersect)
+}
+
+fn outline(img: &GrayImage, im: &ImageItem, white: f32, fill_holes: bool) -> Vec<Path> {
     if img.w == 0 || img.h == 0 || im.w <= 0.0 || im.h <= 0.0 {
         return Vec::new();
     }
@@ -31,7 +46,7 @@ pub fn burn_outline(img: &GrayImage, im: &ImageItem) -> Vec<Path> {
     let mut q = VecDeque::new();
     let reach = |x: usize, y: usize, outside: &mut Vec<bool>, q: &mut VecDeque<(usize, usize)>| {
         let i = y * cols + x;
-        if !outside[i] && gray[i] >= WHITE {
+        if !outside[i] && gray[i] >= white {
             outside[i] = true;
             q.push_back((x, y));
         }
@@ -58,7 +73,7 @@ pub fn burn_outline(img: &GrayImage, im: &ImageItem) -> Vec<Path> {
             reach(x, y + 1, &mut outside, &mut q);
         }
     }
-    let solid: Vec<f32> = outside.iter().map(|&o| if o { 1.0 } else { 0.0 }).collect();
+    let solid: Vec<f32> = outside.iter().zip(&gray).map(|(&o, &g)| if o || (!fill_holes && g >= white) { 1.0 } else { 0.0 }).collect();
 
     let (sx, sy) = (im.w / cols as f64, im.h / rows as f64);
     let (cx, cy) = (im.x + im.w / 2.0, im.y + im.h / 2.0);
@@ -132,6 +147,21 @@ mod tests {
             let r = ((q.x - 20.0).powi(2) + (q.y - 30.0).powi(2)).sqrt();
             assert!((r - 8.0).abs() < 0.3, "point {q:?} at {r} mm");
         }
+    }
+
+    #[test]
+    fn a_slice_leaves_out_what_is_higher_and_what_is_masked() {
+        // the disc is 70 % dark: slices 0 to 6 of 10 burn it, with the spot in its middle left open
+        let area = |p: &[Path]| crate::shapes::boolean(&[p.to_vec()], crate::shapes::BoolOp::Union).iter().map(|p| polygon_area(&p.pts)).sum::<f64>().abs();
+        let ring = std::f64::consts::PI * (64.0 - 1.0);
+        let p = slice_outline(&coin(), &picture(0.0), 5, 10);
+        assert!(p.len() == 2 && (area(&p) - ring).abs() < 4.0, "{} outlines, area {}", p.len(), area(&p));
+        assert!(slice_outline(&coin(), &picture(0.0), 8, 10).is_empty(), "nothing is that dark");
+        // masked to its left half
+        let half = ImageItem { mask: vec![Path::new(vec![Pt::new(0.0, 0.0), Pt::new(20.0, 0.0), Pt::new(20.0, 60.0), Pt::new(0.0, 60.0)], true)], ..picture(0.0) };
+        let p = slice_outline(&coin(), &half, 5, 10);
+        assert!((area(&p) - ring / 2.0).abs() < 3.0, "area {}", area(&p));
+        assert!(p.iter().flat_map(|p| &p.pts).all(|q| q.x < 20.01));
     }
 
     #[test]

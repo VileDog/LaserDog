@@ -58,6 +58,8 @@ export interface Layer {
    *  its name (`normalizeEntry`); otherwise ignored */
   score?: boolean;
   offsetFill: boolean;
+  /** offset pattern: the innermost outline first, working out to the edge (unset: from the edge in) */
+  offsetFromInside?: boolean;
   /** fill: turn the scan angle this many degrees on each further pass */
   angleStep: number;
   /** fill each shape on its own, nearest next */
@@ -113,6 +115,10 @@ export interface Layer {
 export type SubLayer = Omit<Layer, "subs" | "color" | "hidden" | "locked"> & {
   /** burns after every layer instead of right after its own (a cut that has to wait for another layer's engraving) */
   runLast?: boolean;
+  /** a Fill under a 3D slices layer: clean after every this many slices, and after the last (unset or 0: only then) */
+  cleanEvery?: number;
+  /** …the whole picture each time, not only what the slices since the last clean burned */
+  cleanWhole?: boolean;
 };
 
 export interface TextSpec {
