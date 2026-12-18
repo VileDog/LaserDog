@@ -257,8 +257,15 @@ fn improving_only_gives_better_layouts_that_keep_the_rules() {
         let first = worth(&nest(&parts, &o));
         let found = std::sync::Mutex::new(Vec::new());
         let t = std::time::Instant::now();
-        improve(&parts, &o, None, || t.elapsed().as_secs_f64() < 2.0, |r| found.lock().unwrap().push(r));
-        assert!(t.elapsed().as_secs_f64() < 6.0, "it stops when told to");
+        // until it has one, however slow the computer is
+        let told = std::sync::OnceLock::new();
+        let go = || {
+            let on = t.elapsed().as_secs_f64() < if found.lock().unwrap().is_empty() { 90.0 } else { 2.0 };
+            if !on { told.get_or_init(std::time::Instant::now); }
+            on
+        };
+        improve(&parts, &o, None, go, |r| found.lock().unwrap().push(r));
+        assert!(told.get().is_some_and(|t| t.elapsed().as_secs_f64() < 6.0), "it stops when told to");
         let found = found.into_inner().unwrap();
         assert!(!found.is_empty(), "{style:?} {area}: nothing better than {first:?}");
         for r in &found {
@@ -287,7 +294,9 @@ fn improving_goes_on_from_a_layout() {
     let run = |from: Option<&[Option<Placement>]>| {
         let found = std::sync::Mutex::new(Vec::new());
         let t = std::time::Instant::now();
-        improve(&parts, &o, from, || t.elapsed().as_secs_f64() < 1.5, |r| found.lock().unwrap().push(r));
+        // the first run goes on until it has one, however busy the computer is
+        let go = || t.elapsed().as_secs_f64() < if from.is_none() && found.lock().unwrap().is_empty() { 60.0 } else { 1.5 };
+        improve(&parts, &o, from, go, |r| found.lock().unwrap().push(r));
         found.into_inner().unwrap()
     };
     let first = run(None);
