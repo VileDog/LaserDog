@@ -46,10 +46,51 @@ fn diode(l: &crate::model::Layer) -> bool {
     l.laser_source.eq_ignore_ascii_case("diode")
 }
 
+/// Does the job move the laser's lift? Only where the device says the laser takes it (its `jobZ` option), with Motorized Z on.
+pub fn steps_z(job: &Job, m: &Machine) -> bool {
+    m.z_axis && m.motion == crate::machine::Motion::Galvo && m.option("jobZ") == "focus" && job.sections.iter().any(|s| s.depth.abs() > 1e-9)
+}
+
+/// How many times the job moves the lift, or why it can't. `focus_z` when it's known (at sending).
+pub fn z_moves(job: &Job, focus_z: Option<f64>) -> Result<usize, String> {
+    let (mut n, mut at) = (0, 0.0);
+    for s in job.sections.iter().filter(|s| s.moves.burns()) {
+        if s.depth.abs() > crate::galvo_z::MAX_DOWN_MM {
+            return Err(format!(
+                "Layer \"{}\" would move the focus {:.1} mm. PiLight stops at {:.0} mm in a job: use smaller steps, or step down less often.",
+                s.layer.name, s.depth.abs(), crate::galvo_z::MAX_DOWN_MM
+            ));
+        }
+        if focus_z.is_some_and(|z| z - s.depth < LOWEST_Z) {
+            return Err(format!("Layer \"{}\" needs the head lower than it goes. Put something under the material, press Measure and try again.", s.layer.name));
+        }
+        if (s.depth - at).abs() > 1e-9 {
+            n += 1;
+            at = s.depth;
+        }
+    }
+    Ok(n)
+}
+
+/// The lift never goes below this, mm, as the laser counts (the bare bed is in focus at 7.62).
+const LOWEST_Z: f64 = 1.0;
+
+/// A lift move, with the laser off. `focus_z` is what the laser reported when it focused (bigger is higher, as on thicker
+/// material), and the height is given outright, never as a distance: if the laser counted from somewhere else, that
+/// would send the head up, away from the material. Not recorded from Studio: the P2S's jobs move their head this way
+/// (`G0 Z`). Untested on an F2 Ultra (2026-12-17).
+fn z_line(g: &mut String, focus_z: Option<f64>, depth: f64) {
+    match focus_z {
+        Some(z) => g.push_str(&format!("G90\nG0 S0\nG0 Z{} F600\nG0 F180000\n", num(z - depth))),
+        // shown or saved as text: the height is known when the job is sent
+        None => g.push_str(&format!("# focus {} mm into the material\n", num(depth))),
+    }
+}
+
 /// The job's G-code as text, laid out like xTool Studio's (setup, one block per layer, tail).
 pub fn gs_motion_gcode(job: &Job, m: &Machine) -> String {
     let mut all = String::new();
-    motion_gcode(job, m, &mut |g| {
+    motion_gcode(job, m, None, &mut |g| {
         all.push_str(g);
         Ok(())
     })
@@ -58,7 +99,7 @@ pub fn gs_motion_gcode(job: &Job, m: &Machine) -> String {
 }
 
 /// The same, handed over in pieces of whole lines: a relief's runs to hundreds of megabytes.
-fn motion_gcode(job: &Job, m: &Machine, out: &mut dyn FnMut(&str) -> Result<(), String>) -> Result<(), String> {
+fn motion_gcode(job: &Job, m: &Machine, focus_z: Option<f64>, out: &mut dyn FnMut(&str) -> Result<(), String>) -> Result<(), String> {
     use std::fmt::Write;
     const PIECE: usize = 1 << 16;
     let mark = mark(m);
@@ -83,6 +124,12 @@ fn motion_gcode(job: &Job, m: &Machine, out: &mut dyn FnMut(&str) -> Result<(), 
     // the center lost its first jump and burned a line from the corner (the UV, 2026-12-06).
     let mut real = (0.0_f64, 0.0_f64);
     let mut planned = (job.start.x, job.start.y);
+    let steps = steps_z(job, m);
+    // begins at the focus Measure found: a job stopped early may have left the head lower
+    let mut depth = 0.0;
+    if steps {
+        z_line(&mut g, focus_z, depth);
+    }
     for s in &job.sections {
         let layer_max = s.moves.max_power();
         if layer_max <= 0.0 {
@@ -90,6 +137,10 @@ fn motion_gcode(job: &Job, m: &Machine, out: &mut dyn FnMut(&str) -> Result<(), 
                 planned = (mv.x, mv.y);
             }
             continue;
+        }
+        if steps && (s.depth - depth).abs() > 1e-9 {
+            depth = s.depth;
+            z_line(&mut g, focus_z, depth);
         }
         g.push_str(&format!("# {mark} VECTOR HEAD\n# motion_start\nG4P1\n"));
         if uv(m) {
@@ -124,6 +175,9 @@ fn motion_gcode(job: &Job, m: &Machine, out: &mut dyn FnMut(&str) -> Result<(), 
             planned = (x, y);
         }
         g.push_str(&format!("# {mark} VECTOR TAIL\n# motion_end\n"));
+    }
+    if depth != 0.0 {
+        z_line(&mut g, focus_z, 0.0);
     }
     g.push_str(&format!("# END\n# {mark} TAIL\nG90\nG0 S0\nG1 F180000\nM536 U0\nM6 P1\n"));
     out(&g)
@@ -301,17 +355,23 @@ fn preview_jpg() -> Vec<u8> {
 }
 
 /// The complete `tmp.xf` (a tar) for a job.
-pub fn build_xf(job: &Job, m: &Machine) -> Result<Vec<u8>, String> {
+pub fn build_xf(job: &Job, m: &Machine, focus_z: Option<f64>) -> Result<Vec<u8>, String> {
     let mut out = std::io::Cursor::new(Vec::new());
-    write_xf(job, m, &mut out)?;
+    write_xf(job, m, focus_z, &mut out)?;
     Ok(out.into_inner())
 }
 
 /// `build_xf` into a file, as it's made.
-pub fn write_xf(job: &Job, m: &Machine, out: &mut dyn crate::plugin::WriteSeek) -> Result<(), String> {
+pub fn write_xf(job: &Job, m: &Machine, focus_z: Option<f64>, out: &mut dyn crate::plugin::WriteSeek) -> Result<(), String> {
     let outline = job_outline(job);
     if outline.is_empty() {
         return Err("Nothing to burn.".into());
+    }
+    if steps_z(job, m) {
+        if focus_z.is_none() {
+            return Err("This job moves the focus, so PiLight has to know where the laser is focused now. Press Measure, then Start again.".into());
+        }
+        z_moves(job, focus_z)?;
     }
     let border = gs_frame_gcode(&outline, m);
     let full = |e: std::io::Error| match e.kind() {
@@ -324,7 +384,7 @@ pub fn write_xf(job: &Job, m: &Machine, out: &mut dyn crate::plugin::WriteSeek) 
     let at = out.stream_position().map_err(full)?;
     out.write_all(&[0u8; 512]).map_err(full)?;
     let mut size = 0u64;
-    motion_gcode(job, m, &mut |g| {
+    motion_gcode(job, m, focus_z, &mut |g| {
         let b = encode_bgcode(g);
         size += b.len() as u64;
         out.write_all(&b).map_err(full)
@@ -399,7 +459,7 @@ mod tests {
                 crate::plan::Mv { x: 90.0, y: 94.0, power: 0.01, feed: 1200.0, rapid: false },
             ].into(),
         });
-        let xf = build_xf(&job, &m).unwrap();
+        let xf = build_xf(&job, &m, None).unwrap();
         assert_eq!(&xf[257..262], b"ustar");
         for name in ["preview.jpg", "border.gcode", "motion.bgcode", "description.json"] {
             assert!(xf.windows(name.len()).any(|w| w == name.as_bytes()), "{name}");
@@ -448,6 +508,49 @@ mod tests {
         assert_eq!(c.matches("G0X100Y100").count(), 1, "{c}");
         let f = gs_frame_gcode(&[(99.379, 79.577), (106.586, 79.577)], &m);
         assert!(f.contains("# GS009-4 HEAD") && f.contains("G21\nG90") && f.contains("S117F1440000") && f.contains("\"powerFactor\":0.117"), "{f}");
+    }
+
+    #[test]
+    fn the_lift_steps_from_where_it_focused() {
+        let mut m = crate::machine::presets().into_iter().find(|m| m.id == "xtool-f2ultra").unwrap();
+        let job = |depths: &[f64]| Job {
+            sections: depths.iter().map(|&depth| crate::plan::Section {
+                layer: crate::model::Layer::default(),
+                depth,
+                repeat: 1,
+                moves: vec![
+                    crate::plan::Mv { x: 10.0, y: 10.0, power: 0.0, feed: 6000.0, rapid: true },
+                    crate::plan::Mv { x: 20.0, y: 10.0, power: 0.5, feed: 6000.0, rapid: false },
+                ].into(),
+            }).collect(),
+            start: crate::model::Pt::new(110.0, 110.0),
+        };
+        let text = |j: &Job, m: &Machine, z| { let mut t = String::new(); motion_gcode(j, m, z, &mut |g| { t.push_str(g); Ok(()) }).unwrap(); t };
+        let heights = |t: &str| t.lines().filter(|l| l.contains('Z')).map(str::to_string).collect::<Vec<_>>();
+        let deep = job(&[0.0, 0.0, 0.05, 0.1]);
+        // not on a laser whose device doesn't say so, nor with Motorized Z off
+        m.z_axis = true;
+        assert!(!steps_z(&deep, &m) && heights(&text(&deep, &m, Some(9.6))).is_empty());
+        m.options.insert("jobZ".into(), "focus".into());
+        m.z_axis = false;
+        assert!(!steps_z(&deep, &m));
+        m.z_axis = true;
+        // a job at one height is what it always was
+        assert_eq!(text(&job(&[0.0, 0.0]), &m, None), text(&job(&[0.0, 0.0]), &m, Some(9.6)));
+        // from the focus, down with the passes and back
+        let t = text(&deep, &m, Some(9.6));
+        assert_eq!(heights(&t), ["G0 Z9.6 F600", "G0 Z9.55 F600", "G0 Z9.5 F600", "G0 Z9.6 F600"]);
+        // always between blocks, with the power at 0
+        for (i, _) in t.match_indices("G0 Z") {
+            assert!(t[..i].ends_with("G90\nG0 S0\n"));
+            assert_eq!(t[..i].matches("# motion_start").count(), t[..i].matches("# motion_end").count());
+        }
+        assert!(heights(&text(&deep, &m, None)).is_empty(), "no made-up height in the text");
+        assert_eq!(z_moves(&deep, None), Ok(2));
+        assert!(build_xf(&deep, &m, Some(9.6)).is_ok());
+        assert!(build_xf(&deep, &m, None).unwrap_err().contains("Measure"));
+        assert!(build_xf(&job(&[0.0, 25.0]), &m, Some(40.0)).unwrap_err().contains("20 mm"));
+        assert!(build_xf(&job(&[0.0, 8.0]), &m, Some(7.62)).unwrap_err().contains("lower than it goes"));
     }
 
     #[test]

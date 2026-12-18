@@ -1,14 +1,14 @@
 {
   "pidev": 1,
   "id": "com.xtool.f2-ultra-uv",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "manufacturer": "xTool",
   "model": "F2 Ultra UV",
   "author": "PiLight",
   "app": "xTool Studio",
-  "about": "Connects over USB: connecting, framing and burning work. Wi-Fi, camera, focus and pictures are not yet tried.",
+  "about": "Connects over USB: connecting, framing and burning work. Wi-Fi, camera, focus and pictures are not yet tried, nor is moving the head during a job.",
   "verified": true,
-  "laser": { "kind": "uv", "motion": "galvo", "watts": [5], "workArea": { "x": 200, "y": 200 } },
+  "laser": { "kind": "uv", "motion": "galvo", "watts": [5], "workArea": { "x": 200, "y": 200 }, "features": { "zAxis": true } },
   "driver": { "id": "xtool-v2", "settings": { "profile": "f2-ultra-uv" } },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {}, "reportsAs": ["GS009"] }
 }

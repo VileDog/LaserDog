@@ -22,6 +22,8 @@ pub struct JobCtx {
     pub thickness: f64,
     /// the X1's bed focus level, from its calibration file (`None`: not read; the usual value is used)
     pub bed_focus_v: Option<f64>,
+    /// the F2 Ultra's lift position where its Measure last focused (`None`: not measured since connecting)
+    pub focus_z: Option<f64>,
 }
 
 /// The job as a session sends it.
@@ -80,7 +82,7 @@ pub trait LaserPlugin: Send + Sync {
 
     /// `job_file`'s upload written to `out` as it's made, for lasers that page their jobs (`pages_jobs`); `None`: this
     /// laser's upload is only built whole.
-    fn write_job(&self, _job: &Job, _m: &Machine, _out: &mut dyn WriteSeek) -> Option<Result<(), String>> {
+    fn write_job(&self, _job: &Job, _m: &Machine, _ctx: &JobCtx, _out: &mut dyn WriteSeek) -> Option<Result<(), String>> {
         None
     }
     /// The job as its galvo card takes it, one USB transfer's worth at a time with the µs of motion in it, made as
@@ -274,7 +276,7 @@ impl LaserPlugin for XtoolV2 {
             crate::xtool_p3::build_bgcode(job, m, ctx.thickness)?
         } else if !Self::gantry(m) {
             // F-series: an `.xf`, armed for the laser's button
-            crate::xtool_gs::build_xf(job, m)?
+            crate::xtool_gs::build_xf(job, m, ctx.focus_z)?
         } else {
             // X1, M-series: a job zip, the head raised by the material height from the bed's focus
             let bed_v = ctx.bed_focus_v.unwrap_or(crate::xtool_v2::DEFAULT_BED_FOCUS_V);
@@ -305,8 +307,8 @@ impl LaserPlugin for XtoolV2 {
         // the X1 also checks its air nozzle, moves its focus and homes
         if Self::gantry(m) { crate::xtool_v2::job_overhead_s(m) } else { 0.0 }
     }
-    fn write_job(&self, job: &Job, m: &Machine, out: &mut dyn WriteSeek) -> Option<Result<(), String>> {
-        self.pages_jobs(m).then(|| crate::xtool_gs::write_xf(job, m, out))
+    fn write_job(&self, job: &Job, m: &Machine, ctx: &JobCtx, out: &mut dyn WriteSeek) -> Option<Result<(), String>> {
+        self.pages_jobs(m).then(|| crate::xtool_gs::write_xf(job, m, ctx.focus_z, out))
     }
     fn pages_jobs(&self, m: &Machine) -> bool {
         // the F-series' `.xf`, written to a file and uploaded from it

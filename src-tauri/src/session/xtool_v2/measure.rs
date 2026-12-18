@@ -70,11 +70,14 @@ impl XtoolV2 {
         h.console("info", "Measuring and focusing (the head moves, the laser stays off)…".into());
         match self.client.gs_autofocus().and_then(|_| self.client.gs_wait_focus(Duration::from_secs(60))) {
             Ok(z) => {
+                self.measured_lift = Some(z);
                 let h_mm = ((z - bed_z).max(0.0) * 10.0).round() / 10.0;
                 h.console("info", format!("Focused ✓ — material height {h_mm:.1} mm (lift at {z:.2})."));
                 crate::session::emit(&h.app, "xtool-height", HeightMsg { height: Some(h_mm), ok: true });
             }
             Err(e) => {
+                // it may have stopped anywhere
+                self.measured_lift = None;
                 h.console("error", format!("Measuring failed: {e}"));
                 crate::session::emit(&h.app, "xtool-height", HeightMsg { height: None, ok: false });
             }

@@ -39,7 +39,7 @@ fn job_on_disk(job: &pilight_core::plan::Job, m: &Machine, ctx: &JobCtx) -> Resu
     let file = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&path).map_err(cant)?;
     let on_disk = JobOnDisk { file, path };
     let mut out = BufWriter::new(&on_disk.file);
-    match pilight_core::plugin::plugin_for(m).write_job(job, m, &mut out) {
+    match pilight_core::plugin::plugin_for(m).write_job(job, m, ctx, &mut out) {
         Some(r) => r?,
         None => out.write_all(&job_upload(job, m, ctx)?).map_err(cant)?,
     }
@@ -85,7 +85,7 @@ impl XtoolV2 {
         self.est_s = pilight_core::xtool_v2::estimate_seconds(job, machine);
         self.framing = false;
         // the job zip from the laser's plug-in, the head raised by the material height from the bed's focus
-        let zip = match job_upload(job, machine, &JobCtx { thickness, bed_focus_v: self.bed_focus_v }) {
+        let zip = match job_upload(job, machine, &JobCtx { thickness, bed_focus_v: self.bed_focus_v, focus_z: None }) {
             Ok(z) => z,
             Err(e) => {
                 h.console("error", e);
@@ -121,7 +121,7 @@ impl XtoolV2 {
             let plain_upload = self.option("jobStart") == "upload";
             let est_s = self.est_s;
             let client = &mut self.client;
-            job_upload(job, machine, &JobCtx { thickness, bed_focus_v: None }).and_then(|b| {
+            job_upload(job, machine, &JobCtx { thickness, ..Default::default() }).and_then(|b| {
                 h.console("info", format!("Uploading job ({:.1} KB)…", b.len() as f64 / 1024.0));
                 upload_event(h.app, "sending", b.len());
                 if plain_upload {
@@ -135,7 +135,10 @@ impl XtoolV2 {
                 }
             })
         } else {
-            job_on_disk(job, machine, &JobCtx { thickness, bed_focus_v: None }).and_then(|mut xf| {
+            job_on_disk(job, machine, &JobCtx { thickness, bed_focus_v: None, focus_z: self.measured_lift }).and_then(|mut xf| {
+                if pilight_core::xtool_gs::steps_z(job, machine) {
+                    h.console("info", "This job moves the head up and down as it burns. That hasn't been tried on this laser yet, so watch the first one and stop it if the head goes up instead of down. If you stop it early, press Measure before the next job.".into());
+                }
                 let size = xf.len()?;
                 h.console("info", if size < 1 << 20 { format!("Uploading job ({:.1} KB)…", size as f64 / 1024.0) } else { format!("Uploading job ({:.1} MB)…", size as f64 / 1048576.0) });
                 upload_event(h.app, "sending", size as usize);

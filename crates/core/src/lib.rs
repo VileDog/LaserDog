@@ -187,6 +187,12 @@ pub fn generate(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<Out
             Err(e) => warnings.push(e),
         }
     }
+    if xtool_gs::steps_z(&job, machine) {
+        match xtool_gs::z_moves(&job, None) {
+            Ok(n) => stats.time_s += n as f64 * galvo_z::STEP_S,
+            Err(e) => warnings.push(e),
+        }
+    }
     if machine.rotary.enabled {
         if galvo_rotary::applies(machine) {
             // burned in strips across the field's middle, with the object turned between them

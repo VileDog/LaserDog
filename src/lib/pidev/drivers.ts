@@ -95,7 +95,7 @@ export interface DriverCaps {
   recorder?: "xtool" | "grbl";
   /** the laser sources whose power control PiLight knows (others warn before a job) */
   powerKnown?: LaserKind[];
-  /** a galvo card whose powered Z PiLight can lower during a job (Rust `galvo_z`) */
+  /** a galvo whose powered Z PiLight can move during a job (Rust `galvo_z`, `xtool_gs::steps_z`) */
   galvoZ?: boolean;
   /** its lens corrections come as a correction file (Machine Settings ▸ Galvo) */
   corFile?: boolean;
@@ -281,8 +281,8 @@ export const DRIVERS: DriverDescriptor[] = [
         links: { usb: "xtool-v2", wifi: "xtool-v2", ethernet: "xtool-v2" } },
       f1: { base: "xtool-f1", family: "xtool-v2" },
       f2: { base: "xtool-f2", family: "xtool-v2" },
-      "f2-ultra": { base: "xtool-f2ultra", family: "xtool-v2", options: { passes: "repeat" } },
-      "f2-ultra-uv": { base: "xtool-f2ultra-uv", family: "xtool-v2", options: { passes: "repeat" } },
+      "f2-ultra": { base: "xtool-f2ultra", family: "xtool-v2", options: { passes: "repeat", jobZ: "focus" } },
+      "f2-ultra-uv": { base: "xtool-f2ultra-uv", family: "xtool-v2", options: { passes: "repeat", jobZ: "focus" } },
       m1: { base: "xtool-m1", family: "xtool-v2" },
       m2: { base: "xtool-m2", family: "xtool-v2" },
     },
@@ -301,6 +301,8 @@ export const DRIVERS: DriverDescriptor[] = [
       // the F2 Ultra's .xf has a repeat count per layer: a 256-pass coin is one pass and the count (2026-12-08;
       // not yet run on the laser)
       passes: { values: ["inJob", "repeat"], default: "inJob", hint: "Several passes: each written into the job, or one pass and a repeat count the laser runs itself (F2 Ultra)" },
+      // `G0 Z` between layers and passes, from the height its Measure reports; not yet run on a laser (2026-12-17)
+      jobZ: { values: ["none", "focus"], default: "none", hint: "Z steps in a job: none, or the head moved from where Measure focused it (F2 Ultra, with the zAxis feature)", caps: { focus: { galvoZ: true } } },
       focus: {
         values: ["measure", "bedLift", "none"], default: "measure",
         hint: "Measuring the material: the laser's own measure, its IR sensor with the bed raised to focus (P3), or none yet (type the height: the P2 / P2S, whose measure isn't recorded)",

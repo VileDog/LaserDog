@@ -175,7 +175,7 @@ pub(super) struct XtoolV2 {
     /// the F2 Ultra's factory camera grid, fetched with the first photo
     gs_grid: Option<(usize, Vec<(f64, f64)>)>,
     gs_stop_sent: bool,
-    /// P-series: the lift position Measure last focused at (thin material is below the 0 mm height)
+    /// P-series and F2 Ultra: the lift position Measure last focused at (P-series: thin material is below the 0 mm height)
     measured_lift: Option<f64>,
     /// the X1's CO2 focus calibration: fetched when first needed (gantry jobs, frames, Measure,
     /// camera calibration), not at connect — galvo lasers like the F2 Ultra don't have the file

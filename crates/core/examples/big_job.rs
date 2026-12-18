@@ -44,7 +44,7 @@ fn main() {
         // as the app makes it: straight into a file where the laser's driver can, else whole
         let path = a.get(5).expect("out file");
         let mut out = std::io::BufWriter::new(std::fs::File::create(path).unwrap());
-        match plugin.write_job(&job, &m, &mut out) {
+        match plugin.write_job(&job, &m, &Default::default(), &mut out) {
             Some(r) => r.unwrap(),
             None => {
                 let pilight_core::plugin::JobFile::Upload(f) = plugin.job_file(&job, &m, &Default::default()).unwrap() else { return };

@@ -60,7 +60,7 @@ fn main() {
             Err(e) => format!("error {e}"),
         };
         // the job file its session sends, from its plug-in (before 2026-12-06 step 3: from each builder directly)
-        let ctx = pilight_core::plugin::JobCtx { thickness: 3.0, bed_focus_v: Some(10.0) };
+        let ctx = pilight_core::plugin::JobCtx { thickness: 3.0, bed_focus_v: Some(10.0), focus_z: Some(10.0) };
         let file = plan::plan(&doc, &m, &store).map(|job| match pilight_core::plugin::plugin_for(&m).job_file(&job, &m, &ctx) {
             Ok(JobFile::Upload(b)) => sha(&b),
             Ok(JobFile::Bsl(r)) => sha(&[r.start.concat(), r.moves.concat(), r.end.concat(), r.moves_us.iter().flat_map(|u| u.to_le_bytes()).collect()].concat()),

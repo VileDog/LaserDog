@@ -251,9 +251,9 @@ function MachinePage({ m, up }: DeviceTabProps) {
           <h3>Z axis</h3>
           <div className="row">
             {capsFor(m).jobZ
-              ? <Toggle label="Motorized Z (head or bed)" value={m.zAxis} onChange={(zAxis) => up({ zAxis })} hint="Lets layers set a focus offset and step down each pass. Moves are relative to wherever focus is when the job starts" />
+              ? <Toggle label="Motorized Z (head or bed)" value={m.zAxis} onChange={(zAxis) => up({ zAxis })} hint={`Lets layers set a focus offset and step down each pass. Moves are relative to ${m.options?.jobZ === "focus" ? "where the laser focused when you last pressed Measure" : "wherever focus is when the job starts"}`} />
               : <div className="muted-text">PiLight can't move this laser's Z during a job yet.</div>}
-            {m.zAxis && capsFor(m).jobZ && !capsFor(m).galvoCard && <Toggle label="Reverse Z" value={m.zReverse} onChange={(zReverse) => up({ zReverse })} hint="Turn on if going deeper into the material is +Z on this machine (the bed moves up), rather than −Z (the head moves down)" />}
+            {m.zAxis && capsFor(m).jobZ && !capsFor(m).galvoCard && m.options?.jobZ !== "focus" && <Toggle label="Reverse Z" value={m.zReverse} onChange={(zReverse) => up({ zReverse })} hint="Turn on if going deeper into the material is +Z on this machine (the bed moves up), rather than −Z (the head moves down)" />}
           </div>
           {m.zAxis && m.galvo && capsFor(m).jobZ && capsFor(m).galvoCard && (
             <Num label="Z steps per mm" value={m.galvo.zStepsPerMm ?? 0} min={0} step={10} onChange={(zStepsPerMm) => up({ galvo: { ...m.galvo!, zStepsPerMm } })} hint="How many motor steps move the head 1 mm. 0 = not known: PiLight then won't run a job that steps Z. A wrong value moves the head the wrong distance, so try it with a small step, high above the material" />

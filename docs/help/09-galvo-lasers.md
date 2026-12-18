@@ -138,7 +138,19 @@ moves the lens to focus on it.
 On the ComMarker COX, PiLight can also lower the head during a job, so the focus follows the laser into the material:
 **Focus offset** and **Z step per pass** on a layer, and **Step Z down by** on a 3D slice layer. On another laser with a
 BSL card and a motorized head, turn on **Motorized Z** in **Laser Settings** and fill in **Z steps per mm**. PiLight
-can't move the Z of other galvo lasers (JCZ cards and xTool) during a job yet: there, lower it by hand between runs.
+can't move the Z of other galvo lasers (JCZ cards, and xTool's F1 and F2) during a job yet: there, lower it by hand
+between runs.
+
+The xTool F2 Ultra and F2 Ultra UV have the same fields, and work a little differently:
+
+- **This is new and hasn't been tried on these lasers yet.** Run the first job on scrap with small steps, watch the
+  head, and stop the job if it goes up instead of down. Please report how it went with **Help ▸ Report a Problem…**.
+- Press **Measure** before the job. PiLight moves the head from the height the laser focused at, and won't start the
+  job without it.
+- The head goes back up to that height when the job ends. After a job you stopped early, press **Measure** again.
+- Layers can run in any order, up to 20 mm from the focus.
+
+On the ComMarker COX and other BSL cards:
 
 - **PiLight only lowers the head; it doesn't raise it.** When the job ends, a message says how far down the head is.
   Raise it with the laser's own button and press **Focus** before the next job.

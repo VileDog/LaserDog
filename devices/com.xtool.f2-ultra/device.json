@@ -1,14 +1,14 @@
 {
   "pidev": 1,
   "id": "com.xtool.f2-ultra",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "manufacturer": "xTool",
   "model": "F2 Ultra",
   "author": "PiLight",
   "app": "xTool Studio",
-  "about": "Set up here with its 60 W MOPA laser (it also has a 40 W diode). Connects over USB or Wi-Fi; jobs, framing, camera and auto focus work.",
+  "about": "Set up here with its 60 W MOPA laser (it also has a 40 W diode). Connects over USB or Wi-Fi; jobs, framing, camera and auto focus work. Moving the head during a job isn't yet tried.",
   "verified": true,
-  "laser": { "kind": "mopa", "motion": "galvo", "watts": [60], "workArea": { "x": 220, "y": 220 } },
+  "laser": { "kind": "mopa", "motion": "galvo", "watts": [60], "workArea": { "x": 220, "y": 220 }, "features": { "zAxis": true } },
   "driver": { "id": "xtool-v2", "settings": { "profile": "f2-ultra" } },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {}, "reportsAs": ["GS004"] }
 }

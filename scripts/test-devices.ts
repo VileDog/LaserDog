@@ -1021,6 +1021,21 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   const old = { ...now, zAxis: false, galvo, device: { ...now.device!, version: "1.1.1" }, deviceBase: { ...base, ...("zAxis" in now.deviceBase! ? { zAxis: stamp(false) } : {}) } } as Machine;
   const up = updateFromDevice(profiles, old)!.machine;
   ok(up.zAxis === true && up.galvo?.zStepsPerMm === 800, "a COX added earlier gets the Z step on the device's update");
+  for (const name of ["F2 Ultra", "F2 Ultra UV"]) {
+    const model = LASER_CATALOG.find((c) => c.maker === "xTool")!.models.find((x) => x.model === name)!;
+    const f2u = fromCatalog(profiles, "xTool", model, model.powers[0])!;
+    ok(f2u.zAxis && f2u.options?.jobZ === "focus" && capsFor(f2u).jobZ && layerFieldsFor(f2u).has("zStep") && layerFieldsFor(f2u).has("zOffset"), `${name}: steps Z in a job`);
+    // one added before 1.0.2 takes it on the update
+    const now = updateFromDevice(profiles, { ...f2u, deviceBase: undefined } as Machine)!.machine;
+    const base = { ...now.deviceBase! };
+    for (const k of Object.keys(base)) if (k === "zAxis" || k === "options.jobZ") delete base[k];
+    const { jobZ: _z, ...options } = now.options!;
+    const old = { ...now, zAxis: false, options, device: { ...now.device!, version: "1.0.1" }, deviceBase: { ...base, ...("zAxis" in now.deviceBase! ? { zAxis: stamp(false) } : {}) } } as Machine;
+    const up = updateFromDevice(profiles, old)!.machine;
+    ok(up.zAxis === true && up.options?.jobZ === "focus" && up.options?.passes === "repeat", `${name} added earlier gets Z steps on the device's update`);
+  }
+  const f1 = LASER_CATALOG.find((c) => c.maker === "xTool")!.models.find((x) => x.model.startsWith("F1"))!;
+  ok(!capsFor(fromCatalog(profiles, "xTool", f1, f1.powers[0])!).jobZ, "F1: no Z steps");
 }
 
 console.log(failed ? `${failed} check(s) failed` : `All device checks passed (${dirs.length} devices, ${models} lasers, layer fields on ${lasers} lasers at each power).`);

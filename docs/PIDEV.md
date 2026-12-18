@@ -260,6 +260,7 @@ profiles set their own; every other profile takes the defaults.
 | `camera` | `auto`, `lidOpen`, `overview` | `overview` | `lidOpen` | the session: which camera a photo comes from |
 | `focus` | `measure`, `bedLift` | `bedLift` | `bedLift` | Measure: the laser's own, or the IR sensor with the bed raised |
 | `passes` | `inJob`, `repeat` | `inJob` | `inJob` | the planner: every pass written into the job, or one pass and the layer's repeat count (the `f2-ultra` and `f2-ultra-uv` profiles: `repeat`, 2026-12-08) |
+| `jobZ` | `none`, `focus` | `none` | `none` | jobs: with the `zAxis` feature, the head moves between passes and layers, from where Measure focused it (the `f2-ultra` and `f2-ultra-uv` profiles: `focus`, 2026-12-17) |
 
 - A device may choose differently with `driver.settings.options` (checked against the descriptor). The Laser Device
   Editor shows each option on its Driver page and writes only those that differ from the profile.
