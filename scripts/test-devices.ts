@@ -802,6 +802,19 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   ok(sized("X1", 20, 610, 465) && sized("X1", 40, 610, 465) && sized("X1", 60, 595, 455), "Aliencell X1: 610 × 465 mm (60 W: 595 × 455), a camera");
 }
 
+// Creality: the Falcon A1 series and the Pro models have a camera, so it's on from the start (the user, 2026-12-18)
+{
+  const models = LASER_CATALOG.find((c) => c.maker === "Creality")!.models;
+  const made = models.map((x) => ({ name: x.model, m: fromCatalog(profiles, "Creality", x, x.powers[0] ?? 10)! }));
+  const wrong = made.filter(({ name, m }) => !!m.camera !== /A1|Pro/.test(name)).map((x) => x.name);
+  ok(made.filter((x) => x.m.camera).length >= 6 && !wrong.length, `Creality: the camera is on for the A1 series and the Pro models only (${wrong.join(", ")})`);
+  const now = updateFromDevice(profiles, { ...made.find((x) => x.name === "Falcon A1")!.m, deviceBase: undefined } as Machine)!.machine;
+  const { camera: _c, ...base } = now.deviceBase!;
+  const old = { ...now, device: { ...now.device!, version: "1.0.1" }, deviceBase: base } as Machine;
+  delete old.camera;
+  ok(updateFromDevice(profiles, old)?.machine.camera === true, "a Falcon A1 added before gets its camera switched on");
+}
+
 // Ruida lasers (a prototype, 2026-12-14; USB 2026-12-17): the network or USB, jobs as its own file, stored and started at its panel
 // unless the user chooses otherwise
 {
