@@ -1507,7 +1507,7 @@ dependencies = [
 
 [[package]]
 name = "grbl-sim"
-version = "0.27.2"
+version = "0.28.0"
 dependencies = [
  "serde",
 ]
@@ -2269,7 +2269,7 @@ dependencies = [
 
 [[package]]
 name = "laserlink"
-version = "0.27.2"
+version = "0.28.0"
 dependencies = [
  "base64 0.22.1",
  "if-addrs",
@@ -3143,7 +3143,7 @@ checksum = "5be167a7af36ee22fe3115051bc51f6e6c7054c9348e28deb4f49bd6f705a315"
 
 [[package]]
 name = "pilight"
-version = "0.27.2"
+version = "0.28.0"
 dependencies = [
  "base64 0.22.1",
  "fontdb",
@@ -3172,7 +3172,7 @@ dependencies = [
 
 [[package]]
 name = "pilight-core"
-version = "0.27.2"
+version = "0.28.0"
 dependencies = [
  "barcoders",
  "datamatrix",
@@ -3190,7 +3190,7 @@ dependencies = [
 
 [[package]]
 name = "pilight-plugin-host"
-version = "0.27.2"
+version = "0.28.0"
 dependencies = [
  "grbl-sim",
  "serde",
@@ -6062,7 +6062,7 @@ dependencies = [
 
 [[package]]
 name = "xtool"
-version = "0.27.2"
+version = "0.28.0"
 dependencies = [
  "base64 0.22.1",
  "grbl-sim",

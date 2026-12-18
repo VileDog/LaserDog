@@ -200,6 +200,8 @@ fn frames_corner_to_corner_with_the_laser_off() {
         assert!((at.0 - 50_000.0).abs() <= 100.0 && (at.1 - 10_000.0).abs() <= 100.0, "back at the first corner: {at:?}");
         assert!(s.ran.is_empty());
     }
+    // "done" comes a hair before the head rests, and until then the next frame is told to wait
+    std::thread::sleep(Duration::from_millis(400));
     r.send(Cmd::FrameV2(vec![(-5.0, 0.0), (10.0, 10.0)], Box::new(laser(false)), 0.0));
     r.wait("laser-alert", "off the work area");
     // Stop in the middle of a long one
@@ -288,6 +290,7 @@ fn on_usb_jogs_frames_pause_and_stop() {
     r.wait("laser-status", "\"Idle\",\"x\":890.0");
     r.send(Cmd::FrameV2(vec![(850.0, 10.0), (880.0, 10.0), (880.0, 30.0)], Box::new(laser(false)), 0.0));
     r.wait("laser-console", "Framing done.");
+    std::thread::sleep(Duration::from_millis(400)); // until the head rests
     r.send(Cmd::JobV2(job(3), Box::new(laser(true)), 0.0, String::new()));
     r.wait("laser-console", "The job is running.");
     r.send(Cmd::Realtime(b'!'));

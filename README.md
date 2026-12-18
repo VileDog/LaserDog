@@ -57,6 +57,34 @@ core in a native desktop app (Tauri 2).
 
 ## What's new
 
+### 0.28.0
+
+- **The head goes back to where it started:** after a job or a frame with **Start from** set to Current position or User
+  origin. With Absolute it goes to a finish position you choose: Laser Settings ▸ Machine & Work Area ▸ **Return to
+  finish position** (GRBL and Ruida lasers). Frames with Absolute now go there too: 0, 0 unless you change it.
+- **See where the job starts:** a green square on the design marks the point that lands on the head or the user origin,
+  and a red circle and cross shows where the head is, on lasers that report it.
+- **Much bigger 3D reliefs:** galvo lasers and the xTool F-series now get a large job a part at a time, so a detailed coin
+  with hundreds of slices no longer has to fit in memory. They also engrave rows without run-ups past the edges.
+- **Step the focus down during a job:** on galvos with a BSL card and a powered Z, and on the xTool F2 Ultra and F2 Ultra
+  UV. Set it in the layer (**Step Z down by**, **Every N passes**). Try it on scrap first. On the F2 Ultras, press
+  **Measure** before the job.
+- **Zoom in the preview:** pinch, or **Command / Ctrl + scroll**, and drag to move around. Double-click to see it all again.
+- **Frame matches the job with Tool layers:** with Current position or User origin, a guide or jig could make the frame
+  show a different place from where the job burned.
+- **More ways to connect:** PiLight recognizes more USB serial chips, and finds a laser again when a Mac renames its port.
+  On Windows, BSL galvo cards work with the driver other laser apps install, and PiLight says when a driver is in the way
+  of an EZCAD card. On Linux it says why a USB laser won't open.
+- **Fiber, MOPA and UV lasers on BSL cards can burn.** Their power is worked out from a CO2 laser and may come out weak or
+  uneven, so start low on scrap.
+- **Ruida fixes:** Current position put the job in mirrored places, and framing now works on controllers that move only
+  one axis at a time.
+- **More lasers:** Monport Effi9S, OMTech Polar 350 and OMTech K40 with a GRBL board, and five more marked as working.
+- The Move pane's Y now counts up from the front edge, like the rulers.
+
+The head return, very large reliefs, focus steps, the Windows driver for BSL cards and the Ruida changes haven't been tried
+on a real laser yet. Stay at the laser, and start with a small job at low power.
+
 ### 0.27.2
 
 - **Ruida over USB:** a Ruida CO2 laser can now connect by its USB cable as well as Ethernet. Like the rest of the Ruida
