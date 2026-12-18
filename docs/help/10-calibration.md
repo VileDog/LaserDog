@@ -30,13 +30,14 @@ Tests that burn on a flat bed always burn with the rotary off, even if it's swit
 | --- | --- | --- |
 | **Position and scale** | Gantry lasers with a camera that can measure the bed (field cameras, the xTool X1) | **Offset X / Y** and **Scale X / Y** |
 | **Scale** | Other gantry lasers | **Scale X / Y** |
-| **Galvo lens** | Galvo lasers on JCZ (EZCAD) and BSL cards | A correction for the whole field |
+| **Scale** | Galvo lasers on JCZ (EZCAD) and BSL cards | Each mirror's **Scale** |
+| **Galvo lens** | The same galvo lasers | A correction for the whole field, and each mirror's **Scale** |
 | **Red dot** | The same galvo lasers | The red pointer's offset and scale |
 | **Laser timing** | The same galvo lasers | Laser on, laser off and corner delays |
 | **Rotary** | Any laser with the rotary switched on (galvos whose card can turn one) | The rotary's steps per rotation |
 | **Camera** | Lasers with a camera mounted over the bed | Lines the camera up with the burn |
 
-For a new galvo laser, calibrate in this order: the lens, then the red dot, then the timing. **Help ▸ Set Up My
+For a new galvo laser, calibrate in this order: the scale, the lens, the red dot, then the timing. **Help ▸ Set Up My
 Laser…** opens a checklist that takes you through them.
 
 ## Position and scale
@@ -77,6 +78,27 @@ A reading more than 10 % from the square's size is refused as a likely misread: 
 A ruler can only measure size, not where the laser burns on the bed, so this tab doesn't set an offset. **Scale X**,
 **Scale Y**, **Offset X** and **Offset Y** are also in **Laser Settings ▸ Machine & Work Area** if you want to type
 them yourself.
+
+## Scale on a galvo
+
+For galvo lasers on JCZ and BSL cards. PiLight burns three squares of known sizes, one inside the other, and you measure
+them.
+
+1. Lay a flat piece of scrap under the lens, bigger than the size shown, and focus. **Frame** shows where the squares
+   go; press **Stop Frame** when the scrap is in place.
+2. Check the **Speed** and **Power** (and **Frequency** or **Q-Pulse** where your laser has them) and press **Run**.
+3. Measure the squares with a steel ruler or calipers, from the middle of one line to the middle of the other: the
+   **Width (left to right)** and the **Height (front to back)**. The biggest square counts most. You can leave out any
+   you can't measure.
+4. Check the table and press **Save Calibration**. It sets **Scale** for **Galvo 1** and **Galvo 2** in **Laser
+   Settings ▸ Advanced**.
+
+Run the test again to check: the squares should now measure what they say.
+
+If one square doesn't agree with the others, PiLight says so. Measure it again. If the reading is right, the laser's
+size isn't the same all over the field: save the scale, then do [Galvo lens](#galvo-lens), which corrects that.
+
+The squares burn with the lens calibration you have, if any, and saving keeps it.
 
 ## Galvo lens
 
@@ -135,6 +157,9 @@ close, yellow up to 1 mm off, red further.
 
 PiLight shows how far the dots landed from where they should without calibration, how close it expects them with it,
 and how much too wide or tall the field burned. Press **Save Calibration**.
+
+The overall size goes into **Scale** for **Galvo 1** and **Galvo 2** in **Laser Settings ▸ Advanced**. The rest (bowing,
+squareness and unevenness) is kept in the field calibration.
 
 The calibration then appears in **Laser Settings ▸ Advanced ▸ Field calibration**, where you can switch it off, remove
 it, or (JCZ cards) save it as a `.cor` file for other software. See
@@ -231,13 +256,14 @@ PiLight tells you what went wrong in the dialog. The usual causes and fixes:
 - **The burn came out mirrored**: check **Reverse direction** and **Mirror that moves X** in **Laser Settings ▸ Advanced**, frame to check, then burn a new sheet.
 - **PiLight can't open that photo**: use a JPEG or PNG. On an iPhone: Settings ▸ Camera ▸ Formats ▸ Most Compatible.
 - **The photo is too small**: take it with the phone's normal camera, not a shrunk copy.
-- **A measurement should be close to …**: PiLight compares your ruler reading with what the photo or the test suggests. Check you measured between the right crosses (or lines), middle to middle, in mm.
+- **A measurement should be close to …**: PiLight compares your ruler reading with what the photo or the test suggests. Check you measured between the right crosses (or lines), middle to middle, in mm. If the reading is right, the laser's size is far off: do the [Scale](#scale-on-a-galvo) test first, then burn the dots again.
 - **These lengths don't fit together** (Ruler only): one of the six lengths is off. Measure them all again, crosses' centers to centers.
 - **Check the DPI** (Flatbed scan): type the resolution the scan was made at, and make sure the scan covers the whole burn.
-- **More than 10 % (Scale) or four times (Rotary) off**: that's more likely a misread than the laser. Measure again, middle of line to middle of line, in mm.
+- **More than 10 % (Scale on a gantry), half or double (Scale on a galvo) or four times (Rotary) off**: that's more likely a misread than the laser. Measure again, middle of line to middle of line, in mm.
 
 If a calibration made things worse, you can undo it: switch off or **Remove** the field calibration in **Laser
-Settings ▸ Advanced**, press **Reset** on the Red dot tab, or type the old values back into Laser Settings.
+Settings ▸ Advanced**, press **Reset** on the Red dot tab, or type the old values back into Laser Settings. Switching
+off or removing a field calibration leaves each mirror's **Scale** as it was set (100 % is no change).
 
 ## See also
 

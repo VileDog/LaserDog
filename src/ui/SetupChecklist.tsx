@@ -1,6 +1,6 @@
 // Setup checklist: the things to do once with a new laser, in order, each with what to look for, a button that opens
 // the tool, a tick (dated) and a note.
-// - Galvo-card lasers (JCZ, BSL): field calibration, red dot, laser timing. It lives in Laser Settings ▸ Advanced
+// - Galvo-card lasers (JCZ, BSL): scale, field calibration, red dot, laser timing. It lives in Laser Settings ▸ Advanced
 //   ("Setup checklist…"); its buttons open Calibrate Laser… at the matching tab (hiding the list meanwhile).
 // - Every other laser: the laser test, focus, a material test, the camera. Help ▸ Set Up My Laser… for the laser
 //   picked in the Laser panel; it's drawn in the window (not a portal) before the tools' own dialogs, so they open over it.
@@ -16,7 +16,7 @@ import { capsFor, galvoCard } from "../lib/caps";
 import { setState, useStore } from "../lib/store";
 import { focusLaser, materialTest, openLaserTest } from "../lib/actions";
 
-export type CheckId = "field" | "redDot" | "timing" | "test" | "focus" | "material" | "camera";
+export type CheckId = "scale" | "field" | "redDot" | "timing" | "test" | "focus" | "material" | "camera";
 /** `set`: the user clicked the box, so `done` is theirs; otherwise a tick from 0.10.1 (`done` true) or PiLight's own
  *  reading (`seenDone`) decides */
 interface Check { done?: boolean; set?: boolean; note: string; date?: string }
@@ -42,6 +42,11 @@ export interface Step { id: CheckId; title: string; how: string; look: string; b
 export function checklistSteps(m: Machine): Step[] {
   if (galvoCard(m)) {
     const s: Step[] = [
+      {
+        id: "scale", title: "Scale", button: "Measure…",
+        how: "Burn three squares of known size and measure them with a ruler or calipers.",
+        look: "Burned again, the squares measure what they should.",
+      },
       {
         id: "field", title: "Field calibration", button: "Calibrate…",
         how: "Print the sheet at 100 % (not “fit to page”), burn the dots on it, measure and add a photo, a scan or ruler lengths.",
@@ -95,6 +100,7 @@ export function checklistSteps(m: Machine): Step[] {
 export function seenDone(m: Machine, s: { library: { entries: { machineId: string; tested: boolean; source: string }[] }; cameraCalibs: Record<string, unknown> }): Partial<Record<CheckId, string>> {
   const out: Partial<Record<CheckId, string>> = {};
   const g = m.galvo;
+  if (g && galvoCard(m) && (g.correction || g.galvo1?.scale !== 100 || g.galvo2?.scale !== 100)) out.scale = g.correction ? "measured by the field calibration" : "scale set";
   if (g?.correction) out.field = `calibrated ${g.correction.date}`;
   if (g && (g.redDotOffsetX || g.redDotOffsetY || (g.redDotScaleX && g.redDotScaleX !== 1) || (g.redDotScaleY && g.redDotScaleY !== 1))) out.redDot = "offset or scale set";
   if (m.worksSent) out.test = "you said it works";

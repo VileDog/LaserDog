@@ -3,6 +3,8 @@
 //   • Position and scale (a gantry whose camera is true to the bed: field cameras, the X1): step by step on a page of
 //     its own ("Calibration", removed on Done): take a photo, add the nine squares (their speed, power and DPI shown
 //     to change), run them, measure them in a new photo, save the laser's Offset X / Y and Scale X / Y.
+//   • Scale: a gantry with no camera burns one square to measure with a ruler (Scale X / Y); a galvo burns three, for
+//     the two mirrors' Scale (Steve, 2026-12-18).
 //   • Galvo lens: the 81-point lens test (GalvoCalibrate.tsx). Red dot (RedDotAlign.tsx) and Laser timing (DelayTest.tsx,
 //     JCZ / BSL cards) beside it. Galvo tabs show only on galvo-card lasers. All of them save to the laser as they go;
 //     Laser Settings ▸ Advanced keeps the numbers and opens this dialog at a tab (and takes what it saved into its own
@@ -14,13 +16,13 @@ import { useEffect, useRef, useState } from "react";
 import { addPage, allPages, commit, getState, removePage, setState, switchPage, toast, useStore } from "../lib/store";
 import { capsFor, galvoCard, linkCaps } from "../lib/caps";
 import { findSquares, laserCorrection, squareLayout } from "../lib/camSquares";
-import { ROTARY_LAYER, RULER_LAYER, SQUARES_LAYER, rotaryCorrected, rotaryFix, rotaryLayer, rotarySide, rulerLayer, rulerScale, rulerSide, squaresLayer, withRotarySquare, withRulerSquare, withSquares } from "../lib/alignSquares";
+import { ROTARY_LAYER, RULER_LAYER, SQUARES_LAYER, rotaryCorrected, rotaryFix, rotaryLayer, rotarySide, rulerLayer, rulerScale, rulerSide, squaresLayer, withRotarySquare, scaleSides, withRulerSquare, withScaleSquares, withSquares } from "../lib/alignSquares";
 import * as cam from "../lib/cameraRuntime";
 import { saveMachine } from "../lib/machineSettings";
 import { layerFieldsFor } from "../lib/pidev/layerFields";
-import { setFlatJobs, startJob, stopLaser } from "../lib/actions";
+import { frameJob, setFlatJobs, startJob, stopLaser } from "../lib/actions";
 import { api } from "../lib/api";
-import { flat } from "../lib/galvoCal";
+import { burnScales, flat, forgetBurn, lensResult, rememberBurn, scaleResult, scalesOf, squaresRatio, type SquareRead } from "../lib/galvoCal";
 import { fmtLenU } from "../lib/units";
 import { t } from "../lib/i18n";
 import { Num } from "./fields";
@@ -49,7 +51,7 @@ function tabsFor(m: Machine, hasCalib: boolean): Tab[] {
   if (m.motion === "gantry" && (c === "field" || c === "x1")) tabs.push("position");
   // a gantry with no camera that measures the burn: a square and a ruler (the user, 2026-12-08)
   else if (m.motion === "gantry") tabs.push("ruler");
-  if (galvoCard(m)) tabs.push("lens", "redDot");
+  if (galvoCard(m)) tabs.push("ruler", "lens", "redDot");
   // a laser-timing test needs a card PiLight sends delays to
   if (m.controller === "bjjcz" || m.controller === "bsl") tabs.push("timing");
   if (c === "other") tabs.push("camera");
@@ -132,7 +134,7 @@ export function CalibrateDialog() {
         <div className="calibrate-body">
           {!cur && <p className="muted-text">{t("There's nothing to calibrate on this laser: it has no camera and isn't a galvo.")}</p>}
           {cur === "position" && <PositionTab m={m} page={page} />}
-          {cur === "ruler" && <RulerTab m={m} page={page} />}
+          {cur === "ruler" && (galvoCard(m) ? <GalvoScaleTab m={m} page={page} /> : <RulerTab m={m} page={page} />)}
           {cur === "lens" && <LensTab m={m} />}
           {cur === "redDot" && <RedDotAlign m={m} set={saveGalvo} />}
           {cur === "timing" && <DelayTest m={m} set={saveGalvo} />}
@@ -141,7 +143,9 @@ export function CalibrateDialog() {
           {cur === "rotaryLine" && <RotaryLineTab m={m} />}
         </div>
         <footer>
-          <span className="calibrate-about">{cur ? TAB_ABOUT[cur]() : ""}</span>
+          <span className="calibrate-about">{!cur ? "" : cur === "ruler" && galvoCard(m)
+            ? t("Burns three squares for you to measure with a ruler, so designs burn at the right size (each mirror's Scale).")
+            : TAB_ABOUT[cur]()}</span>
           <button className="btn primary" onClick={done} disabled={running}>{t("Done")}</button>
         </footer>
       </div>
@@ -452,6 +456,155 @@ function RulerTab({ m, page }: { m: Machine; page: PageRef }) {
         <p className="muted-text">{t("A ruler measures the laser's size, not where it burns on the bed: the offset needs a camera.")}</p>
       </CalSteps>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- a galvo's scale with a ruler
+
+/** Burn three squares one inside the other, measure them, save each mirror's Scale (Laser Settings ▸ Advanced). They
+ *  burn with everything else as set, a lens calibration too, so it can also check or trim one. */
+function GalvoScaleTab({ m, page }: { m: Machine; page: PageRef }) {
+  const connected = useStore((s) => s.connected);
+  const running = useStore((s) => !!s.progress?.running);
+  const framing = useStore((s) => !!s.framing);
+  const units = useStore((s) => s.units);
+  const layer = useStore((s) => (page.current && s.pageId === page.current.mine ? s.doc.layers.find((l) => l.name === RULER_LAYER) : undefined));
+  const [ran, setRan] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const sides = scaleSides(m);
+  const [reads, setReads] = useState<SquareRead[]>(() => sides.map((side) => ({ side, w: 0, h: 0 })));
+  const len = (mm: number) => fmtLenU(mm, units, units === "in" ? 3 : 0);
+  // the field shows the unit itself
+  const about = (mm: number) => t("about {length}", { length: len(mm).replace(/ (mm|in)$/, "") });
+  useCalibrationPage(page, () => rulerLayer(m));
+  useFlatJobs();
+  const toMine = () => { if (page.current && getState().pageId !== page.current.mine) switchPage(page.current.mine); };
+  useEffect(() => { toMine(); commit(withScaleSquares(m), { selection: [] }); }, []);
+  // a frame runs as a job does: only Run's counts
+  const burning = useRef<"" | "asked" | "running">("");
+  useEffect(() => {
+    if (running && burning.current === "asked") burning.current = "running";
+    else if (!running && burning.current === "running") { burning.current = ""; setRan(true); }
+  }, [running]);
+  const setLayer = (patch: Partial<Layer>) => {
+    toMine();
+    const doc = getState().doc;
+    commit({ ...doc, layers: doc.layers.map((l) => (l.name === RULER_LAYER ? { ...l, ...patch } : l)) });
+  };
+  const g: GalvoSettings = { ...DEFAULT_GALVO, ...m.galvo };
+  const run = async () => {
+    toMine();
+    setRan(false);
+    setSaved(false);
+    setReads(sides.map((side) => ({ side, w: 0, h: 0 })));
+    rememberBurn("scale", m.id, scalesOf(g));
+    burning.current = "asked";
+    await startJob();
+  };
+  const frame = async () => {
+    if (framing) return stopLaser();
+    burning.current = "";
+    toMine();
+    await frameJob();
+  };
+  // leaving the tab stops a frame
+  const framingRef = useRef(framing);
+  framingRef.current = framing;
+  useEffect(() => () => { if (framingRef.current) stopLaser(); }, []);
+
+  const read = (side: number, p: Partial<SquareRead>) => { setSaved(false); setReads((o) => o.map((x) => (x.side === side ? { ...x, ...p } : x))); };
+  const x = squaresRatio(reads, "w"), y = squaresRatio(reads, "h");
+  const wild = [...x.wild, ...y.wild], odd = [...x.odd, ...y.odd];
+  const ok = x.ratio > 0 && y.ratio > 0 && !wild.length;
+  const burned = burnScales("scale", m.id, scalesOf(g));
+  const next = ok ? scaleResult(m, g, burned, 1 / x.ratio, 1 / y.ratio) : g;
+  const save = () => {
+    const mm = getState().machine!;
+    const galvo = scaleResult(mm, { ...DEFAULT_GALVO, ...mm.galvo }, burned, 1 / x.ratio, 1 / y.ratio);
+    saveMachine({ ...mm, galvo });
+    setSaved(true);
+    toast(t("Scale saved: Galvo 1 {a} %, Galvo 2 {b} %.", { a: galvo.galvo1.scale.toFixed(2), b: galvo.galvo2.scale.toFixed(2) }));
+  };
+  const name = (n: 1 | 2) => ((n === 2) === g.galvo2IsX ? t("Galvo {n} (moves X)", { n }) : t("Galvo {n} (moves Y)", { n }));
+  const biggest = sides[sides.length - 1];
+
+  const steps: CalStep[] = [
+    {
+      done: ran,
+      title: t("Lay a flat piece of scrap bigger than {size} under the lens and focus. Frame to see where the squares go.", { size: len(biggest) }),
+      body: <button className="btn small" disabled={!connected || (running && !framing)} onClick={frame}>{framing ? t("Stop Frame") : t("Frame")}</button>,
+    },
+    {
+      done: ran,
+      title: t("Check the speed and power, then burn the squares"),
+      body: (
+        <>
+          {layer && <div className="calibrate-settings"><BurnFields m={m} layer={layer} setLayer={setLayer} /></div>}
+          {running && !framing ? (
+            <button className="btn small" onClick={() => stopLaser()}>{t("Stop")}</button>
+          ) : (
+            <button className="btn small go" disabled={!connected || running} onClick={run}>{t("Run")}</button>
+          )}
+        </>
+      ),
+    },
+    {
+      done: ok,
+      title: t("Measure the squares, from the middle of one line to the middle of the other. The biggest one counts most; leave out any you can't measure."),
+      body: reads.map((q) => (
+        <div className="calibrate-settings scale-row" key={q.side}>
+          <span className="scale-side">{t("{size} square", { size: len(q.side) })}</span>
+          <Num label={t("Width (left to right)")} unit="mm" value={q.w} min={0} step={0.1} blank={0} placeholder={about(q.side)} onChange={(w) => read(q.side, { w })} />
+          <Num label={t("Height (front to back)")} unit="mm" value={q.h} min={0} step={0.1} blank={0} placeholder={about(q.side)} onChange={(h) => read(q.side, { h })} />
+        </div>
+      )),
+    },
+    {
+      done: saved,
+      title: t("Save the calibration"),
+      body: wild.length ? (
+        <div className="warning">{t("Less than half or more than twice {size} can't be right: measure that square again.", { size: len(wild[0]) })}</div>
+      ) : ok && (
+        <div className="align-result">
+          {odd.length > 0 && (
+            <div className="warning">{t("The squares don't agree: measure {sizes} again. If that's right, the field isn't even: save this, then do Galvo lens.", { sizes: sides.filter((s) => odd.includes(s)).map(len).join(", ") })}</div>
+          )}
+          <table>
+            <thead><tr><th>{t("Scale")}</th><th>{t("Burned with")}</th><th>{t("Measured")}</th></tr></thead>
+            <tbody>
+              <tr><td>{name(1)}</td><td>{burned[0].toFixed(2)} %</td><td><b>{next.galvo1.scale.toFixed(2)} %</b></td></tr>
+              <tr><td>{name(2)}</td><td>{burned[1].toFixed(2)} %</td><td><b>{next.galvo2.scale.toFixed(2)} %</b></td></tr>
+            </tbody>
+          </table>
+          <button className="btn small primary" disabled={saved} onClick={save}>{saved ? t("Saved ✓") : t("Save Calibration")}</button>
+        </div>
+      ),
+    },
+  ];
+  return (
+    <div className="calibrate-position">
+      <ScalePicture m={m} sides={sides} />
+      <CalSteps steps={steps}>
+        {!connected && <p className="muted-text">{t("Connect to the laser to burn the squares.")}</p>}
+        <p className="muted-text">{t("This sets the size only. Galvo lens also corrects bowed or uneven lines, and sets the size again.")}</p>
+      </CalSteps>
+    </div>
+  );
+}
+
+/** The field with the Scale test's squares, and which way to measure them. */
+function ScalePicture({ m, sides }: { m: Machine; sides: number[] }) {
+  const big = sides[sides.length - 1], x = m.bedW / 2 - big / 2, y = m.bedH / 2 - big / 2;
+  const a = Math.max(m.bedW, m.bedH) / 60;
+  return (
+    <svg className="calibrate-bed" viewBox={`0 0 ${m.bedW} ${m.bedH}`} preserveAspectRatio="xMidYMid meet">
+      <rect x={0} y={0} width={m.bedW} height={m.bedH} className="bed" />
+      {sides.map((s) => <rect key={s} x={m.bedW / 2 - s / 2} y={m.bedH / 2 - s / 2} width={s} height={s} className="target" />)}
+      <g className="ruler-arrows">
+        <line x1={x} y1={y - a * 1.5} x2={x + big} y2={y - a * 1.5} />
+        <line x1={x - a * 1.5} y1={y} x2={x - a * 1.5} y2={y + big} />
+      </g>
+    </svg>
   );
 }
 
@@ -768,8 +921,14 @@ function LensTab({ m }: { m: Machine }) {
       m={m}
       onSave={(correction) => {
         const mm = getState().machine!;
-        saveMachine({ ...mm, galvo: { ...DEFAULT_GALVO, ...mm.galvo, correction } });
-        toast(t("Lens correction saved."));
+        const g: GalvoSettings = { ...DEFAULT_GALVO, ...mm.galvo };
+        const burned = burnScales("lens", mm.id, scalesOf(g));
+        rememberBurn("lens", mm.id, burned);
+        // a Scale burn from before says nothing about the field as it is now
+        forgetBurn("scale", mm.id);
+        const galvo = lensResult(mm, g, correction, burned);
+        saveMachine({ ...mm, galvo });
+        toast(t("Lens calibration saved. Scale: Galvo 1 {a} %, Galvo 2 {b} %.", { a: galvo.galvo1.scale.toFixed(2), b: galvo.galvo2.scale.toFixed(2) }));
       }}
     />
   );

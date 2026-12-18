@@ -41,6 +41,7 @@ export function whatComesBack(old: Machine, fresh: Machine, filed: { camera: boo
   const g = old.galvo, f = fresh.galvo;
   const differ = (ks: (keyof GalvoSettings)[]) => !!g && ks.some((k) => !same(g[k], f?.[k]));
   if (g?.correction && !same(g.correction, f?.correction)) out.push("lens calibration");
+  if (g && f && (g.galvo1?.scale !== f.galvo1?.scale || g.galvo2?.scale !== f.galvo2?.scale)) out.push("galvo scale");
   if (differ(RED_DOT)) out.push("red dot");
   if (differ(TIMING)) out.push("laser timing");
   const offset = (m: Machine) => [m.offsetX ?? 0, m.offsetY ?? 0, m.scaleXPct ?? 0, m.scaleYPct ?? 0];

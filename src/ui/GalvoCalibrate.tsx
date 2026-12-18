@@ -8,7 +8,7 @@ import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { api } from "../lib/api";
 import { stopLaser } from "../lib/actions";
 import { takeDrops } from "../lib/dropTarget";
-import { calBasis, calDoc, defaultPaper, PAPERS, uncalibrated, type CalCard, type CalFit, type CalPhoto, type Paper, type RulerLengths } from "../lib/galvoCal";
+import { calDoc, defaultPaper, PAPERS, rememberBurn, scalesOf, uncalibrated, type CalCard, type CalFit, type CalPhoto, type Paper, type RulerLengths } from "../lib/galvoCal";
 import { getState, makeLayer, useStore } from "../lib/store";
 import type { FieldCorrection, Machine } from "../lib/types";
 import { fmtLen } from "../lib/units";
@@ -88,6 +88,7 @@ export function GalvoCalibrate({ m, onSave }: { m: Machine; onSave: (c: FieldCor
     act("burn", async () => {
       if (!card) return;
       burning.current = "asked";
+      if (m.galvo) rememberBurn("lens", m.id, scalesOf(m.galvo));
       const layer = makeLayer(0, { name: "Calibration", powerMax: v.power, powerMin: v.power, speed: v.speed, frequencyKhz: v.frequencyKhz, pulseNs: v.pulseNs, airAssist: false });
       await api.sendXtoolV2Job(getState().session, calDoc(card, layer), raw, 0);
     });
@@ -177,7 +178,7 @@ export function GalvoCalibrate({ m, onSave }: { m: Machine; onSave: (c: FieldCor
   const pct = (x: number) => `${Math.abs(x) < 0.05 ? "0" : Math.abs(x).toFixed(1)} %`;
   const save = () => {
     if (!c) return;
-    onSave({ ...c, on: true, date: new Date().toISOString().slice(0, 10), basis: calBasis(m) });
+    onSave({ ...c, on: true, date: new Date().toISOString().slice(0, 10) });
     setSaved(true);
   };
   const expected = card ? fmtLen(2 * card.layout.hx, units) : "";

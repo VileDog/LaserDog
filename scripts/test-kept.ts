@@ -80,6 +80,60 @@ const check = (ok: unknown, what: string) => { checks++; if (!ok) { failed++; co
   const merged = K.withSaved({ ...was, accel: 7, name: "typed" }, was, now) as any;
   check(merged.maxRate === 9 && merged.deviceBase.v === 2 && merged.accel === 7 && merged.name === "typed", "the device's new values come in, what was typed stays");
 
+  // ---- a galvo's Scale from the Scale and Galvo lens tests
+  const G = await import("../src/lib/galvoCal");
+  const { scaleSides } = await import("../src/lib/alignSquares");
+  // where the card aims for a design point: bsl.rs `Field::units_f`, from its middle, at 1 unit per mm
+  const aims = (w: any, x: number, y: number): [number, number] => {
+    const gg = w.galvo, c = gg.correction, a = Math.cos(gg.angle * Math.PI / 180), s = Math.sin(gg.angle * Math.PI / 180);
+    let [cx, cy] = [x, y];
+    if (c) {
+      const u = x / c.hx, v = y / c.hy, t = [1, u, v, u * u, u * v, v * v, u ** 3, u * u * v, u * v * v, v ** 3];
+      const f = (q: number) => Math.min(c.n - 1, Math.max(0, ((q + 1) / 2) * (c.n - 1)));
+      const fx = f(u), fy = f(v), i = Math.min(c.n - 2, Math.floor(fx)), j = Math.min(c.n - 2, Math.floor(fy));
+      const grid = (q: number[]) => [[0, 0], [1, 0], [0, 1], [1, 1]].reduce((sum, [p, r]) => sum + q[(j + r) * c.n + i + p] * (p ? fx - i : 1 - fx + i) * (r ? fy - j : 1 - fy + j), 0);
+      cx = t.reduce((q, k, n) => q + k * c.px[n], 0) + grid(c.gx);
+      cy = t.reduce((q, k, n) => q + k * c.py[n], 0) + grid(c.gy);
+    }
+    const dx = cx + gg.offsetX, dy = -cy + gg.offsetY, u = dx * a - dy * s, v = dx * s + dy * a;
+    const m1 = (val: number, ax: any) => (ax.reverse ? -val : val) * ax.scale / 100;
+    return gg.galvo2IsX ? [m1(v, gg.galvo1), m1(u, gg.galvo2)] : [m1(u, gg.galvo1), m1(v, gg.galvo2)];
+  };
+  const near = (a: number, b: number, e = 1e-9) => Math.abs(a - b) < e;
+  // a field that burned 25 % too wide and 10 % too high, bowed and uneven
+  const c9 = { on: true, hx: 60, hy: 50, n: 3, basis: "", date: "",
+    px: [0.3, 48, 0.4, 0.2, 0, 0.1, 1.5, 0, -2, 0], py: [-0.2, 0.5, 45.5, 0, 0.1, 0, 0, -1.8, 0, 1.1],
+    gx: [0.1, -0.1, 0.05, 0, 0.1, 0, -0.1, 0, 0.1], gy: [0, 0.1, -0.1, 0.05, 0, 0.1, 0, -0.1, 0] } as any;
+  const galvo = (more: any = {}) => base("gs", { galvo: { ...base("z").galvo, galvo1: { ...ax, scale: 98, reverse: true }, galvo2: { ...ax, scale: 101 }, ...more } });
+  for (const more of [{ galvo2IsX: false }, { galvo2IsX: true }, { galvo2IsX: false, offsetX: 3, offsetY: -2 }, { galvo2IsX: true, offsetX: 3, offsetY: -2, angle: 7 }, { galvo2IsX: false, angle: 90 }]) {
+    const burned = galvo(more), whole = { ...burned, galvo: { ...burned.galvo, correction: c9 } };
+    const split: any = { ...burned, galvo: G.lensResult(burned, burned.galvo, c9, G.scalesOf(burned.galvo)) };
+    const pts = [[0, 0], [60, 50], [-60, 20], [33, -41], [-70, -55]];
+    check(pts.every(([x, y]) => aims(whole, x, y).every((v, i) => near(v, aims(split, x, y)[i]))), `lens test: Scale and correction together aim where the whole correction did ${JSON.stringify(more)}`);
+    check(!calStale(split) && split.galvo.galvo1.reverse, "lens test: the calibration fits its new Scale");
+    if (!more.angle) {
+      const [x, y] = more.galvo2IsX ? [split.galvo.galvo2.scale / 101, split.galvo.galvo1.scale / 98] : [split.galvo.galvo1.scale / 98, split.galvo.galvo2.scale / 101];
+      check(near(x, 0.8, 0.02) && near(y, 0.92, 0.02), `lens test: the size is in the right mirrors' Scale ${x} ${y}`);
+      const again = G.lensResult(split, split.galvo, c9, G.scalesOf(burned.galvo));
+      check(JSON.stringify(again) === JSON.stringify(split.galvo), "lens test: saved twice is saved once");
+    }
+  }
+  // the Scale test: 25 mm burned 30, with a lens calibration in use
+  const lensed: any = galvo({ galvo2IsX: false, correction: { ...c9 } });
+  lensed.galvo.correction.basis = calBasis(lensed);
+  const sc = G.scaleResult(lensed, lensed.galvo, [98, 101], 25 / 30, 1.1);
+  check(near(sc.galvo1.scale, 81.667) && near(sc.galvo2.scale, 111.1) && !calStale({ ...lensed, galvo: sc }), "Scale test: each mirror's, and the lens calibration still fits");
+  check(G.scaleResult(galvo({ galvo2IsX: true }), galvo({ galvo2IsX: true }).galvo, [100, 100], 0.5, 1).galvo2.scale === 50, "Scale test: the mirror that moves X");
+  check(near(G.scaleResult(galvo({ galvo2IsX: false, angle: 90 }), galvo({ galvo2IsX: false, angle: 90 }).galvo, [100, 100], 0.5, 1).galvo2.scale, 50), "Scale test: a field turned a quarter");
+  lensed.galvo.correction.basis = "other";
+  check(calStale({ ...lensed, galvo: G.scaleResult(lensed, lensed.galvo, [98, 101], 1, 1) }), "Scale test: a lens calibration that didn't fit isn't passed off as fitting");
+  check(scaleSides({ bedW: 110, bedH: 110 }).join() === "25,55,80" && scaleSides({ bedW: 10, bedH: 10 }).join() === "5", "Scale test: the squares' sizes");
+  const sq = (...v: number[]) => [25, 55, 80].map((side, i) => ({ side, w: v[i], h: 0 }));
+  const even = G.squaresRatio(sq(30, 66, 96), "w"), one = G.squaresRatio(sq(0, 0, 96), "w"), misread = G.squaresRatio(sq(30, 60, 96), "w");
+  check(near(even.ratio, 1.2) && !even.odd.length && !even.wild.length && near(one.ratio, 1.2), "Scale test: 20 % too big is taken, from three squares or one");
+  check(misread.odd.join() === "55" && G.squaresRatio(sq(30, 60, 0), "w").odd.join() === "25,55" && G.squaresRatio(sq(3, 0, 80), "w").wild.join() === "25" && G.squaresRatio(sq(0, 0, 0), "h").ratio === 0, "Scale test: misreads are pointed out");
+  check(K.whatComesBack(galvo(), base("n"), none).includes("galvo scale"), "a removed galvo's Scale is offered back");
+
   // ---- backup files
   const B = await import("../src/lib/laserBackup");
   const A = await import("../src/lib/actions/backup");

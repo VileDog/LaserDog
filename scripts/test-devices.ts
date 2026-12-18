@@ -311,6 +311,10 @@ ok(suggestId("Steve's Shop", "K40 + Ruida") === "user.steve-s-shop.k40-plus-ruid
   const back = withMakerValue(profiles, mine, "galvo.fpk");
   ok(back.galvo?.fpk === true && back.galvo?.frameSpeed === 2500 && userChanges(profiles, back).length === 2, "one setting goes back to the manufacturer's");
   ok(userChanges(profiles, withMakerValue(profiles, mine)).length === 0, "all of them go back");
+  const g1 = mine.galvo!.galvo1, sized = (p: object): Machine => ({ ...mine, galvo: { ...mine.galvo!, galvo1: { ...g1, scale: 83.3, ...p } } });
+  ok(userChanges(profiles, sized({})).length === ch.length, "a calibrated Scale isn't a change to take back");
+  const turned = withMakerValue(profiles, sized({ reverse: !g1.reverse }));
+  ok(userChanges(profiles, sized({ reverse: !g1.reverse })).length === ch.length + 1 && turned.galvo?.galvo1.reverse === g1.reverse && turned.galvo?.galvo1.scale === 83.3, "a mirror put back as the manufacturer's keeps its Scale");
   // empty lists saved where the device gives nothing aren't changes, nor is a value the manufacturer now gives too
   // (the user, 2026-12-08: Laser Settings listed values equal to the manufacturer's)
   ok(userChanges(profiles, { ...adopted.machine, customFields: [], pageSends: [] } as Machine).length === 0, "an empty list where the device gives nothing isn't a change");
