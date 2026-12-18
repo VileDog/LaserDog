@@ -263,6 +263,8 @@ pub struct Layer {
     pub halftone_cell: f64,
     /// screen angle, degrees
     pub halftone_angle: f64,
+    /// a Tool layer drawn as a line for a frame: traced, but the job isn't placed by it (`plan::place`)
+    pub guide: bool,
 }
 
 impl Layer {
@@ -321,6 +323,7 @@ impl Default for Layer {
             dot_width: 0.0,
             halftone_cell: 0.8,
             halftone_angle: 45.0,
+            guide: false,
             cut: false,
             kerf_offset: 0.0,
             overcut: 0.0,

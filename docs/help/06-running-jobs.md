@@ -124,7 +124,8 @@ button to its left chooses what's traced:
   shapes better.
 
 Things on a **Tool** layer are never burned but are framed when their layer's output is on, so a guide or jig
-outline shows you where the work goes.
+outline shows you where the work goes. They don't change where the job is placed: **Current position** and **User
+origin** go by what burns.
 
 On galvo lasers the frame keeps looping with the red dot: the button reads **Framing…** while it runs, and pressing
 it again (or **Stop**) ends it. On some lasers PiLight sends the frame and the laser waits for you to press its

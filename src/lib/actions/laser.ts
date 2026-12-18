@@ -456,14 +456,15 @@ async function startJobNow() {
 }
 
 /** What Frame traces: the job, plus tool layers (never burned, but framed: guides and jigs show where the
- * work goes). With output-on tool layers the frame is planned from a copy where they're plain line layers. */
+ * work goes). With output-on tool layers the frame is planned from a copy where they're plain line layers, marked as
+ * guides so the job is still placed by what burns. */
 async function frameOutput() {
   const s = getState();
   if (!s.machine) return null;
   if (!s.doc.layers.some((l) => l.mode === "tool" && l.enabled)) return generateNow();
   const doc = {
     ...s.doc,
-    layers: s.doc.layers.map((l) => (l.mode === "tool" ? { ...l, mode: "line" as const, passes: 1 } : l)),
+    layers: s.doc.layers.map((l) => (l.mode === "tool" ? { ...l, mode: "line" as const, passes: 1, guide: true } : l)),
   };
   try {
     return await api.generate(withinRanges(doc, s.machine), placedMachine(s.machine));

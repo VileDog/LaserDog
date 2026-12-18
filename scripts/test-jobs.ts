@@ -308,6 +308,18 @@ const order = () => calls.map((x) => x[0]).filter((x) => /^(start_job|stop_job|f
   const low = await frameTail({ mode: "current" }, { frameLowPower: true });
   check(low.at(-2) === "M5" && low.at(-1)!.startsWith("G0 "), "a frame with the laser on low goes back with it off");
 
+  // a frame's guides are marked, so they don't move the job; the job itself never has them
+  reset({ machine: { ...m, controller: "grbl", family: "" } as never });
+  setState({ connKind: "serial" });
+  const plain = getState().doc;
+  setState({ doc: { ...plain, layers: [...plain.layers, { ...plain.layers[0], id: "jig", mode: "tool", enabled: true }] } });
+  calls.length = 0;
+  await L.frameJob();
+  const framed = sent("generate").at(-1)![1].doc.layers;
+  check(framed.at(-1).guide === true && framed.at(-1).mode === "line" && !framed[0].guide, "Frame marks tool layers as guides");
+  check(!getState().doc.layers.some((l) => l.guide), "the design itself isn't marked");
+  setState({ doc: plain });
+
   // the green square: the point of the design that lands on the head
   const { jobOrigin } = await import("../src/lib/frame");
   const box = (layerId: string, x: number, y: number, w: number, h: number) =>

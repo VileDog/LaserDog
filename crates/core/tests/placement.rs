@@ -98,6 +98,37 @@ fn user_origin_ignores_the_head() {
 }
 
 #[test]
+fn a_frames_guides_do_not_move_the_job() {
+    // a jig from (90, 40), 100 × 60 mm, round the 40 × 20 mm job at (100, 50)
+    let with_jig = |guide: bool, burns: bool| {
+        let mut d = doc();
+        d.layers[0].enabled = burns;
+        d.layers.push(Layer { id: "jig".into(), guide, ..Default::default() });
+        d.items.push(Item::Vector(VectorItem {
+            id: "2".into(),
+            layer_id: "jig".into(),
+            name: "jig".into(),
+            paths: vec![Path::new(vec![Pt::new(90.0, 40.0), Pt::new(190.0, 40.0), Pt::new(190.0, 100.0), Pt::new(90.0, 100.0)], true)],
+        }));
+        d
+    };
+    let sf = StartFrom { mode: StartMode::Current, anchor: 4, head_x: 200.0, head_y: 150.0, ..Default::default() };
+    for sf in [sf, StartFrom { mode: StartMode::User, user_x: 200.0, user_y: 150.0, ..sf }] {
+        let frame = |d: &Doc| {
+            let b = generate(d, &machine(sf), &ImageStore::new()).unwrap().stats.bbox;
+            (b.min_x, b.min_y, b.max_x, b.max_y)
+        };
+        // the job alone: its middle on the head
+        assert!(close(bbox(&machine(sf)), (180.0, 140.0, 220.0, 160.0)));
+        // framed with the jig: the job stays there, and the jig goes round it as drawn
+        assert!(close(frame(&with_jig(true, true)), (170.0, 130.0, 270.0, 190.0)), "{:?}", frame(&with_jig(true, true)));
+        // an ordinary layer counts, and so does a guide with nothing else to place
+        assert!(close(frame(&with_jig(false, true)), (150.0, 120.0, 250.0, 180.0)));
+        assert!(close(frame(&with_jig(true, false)), (150.0, 120.0, 250.0, 180.0)));
+    }
+}
+
+#[test]
 fn fill_overscan_does_not_shift_the_anchor() {
     let mut d = doc();
     d.layers[0].mode = LayerMode::Fill;

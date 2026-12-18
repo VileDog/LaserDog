@@ -474,9 +474,10 @@ pub fn in_work_area(item: &Item, machine: &Machine) -> bool {
 /// area lands on the head position or the user origin.
 pub fn place(job: &mut Job, machine: &Machine) {
     let Some((tx, ty)) = machine.start_from.target() else { return };
-    let mut bb = BBox::empty();
+    let (mut bb, mut guides) = (BBox::empty(), BBox::empty());
     let mut pos = job.start;
     for sec in &job.sections {
+        let bb = if sec.layer.guide { &mut guides } else { &mut bb };
         for mv in &sec.moves {
             if !mv.rapid && mv.power > 0.0 {
                 bb.add(pos);
@@ -484,6 +485,10 @@ pub fn place(job: &mut Job, machine: &Machine) {
             }
             pos = Pt::new(mv.x, mv.y);
         }
+    }
+    // a frame's guides go where the job puts them; with nothing that burns they're all there is to place
+    if bb.is_empty() {
+        bb = guides;
     }
     if bb.is_empty() {
         return;

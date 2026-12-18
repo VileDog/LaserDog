@@ -102,6 +102,8 @@ export interface Layer {
   locked?: boolean;
   /** library entry these settings came from (cleared when you start from scratch) */
   material?: { entryId: string; label: string };
+  /** a Tool layer drawn as a line for a frame: traced, but the job isn't placed by it (set by Frame, never saved) */
+  guide?: boolean;
   /** sub-layers (LightBurn's): more passes over this layer's objects, each with its own type and settings, run in
    *  order after this layer (src/lib/subLayers.ts) */
   subs?: SubLayer[];
