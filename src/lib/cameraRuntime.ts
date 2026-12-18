@@ -14,8 +14,14 @@ export const PHOTO = "photo";
 export const XTOOL_CAM = "xtool-far";
 /** the xTool F2 Ultra's camera: photos come straightened onto the field (factory calibration) */
 export const XTOOL_FIELD = "xtool-field";
+/** a camera with a web address (a laser that serves its camera's picture over Wi-Fi, a network camera): "net:" + address */
+export const NET = "net:";
+export const isNet = (id: string | undefined) => !!id?.startsWith(NET);
+/** The address as typed, with http:// if it was left out. */
+export const netUrl = (typed: string) => (/^https?:\/\//i.test(typed.trim()) ? typed.trim() : `http://${typed.trim()}`);
+
 /** sources that are still photos rather than a live video stream */
-export const isStill = (id: string | undefined) => id === PHOTO || id === XTOOL_CAM || id === XTOOL_FIELD;
+export const isStill = (id: string | undefined) => isNet(id) || id === PHOTO || id === XTOOL_CAM || id === XTOOL_FIELD;
 
 let stream: MediaStream | null = null;
 let video: HTMLVideoElement | null = null;
@@ -59,6 +65,17 @@ async function decodePhoto(path: string): Promise<HTMLImageElement> {
   const img = new Image();
   img.src = `data:${mime};base64,${b64}`;
   await img.decode();
+  return img;
+}
+
+/** Take a photo with a network camera (`id`: "net:" + its address) and make it the current image. */
+export async function snapNet(id: string): Promise<HTMLImageElement> {
+  const tab = getState().tabId;
+  const img = new Image();
+  img.src = await api.cameraUrlPhoto(id.slice(NET.length));
+  await img.decode();
+  // the tab that asked, wherever it is now
+  inTab(tab, () => { photo = img; });
   return img;
 }
 
@@ -318,6 +335,13 @@ export async function takePhoto(): Promise<string> {
   if (calib?.source === XTOOL_CAM) {
     setState({ cameraDevice: XTOOL_CAM });
     return refreshXtool();
+  }
+  if (calib && isNet(calib.source)) {
+    const tab = s.tabId;
+    const img = await snapNet(calib.source);
+    if (img.naturalWidth !== calib.imageW || img.naturalHeight !== calib.imageH) throw new Error("The camera's picture has a different size now. Align it again with Tools ▸ Calibrate Laser….");
+    inTab(tab, () => { setState({ cameraDevice: calib.source }); updateOverlay(); });
+    return "Photo updated.";
   }
   if (!sourceElement()) await startSavedCamera();
   if (!updateOverlay()) throw new Error(calib?.source === PHOTO ? "Load a new photo with Align… to refresh a photo overlay." : "The camera isn't available — is it plugged in?");

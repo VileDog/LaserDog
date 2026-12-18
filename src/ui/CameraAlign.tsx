@@ -3,7 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { autoK1, calibrate, type CameraCalib } from "../lib/camera";
 import { findSquares, squareLayout } from "../lib/camSquares";
 import { addAlignSquares, removeAlignSquares } from "../lib/alignSquares";
-import { PHOTO, XTOOL_CAM, closeCamera, grabFrame, isStill, lastBlobs, listCameras, surveyXtool, loadPhoto, openCamera, refreshXtool, saveCalibs, snapXtool, sourceElement, updateOverlay } from "../lib/cameraRuntime";
+import { NET, PHOTO, XTOOL_CAM, closeCamera, grabFrame, isNet, isStill, netUrl, snapNet, lastBlobs, listCameras, surveyXtool, loadPhoto, openCamera, refreshXtool, saveCalibs, snapXtool, sourceElement, updateOverlay } from "../lib/cameraRuntime";
 import { X1_SURVEY_V, x1CalibAt, x1ModelFromBlobs, x1Place, x1Predict } from "../lib/xcamAlign";
 import { capsFor } from "../lib/caps";
 import { Num, PopSelect } from "./fields";
@@ -30,6 +30,9 @@ export function CameraAlign() {
   const [step, setStep] = useState<Step>("source");
   const [cams, setCams] = useState<{ id: string; label: string }[]>([]);
   const [err, setErr] = useState("");
+  /** a network camera is picked: its address as typed */
+  const [net, setNet] = useState(false);
+  const [url, setUrl] = useState("");
   const [frame, setFrame] = useState<ImageData | null>(null);
   const [clicks, setClicks] = useState<Pt[]>([]);
   const [k1, setK1] = useState(0);
@@ -58,6 +61,9 @@ export function CameraAlign() {
       return;
     }
     if (getState().cameraDevice === XTOOL_CAM) setState({ cameraDevice: "" });
+    const was = getState().cameraDevice;
+    setNet(isNet(was));
+    setUrl(isNet(was) ? was.slice(NET.length) : "");
     listCameras().then(setCams).catch(() => setCams([]));
   }, [openState]);
 
@@ -96,12 +102,30 @@ export function CameraAlign() {
 
   const useCamera = async (id: string) => {
     setErr("");
+    setNet(isNet(id));
+    if (id === NET) {
+      // its address comes next
+      closeCamera();
+      setState({ cameraDevice: "" });
+      return;
+    }
     try {
       setState({ cameraDevice: id });
       if (id === XTOOL_CAM) {
         setSnapping(true);
         try {
           await snapXtool();
+        } finally {
+          setSnapping(false);
+        }
+      } else if (isNet(id)) {
+        closeCamera();
+        setSnapping(true);
+        try {
+          await snapNet(id);
+        } catch (e) {
+          setState({ cameraDevice: "" }); // not the last photo from another address
+          throw e;
         } finally {
           setSnapping(false);
         }
@@ -124,12 +148,26 @@ export function CameraAlign() {
     }
   };
 
+  // the laser got another IP address: its camera hasn't moved, so the alignment still holds
+  const saved = getState().cameraCalibs[machine.id];
+  const movedCalib = !!saved && isNet(saved.source) && isNet(device) && saved.source !== device && sourceElement() instanceof HTMLImageElement ? saved : null;
+  const keepAlignment = () => {
+    if (!movedCalib) return;
+    const f = grabFrame();
+    if (!f || f.width !== movedCalib.imageW || f.height !== movedCalib.imageH) return setErr("This camera's picture has a different size, so it needs aligning again.");
+    setState((s) => ({ cameraCalibs: { ...s.cameraCalibs, [machine.id]: { ...movedCalib, source: device } }, cameraOverlay: true }));
+    saveCalibs();
+    updateOverlay();
+    toast("Saved the camera's new address.");
+    close();
+  };
+
   const capture = async () => {
-    if (device === XTOOL_CAM) {
+    if (device === XTOOL_CAM || isNet(device)) {
       // the marks were just burned: take a fresh photo
       setSnapping(true);
       try {
-        await snapXtool();
+        await (isNet(device) ? snapNet(device) : snapXtool());
       } catch (e) {
         setSnapping(false);
         return setErr(String(e).replace(/^Error: /, ""));
@@ -237,7 +275,7 @@ export function CameraAlign() {
     const calib: CameraCalib = {
       machineId: machine.id,
       source: device || PHOTO,
-      label: device === XTOOL_CAM ? "xTool X1 camera" : cams.find((c) => c.id === device)?.label ?? (device === PHOTO ? "Photo" : "Camera"),
+      label: device === XTOOL_CAM ? "xTool X1 camera" : cams.find((c) => c.id === device)?.label ?? (device === PHOTO ? "Photo" : isNet(device) ? "Network camera" : "Camera"),
       imageW: frame.width,
       imageH: frame.height,
       k1: result.k,
@@ -280,15 +318,25 @@ export function CameraAlign() {
                 <div className="row">
                   <PopSelect
                     className="grow"
-                    value={device}
+                    value={net ? NET : device}
                     placeholder="Choose a camera…"
                     onChange={useCamera}
-                    options={[...cams.map((c) => ({ value: c.id, label: c.label })), { value: PHOTO, label: "Use a photo of the bed…" }]}
+                    options={[...cams.map((c) => ({ value: c.id, label: c.label })), { value: NET, label: "Network camera…" }, { value: PHOTO, label: "Use a photo of the bed…" }]}
                   />
                   <button className="btn small" onClick={() => listCameras().then(setCams)}>↻</button>
                 </div>
               )}
-              {snapping && <div className="muted-text busy-line"><span className="spinner" />Taking a photo — the head homes and the lights come on. Keep the lid closed…</div>}
+              {!xtoolCam && net && (
+                <>
+                  <div className="row">
+                    <input className="grow" autoFocus value={url} placeholder="http://192.168.1.50/photo.jpg" onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === "Enter" && url.trim() && !snapping && void useCamera(NET + netUrl(url))} />
+                    <button className="btn small" disabled={!url.trim() || snapping} onClick={() => useCamera(NET + netUrl(url))}>{snapping ? <span className="spinner" /> : "Take a picture"}</button>
+                  </div>
+                  <div className="muted-text">The web address of the camera's picture. Some lasers share their built-in camera this way over Wi-Fi: the laser's description in Add Laser gives the address if PiLight knows it.</div>
+                  {movedCalib && <button className="btn small" onClick={keepAlignment}>Same camera, new address: keep the alignment</button>}
+                </>
+              )}
+              {snapping && !net && <div className="muted-text busy-line"><span className="spinner" />Taking a photo — the head homes and the lights come on. Keep the lid closed…</div>}
               {device === XTOOL_CAM && !snapping && learning && (
                 <div className="muted-text busy-line"><span className="spinner" />{stage || "Working…"}</div>
               )}
@@ -373,7 +421,7 @@ export function CameraAlign() {
               <button className={hasMarkers ? "btn" : "btn primary"} disabled={learning || snapping} onClick={learnX1}>{learning ? <><span className="spinner" />Working…</> : hasMarkers ? "Calibrate again" : "Calibrate camera (once, ~2 min)"}</button>
             </>
           )}
-          {step === "source" && device !== XTOOL_CAM && <button className="btn primary" disabled={!sourceElement()} onClick={() => setStep("marks")}>Next</button>}
+          {step === "source" && device !== XTOOL_CAM && <button className="btn primary" disabled={!sourceElement() || snapping} onClick={() => setStep("marks")}>Next</button>}
           {step === "marks" && <button className="btn primary" disabled={snapping} onClick={capture}>{snapping ? <><span className="spinner" />Taking a photo…</> : "Squares are engraved — take picture"}</button>}
           {step === "click" && (
             <>

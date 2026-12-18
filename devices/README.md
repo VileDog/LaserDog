@@ -58,8 +58,11 @@ same laser as before, for every power. Where the data came from:
   area 690 × 350, rear left, 230400 baud, S1000, `MEGAAUTOFOCUS` at the start of each job, 0, 0, 0 at the end, with M2
   added); the Mega and Mega Lite use the same settings because Monport's wiki gives them the same commands. The firmware
   and baud notes, Wi-Fi port 5000 and the red light macros are from that wiki. Left out: the file's FOCUS-CALIBRATION
-  macro (it calibrates to a fixed 1 mm), FOCUS-SET_THICKNESS 0 (its effect isn't documented) and the camera capture. Not
-  tried on a laser yet.
+  macro (it calibrates to a fixed 1 mm), FOCUS-SET_THICKNESS 0 (its effect isn't documented) and the camera capture
+  macro. The built-in camera is a USB webcam on the laser's own board: over Wi-Fi its picture is at
+  `http://<laser's IP>:8001/correctCapture` (Monport's LightBurn 2.1 guide for the Mega and Mega S), so it's lined up as a
+  network camera, or as a USB camera when it's rewired to the computer. The rotary is on the A axis. Not tried on a
+  laser yet.
 - K40 on a GRBL board (MKS DLC32, FluidNC…): the stock M2 Nano board isn't supported.
 
 ## JCZ and BSL galvos

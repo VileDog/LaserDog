@@ -6,7 +6,7 @@
   "model": "Mega S",
   "author": "PiLight",
   "app": "M-Design Hub",
-  "about": "70 W CO2 laser. On GRBL firmware (grblHAL), over USB or Wi-Fi. Put the material under the ranging red light and press the Measure thickness macro first: each job then starts with Monport's auto focus (MEGAAUTOFOCUS), which lowers the head to the thickness it measured. Not measured, or a different thickness: measure again, or the head can be at the wrong height. Firmware before 1.0.1.3 connects at 1000000 baud instead of 230400; Test link finds it. The work area is 690 × 350 mm, as in Monport's LightBurn file. Its camera and rotary aren't used by PiLight yet. Not tried with PiLight yet: start at low power on scrap.",
+  "about": "70 W CO2 laser, over USB or Wi-Fi. Before the first job, and for each new thickness, put the material under the ranging red light and press the Measure thickness macro in the Console. Every job starts with Monport's auto focus, which lowers the head to the thickness last measured, so an old measurement can put it at the wrong height. For Wi-Fi, join it to your network in M-Design Hub first. Camera: line it up in Calibrate Laser as a network camera at http://ADDRESS:8001/correctCapture, with the laser's IP address; if you've wired it to the computer, pick it as a USB camera. Rotary: choose A axis in the Rotary pane. Not tried with PiLight yet: start at low power on scrap.",
   "laser": {
     "kind": "co2",
     "motion": "gantry",
@@ -17,6 +17,9 @@
       "x": 690,
       "y": 350,
       "origin": "rearLeft"
+    },
+    "features": {
+      "camera": true
     }
   },
   "driver": {

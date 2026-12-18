@@ -22,6 +22,7 @@ mod connect;
 mod mcp;
 mod updater;
 mod device_index;
+mod net_camera;
 
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Sender};
@@ -1582,6 +1583,7 @@ fn main() {
             write_text_file,
             read_text_file,
             read_file_b64,
+            net_camera::camera_url_photo,
             write_file_b64,
             library_load,
             library_save,
