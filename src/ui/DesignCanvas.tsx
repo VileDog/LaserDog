@@ -83,6 +83,7 @@ export function DesignCanvas() {
   const doc = useStore((s) => s.doc);
   const sel = useStore((s) => s.selection);
   const inGroup = useStore((s) => s.inGroup);
+  const picked = useMemo(() => new Set(sel), [sel]);
   const tool = useStore((s) => s.tool);
   const tangentPick = useStore((s) => s.tangentPick);
   const machine = useStore((s) => s.machine);
@@ -654,7 +655,7 @@ export function DesignCanvas() {
     }
 
     // selection
-    const selItems = drawn.items.filter((i) => sel.includes(i.id));
+    const selItems = drawn.items.filter((i) => picked.has(i.id));
     const b = unionBox(selItems);
     if (b && !nodeTool) {
       const a = toPx({ x: b.minX, y: b.minY });
@@ -1003,7 +1004,7 @@ export function DesignCanvas() {
   };
   const handleAt = (px: Pt): number => {
     if (packed) return -1;
-    const b = unionBox(doc.items.filter((i) => sel.includes(i.id)));
+    const b = unionBox(doc.items.filter((i) => picked.has(i.id)));
     if (!b) return -1;
     const a = toPx({ x: b.minX, y: b.minY }), z = toPx({ x: b.maxX, y: b.maxY });
     const rh = rotHandle(a, z);
@@ -1253,13 +1254,13 @@ export function DesignCanvas() {
     const r = ref.current!.getBoundingClientRect();
     const h = handleAt({ x: e.clientX - r.left, y: e.clientY - r.top });
     if (h === 8) {
-      const its = doc.items.filter((i) => sel.includes(i.id));
+      const its = doc.items.filter((i) => picked.has(i.id));
       const center = anchorPoint(its, unionBox(its)!); // turns about the anchor, not the middle
       drag.current = { kind: "rotate", center, a0: Math.atan2(p.y - center.y, p.x - center.x), before: doc, ids: sel, deg: 0 };
       return;
     }
     if (h >= 0) {
-      const its = doc.items.filter((i) => sel.includes(i.id));
+      const its = doc.items.filter((i) => picked.has(i.id));
       const b = unionBox(its)!;
       drag.current = { kind: "scale", handle: h, start: p, before: doc, box: b, ids: sel, anchor: anchorOf(its) ?? loadAnchor() };
       return;
@@ -1285,7 +1286,7 @@ export function DesignCanvas() {
       drag.current = { kind: "move", start: p, before: doc, ids, moved: false };
     } else {
       // nothing near: inside the current selection's box still drags the selection
-      const sb = sel.length && !e.shiftKey && !packed ? unionBox(doc.items.filter((i) => sel.includes(i.id))) : null;
+      const sb = sel.length && !e.shiftKey && !packed ? unionBox(doc.items.filter((i) => picked.has(i.id))) : null;
       if (sb && p.x >= sb.minX && p.x <= sb.maxX && p.y >= sb.minY && p.y <= sb.maxY) {
         drag.current = { kind: "move", start: p, before: doc, ids: sel, moved: false };
         return;
@@ -1658,7 +1659,7 @@ export function DesignCanvas() {
             if (gid) return enterGroup(gid, at.id);
             const within = (its: Item[]) => { const b = unionBox(its); return !!b && p.x >= b.minX && p.x <= b.maxX && p.y >= b.minY && p.y <= b.maxY; };
             if (!on) {
-              if (selectedGroup() && within(doc.items.filter((i) => sel.includes(i.id)))) return enterGroup();
+              if (selectedGroup() && within(doc.items.filter((i) => picked.has(i.id)))) return enterGroup();
               // a double-click well away from the group leaves it
               if (inGroup && !within(doc.items.filter((i) => !outside.has(i.id)))) return exitGroup();
             }

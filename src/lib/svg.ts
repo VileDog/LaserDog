@@ -145,8 +145,11 @@ function shapePaths(el: Element): Path[] {
   return [];
 }
 
-/** Parse SVG text into paths (mm). Uses the live DOM only to resolve transforms. */
-export function parseSvg(text: string): { paths: Path[]; widthMm: number; heightMm: number; skipped: number } {
+/** One drawn element of an SVG (a path with its holes, a circle…), with the name the file gives it, if any. */
+export interface SvgElement { name: string; paths: Path[] }
+
+/** Parse SVG text into paths (mm), all together and by element. Uses the live DOM only to resolve transforms. */
+export function parseSvg(text: string): { paths: Path[]; elements: SvgElement[]; widthMm: number; heightMm: number; skipped: number } {
   const doc = new DOMParser().parseFromString(text, "image/svg+xml");
   const svg = doc.documentElement as unknown as SVGSVGElement;
   if (svg.tagName.toLowerCase() !== "svg") throw new Error("Not an SVG file");
@@ -168,7 +171,7 @@ export function parseSvg(text: string): { paths: Path[]; widthMm: number; height
   const live = document.importNode(svg, true) as SVGSVGElement;
   host.appendChild(live);
   document.body.appendChild(host);
-  const out: Path[] = [];
+  const elements: SvgElement[] = [];
   let skipped = 0;
   try {
     live.querySelectorAll("path,rect,circle,ellipse,line,polyline,polygon,text,image,use").forEach((el) => {
@@ -178,14 +181,16 @@ export function parseSvg(text: string): { paths: Path[]; widthMm: number; height
       const style = getComputedStyle(el);
       if (style.display === "none") return;
       const ctm = (el as SVGGraphicsElement).getCTM() as M | null;
+      const out: Path[] = [];
       for (const p of shapePaths(el)) {
         const f = (q: Pt): Pt => { if (!ctm) return q; const r = new DOMPoint(q.x, q.y).matrixTransform(ctm); return { x: r.x, y: r.y }; };
         if (p.nodes) out.push(withNodes(p.nodes.map((n) => mapNode(n, f)), p.closed));
         else out.push({ closed: p.closed, pts: p.pts.map(f) });
       }
+      if (out.length) elements.push({ name: el.getAttribute("inkscape:label") || el.id, paths: out });
     });
   } finally {
     host.remove();
   }
-  return { paths: out, widthMm: wMm, heightMm: hMm, skipped };
+  return { paths: elements.flatMap((e) => e.paths), elements, widthMm: wMm, heightMm: hMm, skipped };
 }

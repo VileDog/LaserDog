@@ -4,8 +4,8 @@ import { fmtSizeU } from "../units";
 import { getPrefs } from "../prefs";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
-import { itemBox, translate } from "../geom";
-import { parseSvg } from "../svg";
+import { translate, unionBox } from "../geom";
+import { parseSvg, type SvgElement } from "../svg";
 import { addItems, getState, layerFor, newId, setState, toast } from "../store";
 import type { ImageItem, VectorItem } from "../types";
 import { importLightBurn } from "./lightburn";
@@ -84,13 +84,9 @@ export async function importFile(path: string) {
       const text = await api.readText(path);
       const r = parseSvg(text);
       if (!r.paths.length) return toast("No drawable shapes found in that SVG.", "error");
-      const it: VectorItem = { kind: "vector", id: newId(), layerId: layerFor("line"), name, paths: r.paths };
-      const b = itemBox(it);
-      // keep SVG placement if it fits, otherwise center it
-      const fits = b.minX >= 0 && b.minY >= 0 && b.maxX <= bedW && b.maxY <= bedH;
-      addItems([fits ? it : translate(it, bedW / 2 - (b.minX + b.maxX) / 2, bedH / 2 - (b.minY + b.maxY) / 2)]);
+      placeSvg(name, r.elements);
       if (r.skipped) toast(`Imported ${name}. ${r.skipped} text/image element(s) skipped — convert text to paths first.`);
-      else toast(`Imported ${name}`);
+      else toast(`Imported ${name}${r.elements.length > 1 ? `: ${r.elements.length} shapes, grouped` : ""}`);
       return;
     }
     if (ext === "pdf" || ext === "ai") {
@@ -125,6 +121,20 @@ export async function importFile(path: string) {
   } catch (e) {
     toast(String(e), "error");
   }
+}
+
+/** Add an SVG's elements: an object each, all in one group (the user, 2026-12-18), so one Ungroup, or Enter Group, gets
+ *  to them. The file's own groups aren't kept: they'd be in the way of that. */
+export function placeSvg(name: string, elements: SvgElement[]) {
+  const { w: bedW, h: bedH } = workArea(getState().machine);
+  const layerId = layerFor("line");
+  const group = elements.length > 1 ? { groupId: newId("g") } : {};
+  const items = elements.map((e): VectorItem => ({ kind: "vector", id: newId(), layerId, name: elements.length > 1 && e.name ? `${name} · ${e.name}` : name, paths: e.paths, ...group }));
+  const b = unionBox(items);
+  if (!b) return;
+  // keep SVG placement if it fits, otherwise center it
+  const fits = b.minX >= 0 && b.minY >= 0 && b.maxX <= bedW && b.maxY <= bedH;
+  addItems(fits ? items : items.map((it) => translate(it, bedW / 2 - (b.minX + b.maxX) / 2, bedH / 2 - (b.minY + b.maxY) / 2)));
 }
 
 export type VectorImport = Awaited<ReturnType<typeof api.importVector>>;

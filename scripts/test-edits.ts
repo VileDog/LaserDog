@@ -761,6 +761,26 @@ function check(ok: unknown, what: string) {
     check(G.groupPath(G.putIn(G.takeOut({ ...sq("z", 0), groupId: "o", innerGroups: ["i", "m"] } as any, "o"), ["o"])).join() === "o,m,i", "groups keep their order");
   }
 
+  // an imported SVG: an object per element, all in one group (the user, 2026-12-18)
+  {
+    const { placeSvg } = await import("../src/lib/actions/importing");
+    const el = (name: string, at: number) => ({ name, paths: sq("", at).paths });
+    setState({ inGroup: null }); reset([]);
+    placeSvg("logo.svg", [el("star", 10), el("", 30), el("", 50)]);
+    const its = () => getState().doc.items;
+    check(its().length === 3 && new Set(its().map((i) => i.groupId)).size === 1 && !!its()[0].groupId && getState().selection.length === 3, "SVG: its elements come in as one group");
+    check(its()[0].name === "logo.svg · star" && its()[1].name === "logo.svg" && (its()[1] as any).paths[0].pts[0].x === 30, "SVG: named, and where the file has them");
+    A.ungroupSelection();
+    check(its().every((i) => !i.groupId), "SVG: one Ungroup frees every element");
+    setState({ selection: [its()[1].id] });
+    A.moveSelectionToLayer(S.getState().doc.layers[1].id);
+    check(its().map((i) => i.layerId === "locked").join() === "false,true,false", "SVG: one element goes to another layer alone");
+    reset([]); placeSvg("far.svg", [el("", 1000), el("", 1020)]);
+    check((its()[1] as any).paths[0].pts[0].x - (its()[0] as any).paths[0].pts[0].x === 20 && (its()[0] as any).paths[0].pts[0].x === 187.5, "SVG: too far out, it's centered as a whole");
+    reset([]); placeSvg("one.svg", [el("x", 10)]);
+    check(its().length === 1 && !its()[0].groupId && its()[0].name === "one.svg", "SVG: a single shape needs no group");
+  }
+
   console.log(failed ? `${failed} of ${checks} edit checks failed.` : `All ${checks} edit checks passed.`);
   process.exit(failed ? 1 : 0);
 })();

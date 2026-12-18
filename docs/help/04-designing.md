@@ -604,6 +604,8 @@ window. You can pick several files at once. PiLight imports:
 
 - **SVG** drawings. Text and embedded pictures in an SVG are skipped; convert text to paths in the program that made
   the file first. A drawing that fits the work area keeps its place; otherwise it's centered.
+  Each shape in the file is an object of its own, and they come in as one group. **Ungroup** it, or
+  [enter the group](#groups), to select single shapes, put them on other layers and so on.
 - **DXF** drawings (from CAD programs).
 - **PDF** and **AI** (Adobe Illustrator) files. When a file has several pages, PiLight shows them so you can pick which
   to import; several pages go in side by side, each grouped. Pages with only text or pictures can't be imported.

@@ -201,17 +201,17 @@ export function LayersPanel() {
     win.addEventListener("pointerup", onUp);
   };
   // layers that hold something selected (marked in the list)
-  const selLayers = new Set(items.filter((it) => sel.includes(it.id)).map((it) => it.layerId));
+  const chosen = new Set(sel);
+  const picked = items.filter((it) => chosen.has(it.id));
+  const selLayers = new Set(picked.map((it) => it.layerId));
   // selecting something brings up its layer's settings (however it was selected)
   const selKey = sel.join(",");
   useEffect(() => {
     if (!selLayers.size || selLayers.has(splitKey(getState().activeLayerId)[0])) return;
-    const first = items.find((it) => sel.includes(it.id));
-    if (first) setState({ activeLayerId: first.layerId });
+    setState({ activeLayerId: picked[0].layerId });
   }, [selKey]);
   // pictures go only on Image layers; shapes and text on any other kind
   const fits = fitsLayer;
-  const picked = items.filter((it) => sel.includes(it.id));
   /** Move the selected objects that suit layer `l` onto it. */
   const assign = (l: Layer) => {
     const set = new Set(picked.filter((it) => fits(it, l)).map((it) => it.id));

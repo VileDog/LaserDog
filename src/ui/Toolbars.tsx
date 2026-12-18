@@ -94,7 +94,8 @@ function CommandBar({ id }: { id: ToolbarId }) {
   const tip = useKeyTip();
   const sel = useStore((s) => s.selection);
   const items = useStore((s) => s.doc.items);
-  const picked = items.filter((i) => sel.includes(i.id));
+  const ids = new Set(sel);
+  const picked = items.filter((i) => ids.has(i.id));
   const vecs = picked.filter((i) => i.kind === "vector").length;
   const connected = useStore((s) => s.connected);
   return (
@@ -333,7 +334,8 @@ function PopButton({ title, icon, disabled, children }: { title: string; icon: R
 function ShapeBar() {
   const sel = useStore((s) => s.selection);
   const items = useStore((s) => s.doc.items);
-  const picked = items.filter((i) => sel.includes(i.id));
+  const ids = new Set(sel);
+  const picked = items.filter((i) => ids.has(i.id));
   const vecs = picked.filter((i) => i.kind === "vector").length;
   const canMask = !!maskPair(picked);
   const canOnPath = !!textAndGuide(picked);
