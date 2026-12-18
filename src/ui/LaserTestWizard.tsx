@@ -150,7 +150,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
   const find = () => run("find", async () => {
     set({ found: null, target: null });
     const none = () => [];
-    const [usb, net, cards] = await Promise.all([api.findLasers().catch(none), api.findNetworkLasers().catch(none), api.findUsbLasers().catch(none)]);
+    const [usb, net, cards] = await Promise.all([api.findLasers().catch(none), api.findNetworkLasers().then((n) => n.lasers).catch(none), api.findUsbLasers().catch(none)]);
     const found = targetsFound(usb, net, cards);
     const only = found.length === 1 && !now.current.typed ? found[0] : null;
     set({ found, ...(only && { target: only, app: appFor(only.kind, now.current.app) }) });

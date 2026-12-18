@@ -37,9 +37,10 @@ With the {{tools.select}} **Select & move** tool (**V**):
 - Clicking any part of a group selects the whole group (see [Groups](#groups)).
 - Drag a selected object to move it. Arrow keys nudge the selection 1 mm (0.1 in when working in inches); hold Shift
   for 10 times that, or Alt for a tenth.
-- Drag a handle to resize. Hold Shift while dragging to keep the proportions, as Shift keeps a new shape square or
-  round while drawing: from a corner, or from a side (the other way grows or shrinks by as much).
-  The handles in the middle of each side stretch one way only.
+- Drag a handle to resize. While the {{size.lock}} lock on the **Position & Size** toolbar is closed, the proportions
+  are kept, from a corner or from a side (the other way grows or shrinks by as much). Click it to {{size.unlock}}
+  unlock and stretch freely: a corner changes both ways, and the handles in the middle of each side one way only. With
+  the lock open, hold Shift while dragging to keep the proportions.
 - Drag the round handle above the selection to rotate it. Hold Shift to turn in 15° steps.
 - **Esc** deselects. **⌘A** (Ctrl+A) selects everything; **Delete** or **Backspace** deletes the selection.
 
@@ -193,8 +194,9 @@ The **Position & Size** toolbar shows where the selection is and how big it is, 
 - **X** and **Y**: where the anchor point is. X is measured from the left edge of the work area, Y up from the bottom.
   Type a value to move the selection there.
 - **Width** and **Height**: the size of the selection. Type a value to resize it.
-- The lock between them: when it's {{size.lock}} closed, width and height change together so nothing gets stretched.
-  Click it to {{size.unlock}} unlock and set them separately.
+- The lock between them: when it's {{size.lock}} closed, width and height change together so nothing gets stretched,
+  whether you type a size or drag a handle. Click it to {{size.unlock}} unlock and set them separately. PiLight
+  remembers it.
 - The **anchor** (the 3 × 3 grid of squares): picks which point of the selection X and Y refer to, and which point
   stays put when you resize or rotate. The middle square is the center; the corners and sides are the box's corners
   and sides. Each object remembers its own anchor; when the selected objects have different anchors, no square is
@@ -760,7 +762,7 @@ your own.
 | **P** or **C** | Center the selection on the work area |
 | Shift while drawing | Square, circle, regular shape, straight lines |
 | Shift while rotating | Turn in 15° steps |
-| Shift while dragging a handle | Keep the proportions |
+| Shift while dragging a handle | Keep the proportions, with the size lock open |
 | Alt while dragging | Don't snap |
 | Shift-click | Add to or take out of the selection |
 | Arrow keys | Nudge 1 mm (Shift ×10, Alt ×0.1) |

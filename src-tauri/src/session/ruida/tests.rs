@@ -246,8 +246,12 @@ fn a_stop_that_is_not_heard_is_shown_at_once() {
 fn a_scan_finds_the_laser() {
     let back = free_port();
     let sim = Sim::start(0, back, 0x11, (1300.0, 900.0), false).unwrap();
-    let found = scan_on(&["127.0.0.1".parse().unwrap()], sim.port, back);
+    let here = ["127.0.0.1".parse().unwrap()];
+    let found = scan_on(&here, sim.port, back).unwrap();
     assert_eq!(found, [("127.0.0.1".to_string(), "Ruida controller (card 6510, 1300 × 900 mm)".to_string())]);
+    // another program on the port Ruidas answer to: said, not "none found"
+    let _other = UdpSocket::bind(("0.0.0.0", back)).unwrap();
+    assert!(scan_on(&here, sim.port, back).is_err());
 }
 
 #[test]

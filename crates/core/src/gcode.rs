@@ -539,7 +539,12 @@ pub struct Timed {
 /// the same feed don't stop in between (a picture row is many short on/off moves in one line): each straight run is
 /// timed as one move from rest to rest and shared out by length. Before 2026-12-02 each move was timed from rest, which
 /// made a 30 mm dithered picture on the P3 (accel 3000) 7 min 54 s instead of xTool Studio's 1 min 20 s.
+///
+/// A galvo's mirrors have no head to speed up and stop: see `for_each_galvo_move`.
 pub fn for_each_run(job: &Job, m: &Machine, mut f: impl FnMut(&[Timed])) {
+    if m.motion == Motion::Galvo {
+        return for_each_galvo_move(job, m, f);
+    }
     // a laser that runs layers at their own acceleration (xTool P-series: lines vs pictures)
     let plugin = crate::plugin::plugin_for(m);
     let accel_of = |sec: &crate::plan::Section| -> f64 { plugin.accel_for(&sec.layer, m).max(1.0) };
@@ -586,6 +591,32 @@ pub fn for_each_run(job: &Job, m: &Machine, mut f: impl FnMut(&[Timed])) {
         }
     }
     close(&mut held, run, a);
+}
+
+/// A galvo job's moves in order with their times, as its card runs them (`bsl::job_moves`): a line at its speed and
+/// then the corner's delay, or the laser-off one where the line ends; a laser-off move at the jump speed and then the
+/// short or long jump delay. No acceleration: timed as a gantry's head, a 70-minute relief said nearly 8 hours.
+fn for_each_galvo_move(job: &Job, m: &Machine, mut f: impl FnMut(&[Timed])) {
+    let mut pos = job.start;
+    for (section, sec) in job.sections.iter().enumerate() {
+        // a layer with its own delays (the delay test)
+        let g = m.galvo.for_layer(&sec.layer);
+        let mut moves = sec.moves.iter().peekable();
+        while let Some(mv) = moves.next() {
+            let to = Pt::new(mv.x, mv.y);
+            let len = to.dist(pos);
+            let us = if len <= 1e-9 {
+                0.0
+            } else if !mv.rapid && mv.power > 0.0 {
+                let on = moves.peek().is_some_and(|n| !n.rapid && n.power > 0.0);
+                len / (mv.feed / 60.0).max(0.1) * 1e6 + if on { g.polygon_delay } else { g.laser_off_delay }
+            } else {
+                len / g.jump_speed.max(1.0) * 1e6 + if len > g.jump_distance_limit { g.max_jump_delay } else { g.min_jump_delay }
+            };
+            f(&[Timed { section, from: pos, mv, len, t: us.max(0.0) / 1e6 }]);
+            pos = to;
+        }
+    }
 }
 
 /// Seconds for each move of the job, in order (see `for_each_run`).
@@ -638,6 +669,27 @@ mod timing_tests {
         let t = estimate(&job, &m).time_s;
         assert!((t - move_time(10.0, 18000.0, 3000.0)).abs() < 1e-9, "{t}");
         assert!((move_times(&job, &m).iter().sum::<f64>() - t).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_galvo_is_timed_by_its_speeds_and_delays() {
+        use crate::plan::{Job, Mv, Section};
+        let mv = |x: f64, y: f64, power: f64| Mv { x, y, power, feed: 60000.0, rapid: power == 0.0 };
+        // a long jump, a line, a corner, a line, a short jump, a line
+        let moves = vec![mv(20.0, 0.0, 0.0), mv(30.0, 0.0, 1.0), mv(30.0, 10.0, 1.0), mv(30.0, 12.0, 0.0), mv(20.0, 12.0, 1.0)];
+        let job = Job { sections: vec![Section { layer: Default::default(), moves: moves.into(), depth: 0.0, repeat: 1 }], ..Default::default() };
+        let mut m = Machine { motion: Motion::Galvo, ..Default::default() };
+        let g = &mut m.galvo;
+        (g.jump_speed, g.min_jump_delay, g.max_jump_delay, g.jump_distance_limit) = (4000.0, 200.0, 400.0, 10.0);
+        (g.laser_off_delay, g.polygon_delay) = (100.0, 80.0);
+        let want = [5000.0 + 400.0, 10000.0 + 80.0, 10000.0 + 100.0, 500.0 + 200.0, 10000.0 + 100.0];
+        for (t, w) in move_times(&job, &m).iter().zip(want) {
+            assert!((t * 1e6 - w).abs() < 1e-6, "{t} {w}");
+        }
+        // the acceleration doesn't come into it
+        let t = estimate(&job, &m).time_s;
+        m.accel = 10.0;
+        assert_eq!(estimate(&job, &m).time_s, t);
     }
 }
 

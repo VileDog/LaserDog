@@ -3,7 +3,7 @@ import { fmtLenU, fmtSizeU, rulerSteps, snapPitch, type Units } from "../lib/uni
 import { isMac, LB_ALT_ARROWS, accelFromEvent, commandForKey } from "../lib/shortcuts";
 import { upY } from "../lib/coords";
 import { rotaryArea, workArea } from "../lib/workArea";
-import { anchorOf, anchorPoint, loadAnchor, resizeBy } from "../lib/anchor";
+import { anchorOf, anchorPoint, loadAnchor, loadSizeLock, resizeBy } from "../lib/anchor";
 import { getPrefs, usePrefs } from "../lib/prefs";
 
 /** Does a selection box from `a` to `b` pick what it touches (else what's wholly inside)? Preferences ▸ Workspace. */
@@ -181,8 +181,6 @@ export function DesignCanvas() {
   const onRotary = rotaryArea(machine);
   const PAD = 46;
 
-  // Keep the work area centered on any axis where it fits, and never let it
-  // drift off-screen on an axis where it is larger than the panel.
   const geo = useRef({ w: 0, h: 0, bedW, bedH });
   geo.current = { w: size.w, h: size.h, bedW, bedH };
   const fitScale = () => {
@@ -190,14 +188,14 @@ export function DesignCanvas() {
     return Math.max(0.05, Math.min((g.w - PAD * 2) / g.bedW, (g.h - PAD * 2) / g.bedH));
   };
   const clampScale = (s: number) => Math.max(fitScale() * 0.5, Math.min(200, s));
-  // Keep the work area on screen: wholly inside the panel where it fits (anywhere, so zooming stays on the
-  // mouse), its edges no further in than the margin where it's larger.
+  // Keep the work area in reach: anywhere wholly inside the panel where it fits (so zooming stays on the mouse), and
+  // otherwise panned until its edge is in the middle of the panel, so what's at the edge or beside it can be worked on.
   const clampView = (v: { scale: number; ox: number; oy: number }) => {
     const g = geo.current;
     const scale = clampScale(v.scale);
     const axis = (o: number, panel: number, content: number) => {
-      const a = PAD, b = panel - content - PAD;
-      return Math.min(Math.max(o, Math.min(a, b)), Math.max(a, b));
+      const a = PAD, b = panel - content - PAD, mid = panel / 2;
+      return Math.min(Math.max(o, Math.min(a, b, mid - content)), Math.max(a, b, mid));
     };
     return { scale, ox: axis(v.ox, g.w, g.bedW * scale), oy: axis(v.oy, g.h, g.bedH * scale) };
   };
@@ -590,7 +588,7 @@ export function DesignCanvas() {
       const z = toPx({ x: b.maxX, y: b.maxY });
       ctx.strokeStyle = col("--accent");
       ctx.setLineDash([5, 4]);
-      ctx.strokeRect(a.x - 3.5, a.y - 3.5, z.x - a.x + 7, z.y - a.y + 7);
+      ctx.strokeRect(a.x, a.y, z.x - a.x, z.y - a.y); // right on the edge; the handles sit just outside it
       ctx.setLineDash([]);
       ctx.fillStyle = col("--panel");
       ctx.strokeStyle = col("--accent");
@@ -1261,8 +1259,8 @@ export function DesignCanvas() {
       if (d.moved) preview({ ...d.before, items: d.before.items.map((it) => (it.id === d.it.id ? roundCorner(d.it, d.corner, d.r) : it)) });
       force((n) => n + 1);
     } else if (d.kind === "scale") {
-      // Shift keeps the proportions (resizeBy, anchor.ts)
-      const { sx, sy, ox, oy } = resizeBy(d.box, d.handle, d.anchor, p, e.shiftKey);
+      // the toolbar's closed lock keeps the proportions, and so does Shift with it open (resizeBy, anchor.ts)
+      const { sx, sy, ox, oy } = resizeBy(d.box, d.handle, d.anchor, p, e.shiftKey || loadSizeLock());
       const ids = new Set(d.ids);
       preview({ ...d.before, items: d.before.items.map((it) => (ids.has(it.id) ? scaleAbout(it, ox, oy, sx, sy) : it)) });
     } else if (d.kind === "erase") {

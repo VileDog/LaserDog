@@ -423,7 +423,7 @@ impl LaserPlugin for Ruida {
 }
 
 /// The layer with no laser-off run-up past its rows.
-fn no_run_up(l: &Layer) -> Layer {
+pub(crate) fn no_run_up(l: &Layer) -> Layer {
     Layer { overscan: 0.0, overscan_pct: None, overscan_auto: false, ..l.clone() }
 }
 
@@ -469,10 +469,6 @@ impl LaserPlugin for Planned {
             _ => return Err(format!("PiLight can't send {} jobs yet.", self.name)),
         }
         Ok(())
-    }
-    fn layer_for_job(&self, l: &Layer, _m: &Machine) -> Option<Layer> {
-        // a galvo card's mirrors are at speed at once; its laser on / off delays see to the row ends
-        matches!(self.controller, Controller::Bsl | Controller::Bjjcz).then(|| no_run_up(l))
     }
     fn pages_jobs(&self, m: &Machine) -> bool {
         // not a rotary's: it's cut into strips, which are lists

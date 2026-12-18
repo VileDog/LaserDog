@@ -73,5 +73,8 @@ fn mirrors_have_no_run_up() {
         assert!(reach(&machine::presets().into_iter().find(|m| m.id == id).unwrap()) < 0.2, "{id}");
     }
     m.controller = machine::Controller::Grbl;
+    assert!(reach(&m) < 0.2, "a galvo on a G-code controller: {}", reach(&m));
+    // a gantry's head still gets its run-up
+    m.motion = machine::Motion::Gantry;
     assert!((reach(&m) - 50.0).abs() < 0.2, "{}", reach(&m));
 }

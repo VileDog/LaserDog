@@ -86,15 +86,16 @@ impl About {
 }
 
 /// Every Ruida among these addresses and what it says it is (Find my Laser): each is asked "are you there?", then
-/// the ones that answer, what they are. Nothing moves. Nothing if another program holds the port Ruidas answer to.
-pub fn scan(hosts: &[std::net::Ipv4Addr]) -> Vec<(String, String)> {
+/// the ones that answer, what they are. Nothing moves. An error if another program holds the port Ruidas answer to:
+/// then none can be found.
+pub fn scan(hosts: &[std::net::Ipv4Addr]) -> std::io::Result<Vec<(String, String)>> {
     scan_on(hosts, ruida::UDP_TO_LASER, ruida::UDP_FROM_LASER)
 }
 
-fn scan_on(hosts: &[std::net::Ipv4Addr], to_port: u16, from_port: u16) -> Vec<(String, String)> {
+fn scan_on(hosts: &[std::net::Ipv4Addr], to_port: u16, from_port: u16) -> std::io::Result<Vec<(String, String)>> {
     let mut seen: Vec<std::net::IpAddr> = Vec::new();
     {
-        let Ok(sock) = UdpSocket::bind(("0.0.0.0", from_port)) else { return Vec::new() };
+        let sock = UdpSocket::bind(("0.0.0.0", from_port))?;
         let _ = sock.set_read_timeout(Some(Duration::from_millis(100)));
         let p = ruida::udp_packet(&[ruida::ENQ], ruida::MAGICS[0]);
         for h in hosts {
@@ -110,9 +111,10 @@ fn scan_on(hosts: &[std::net::Ipv4Addr], to_port: u16, from_port: u16) -> Vec<(S
             }
         }
     }
-    seen.into_iter()
+    Ok(seen
+        .into_iter()
         .filter_map(|ip| open(&ip.to_string(), to_port, from_port, None).ok().map(|(_, a)| (ip.to_string(), a.name())))
-        .collect()
+        .collect())
 }
 
 // ------------------------------------------------------------------ the link

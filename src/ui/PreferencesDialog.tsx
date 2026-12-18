@@ -102,6 +102,8 @@ export function PreferencesDialog() {
                 <div className="prefs-col">
                   <ThemeSection p={p} onChange={pickTheme} onEdit={() => { ok(); setState({ themeEditor: resolveTheme(prefTheme(p)).id }); }} />
                   <IconsSection p={p} onChange={pickIcons} onCustomize={() => { ok(); setState({ iconsOpen: true }); }} />
+                </div>
+                <div className="prefs-col">
                   <section>
                     <h3>Units</h3>
                     <Segmented<Units> value={units} onChange={setU} options={[["mm", "Millimeters"], ["in", "Inches"]]} />
@@ -115,8 +117,6 @@ export function PreferencesDialog() {
                       />
                     </div>
                   </section>
-                </div>
-                <div className="prefs-col">
                   <section>
                     <h3>Keyboard shortcuts</h3>
                     <Segmented<"pilight" | "lightburn">
@@ -138,12 +138,12 @@ export function PreferencesDialog() {
                     />
                     <Toggle label="Invert the zoom direction" value={p.invertWheelZoom} onChange={(invertWheelZoom) => up({ invertWheelZoom })} hint="Trackpad pinch-to-zoom isn't affected" />
                   </section>
+                </div>
+                <div className="prefs-col">
                   <section>
                     <h3>Saving</h3>
                     <Num label="Autosave every" unit="min" value={p.autosaveMinutes} min={0} max={60} step={0.5} onChange={(autosaveMinutes) => up({ autosaveMinutes })} hint="Unsaved work is kept safe this often, and offered back if PiLight closes unexpectedly. 0 turns it off." />
                   </section>
-                </div>
-                <div className="prefs-col">
                   <section>
                     <h3>When PiLight opens</h3>
                     <Toggle label="Check for updates" value={p.checkUpdatesOnStart} onChange={(checkUpdatesOnStart) => up({ checkUpdatesOnStart })} hint="If a newer PiLight is out, it says so and asks before installing. Help ▸ Check for Updates any time." />

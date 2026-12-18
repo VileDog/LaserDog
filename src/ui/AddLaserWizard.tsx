@@ -282,6 +282,8 @@ function FindStep({ onPick: done, onCustom, base }: { onPick: (m: Machine) => vo
   const [found, setFound] = useState<Found[] | null>(null);
   const [net, setNet] = useState<NetLaser[] | null>(null);
   const [usbNote, setUsbNote] = useState("");
+  /** another app holds the port Ruida lasers answer to */
+  const [ruidaBusy, setRuidaBusy] = useState(false);
   const [kind, setKind] = useState<LaserKind>("diode");
   const [which, setWhich] = useState<NetLaser | null>(null);
   // a newer xTool being asked which model it is, and what it said (when it named a model PiLight doesn't know)
@@ -303,9 +305,10 @@ function FindStep({ onPick: done, onCustom, base }: { onPick: (m: Machine) => vo
     setWhichGalvo(null);
     setWhichGrbl(null);
     setUsbNote("");
+    setRuidaBusy(false);
     // USB ports can't be looked at while a laser holds one; the network and raw USB cards can
     const usb = api.findLasers().catch((e) => { setUsbNote(String(e)); return [] as Found[]; });
-    const lan = api.findNetworkLasers().catch(() => [] as NetLaser[]);
+    const lan = api.findNetworkLasers().then((n) => { setRuidaBusy(n.ruidaPortBusy); return n.lasers; }).catch(() => [] as NetLaser[]);
     const cards = api.findUsbLasers().catch(() => [] as UsbLaser[]);
     const ids = api.listPorts().then((ps) => Object.fromEntries(ps.filter((p) => p.vid != null && p.pid != null).map((p) => [p.name, { vid: p.vid!, pid: p.pid! }]))).catch(() => ({}));
     const [u, n, g, pi] = await Promise.all([usb, lan, cards, ids]);
@@ -481,6 +484,9 @@ function FindStep({ onPick: done, onCustom, base }: { onPick: (m: Machine) => vo
         <button className="btn primary" disabled={busy} onClick={scan}>{busy ? "Looking…" : "Look again"}</button>
         {busy && <span className="muted-text">Checking USB ports and the network; this takes a few seconds. Nothing moves.</span>}
       </div>
+      {!busy && ruidaBusy && !connected && (
+        <div className="warning">Couldn't look for Ruida lasers on the network, because another app is using the connection they need. Quit LightBurn, RDWorks or any other laser app, then look again.</div>
+      )}
       {connected && usbNote && <div className="muted-text">USB ports were skipped while a laser is connected.</div>}
       {none && (
         <div className="muted-text">
@@ -793,7 +799,7 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
   }, [link, m.connKind, m.address]);
   const lookNearby = async () => {
     setLooking(true);
-    setNear(await api.findNetworkLasers().catch(() => []));
+    setNear(await api.findNetworkLasers().then((n) => n.lasers).catch(() => []));
     setLooking(false);
   };
   // lasers that don't connect get their fixed connection type; a laser with only one way to connect gets that one

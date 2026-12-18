@@ -21,6 +21,15 @@ pub struct NetLaser {
     pub usb: bool,
 }
 
+/// What a look round the network found.
+#[derive(serde::Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct NetScan {
+    pub lasers: Vec<NetLaser>,
+    /// the port Ruidas answer to is taken (LightBurn or RDWorks is open), so none could be found
+    pub ruida_port_busy: bool,
+}
+
 /// The addresses to knock on: every other address on this computer's local IPv4 networks (at most the /24
 /// around each of its own addresses, so a big office network isn't swept), plus 172.25.N.1 for an xTool on USB.
 fn scan_targets() -> Vec<(std::net::Ipv4Addr, bool)> {
@@ -55,8 +64,9 @@ fn scan_targets() -> Vec<(std::net::Ipv4Addr, bool)> {
 
 /// Look for lasers on this computer's networks. Read-only: TCP knocks on the ports PiLight's connections use,
 /// then for what answered an xTool V2 ping, an xTool D model request or a GRBL `$I`. No pairing, nothing moves.
-/// `aliencell` says what an Aliencell at an address calls itself; `ruida` which of the addresses are Ruidas.
-pub fn scan(aliencell: &(dyn Fn(&str) -> Option<String> + Sync), ruida: &(dyn Fn(&[std::net::Ipv4Addr]) -> Vec<(String, String)> + Sync)) -> Vec<NetLaser> {
+/// `aliencell` says what an Aliencell at an address calls itself; `ruida` which of the addresses are Ruidas, or that
+/// it couldn't look (`NetScan::ruida_port_busy`).
+pub fn scan(aliencell: &(dyn Fn(&str) -> Option<String> + Sync), ruida: &(dyn Fn(&[std::net::Ipv4Addr]) -> std::io::Result<Vec<(String, String)>> + Sync)) -> NetScan {
     use std::sync::{Arc, Mutex};
     let finds = pilight_core::plugin::network_finds();
     let ports: Vec<u16> = finds.iter().map(|f| f.port).collect();
@@ -106,8 +116,10 @@ pub fn scan(aliencell: &(dyn Fn(&str) -> Option<String> + Sync), ruida: &(dyn Fn
     // an Aliencell also answers GRBL's port (its "LightBurn Mode"): listed once, on its own connection
     let aliencells: Vec<String> = out.iter().filter(|l| l.conn_kind == "aliencell").map(|l| l.address.clone()).collect();
     out.retain(|l| l.conn_kind != "tcp" || !aliencells.contains(&l.address));
-    out.extend(ruidas.join().unwrap_or_default().into_iter().map(|(address, model)| NetLaser { address, conn_kind: "ruida".into(), model, usb: false }));
-    out
+    let ruidas = ruidas.join().unwrap_or_else(|_| Ok(Vec::new()));
+    let ruida_port_busy = ruidas.is_err();
+    out.extend(ruidas.unwrap_or_default().into_iter().map(|(address, model)| NetLaser { address, conn_kind: "ruida".into(), model, usb: false }));
+    NetScan { lasers: out, ruida_port_busy }
     })
 }
 

@@ -1057,7 +1057,7 @@ async fn serial_baud(state: State<'_, AppState>, port: String, baud: u32) -> R<O
 
 /// Find my Laser: lasers on this computer's networks (read-only; a few seconds).
 #[tauri::command]
-async fn find_network_lasers() -> R<Vec<linktest::NetLaser>> {
+async fn find_network_lasers() -> R<linktest::NetScan> {
     let found = tauri::async_runtime::spawn_blocking(linktest::scan_network).await.map_err(|e| e.to_string())?;
     Ok(found)
 }

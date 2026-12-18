@@ -76,7 +76,8 @@ export const api = {
   /** the USB speed a GRBL laser answers at on this port (its setting first, then the usual ones) */
   serialBaud: (port: string, baud: number) => invoke<number | null>("serial_baud", { port, baud }),
   /** Find my Laser on the network (read-only scan of this computer's networks; a few seconds) */
-  findNetworkLasers: () => invoke<NetLaser[]>("find_network_lasers"),
+  /** `ruidaPortBusy`: another app holds the port Ruidas answer to, so none could be found */
+  findNetworkLasers: () => invoke<{ lasers: NetLaser[]; ruidaPortBusy: boolean }>("find_network_lasers"),
   /** Pair with a found newer xTool (its button, the first time) and ask which model it is. */
   xtoolIdentify: (address: string) => invoke<XtoolIdentified>("xtool_identify", { address }),
   xtoolIdentifyCancel: () => invoke<void>("xtool_identify_cancel"),

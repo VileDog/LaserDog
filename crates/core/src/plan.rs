@@ -220,6 +220,9 @@ fn plan_holding(doc: &Doc, machine: &Machine, images: &ImageStore, hold: usize) 
         // xTool's run-ups), so the preview, estimate and frame match the job that is sent
         let adjusted = plugin.layer_for_job(layer, machine);
         let layer = adjusted.as_ref().unwrap_or(layer);
+        // a galvo's mirrors are at speed at once, whatever its controller: no laser-off run-up past its rows
+        let mirrors = (machine.motion == crate::machine::Motion::Galvo).then(|| crate::plugin::no_run_up(layer));
+        let layer = mirrors.as_ref().unwrap_or(layer);
         // Overscan is the layer's own value, raised to the laser manufacturer's minimum where the driver
         // has one (`min_overscan`, applied above for xTools). "Auto" was dropped 2026-12-02 (the
         // user: if the manufacturer doesn't specify, the user rules); `overscan_auto` in old files

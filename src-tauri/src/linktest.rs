@@ -5,7 +5,7 @@ use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::time::{Duration, Instant};
 
-pub use laserlink::net::NetLaser;
+pub use laserlink::net::NetScan;
 use laserlink::net::{check, grbl_firmware, reach};
 use pilight_core::{machine::Controller, Machine};
 
@@ -99,7 +99,7 @@ pub fn investigate(address: &str, tried: &str) -> Found {
 }
 
 /// Look for lasers on this computer's networks (see `laserlink::net::scan`).
-pub fn scan_network() -> Vec<NetLaser> {
+pub fn scan_network() -> NetScan {
     laserlink::net::scan(&aliencell_name, &crate::session::ruida_scan)
 }
 
@@ -227,7 +227,9 @@ mod tests {
     #[ignore]
     fn scan_this_network() {
         let t = Instant::now();
-        for l in scan_network() {
+        let found = scan_network();
+        println!("{} (Ruida port busy: {})", found.lasers.len(), found.ruida_port_busy);
+        for l in found.lasers {
             println!("{l:?}");
         }
         println!("scan took {:.1} s", t.elapsed().as_secs_f64());

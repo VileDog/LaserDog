@@ -28,6 +28,16 @@ export function saveAnchor(a: Anchor) {
   listeners.forEach((f) => f(a));
 }
 
+// the lock between Width and Height: closed, the fields and the resize handles keep the proportions. Remembered per
+// computer; it starts closed
+const LOCK_KEY = "pilight.sizeLock";
+export function loadSizeLock(): boolean {
+  try { return localStorage.getItem(LOCK_KEY) !== "open"; } catch { return true; }
+}
+export function saveSizeLock(on: boolean) {
+  try { localStorage.setItem(LOCK_KEY, on ? "closed" : "open"); } catch { /* fine */ }
+}
+
 /** The items' shared anchor, or null when they differ (or there are none). */
 export function anchorOf(items: Item[], fallback: Anchor = loadAnchor()): Anchor | null {
   let a: Anchor | null = null;
@@ -57,8 +67,8 @@ export function anchorPoint(items: Item[], b: { minX: number; minY: number; maxX
 /**
  * Dragging resize handle `h` (0 tl, 1 t, 2 tr, 3 r, 4 br, 5 b, 6 bl, 7 l) of box `b` to `p`: how much to scale and
  * about which point. What stays put is the anchor, or the opposite side when the anchor is on the side being
- * dragged (`fixedAlong`). Without Shift it stretches freely. Shift keeps the proportions, as it keeps a new shape
- * 1:1 while drawing (the user, 2026-12-15): from a corner the larger change wins; from a side the other way scales
+ * dragged (`fixedAlong`). Without `keep` it stretches freely; `keep` (the toolbar's lock closed, or Shift held) keeps
+ * the proportions: from a corner the larger change wins; from a side the other way scales
  * by as much, about its middle (or the anchor's line, if that's the center or the far side).
  */
 export function resizeBy(b: { minX: number; minY: number; maxX: number; maxY: number }, h: number, anchor: [number, number], p: { x: number; y: number }, keep: boolean) {

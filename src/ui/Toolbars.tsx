@@ -4,7 +4,7 @@
 // toolbar area to show or hide toolbars.
 import { workArea } from "../lib/workArea";
 import { objectsOf } from "../lib/groups";
-import { anchorOf, loadAnchor, onAnchor, saveAnchor, type Anchor } from "../lib/anchor";
+import { anchorOf, loadAnchor, loadSizeLock, onAnchor, saveAnchor, saveSizeLock, type Anchor } from "../lib/anchor";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Menu } from "@tauri-apps/api/menu";
 import { addPage, getState, removePage, type Page, renamePage, selectedItems, setState, switchPage, updateItems, useStore, type View } from "../lib/store";
@@ -383,7 +383,7 @@ function ShapeBar() {
 function PropsBar() {
   const sel = useStore((s) => s.selection);
   useStore((s) => s.doc);
-  const [lock, setLock] = useState(true);
+  const [lock, setLock] = useState(loadSizeLock);
   // the default anchor (for new items, and items from before anchors were per item)
   const [def, setDef] = useState<Anchor>(loadAnchor);
   useEffect(() => onAnchor(setDef), []);
@@ -412,7 +412,7 @@ function PropsBar() {
         <Num label="X" unit="mm" value={ax} step={1} onChange={(x) => updateItems(ids, (it) => translate(it, x - ax, 0))} hint={t("Distance of the anchor point from the left edge (see the 3 × 3 grid)")} />
         <Num label="Y" unit="mm" value={upY(ay)} step={1} onChange={(y) => updateItems(ids, (it) => translate(it, 0, upY(y) - ay))} hint={t("Height of the anchor point above the lower-left corner (see the 3 × 3 grid)")} />
       </div>
-      <button className={`tb-lock ${lock ? "on" : ""}`} title={lock ? t("Proportions locked — width and height change together") : t("Proportions unlocked")} onClick={() => setLock(!lock)}>
+      <button className={`tb-lock ${lock ? "on" : ""}`} title={lock ? t("Proportions locked — width and height change together") : t("Proportions unlocked")} onClick={() => { saveSizeLock(!lock); setLock(!lock); }}>
         <MenuIcon id={lock ? "size.lock" : "size.unlock"} />
       </button>
       <div className="tb-col">
