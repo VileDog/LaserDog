@@ -2,12 +2,13 @@
 import { workArea } from "../workArea";
 import { fmtLen } from "../units";
 import { api } from "../api";
+import { t } from "../i18n";
 import { imageToWorld, itemBox, mapItem, rotateAbout, translate, unionBox, shapePaths } from "../geom";
 import { anchorPoint } from "../anchor";
 import { addItems, commit, finishEdit, getState, layerFor, newId, selectedItems, setState, toast, updateItems } from "../store";
 import { alongPathPlacements, type AlongPath } from "../textPath";
 import type { ImageItem, Item, Layer, Path, ShapeSpec, VectorItem } from "../types";
-import { autoGroupId, freshGroups, noGroups, objectsOf, popGroup, pushGroup } from "../groups";
+import { autoGroupId, freshGroups, isIn, noGroups, objectsOf, pathTo, popGroup, pushGroup, takeOut, unitOf } from "../groups";
 import { imageCache } from "./importing";
 
 // ---------------------------------------------------------------- arrange
@@ -19,7 +20,7 @@ export function deleteSelection() {
 }
 
 function cloneWithNewGroups(items: Item[], dx: number, dy: number): Item[] {
-  return freshGroups(items.map((it) => ({ ...translate(structuredClone(it), dx, dy), id: newId() }) as Item));
+  return freshGroups(items.map((it) => ({ ...translate(structuredClone(takeOut(it)), dx, dy), id: newId() }) as Item));
 }
 
 export function duplicateSelection() {
@@ -45,7 +46,7 @@ export function moveSelectionToLayer(layerId: string) {
   commit({ ...st.doc, items: st.doc.items.map((it) => (ids.has(it.id) ? { ...it, layerId } : it)) }, { activeLayerId: layerId });
 }
 export function copySelection() {
-  clipboard = selectedItems().map((i) => structuredClone(i));
+  clipboard = selectedItems().map((i) => structuredClone(takeOut(i)));
 }
 export function cutSelection() {
   copySelection();
@@ -157,9 +158,30 @@ export async function traceSelection(smooth = true, centerline = false) {
 // ---------------------------------------------------------------- design tools
 
 /** Expand a set of ids to include every member of any group they belong to. */
-export function withGroups(ids: string[], items = getState().doc.items): string[] {
-  const groups = new Set(items.filter((i) => ids.includes(i.id) && i.groupId).map((i) => i.groupId));
-  return items.filter((i) => ids.includes(i.id) || (i.groupId && groups.has(i.groupId))).map((i) => i.id);
+export function withGroups(ids: string[], items = getState().doc.items, inside = getState().inGroup): string[] {
+  const want = new Set(ids);
+  const groups = new Set(items.filter((i) => want.has(i.id)).map((i) => unitOf(i, inside)));
+  groups.delete(undefined);
+  return items.filter((i) => want.has(i.id) || groups.has(unitOf(i, inside))).map((i) => i.id);
+}
+
+/** The one group that's selected, and nothing else; null otherwise. */
+export function selectedGroup(): string | null {
+  const objs = objectsOf(selectedItems());
+  return (objs.length === 1 && unitOf(objs[0][0])) || null;
+}
+
+/** Edit inside a group: its parts are picked and changed one by one. `part`: what was double-clicked, to select. */
+export function enterGroup(gid = selectedGroup(), part?: string) {
+  if (!gid) return toast(t("Select one group to enter it."));
+  setState({ inGroup: gid, selection: part ? withGroups([part], getState().doc.items, gid) : [], nodeSel: [], tool: "select", view: "design" });
+}
+
+/** Back out of the group being edited, one level, with that group selected. */
+export function exitGroup() {
+  const { inGroup: gid, doc } = getState();
+  if (!gid) return toast(t("You aren't editing inside a group."));
+  setState({ inGroup: pathTo(doc.items, gid).at(-2) ?? null, selection: doc.items.filter((i) => isIn(i, gid)).map((i) => i.id), nodeSel: [], tool: "select", textEditId: null });
 }
 
 export function groupSelection() {
@@ -173,7 +195,7 @@ export function groupSelection() {
 export function ungroupSelection() {
   const sel = getState().selection;
   // one level at a time: a group inside the group comes back as a group
-  updateItems(sel, popGroup);
+  updateItems(sel, (it) => popGroup(it));
 }
 
 export function distribute(horizontal: boolean) {
@@ -287,7 +309,7 @@ export async function offsetSelection(o: Offset) {
 
 /** Give each copy of a multi-object selection its own group so copies move as units. */
 function asCopy(items: Item[], f: (it: Item) => Item): Item[] {
-  const copies = freshGroups(items.map((it) => ({ ...f(it), id: newId() }) as Item));
+  const copies = freshGroups(items.map((it) => ({ ...f(takeOut(it)), id: newId() }) as Item));
   // already one group (nested groups inside it are kept): leave it; several loose objects: group them
   const one = copies.length > 1 && copies.every((c) => c.groupId && c.groupId === copies[0].groupId);
   if (copies.length < 2 || one) return copies.length < 2 ? copies.map(noGroups) : copies;
@@ -355,7 +377,7 @@ export function pathGuide(items: Item[], selection: string[]): { guide: Path; ob
   const g = items.find((i) => i.id === lastId);
   if (!g || g.kind !== "vector" || !g.paths.length) return null;
   const guide = g.paths.reduce((a, b) => (pathLen(b) > pathLen(a) ? b : a));
-  return { guide, objects: items.filter((i) => i.id !== g.id && !(g.groupId && i.groupId === g.groupId)) };
+  return { guide, objects: items.filter((i) => i.id !== g.id && !(unitOf(g) && unitOf(i) === unitOf(g))) };
 }
 const pathLen = (p: Path) => p.pts.reduce((t, q, i) => (i ? t + Math.hypot(q.x - p.pts[i - 1].x, q.y - p.pts[i - 1].y) : 0), 0) + (p.closed && p.pts.length > 1 ? Math.hypot(p.pts[0].x - p.pts[p.pts.length - 1].x, p.pts[0].y - p.pts[p.pts.length - 1].y) : 0);
 

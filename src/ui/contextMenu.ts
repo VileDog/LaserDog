@@ -1,4 +1,4 @@
-import { objectsOf } from "../lib/groups";
+import { levelOf, objectsOf, pathTo, unitOf } from "../lib/groups";
 // Right-click on the design: a native OS context menu for what was clicked.
 // Items run the same commands as the main menus (handleMenu ids), so they
 // behave exactly the same.
@@ -11,7 +11,7 @@ import ICONS from "../lib/icons.json";
 import { getState, selectedItems, setState } from "../lib/store";
 import {
   breakAtNode, convertToBitmap, deleteNodes, deleteSegments, insertNodeAt, joinEnds, parseKey, segmentsSelected, setNodeKind, setSegmentKind, simplifyNodes, smoothSelection, toggleClosed,
-  clearBooleanPreview, previewBoolean, fitsLayer, handleMenu, removeMask, maskImage, maskPair, moveSelectionToLayer, pasteHasContent, putTextOnPath, textAndGuide, traceSelection, withGroups,
+  clearBooleanPreview, previewBoolean, fitsLayer, handleMenu, removeMask, maskImage, maskPair, moveSelectionToLayer, pasteHasContent, putTextOnPath, selectedGroup, textAndGuide, traceSelection, withGroups,
 } from "../lib/actions";
 import { nodesOf } from "../lib/bezier";
 import type { Item } from "../lib/types";
@@ -81,15 +81,21 @@ export async function showCanvasMenu(hit: Item | null) {
   await prepare();
   const st = getState();
   // right-clicking something that isn't selected selects it (with its group), like a left click
-  if (hit && !st.selection.includes(hit.id)) setState({ selection: withGroups([hit.id], st.doc.items) });
+  if (hit && !st.selection.includes(hit.id)) {
+    const level = levelOf(st.doc.items, [hit.id], pathTo(st.doc.items, st.inGroup));
+    setState({ inGroup: level, selection: withGroups([hit.id], st.doc.items, level) });
+  }
   const sel = selectedItems();
   const vectors = sel.filter((i) => i.kind === "vector");
   const images = sel.filter((i) => i.kind === "image");
-  const grouped = sel.some((i) => i.groupId);
+  const grouped = sel.some((i) => unitOf(i));
+  const inside = !!getState().inGroup;
+  const exit: Entry = { text: t("Exit Group"), action: run("arrange.exitGroup"), ...key("arrange.exitGroup"), ...ic("arrange.exitGroup") };
   const editable = vectors.some((i) => i.kind === "vector" && (i.shape || i.text || i.barcode));
 
   const items: Entry[] = [];
   if (!sel.length) {
+    if (inside) items.push(exit, SEP);
     items.push(
       { text: t("Paste"), accelerator: "CmdOrCtrl+V", enabled: pasteHasContent(), action: run("edit.paste"), ...ic("edit.paste") },
       { text: t("Select All"), action: run("edit.selectAll"), ...key("edit.selectAll"), ...ic("edit.selectAll") },
@@ -115,6 +121,9 @@ export async function showCanvasMenu(hit: Item | null) {
     const objs = objectsOf(sel).length;
     if (objs > 1) items.push({ text: t("Group"), action: run("arrange.group"), ...key("arrange.group"), ...ic("arrange.group") });
     if (grouped) items.push({ text: t("Ungroup"), action: run("arrange.ungroup"), ...key("arrange.ungroup"), ...ic("arrange.ungroup") });
+    // editing inside a group, as in Inkscape (the user, 2026-12-18)
+    if (selectedGroup()) items.push({ text: t("Enter Group"), action: run("arrange.enterGroup"), ...key("arrange.enterGroup"), ...ic("arrange.enterGroup") });
+    if (inside) items.push(exit);
     items.push({
       text: t("Arrange"),
       items: [

@@ -34,7 +34,8 @@ With the {{tools.select}} **Select & move** tool (**V**):
 - Drag a box round objects to select them. Drag left to right to pick only what sits completely inside the box; drag
   right to left to pick everything it touches (that box is drawn dashed). Shift-drag adds to what's selected. To have
   it work one way whichever way you drag, change **Box selection** in **Preferences ▸ Workspace**.
-- Clicking any part of a group selects the whole group (see [Groups](#groups)).
+- Clicking any part of a group selects the whole group (see [Groups](#groups)). Double-click it to
+  work on its parts.
 - Drag a selected object to move it. Arrow keys nudge the selection 1 mm (0.1 in when working in inches); hold Shift
   for 10 times that, or Alt for a tenth.
 - Drag a handle to resize. While the {{size.lock}} lock on the **Position & Size** toolbar is closed, the proportions
@@ -42,7 +43,7 @@ With the {{tools.select}} **Select & move** tool (**V**):
   unlock and stretch freely: a corner changes both ways, and the handles in the middle of each side one way only. With
   the lock open, hold Shift while dragging to keep the proportions.
 - Drag the round handle above the selection to rotate it. Hold Shift to turn in 15° steps.
-- **Esc** deselects. **⌘A** (Ctrl+A) selects everything; **Delete** or **Backspace** deletes the selection.
+- **Esc** deselects (and, with nothing selected, leaves a group you're editing). **⌘A** (Ctrl+A) selects everything; **Delete** or **Backspace** deletes the selection.
 
 The point that stays put while you resize or rotate is the selection's anchor point; see
 [Position & Size](#the-position-and-size-toolbar).
@@ -124,7 +125,8 @@ can't take a corner radius this way.
 drag it inward. The corner becomes a true arc, and its radius shows as you drag, in steps of 0.1 mm. Hold **Alt**
 for a slower drag and finer steps. Drag the dot back out to the corner to make it sharp again.
 
-- It works on corners between two straight lines, also on imported art, turned shapes and open lines. Ungroup a group first.
+- It works on corners between two straight lines, also on imported art, turned shapes and open lines. For a shape in a group,
+  [enter the group](#groups) first.
 - The arc can use as much of the two lines as the neighboring corners leave.
 - Rectangles, polygons, stars and other shapes with a **Corner radius** setting keep true arcs when you resize them.
 - Setting **Corner radius** with the pencil button gives all corners the same radius again.
@@ -499,6 +501,17 @@ A group keeps objects together: a click selects them all, and they move, resize 
 
 Groups can sit inside other groups. Grouping a group with other objects keeps the first group inside the new one, and
 Ungroup takes off one level at a time, so the inner group comes back as it was.
+
+**To change something inside a group** without taking it apart, double-click the group, or right-click it and choose
+{{arrange.enterGroup}} **Enter Group** (also in the **Arrange** menu). A dotted frame shows round the group and
+everything else turns faint. Now each part is an object of its own:
+
+- Click a part to select, move, resize or delete it, or to put it on another layer. Double-click it to edit its nodes or
+  its text. Double-click a group inside the group to enter that one too.
+- What you draw, paste or duplicate goes into the group. **⌘A** (Ctrl+A) selects only what's in the group.
+- To leave, click an object outside the group, press **Esc** (the first press deselects), double-click an empty spot
+  outside it, or choose {{arrange.exitGroup}} **Exit Group** from the right-click or **Arrange** menu. Exit Group goes up one level and
+  selects the group you were in.
 
 Grouping doesn't change layers: objects in one group can be on different layers and burn with different settings.
 

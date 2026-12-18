@@ -1,6 +1,7 @@
 // The freehand pen: what's drawn between press and release, steadied, then fitted with curves (api.fitCurves).
 import { nodesOf } from "./bezier";
 import { fromNodes, reverseNodes } from "./actions/nodes";
+import { unitOf } from "./groups";
 import type { CurveNode, Item, Path, Pt } from "./types";
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -11,9 +12,9 @@ export const MERGE_PX = 14;
 /** The end node of an open line: a stroke that starts or ends there becomes part of it. */
 export interface FreeEnd { id: string; pi: number; last: boolean; at: Pt }
 
-/** The free ends on a layer. (A group is one object, so its lines are left alone.) */
+/** The free ends on a layer. (A group is one object, so its lines are left alone, unless it's being edited inside.) */
 export function freeEnds(items: Item[], layerId: string): FreeEnd[] {
-  return items.flatMap((i) => (i.kind !== "vector" || i.groupId || i.layerId !== layerId ? [] : i.paths.flatMap((p, pi): FreeEnd[] =>
+  return items.flatMap((i) => (i.kind !== "vector" || unitOf(i) || i.layerId !== layerId ? [] : i.paths.flatMap((p, pi): FreeEnd[] =>
     p.closed || p.pts.length < 2 ? [] : [{ id: i.id, pi, last: false, at: p.pts[0] }, { id: i.id, pi, last: true, at: p.pts[p.pts.length - 1] }])));
 }
 

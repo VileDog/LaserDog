@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { breakAtNode, deleteNodes, deleteSegments, joinEnds, moveNodeTo, parseKey, segmentsSelected, setNodeKind, setSegmentKind } from "../lib/actions";
 import { nodesOf } from "../lib/bezier";
 import { upY } from "../lib/coords";
+import { unitOf } from "../lib/groups";
 import { t } from "../lib/i18n";
 import { tipKey, toolKeyLabel } from "../lib/shortcuts";
 import { isNodeTool, setState, useStore, type NodeTool, type Tool } from "../lib/store";
@@ -76,7 +77,7 @@ export function NodeToolsButton() {
 
 function NodeActions() {
   const keys = useStore((s) => s.nodeSel);
-  const it = useStore((s) => s.doc.items.find((i) => i.id === s.selection[0] && i.kind === "vector" && !i.groupId) as VectorItem | undefined);
+  const it = useStore((s) => s.doc.items.find((i) => i.id === s.selection[0] && i.kind === "vector" && !unitOf(i, s.inGroup)) as VectorItem | undefined);
   const at = keys.map(parseKey);
   const count = (pi: number) => { const p = it?.paths[pi]; return p ? (p.nodes ?? p.pts).length : 0; };
   const some = !!it && keys.length > 0;

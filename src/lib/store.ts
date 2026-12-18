@@ -7,6 +7,7 @@ import { modeChoice, modePatch } from "./layerMode";
 import { settingsOf } from "./library";
 import { getPrefs } from "./prefs";
 import { loadAnchor } from "./anchor";
+import { isIn, levelOf, pathTo, putIn } from "./groups";
 
 // The app was called SME-Burn: carry its saved preferences over to the new names, once.
 try {
@@ -55,6 +56,8 @@ export interface AppState {
   /** the page being edited */
   pageId: string;
   selection: string[];
+  /** the group being edited inside (lib/groups.ts); null: none */
+  inGroup: string | null;
   activeLayerId: string;
   tool: Tool;
   view: View;
@@ -314,6 +317,7 @@ let state: AppState = {
   pages: [{ id: "page1", name: "Page 1", doc: initialDoc }],
   pageId: "page1",
   selection: [],
+  inGroup: null,
   activeLayerId: initialDoc.layers[0].id,
   tool: "select",
   view: "design",
@@ -429,7 +433,13 @@ let quiet = 0;
 export const getState = () => state;
 export function setState(p: Partial<AppState> | ((s: AppState) => Partial<AppState>)) {
   const patch = typeof p === "function" ? p(state) : p;
+  const before = state;
   state = { ...state, ...patch };
+  // editing inside a group ends when something outside it is selected, or the group is gone: back to the group round it
+  if (state.inGroup && (patch.doc || patch.selection || patch.inGroup)) {
+    const path = pathTo(state.doc.items, state.inGroup);
+    state.inGroup = levelOf(state.doc.items, state.selection, path.length ? path : pathTo(before.doc.items, state.inGroup));
+  }
   if (!quiet) subs.forEach((f) => f());
 }
 const subscribe = (f: () => void) => {
@@ -453,6 +463,13 @@ let heldDoc: Doc | null = null;
 /** Replace the document, recording undo history. */
 export function commit(doc: Doc, extra: Partial<AppState> = {}) {
   doc = withUniqueColors(doc); // no two layers on a page share a color
+  // what's made while editing inside a group goes into it
+  const inside = state.inGroup;
+  if (inside && doc.items !== state.doc.items) {
+    const had = new Set(state.doc.items.map((i) => i.id));
+    const path = pathTo(state.doc.items, inside);
+    doc = { ...doc, items: doc.items.map((it) => (had.has(it.id) || isIn(it, inside) ? it : putIn(it, path))) };
+  }
   if (!heldDoc) {
     undoStack.push(state.doc);
     if (undoStack.length > 200) undoStack.shift();
@@ -534,7 +551,7 @@ export function switchPage(id: string) {
   redoStack.splice(0, redoStack.length, ...h.r);
   setState({
     pages: allPages(), pageId: id, doc: target.doc,
-    selection: [], nodeSel: [], ghosts: [], activeLayerId: target.doc.layers[0]?.id ?? "", output: null,
+    selection: [], inGroup: null, nodeSel: [], ghosts: [], activeLayerId: target.doc.layers[0]?.id ?? "", output: null,
   });
 }
 
@@ -608,7 +625,7 @@ export function setPages(pages: Page[], activeId: string) {
   pages = pages.map((p) => ({ ...p, doc: withUniqueColors(p.doc) }));
   const active = pages.find((p) => p.id === activeId) ?? pages[0];
   histories.clear();
-  setState({ pages, pageId: active.id, doc: active.doc, selection: [], nodeSel: [], activeLayerId: active.doc.layers[0]?.id ?? "", output: null });
+  setState({ pages, pageId: active.id, doc: active.doc, selection: [], inGroup: null, nodeSel: [], activeLayerId: active.doc.layers[0]?.id ?? "", output: null });
 }
 
 // ---------------------------------------------------------------- laser tabs
@@ -620,7 +637,7 @@ export function setPages(pages: Page[], activeId: string) {
 /** What of the state belongs to a tab. Everything else (the laser list, dialogs, tools, preferences, toasts) is the
  *  app's, whichever tab is in front. */
 export const TAB_KEYS = [
-  "doc", "pages", "pageId", "selection", "activeLayerId", "tangentPick", "view", "machine", "output", "outputFor", "generating", "genError",
+  "doc", "pages", "pageId", "selection", "inGroup", "activeLayerId", "tangentPick", "view", "machine", "output", "outputFor", "generating", "genError",
   "projectPath", "dirty", "connected", "connKind", "address", "status", "progress", "jobPageId", "console", "simSpeed",
   "frameMode", "framing", "paused", "session", "materialHeight", "heightSet", "heightOk", "measuring", "heightPicking", "headCam",
   "heightTarget", "laserModel", "upload", "seriesCfg", "series", "ghosts", "nodeSel", "textEditId", "imageAdjustId",
@@ -796,6 +813,7 @@ export function freshTab(machine: Machine | null, connKind: ConnKind, address: s
     headCam: { open: false, src: null, busy: false, picking: false, at: "" },
     console: [],
     selection: [],
+    inGroup: null,
     ghosts: [],
     nodeSel: [],
   };

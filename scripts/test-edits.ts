@@ -56,6 +56,7 @@ function check(ok: unknown, what: string) {
   const x = (id: string) => (getState().doc.items.find((i) => i.id === id) as any)?.paths[0].pts[0].x;
   const ids = () => getState().doc.items.map((i) => i.id);
   const layers = [S.makeLayer(0, { id: "L1" }), S.makeLayer(1, { id: "locked", locked: true }), S.makeLayer(2, { id: "hidden", hidden: true })];
+  const G = await import("../src/lib/groups");
   const reset = (items: any[], selection: string[] = []) =>
     setState({ doc: { ...getState().doc, layers, items }, selection, toast: null, machine: { id: "m", bedW: 400, bedH: 400, options: {} } as any });
 
@@ -694,6 +695,70 @@ function check(ok: unknown, what: string) {
     // one radius for all still comes out as before
     const tri = [{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 0, y: 10 }];
     check(filletNodes(tri, 50).length === 6 && near(filletNodes(tri, 50)[1].x, 5), "Corner: one radius for all still stops at half of each line");
+  }
+
+  // editing inside a group (the user, 2026-12-18): g1 holds a, b and the group g2 (c, d); e is outside, f in g3
+  {
+    const g2 = { groupId: "g1", innerGroups: ["g2"] }, g1 = { groupId: "g1" };
+    const fresh = (selection: string[] = []) => { setState({ inGroup: null }); reset([sq("a", 0, "L1", g1), sq("b", 10, "L1", g1), sq("c", 20, "L1", g2), sq("d", 30, "L1", g2), sq("e", 40), sq("f", 50, "L1", { groupId: "g3" }), sq("h", 60, "L1", { groupId: "g3" })], selection); };
+    const it = (id: string) => getState().doc.items.find((i) => i.id === id)!;
+    const path = (id: string) => G.groupPath(it(id)).join(">");
+    const now = () => `${getState().inGroup}:${getState().selection.join()}`;
+    fresh(["a", "b", "c", "d"]);
+    check(A.selectedGroup() === "g1", "Enter Group: one group selected");
+    A.enterGroup();
+    check(now() === "g1:", "Enter Group: nothing selected in it yet");
+    check(A.withGroups(["a"]).join() === "a" && A.withGroups(["c"]).join() === "c,d", "in a group: a part is picked alone, a group in it whole");
+    setState({ selection: ["c", "d"] });
+    A.enterGroup();
+    check(now() === "g2:", "a group in the group is entered too");
+    setState({ selection: ["c"] });
+    A.deleteSelection();
+    check(!ids().includes("c") && now() === "g2:", "in a group: one part is deleted alone");
+    setState({ selection: ["d"] });
+    A.duplicateSelection();
+    const dup = getState().selection[0];
+    check(dup !== "d" && path(dup) === "g1>g2", "in a group: a copy goes into it");
+    A.exitGroup();
+    check(now() === `g1:d,${dup}`, "Exit Group: one level up, with the group selected");
+    A.exitGroup();
+    check(now() === `null:a,b,d,${dup}`, "Exit Group: and out, with the group selected");
+    // clicking outside
+    fresh(); A.enterGroup("g1"); A.enterGroup("g2", "c");
+    check(now() === "g2:c", "double-click: the part clicked is selected");
+    setState({ selection: ["a"] });
+    check(now() === "g1:a", "a click on the outer group's part goes up to it");
+    setState({ selection: ["e"] });
+    check(now() === "null:e", "a click outside leaves the group");
+    // paste, group and ungroup inside
+    setState({ selection: ["f", "h"] }); A.copySelection();
+    A.enterGroup("g1"); A.pasteClipboard();
+    const [p1, p2] = getState().selection;
+    check(path(p1) === path(p2) && /^g1>(?!g3)/.test(path(p1)), "in a group: a pasted group goes in as a group of its own");
+    A.ungroupSelection();
+    check(path(p1) === "g1" && path("a") === "g1", "in a group: Ungroup takes off the inner group only");
+    setState({ selection: ["a", "b"] }); A.groupSelection();
+    check(/^g1>./.test(path("a")) && path("a") === path("b") && path("c") === "g1>g2", "in a group: Group makes a group inside it");
+    S.undo();
+    check(path("a") === "g1" && getState().inGroup === "g1", "undo stays in the group");
+    // edits that replace objects stay in the group
+    setState({ selection: ["a", "b"] });
+    await A.booleanSelection("union");
+    check(getState().selection.length === 1 && path(getState().selection[0]) === "g1" && getState().inGroup === "g1", "in a group: a weld's result stays in it");
+    fresh(); A.enterGroup("g1"); setState({ selection: ["a"] });
+    A.commitCopies(A.gridCopies([it("a")], 3, 1, 1, 0), "all", [it("a")]);
+    check(getState().selection.every((id) => /^g1>auto[^>]*$/.test(path(id))), "in a group: an array goes into it, in one group");
+    fresh(); A.enterGroup("g1");
+    await C.nestSelection({ style: "any", margin: 2, group: true, into: "area", pieceW: 100, pieceH: 100 });
+    check(x("e") === 40 && x("a") !== 0 && /^g1>auto[^>]*$/.test(path("a")) && /^g1>auto[^>]*>g2$/.test(path("c")), "in a group: nesting packs its parts only, and keeps them in it");
+    // the group goes away
+    fresh(); A.enterGroup("g1"); A.enterGroup("g2"); setState({ selection: ["c", "d"] }); A.deleteSelection();
+    check(getState().inGroup === "g1", "an emptied group is left for the one round it");
+    A.enterGroup("g1"); S.switchPage("none"); S.addPage("Other", { layers, items: [] });
+    check(getState().inGroup === null, "another page: not in a group");
+    setState({ inGroup: null });
+    // joined inside out again: the order of the groups holds
+    check(G.groupPath(G.putIn(G.takeOut({ ...sq("z", 0), groupId: "o", innerGroups: ["i", "m"] } as any, "o"), ["o"])).join() === "o,m,i", "groups keep their order");
   }
 
   console.log(failed ? `${failed} of ${checks} edit checks failed.` : `All ${checks} edit checks passed.`);

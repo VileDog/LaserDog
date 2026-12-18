@@ -31,7 +31,8 @@ import { jobOrigin } from "../lib/frame";
 import { closestOnSeg, distSeg, hitDist, imageCorners, itemBox, touchesBox, pathSpec, rotateAbout, scaleAbout, shapePath, shapePaths, translate, unionBox } from "../lib/geom";
 import { addTangentCircle, canMeasureHeight, measureMaterial, stopTangentCircles, tangentAt } from "../lib/actions";
 import { imageLook, pruneLooks, seeThrough } from "../lib/imageLook";
-import { addText, handleMenu, runCommand, cutSegmentAt, deleteNodeAt, deleteNodes, deleteSelection, fromNodes, imageCache, insertNodeAt, nodeKey, nudgeNodes, parseKey, withGroups, zoomBus } from "../lib/actions";
+import { isIn, levelOf, pathTo, unitOf } from "../lib/groups";
+import { addText, handleMenu, runCommand, cutSegmentAt, deleteNodeAt, deleteNodes, deleteSelection, enterGroup, exitGroup, selectedGroup, fromNodes, imageCache, insertNodeAt, nodeKey, nudgeNodes, parseKey, withGroups, zoomBus } from "../lib/actions";
 import { api } from "../lib/api";
 import { bendSegment, closestOnSegment, flattenNodes, insertAt, moveHandle, nodesOf } from "../lib/bezier";
 import { cornersOf, handleOf, radiusAt, roundCorner, type Corner } from "../lib/corners";
@@ -81,6 +82,7 @@ export function DesignCanvas() {
   const wrap = useRef<HTMLDivElement>(null);
   const doc = useStore((s) => s.doc);
   const sel = useStore((s) => s.selection);
+  const inGroup = useStore((s) => s.inGroup);
   const tool = useStore((s) => s.tool);
   const tangentPick = useStore((s) => s.tangentPick);
   const machine = useStore((s) => s.machine);
@@ -151,7 +153,7 @@ export function DesignCanvas() {
   useStore((s) => s.cameraFrameSeq);
   // a group is one object (the user, 2026-12-11): its pieces' nodes and text can't be edited until it's ungrouped
   const nodeTool = isNodeTool(tool);
-  const editItem = nodeTool ? (doc.items.find((i) => i.id === sel[0] && i.kind === "vector" && !i.groupId) as VectorItem | undefined) : undefined;
+  const editItem = nodeTool ? (doc.items.find((i) => i.id === sel[0] && i.kind === "vector" && !unitOf(i, inGroup)) as VectorItem | undefined) : undefined;
   const editNodes = editItem ? editItem.paths.map(nodesOf) : [];
   /** Handles are shown for selected nodes and their neighbors. */
   const visibleHandles = (): { pi: number; ki: number; which: "in" | "out"; at: Pt }[] => {
@@ -307,6 +309,8 @@ export function DesignCanvas() {
     const r = ref.current!.getBoundingClientRect();
     return { x: (e.clientX - r.left - view.ox) / view.scale, y: (e.clientY - r.top - view.oy) / view.scale };
   };
+  /** what's outside the group being edited: drawn faint, and a selection box leaves it alone */
+  const outside = new Set(inGroup ? doc.items.filter((i) => !isIn(i, inGroup)).map((i) => i.id) : []);
   const toPx = (p: Pt) => ({ x: p.x * view.scale + view.ox, y: p.y * view.scale + view.oy });
 
   // What a click picks: an object only when the pointer is within PICK_PX
@@ -485,7 +489,7 @@ export function DesignCanvas() {
       if (l?.hidden) continue;
       const color = l?.color ?? "#888";
       const off = l && !l.enabled;
-      ctx.globalAlpha = (off ? 0.3 : 1) * (fading.has(it.id) ? 0.25 : 1);
+      ctx.globalAlpha = (off ? 0.3 : 1) * (fading.has(it.id) || outside.has(it.id) ? 0.25 : 1);
       if (it.kind === "image") {
         const img = imageCache.get(it.imageId)?.el;
         const c = toPx({ x: it.x + it.w / 2, y: it.y + it.h / 2 });
@@ -540,11 +544,22 @@ export function DesignCanvas() {
       if (it.kind !== "vector" || l?.hidden) continue;
       const b = itemBox(it);
       if (!ordered.some((o, j) => j > i && o.kind === "image" && !layers.get(o.layerId)?.hidden && overlaps(itemBox(o), b))) continue;
-      ctx.globalAlpha = (l && !l.enabled ? 0.3 : 1) * (fading.has(it.id) ? 0.25 : 1);
+      ctx.globalAlpha = (l && !l.enabled ? 0.3 : 1) * (fading.has(it.id) || outside.has(it.id) ? 0.25 : 1);
       trace(it);
       outline(l);
     }
     ctx.globalAlpha = 1;
+
+    // the group being edited, framed
+    const frame = inGroup ? unionBox(drawn.items.filter((i) => !outside.has(i.id))) : null;
+    if (frame) {
+      const a = toPx({ x: frame.minX, y: frame.minY }), z = toPx({ x: frame.maxX, y: frame.maxY });
+      ctx.save();
+      ctx.strokeStyle = col("--on-canvas-muted");
+      ctx.setLineDash([2, 3]);
+      ctx.strokeRect(a.x - 8.5, a.y - 8.5, z.x - a.x + 17, z.y - a.y + 17);
+      ctx.restore();
+    }
 
     // each selected object gets a soft accent glow along its outline (its own outline redrawn on top), so it's clear
     // which of several overlapping objects are selected: a small shape inside a selected big one isn't (the user,
@@ -975,7 +990,7 @@ export function DesignCanvas() {
   const roundable = (): Corner[] => {
     if (tool !== "select" || packed || sel.length !== 1 || getState().textEditId) return [];
     const it = doc.items.find((i) => i.id === sel[0]);
-    if (it?.kind !== "vector" || it.groupId || !pickable(it)) return [];
+    if (it?.kind !== "vector" || unitOf(it, inGroup) || !pickable(it)) return [];
     return cornersOf(it).filter((c) => (c.max / c.tanHalf) * view.scale >= 24);
   };
   const cornerAt = (p: Pt): Corner | null => {
@@ -1087,7 +1102,7 @@ export function DesignCanvas() {
     const own = editItem && (nodeAt(p) || segmentAt(p) || pickAt(p, (it) => it.id === editItem.id));
     const hit = own ? editItem : pickAt(p);
     if (hit && hit.kind !== "vector") return false;
-    if (hit?.groupId) { toastMsg(t("This is in a group. Ungroup it to edit its shapes or text.")); return true; }
+    if (hit && unitOf(hit, inGroup)) return false; // a group: its own menu, with Enter Group
     const it = (hit as VectorItem | undefined) ?? editItem;
     if (!it) return false;
     const moved = it.id !== editItem?.id;
@@ -1105,7 +1120,7 @@ export function DesignCanvas() {
 
   const onNodeDown = (e: React.PointerEvent, p: Pt) => {
     if (!editItem) {
-      const hit = pickAt(p, (it) => it.kind === "vector" && !it.groupId);
+      const hit = pickAt(p, (it) => it.kind === "vector" && !unitOf(it, inGroup));
       setState({ selection: hit ? [hit.id] : [], nodeSel: [] });
       return;
     }
@@ -1115,7 +1130,7 @@ export function DesignCanvas() {
       const sg = tool === "nodeCut" ? segmentAt(p) : null;
       if (k) return deleteNodeAt(k);
       if (sg) return cutSegmentAt(sg.pi, sg.seg);
-      const other = pickAt(p, (it) => it.kind === "vector" && it.id !== editItem.id && !it.groupId);
+      const other = pickAt(p, (it) => it.kind === "vector" && it.id !== editItem.id && !unitOf(it, inGroup));
       if (other) setState({ selection: [other.id], nodeSel: [] });
       return;
     }
@@ -1144,7 +1159,7 @@ export function DesignCanvas() {
       drag.current = { kind: "bend", start: p, before: doc, id: editItem.id, ...onLine, moved: false };
       return;
     }
-    const other = pickAt(p, (it) => it.kind === "vector" && it.id !== editItem.id && !it.groupId);
+    const other = pickAt(p, (it) => it.kind === "vector" && it.id !== editItem.id && !unitOf(it, inGroup));
     if (other) { setState({ selection: [other.id], nodeSel: [] }); return; }
     drag.current = { kind: "nodeMarquee", start: p, cur: p, add: e.shiftKey };
   };
@@ -1259,10 +1274,13 @@ export function DesignCanvas() {
     const hit = pickAt(p);
     if (hit) {
       let ids = sel;
-      const unit = withGroups([hit.id]);
-      if (e.shiftKey) ids = sel.includes(hit.id) ? sel.filter((i) => !unit.includes(i)) : [...sel, ...unit];
+      // a click outside the group being edited leaves it (for the group round it, if that's where the click was)
+      const path = pathTo(doc.items, inGroup);
+      const level = levelOf(doc.items, e.shiftKey ? [...sel, hit.id] : [hit.id], path);
+      const unit = withGroups([hit.id], doc.items, level);
+      if (e.shiftKey) ids = sel.includes(hit.id) ? sel.filter((i) => !unit.includes(i)) : [...new Set([...withGroups(sel, doc.items, level), ...unit])];
       else if (!sel.includes(hit.id)) ids = unit;
-      setState({ selection: ids, activeLayerId: hit.layerId });
+      setState({ inGroup: level, selection: ids, activeLayerId: hit.layerId });
       if (packed) return;
       drag.current = { kind: "move", start: p, before: doc, ids, moved: false };
     } else {
@@ -1401,7 +1419,7 @@ export function DesignCanvas() {
         const modes = new Map(doc.layers.map((l) => [l.id, l.mode]));
         const box = { minX: x0, minY: y0, maxX: x1, maxY: y1 };
         const inside = drawn.items.filter((it) => {
-          if (!pickable(it, doc)) return false;
+          if (!pickable(it, doc) || outside.has(it.id)) return false;
           if (touch) { const m = modes.get(it.layerId); return touchesBox(it, box, m === "fill" || m === "image"); }
           const b = itemBox(it); return b.minX >= x0 && b.maxX <= x1 && b.minY >= y0 && b.maxY <= y1;
         }).map((i) => i.id);
@@ -1567,6 +1585,8 @@ export function DesignCanvas() {
         if (measure.current) { measure.current = null; force((n) => n + 1); return; }
         if (getState().tangentPick) { stopTangentCircles(); return; }
         if (nodeMode) setState({ tool: "select", nodeSel: [] });
+        // editing inside a group: the first Esc deselects, the next leaves the group
+        else if (getState().inGroup && getState().tool === "select" && !getState().selection.length) exitGroup();
         else setState({ selection: [], tool: "select" });
         force((n) => n + 1);
       }
@@ -1632,9 +1652,17 @@ export function DesignCanvas() {
             return;
           }
           if (tool === "select") {
-            const hit = pickAt(p, (it) => it.kind === "vector");
-            // a group stays one object: ungroup it to edit what's inside (the user, 2026-12-11)
-            if (hit?.groupId) return toastMsg(t("This is in a group. Ungroup it to edit its shapes or text."));
+            // a group: edit inside it, as in Inkscape (the user, 2026-12-18); its middle counts once it's selected
+            const on = pickAt(p), at = on && doc.items.find((i) => i.id === on.id);
+            const gid = at && unitOf(at, inGroup);
+            if (gid) return enterGroup(gid, at.id);
+            const within = (its: Item[]) => { const b = unionBox(its); return !!b && p.x >= b.minX && p.x <= b.maxX && p.y >= b.minY && p.y <= b.maxY; };
+            if (!on) {
+              if (selectedGroup() && within(doc.items.filter((i) => sel.includes(i.id)))) return enterGroup();
+              // a double-click well away from the group leaves it
+              if (inGroup && !within(doc.items.filter((i) => !outside.has(i.id)))) return exitGroup();
+            }
+            const hit = pickAt(p, (it) => it.kind === "vector" && !unitOf(it, inGroup));
             // text: type into it where it is; other shapes: edit their nodes
             if (hit?.kind === "vector" && hit.text) setState({ selection: [hit.id], textEditId: hit.id });
             else if (hit) setState({ tool: "node", selection: [hit.id] });
@@ -1653,6 +1681,7 @@ export function DesignCanvas() {
         {cursor ? (units === "in" ? `X ${(cursor.x / 25.4).toFixed(3)}  Y ${(upY(cursor.y) / 25.4).toFixed(3)} in` : `X ${cursor.x.toFixed(1)}  Y ${upY(cursor.y).toFixed(1)} mm`) : "—"}
 
         {tool === "eraser" && <span> · {t("swipe over shapes to erase them · {size} wide · {key} + scroll = bigger or smaller · Shift = straight · Esc to finish", { size: fmtLenU(eraserPx / view.scale, units), key: isMac ? "⌘" : "Ctrl" })}</span>}
+        {inGroup && tool === "select" && !onCorner && <span> · {t("editing a group · Esc to leave")}</span>}
         {onCorner && <span> · {t("drag inward to round this corner · Alt = fine")}</span>}
         {tool === "freehand" && <span> · {t("press and draw · let go to finish · end on the ring to join or close")}</span>}
         {tool === "pen" && <span> · {t("click = corner · click-drag = smooth curve · click the first node to close · Esc, Enter or double-click to finish")}</span>}

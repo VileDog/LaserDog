@@ -56,6 +56,12 @@
  "arrange.ungroup": {
   "d": "M3 3h7v7H3zM14 14h7v7h-7z"
  },
+ "arrange.enterGroup": {
+  "d": "M8 4H4v16h4M16 4h4v16h-4M12 3v10M8.5 9.5L12 13l3.5-3.5M9 17h6"
+ },
+ "arrange.exitGroup": {
+  "d": "M8 4H4v16h4M16 4h4v16h-4M12 13V3M8.5 6.5L12 3l3.5 3.5M9 17h6"
+ },
  "arrange.flipH": {
   "d": "M12 3v18M9 6L3 18h6zM15 6l6 12h-6z"
  },

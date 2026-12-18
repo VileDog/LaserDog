@@ -503,7 +503,7 @@ const HANDLERS: Record<string, (a: Args) => Result | Promise<Result>> = {
   group_items: (a) => {
     const items = findItems(a.ids);
     if (a.ungroup) {
-      updateItems(withGroups(items.map((i) => i.id)), popGroup);
+      updateItems(withGroups(items.map((i) => i.id)), (it) => popGroup(it));
       return "Ungrouped.";
     }
     if (items.length < 2) throw new Error("Group two or more objects.");

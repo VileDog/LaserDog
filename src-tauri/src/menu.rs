@@ -218,6 +218,8 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let arrange = SubmenuBuilder::new(app, tr("Arrange"))
         .item(&item(app, "arrange.group", &tr("Group"), Some("CmdOrCtrl+G"))?)
         .item(&item(app, "arrange.ungroup", &tr("Ungroup"), Some("CmdOrCtrl+Shift+G"))?)
+        .item(&item(app, "arrange.enterGroup", &tr("Enter Group"), None)?)
+        .item(&item(app, "arrange.exitGroup", &tr("Exit Group"), None)?)
         .separator()
         .item(&item(app, "arrange.breakApart", &tr("Break Apart"), Some("CmdOrCtrl+Alt+B"))?)
         .item(&item(app, "arrange.combine", &tr("Combine"), Some("CmdOrCtrl+Alt+C"))?)

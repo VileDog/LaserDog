@@ -10,7 +10,7 @@ import { commit, commitWithPages, finishEdit, getState, layerFor, newId, nextPag
 import { getPrefs } from "../prefs";
 import { cacheImage } from "./importing";
 import type { BBox, ImageItem, Item, Path, VectorItem } from "../types";
-import { autoGroupId, openAutoGroup, pushGroup } from "../groups";
+import { autoGroupId, isIn, openAutoGroup, pathTo, pushGroup, putIn, takeOut } from "../groups";
 import { withGroups } from "./arrange";
 
 // ---------------------------------------------------------------- break apart / combine / convert
@@ -168,7 +168,7 @@ export function removeMask(id: string) {
  */
 export async function cleanUp(op: "join" | "dedupe", tolerance = op === "join" ? 0.1 : 0.05) {
   const st = getState();
-  const ids = st.selection.length ? withGroups(st.selection, st.doc.items) : st.doc.items.filter((i) => pickable(i, st.doc)).map((i) => i.id);
+  const ids = st.selection.length ? withGroups(st.selection, st.doc.items) : st.doc.items.filter((i) => pickable(i, st.doc) && (!st.inGroup || isIn(i, st.inGroup))).map((i) => i.id);
   const vectors = st.doc.items.filter((i): i is VectorItem => ids.includes(i.id) && i.kind === "vector" && !i.barcode);
   if (!vectors.length) return toast("Select the vector shapes to clean up.", "error");
   const byLayer = new Map<string, VectorItem[]>();
@@ -271,6 +271,9 @@ export async function nestSelection(s: NestSettings = nestSettings()) {
         m.set(id, pushGroup(m.get(id)!, gid));
       }
     }
+    // nested inside a group being edited: what stays on this page stays in that group
+    const path = pathTo(r.start.doc.items, r.start.inGroup);
+    for (const [id, it] of moved) moved.set(id, putIn(it, path));
     const put = () => {
       const st = getState(), doc = st.doc;
       const items = doc.items.filter((it) => !on.has(it.id)).map((it) => moved.get(it.id) ?? it);
@@ -542,9 +545,9 @@ async function pack(s: NestSettings, go: (p: Pack, page: number) => boolean): Pr
   const st = getState();
   const m = st.machine;
   const all = st.selection.length === 0;
-  const chosen = new Set(all ? st.doc.items.map((i) => i.id) : withGroups(st.selection, st.doc.items));
+  const chosen = new Set(all ? st.doc.items.filter((i) => !st.inGroup || isIn(i, st.inGroup)).map((i) => i.id) : withGroups(st.selection, st.doc.items));
   const before = new Map(st.doc.items.map((i) => [i.id, i]));
-  let items = st.doc.items.filter((i) => chosen.has(i.id)).map(openAutoGroup);
+  let items = st.doc.items.filter((i) => chosen.has(i.id)).map((i) => openAutoGroup(takeOut(i, st.inGroup)));
   if (all) {
     // what's locked or hidden stays put, and so does a group with such an object in it: it isn't pulled apart
     const fixed = new Set(items.filter((i) => !pickable(i, st.doc)).map((i) => i.groupId ?? `#${i.id}`));

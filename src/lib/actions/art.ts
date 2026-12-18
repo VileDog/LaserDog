@@ -7,6 +7,7 @@ import { translate, unionBox } from "../geom";
 import { commit, getState, makeLayer, newId, toast } from "../store";
 import { normalize, placeEntry, type ArtEntry } from "../artLibrary";
 import { withGroups } from "./arrange";
+import { takeOut } from "../groups";
 import { cacheImage, imageCache } from "./importing";
 
 // ---------------------------------------------------------------- art library
@@ -38,7 +39,7 @@ async function storeArt(entries: ArtEntry[]) {
 export async function saveSelectionToArt(name: string) {
   const st = getState();
   const ids = withGroups(st.selection, st.doc.items);
-  const items = st.doc.items.filter((i) => ids.includes(i.id));
+  const items = st.doc.items.filter((i) => ids.includes(i.id)).map((i) => takeOut(i));
   const box = unionBox(items);
   if (!items.length || !box) return toast("Select what to save first.", "error");
   const { items: atOrigin, width, height } = normalize(items, box, translate);

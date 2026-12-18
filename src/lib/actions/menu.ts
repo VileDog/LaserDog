@@ -4,9 +4,10 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { PANES, closePane, getLayout, placeOf, setDetached, showPane, type PaneId } from "../dock";
 import { pickable, getState, redo, setState, toast, undo, type Tool } from "../store";
 import { closeTabAsking, newLaserTab } from "../tabs";
+import { isIn } from "../groups";
 import { t } from "../i18n";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { align, booleanSelection, copySelection, cutSelection, deleteSelection, distribute, duplicateSelection, flip, groupSelection, pasteClipboard, rotateSelection, traceSelection, ungroupSelection } from "./arrange";
+import { align, booleanSelection, copySelection, cutSelection, deleteSelection, distribute, duplicateSelection, enterGroup, exitGroup, flip, groupSelection, pasteClipboard, rotateSelection, traceSelection, ungroupSelection } from "./arrange";
 import { openLaserTest, openSetupChecklist, openHelp, reportIssue } from "./help";
 import { importDialog } from "./importing";
 import { openSimWindow } from "../simLink";
@@ -81,7 +82,8 @@ export function handleMenu(id: string) {
         sel?.addRange(r);
         return;
       }
-      setState({ selection: getState().doc.items.filter((i) => pickable(i)).map((i) => i.id) });
+      const inside = getState().inGroup; // editing inside a group: what's in it
+      setState({ selection: getState().doc.items.filter((i) => pickable(i) && (!inside || isIn(i, inside))).map((i) => i.id) });
     },
     "arrange.flipH": () => flip(true),
     "arrange.flipV": () => flip(false),
@@ -106,6 +108,8 @@ export function handleMenu(id: string) {
     "arrange.group": groupSelection,
     "arrange.nest": () => (getState().doc.items.length ? setState({ view: "design", arrayAsk: "nest" }) : toast("Nothing to nest — add some parts first.")),
     "arrange.ungroup": ungroupSelection,
+    "arrange.enterGroup": () => enterGroup(),
+    "arrange.exitGroup": exitGroup,
     "arrange.distH": () => distribute(true),
     "arrange.distV": () => distribute(false),
     "tools.materialTest": materialTest,
