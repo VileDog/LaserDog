@@ -39,7 +39,8 @@ export interface Layer {
   enabled: boolean;
   frequencyKhz: number;
   pulseNs: number;
-  /** which source burns the layer on lasers with two (xTool F2 Ultra): "" / "mopa" = MOPA, "diode" */
+  /** which source burns the layer on lasers with two (xTool F2 Ultra): "" / "mopa" = MOPA, "diode";
+   *  BSL cards with a source output: "ir" = infrared, else blue */
   laserSource?: string;
   wobble: boolean;
   wobbleSize: number;
@@ -294,6 +295,15 @@ export interface GalvoSettings {
   fpkIncrement: number;
   /** the powered Z's motor steps per mm (BSL cards; 0 or none = not known, so jobs don't move Z) */
   zStepsPerMm?: number;
+  /** BSL cards in lasers with two sources: the card output (from 0) that picks the source; −1 or none = not used */
+  sourceOutput?: number;
+  /** the level that picks the blue source; the infrared one is picked by the other */
+  sourceHigh?: boolean;
+  /** the mirrors' scales (%) with the infrared source; 0 or none = as the blue one */
+  irScale1?: number;
+  irScale2?: number;
+  /** BSL cards: an output (from 0) held high while a job burns, such as the exhaust fan's; −1 or none = not used */
+  jobOutput?: number;
   redDotOffsetX: number;
   redDotOffsetY: number;
   redDotScaleX: number;

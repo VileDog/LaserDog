@@ -59,6 +59,8 @@ export function layerFieldsFor(m: Machine | null | undefined): LayerFields {
   for (const f of lf.custom ?? []) listed.add(f.key);
   // (a galvo whose Z PiLight can't move during a job doesn't show fields that would do nothing)
   if (m?.zAxis && capsFor(m).jobZ) ["zOffset", "zStep"].forEach((k) => listed.add(k));
+  // a BSL card that picks between two sources: each layer says which
+  if (d?.id === "bsl" && (m?.galvo?.sourceOutput ?? -1) >= 0) listed.add("laserSource");
   const hidden = new Set(lf.hide ?? []);
   if (m?.fixedPower) hidden.add("power");
   // mirrors need no run-up: PiLight gives galvos none, whatever their controller (crates/core/src/plan.rs)
