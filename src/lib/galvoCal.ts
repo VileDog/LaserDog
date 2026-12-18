@@ -1,7 +1,7 @@
 // Galvo field calibration, UI side: the card to burn as a design, and whether a saved calibration
 // still matches the laser's settings. The fitting and photo reading are in Rust
 // (`crates/core/src/galvo_cal.rs`); the dialog is `src/ui/GalvoCalibrate.tsx`.
-import type { Doc, FieldCorrection, Layer, Machine, Path, VectorItem } from "./types";
+import type { Doc, FieldCorrection, GalvoSettings, Layer, Machine, Path, VectorItem } from "./types";
 
 export interface CalLayout { n: number; hx: number; hy: number; cx: number; cy: number }
 export interface CalCard { layout: CalLayout; paths: Path[]; outline: [number, number][]; short: boolean }
@@ -63,4 +63,110 @@ export const uncalibrated = (m: Machine): Machine => flat(m.galvo ? { ...m, galv
 export function calDoc(card: CalCard, layer: Layer): Doc {
   const item: VectorItem = { kind: "vector", id: "galvo-cal", layerId: layer.id, name: "Calibration card", paths: card.paths };
   return { layers: [layer], items: [item] };
+}
+
+// ---- the mirrors' Scale (Laser Settings ▸ Advanced ▸ Galvo 1 / 2), set by the Scale and Galvo lens tests (Steve, 2026-12-18)
+
+/** Galvo 1's and galvo 2's Scale, %. */
+export type Scales = [number, number];
+export const scalesOf = (g: GalvoSettings): Scales => [g.galvo1.scale, g.galvo2.scale];
+const round3 = (v: number) => Math.round(v * 1000) / 1000;
+
+const withScales = (g: GalvoSettings, [a, b]: Scales): GalvoSettings =>
+  ({ ...g, galvo1: { ...g.galvo1, scale: round3(a) }, galvo2: { ...g.galvo2, scale: round3(b) } });
+
+/** A test's result goes by the Scale its burn was made with, not the laser's now (saving changes it, and a reading can be
+ *  corrected and saved again, even the next day): kept per laser and test from the burn on. */
+const burnKey = (test: "lens" | "scale", id: string) => `pilight.burnScales.${test}.${id}`;
+export function rememberBurn(test: "lens" | "scale", id: string, s: Scales) {
+  try { localStorage.setItem(burnKey(test, id), JSON.stringify(s)); } catch { /* kept for this burn only */ }
+}
+export function burnScales(test: "lens" | "scale", id: string, now: Scales): Scales {
+  try {
+    const s = JSON.parse(localStorage.getItem(burnKey(test, id)) ?? "null");
+    if (Array.isArray(s) && s.length === 2 && s.every((v) => typeof v === "number" && v > 0)) return s as Scales;
+  } catch { /* none kept */ }
+  return now;
+}
+export function forgetBurn(test: "lens" | "scale", id: string) {
+  try { localStorage.removeItem(burnKey(test, id)); } catch { /* nothing kept */ }
+}
+
+/** The galvo settings with a lens test's result in them: its overall size goes into the two mirrors' Scale, where it can
+ *  be seen, and the correction keeps the rest (bowing, squareness, unevenness). Together they aim exactly where the
+ *  whole correction did at the burn's Scale (`Field::units_f` in bsl.rs: correction, offset, turn, then each mirror's scale). */
+export function lensResult(m: Machine, g0: GalvoSettings, c: FieldCorrection, burned: Scales): GalvoSettings {
+  const g = withScales(g0, burned);
+  const a = Math.cos((g.angle * Math.PI) / 180), s = Math.sin((g.angle * Math.PI) / 180);
+  // how much further each mirror turns over the calibrated area, all in all (best fit through the middle)
+  let uu = 0, au = 0, ww = 0, aw = 0;
+  const N = 8;
+  for (let j = 0; j <= N; j++)
+    for (let i = 0; i <= N; i++) {
+      const u = (2 * i) / N - 1, v = (2 * j) / N - 1;
+      const [x, y] = aim(c, u, v);
+      const px = u * c.hx, py = -v * c.hy;
+      const [pu, pw, qu, qw] = [px * a - py * s, px * s + py * a, x * a + y * s, x * s - y * a];
+      uu += pu * pu; au += pu * qu; ww += pw * pw; aw += pw * qw;
+    }
+  const k1 = g.galvo2IsX ? aw / ww : au / uu, k2 = g.galvo2IsX ? au / uu : aw / ww;
+  const out = withScales(g, [burned[0] * k1, burned[1] * k2]);
+  // what each mirror's new Scale already does, taken out of the correction (rounded as saved)
+  const f1 = out.galvo1.scale / g.galvo1.scale, f2 = out.galvo2.scale / g.galvo2.scale;
+  const [iu, iw] = g.galvo2IsX ? [1 / f2, 1 / f1] : [1 / f1, 1 / f2];
+  const m00 = a * a * iu + s * s * iw, m01 = a * s * (iw - iu), m11 = s * s * iu + a * a * iw;
+  const mix = (xs: number[], ys: number[]): [number[], number[]] =>
+    [xs.map((x, i) => m00 * x - m01 * ys[i]), xs.map((x, i) => m11 * ys[i] - m01 * x)];
+  const [px, py] = mix(c.px, c.py), [gx, gy] = mix(c.gx, c.gy);
+  // the field offset is scaled by the mirrors too
+  px[0] += m00 * g.offsetX + m01 * g.offsetY - g.offsetX;
+  py[0] += g.offsetY - m01 * g.offsetX - m11 * g.offsetY;
+  out.correction = { ...c, px, py, gx, gy, basis: "" };
+  out.correction.basis = calBasis({ ...m, galvo: out });
+  return out;
+}
+
+/** Where the correction sends a point of the calibrated area (u, v in −1…1), mm: `FieldCorrection::apply`. */
+function aim(c: FieldCorrection, u: number, v: number): [number, number] {
+  const t = [1, u, v, u * u, u * v, v * v, u * u * u, u * u * v, u * v * v, v * v * v];
+  const sum = (p: number[]) => t.reduce((q, x, i) => q + x * p[i], 0);
+  const n = c.n;
+  if (n < 2 || c.gx.length !== n * n || c.gy.length !== n * n) return [sum(c.px), sum(c.py)];
+  const at = (w: number) => Math.min(n - 1, Math.max(0, ((w + 1) / 2) * (n - 1)));
+  const fx = at(u), fy = at(v), i = Math.min(n - 2, Math.floor(fx)), j = Math.min(n - 2, Math.floor(fy)), tx = fx - i, ty = fy - j;
+  const grid = (q: number[]) =>
+    (q[j * n + i] * (1 - tx) + q[j * n + i + 1] * tx) * (1 - ty) + (q[(j + 1) * n + i] * (1 - tx) + q[(j + 1) * n + i + 1] * tx) * ty;
+  return [sum(c.px) + grid(c.gx), sum(c.py) + grid(c.gy)];
+}
+
+/** The galvo settings after a Scale test: what's drawn has to come out `fx` times as wide and `fy` times as high as it was
+ *  burned. A lens calibration made with the settings as they are goes on holding. */
+export function scaleResult(m: Machine, g: GalvoSettings, burned: Scales, fx: number, fy: number): GalvoSettings {
+  // the field turned a quarter: the mirror called X moves what's drawn front to back
+  const c2 = Math.cos((g.angle * Math.PI) / 180) ** 2;
+  const fu = c2 * fx + (1 - c2) * fy, fw = c2 * fy + (1 - c2) * fx;
+  const out = withScales(g, g.galvo2IsX ? [burned[0] * fw, burned[1] * fu] : [burned[0] * fu, burned[1] * fw]);
+  if (g.correction && !calStale({ ...m, galvo: g })) out.correction = { ...g.correction, basis: calBasis({ ...m, galvo: out }) };
+  return out;
+}
+
+/** One square of the Scale test as measured, mm (0: not measured). */
+export interface SquareRead { side: number; w: number; h: number }
+
+/** How much bigger than drawn the squares came out one way (1 = true; 0 = none measured): a ruler is off by the same
+ *  fraction of a millimeter on each, so the bigger squares count for more. `odd`: sides that don't agree with the rest
+ *  (a misread, or a field that isn't even). `wild`: sides no laser gets that wrong. */
+export function squaresRatio(reads: SquareRead[], way: "w" | "h"): { ratio: number; odd: number[]; wild: number[] } {
+  const r = reads.filter((x) => x[way] > 0);
+  if (!r.length) return { ratio: 0, odd: [], wild: [] };
+  const ratio = r.reduce((s, x) => s + x.side * x[way], 0) / r.reduce((s, x) => s + x.side * x.side, 0);
+  // against the middle one, so one misread among three is the one named; two that differ are both
+  const each = r.map((x) => x[way] / x.side).sort((a, b) => a - b);
+  const apart = (x: SquareRead, k: number) => Math.abs(x[way] - k * x.side) > Math.max(0.75, 0.02 * x.side);
+  const odd = r.length === 2 ? (apart(r[0], r[1][way] / r[1].side) ? r : []) : r.filter((x) => apart(x, each[Math.floor(r.length / 2)]));
+  return {
+    ratio,
+    odd: odd.map((x) => x.side),
+    wild: r.filter((x) => x[way] < x.side / 2 || x[way] > x.side * 2).map((x) => x.side),
+  };
 }

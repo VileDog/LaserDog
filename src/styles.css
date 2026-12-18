@@ -1450,6 +1450,8 @@ li.now .calibrate-num { background: var(--accent); color: #fff; }
 li.done .calibrate-num { background: color-mix(in srgb, #3c3 60%, var(--line)); color: #fff; }
 .calibrate-step-body { padding-left: 26px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .calibrate-settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.calibrate-settings.scale-row { align-items: end; }
+.scale-side { padding-bottom: 6px; white-space: nowrap; }
 .calibrate-camera { padding: 18px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .calibrate-camera p { margin: 0; }
 
