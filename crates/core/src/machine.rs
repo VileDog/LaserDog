@@ -858,10 +858,9 @@ impl Machine {
     /// Galvo cards whose power control PiLight hasn't learned for this laser source refuse to burn
     /// (the user, 2026-12-05). JCZ: UV as recorded on the Omni 1; fiber and MOPA from the published EZCAD (LMC)
     /// command list (the user's choice, 2026-12-05: power, Q-switch period, MOPA pulse width, master oscillator;
-    /// the layer's values are sent as set, within the model's ranges). BSL: every source uses the mapping worked
-    /// out on the ComMarker COX's RF CO2 tube (`bsl::pulse`; the user, 2026-12-17: "assume it's not going to be
-    /// different"), until a fiber, MOPA or UV laser on a BSL card shows otherwise. Framing (red light) is
-    /// unaffected. Returns why, or None when burning is allowed.
+    /// the layer's values are sent as set, within the model's ranges). BSL: fiber and MOPA
+    /// have records of their own (`bsl::FiberSet`, not yet tried with PiLight); CO2 and UV use the mapping worked out
+    /// on the ComMarker COX's RF CO2 tube (`bsl::pulse`). Framing (red light) is unaffected. Returns why, or None when burning is allowed.
     pub fn power_unknown(&self) -> Option<String> {
         let known = match self.controller {
             Controller::Bjjcz => matches!(self.kind, LaserKind::Uv | LaserKind::Fiber | LaserKind::Mopa),
@@ -950,7 +949,7 @@ mod power_tests {
         assert!(get("diode-10w").power_unknown().is_none());
         assert!(get("fiber-30w").power_unknown().is_none());
         assert!(get("mopa-60w").power_unknown().is_none());
-        // BSL: every source burns with the COX's mapping
+        // BSL: every source burns
         let mut bsl = get("commarker-cox");
         for kind in [LaserKind::Fiber, LaserKind::Mopa, LaserKind::Uv] {
             bsl.kind = kind;

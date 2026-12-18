@@ -653,7 +653,7 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
 | Bambu Lab R1 | File only | PiLight writes job files; no live connection |
 | ComMarker COX (BSL galvo) | USB | ✓ Jobs, framing, auto focus |
 | ComMarker Omni 1 (JCZ / EZCAD galvo) | USB | ✓ Jobs, framing, lens corrections, field calibration |
-| Fiber, MOPA and UV galvos on JCZ (EZCAD2) or BSL cards: ComMarker, Monport, Cloudray, OMTech, Thunder Laser, Gweike, AtomStack M4 | USB | Connect, frame and burn (✓ ComMarker B6 MOPA 60 W). On BSL cards, fiber and MOPA lasers burn weaker than set until PiLight learns their power control |
+| Fiber, MOPA and UV galvos on JCZ (EZCAD2) or BSL cards: ComMarker, Monport, Cloudray, OMTech, Thunder Laser, Gweike, AtomStack M4 | USB | Connect, frame and burn (✓ ComMarker B6 MOPA 60 W). On BSL cards, fiber and MOPA power control is new and not yet tried on a laser: start low, on scrap |
 | GRBL diode lasers: about 160 models from Atomstack, Creality, Longer, NEJE, Ortur, Sculpfun, TwoTrees and others | USB, network | ✓ (Ortur Aufero 2, Longer Nano, Sculpfun, Creality Falcon A1, AlgoLaser Delta 22 W, Acmer P1 (20 W), TwoTrees TTS-55 Pro, OMTech K40 with a GRBL board); the rest use the same GRBL driver |
 | CO2 lasers on a Ruida controller | Network (Ethernet), USB, or an `.rd` file on a USB stick | ✓ Cuts and engraves (owners' reports: Monport Effi9S, OMTech Polar 350). Framing and Current Position may not work right yet. Start stores the job on the laser and you start it at its panel. No grayscale pictures, motorized Z or rotary yet |
 | xTool D1 / D1 Pro, S1 | Wi-Fi, USB | S1: an owner connected, homed and framed over USB; the jog buttons didn't move it, and no burn has been reported yet. D1: built, not yet tried on the laser |

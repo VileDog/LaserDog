@@ -273,7 +273,7 @@ impl<R: Runtime> Session<R> for Bsl {
             if !r.stopping {
                 r.stopping = true;
                 r.queue.clear();
-                let end = if r.frame.is_some() { std::mem::take(&mut r.end) } else { encode_end() };
+                let end = if r.frame.is_some() { std::mem::take(&mut r.end) } else { bsl::after_moves() };
                 queue_records(&end, None, &mut r.queue);
                 r.frame = None;
                 h.console("info", "Stopping… the laser finishes what it already has (under 2 s).".into());
@@ -661,17 +661,6 @@ fn focus(link: &mut BslLink, n: &mut u8, seq: &mut u8, console: &dyn Fn(&'static
     } else {
         Err(format!("Focus ended {off:.1} mm away from the best height. Press Focus again."))
     }
-}
-
-/// The records Studio sent after a job's moves (end of moves, back to the center).
-fn encode_end() -> Vec<Vec<u8>> {
-    vec![
-        bsl::record(0x0a, 0, &[0, 0, 0, 0x64]),
-        bsl::record(2, 0x05, &[]),
-        bsl::move_rec(false, 5000, 200, bsl::CENTRE, bsl::CENTRE),
-        bsl::record(2, 0x10, &[0; 4]),
-        bsl::record(0x0a, 0, &[0, 0, 0, 2]),
-    ]
 }
 
 fn bump(seq: &mut u8) -> u8 {

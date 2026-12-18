@@ -1,11 +1,11 @@
 {
   "pidev": 1,
   "id": "com.monport.ga-mopa-ga30-ga60-ga100",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "manufacturer": "Monport",
   "model": "GA MOPA (GA30 / GA60 / GA100)",
   "author": "PiLight",
-  "about": "MOPA galvo on a BSL card. Connects, frames and burns. Its power settings follow the ones worked out on ComMarker's COX, not yet checked on this laser, and the pulse width isn't sent yet: start low, on scrap.",
+  "about": "MOPA galvo on a BSL card. Connects, frames and engraves. PiLight now sends power and pulse width the way other software does on this card, which hasn't been tried on this laser yet: start low, on scrap.",
   "laser": { "kind": "mopa", "motion": "galvo", "watts": [30, 60, 100], "workArea": { "x": 175, "y": 175 } },
   "driver": { "id": "bsl" },
   "connect": { "start": "usb", "usb": {} },

@@ -259,7 +259,7 @@ export const DRIVERS: DriverDescriptor[] = [
     id: "bsl", version: 1, name: "BSL galvo card", controller: "bsl", label: "BSL", galvoCard: true,
     motion: ["galvo"], kinds: ["fiber", "mopa", "uv", "co2"], links: ["usb"],
     baseByKind: { ...GALVO_BASES, co2: "commarker-cox" },
-    // power: the COX's RF CO2 mapping
+    // power: fiber and MOPA as a level of their own; CO2 and UV by the COX's RF CO2 mapping
     caps: { autoFocus: true, galvoRotary: true, galvoZ: true },
     connect: { kinds: [["usb-galvo", "USB"]], links: { usb: "usb-galvo" } },
     layerFields: {

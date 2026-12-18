@@ -7,9 +7,10 @@
 //! data go out on endpoint 0x02 as records `class | command | length u16 LE | data`; the status
 //! channel (0x06) takes `aa <command> <data>` with seq 0x80. A move is `time µs | delay µs | X | Y`:
 //! the card moves the mirrors to X, Y (0…65535, center 32768) in `time`, then waits `delay`, so
-//! speed is sent as time. Frequency and power are pulse period and on-time in 48 MHz ticks.
+//! speed is sent as time. On a CO2 laser, frequency and power are pulse period and on-time in 48 MHz ticks; fiber
+//! and MOPA sources take them in records of their own (`FiberSet`).
 
-use crate::machine::{GalvoSettings, Machine};
+use crate::machine::{GalvoSettings, LaserKind, Machine};
 use crate::plan::Job;
 
 /// The card's clock, ticks per µs (Cypress FX2, 48 MHz).
@@ -112,12 +113,75 @@ pub fn laser_rec(period_ticks: u32, on_ticks: u32) -> Vec<u8> {
 
 /// Period and on-time ticks for a frequency (kHz) and power (0…1). ComMarker Studio sent 10 % as 15 %
 /// of the period and 20 % as 20 % (2026-12-02): read as 10 % + power / 2, so 100 % = 60 % (the
-/// value its frame carries). Two points only: confirm with another recording. Fiber, MOPA and UV sources on BSL
-/// cards use it too, not yet checked against their manufacturers' software (the user's choice, 2026-12-17).
+/// value its frame carries). Two points only: confirm with another recording. UV sources on BSL cards use it too, not
+/// yet checked against their manufacturers' software (the user's choice, 2026-12-17).
 pub fn pulse(freq_khz: f64, power: f64) -> (u32, u32) {
     let period = (TICKS_PER_US * 1000.0 / freq_khz.max(0.1)).round().max(1.0);
     let duty = if power <= 0.0 { 0.0 } else { 0.10 + 0.5 * power.clamp(0.0, 1.0) };
     (period as u32, (period * duty).round() as u32)
+}
+
+/// What a fiber or MOPA source is set to. These sources don't use the pulse on-time of `laser_rec`: power is a level
+/// of its own. The record layouts are facts read (2026-12-18) from two projects that don't share a source, which agree:
+/// mirecta/sealaser-galvo (Gweike G2, fiber) and schmnr/beambench (Gweike G3, MOPA). Not yet tried with PiLight.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FiberSet {
+    /// the pulse period, 48 MHz ticks
+    pub period: u16,
+    /// power, 0 (off) to 255 (full)
+    pub level: u8,
+    /// MOPA: the pulse width, ns
+    pub pulse_ns: Option<u16>,
+}
+
+impl FiberSet {
+    pub fn new(freq_khz: f64, power: f64, pulse_ns: Option<f64>) -> FiberSet {
+        FiberSet {
+            period: (TICKS_PER_US * 1000.0 / freq_khz.max(0.1)).round().clamp(1.0, 65535.0) as u16,
+            level: (power.clamp(0.0, 1.0) * 255.0).round() as u8,
+            pulse_ns: pulse_ns.map(|ns| ns.round().clamp(1.0, 65535.0) as u16),
+        }
+    }
+
+    /// Its records: frequency, power, then the settings a fiber source doesn't use, at 0. `width` is the pulse width
+    /// the source has now: a new one is set with the source off, then it's switched on again.
+    fn records(&self, width: &mut Option<u16>) -> Vec<Vec<u8>> {
+        let [hi, lo] = self.period.to_be_bytes();
+        // the second level byte: the same again on a fiber source, 0 on a MOPA one, as recorded on each
+        let again = if self.pulse_ns.is_some() { 0 } else { self.level };
+        let mut v = vec![
+            record(2, 0x13, &[0, hi, lo, 0, hi, lo, 0, 0]),
+            record(2, 0x14, &[self.level, again, 1, 0, 0, 0x14]),
+            record(2, 0x18, &[0; 26]),
+            record(2, 0x1a, &[0; 16]),
+        ];
+        if let Some(ns) = self.pulse_ns.filter(|&ns| *width != Some(ns)) {
+            let [hi, lo] = ns.to_be_bytes();
+            v.extend([source_off(), record(2, 0x16, &[0xa5, 0x01, hi, lo]), source_on(LaserKind::Mopa)]);
+            *width = Some(ns);
+        }
+        v
+    }
+}
+
+/// Whether the source takes `FiberSet`'s records, not `laser_rec`'s pulse.
+fn is_fiber(m: &Machine) -> bool {
+    matches!(m.kind, LaserKind::Fiber | LaserKind::Mopa)
+}
+
+/// The source on for a job. Fiber and MOPA: with its warm-up in µs, as recorded (5000 on the G2, 8000 on the G3);
+/// others as Studio sent it to the COX.
+fn source_on(kind: LaserKind) -> Vec<u8> {
+    let d = match kind {
+        LaserKind::Fiber => [0, 1, 0x13, 0x88],
+        LaserKind::Mopa => [0, 1, 0x1f, 0x40],
+        _ => [1, 0, 0, 0],
+    };
+    record(2, 0x10, &d)
+}
+
+fn source_off() -> Vec<u8> {
+    record(2, 0x10, &[0; 4])
 }
 
 /// Where to aim the red pointer so it shows design point `p` (mm): its scale about the field's middle, then its
@@ -192,17 +256,25 @@ pub struct JobRecords {
     pub end: Vec<Vec<u8>>,
 }
 
-fn job_start(frame: bool) -> Vec<Vec<u8>> {
+/// The laser-on delay, µs.
+fn on_delay_rec(us: f64) -> Vec<u8> {
+    let [hi, lo] = (us.round().clamp(0.0, 65535.0) as u16).to_be_bytes();
+    record(2, 0x08, &[0, 0, hi, lo])
+}
+
+/// The records before a job's settings, or (no machine) a frame's.
+fn job_start(job: Option<&Machine>) -> Vec<Vec<u8>> {
     let mut v = vec![
-        record(2, 0x12, &[if frame { 1 } else { 0 }, 0]),
+        record(2, 0x12, &[job.is_none() as u8, 0]),
         record(2, 0x21, &[0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0]),
         record(2, 0x1b, &[0; 8]),
     ];
-    if !frame {
-        v.push(record(2, 0x10, &[1, 0, 0, 0]));
+    if let Some(m) = job {
+        v.push(source_on(m.kind));
         v.push(move_rec(false, 1, 100, CENTRE, CENTRE));
     }
-    v.push(record(2, 0x08, &[0; 4]));
+    // the laser-on delay is known from the fiber and MOPA recordings only
+    v.push(on_delay_rec(job.filter(|m| is_fiber(m)).map_or(0.0, |m| m.galvo.laser_on_delay)));
     v
 }
 
@@ -244,28 +316,48 @@ pub fn job_bodies(job: &Job, m: &Machine, max_body: usize, out: &mut dyn FnMut(V
     take(&[], 0, &mut go);
 }
 
-/// A section's laser setting (period, on time); none when nothing in it burns.
-fn section_pulse(s: &crate::plan::Section, m: &Machine) -> Option<(u32, u32)> {
+/// A section's frequency (kHz) and highest power (0…1); none when nothing in it burns.
+fn section_laser(s: &crate::plan::Section, m: &Machine) -> Option<(f64, f64)> {
     let g = &m.galvo;
     let power = s.moves.max_power();
     let freq = s.layer.frequency_khz.clamp(g.min_freq_khz.max(0.1), g.max_freq_khz.max(g.min_freq_khz).max(0.1));
-    (power > 0.0).then(|| pulse(freq, power))
+    (power > 0.0).then_some((freq, power))
+}
+
+/// The records that set the laser for a section, for its source; none when nothing in it burns. `width`: the MOPA
+/// pulse width set so far in this job.
+fn section_set(s: &crate::plan::Section, m: &Machine, width: &mut Option<u16>) -> Option<Vec<Vec<u8>>> {
+    let (freq, power) = section_laser(s, m)?;
+    Some(if is_fiber(m) {
+        let ns = (m.kind == LaserKind::Mopa).then_some(s.layer.pulse_ns);
+        FiberSet::new(freq, power, ns).records(width)
+    } else {
+        let (period, on) = pulse(freq, power);
+        vec![laser_rec(period, on)]
+    })
 }
 
 fn before_moves(job: &Job, m: &Machine) -> Vec<Vec<u8>> {
-    let mut start = job_start(false);
-    let first = job.sections.iter().find_map(|s| section_pulse(s, m)).map(|(period, on)| laser_rec(period, on));
-    start.push(first.unwrap_or_else(|| laser_rec(pulse(20.0, 0.0).0, 0)));
-    start.push(record(2, 0x1a, &[0; 16]));
+    let mut start = job_start(Some(m));
+    let first = job.sections.iter().find_map(|s| section_set(s, m, &mut None));
+    if is_fiber(m) {
+        start.extend(first.unwrap_or_else(|| FiberSet::new(20.0, 0.0, None).records(&mut None)));
+        // 100 ms (in half µs) for the source to come on, as recorded on the G2
+        start.push(record(0x0a, 0, &200_000u32.to_be_bytes()));
+    } else {
+        start.extend(first.unwrap_or_else(|| vec![laser_rec(pulse(20.0, 0.0).0, 0)]));
+        start.push(record(2, 0x1a, &[0; 16]));
+    }
     start
 }
 
-fn after_moves() -> Vec<Vec<u8>> {
+/// What ends a job, and a Stop: the end of its moves, back to the center, the source off.
+pub fn after_moves() -> Vec<Vec<u8>> {
     vec![
         record(0x0a, 0, &[0, 0, 0, 0x64]),
         record(2, 0x05, &[]),
         move_rec(false, 5000, 200, CENTRE, CENTRE),
-        record(2, 0x10, &[0; 4]),
+        source_off(),
         record(0x0a, 0, &[0, 0, 0, 2]),
     ]
 }
@@ -279,19 +371,28 @@ fn job_moves(job: &Job, m: &Machine, out: &mut dyn FnMut(Vec<u8>, u32) -> bool) 
     // the job starts from another point), so the first move always goes out, timed from there
     let mut parked = true;
     let mut first = true;
+    let mut width = None;
+    // the laser-on delay set so far (fiber and MOPA)
+    let mut on_delay = m.galvo.laser_on_delay;
     let push = |mark: bool, t: f64, delay: f64, p: (f64, f64), out: &mut dyn FnMut(Vec<u8>, u32) -> bool| {
         let (x, y) = f.units(p.0, p.1);
         let t = t.round().clamp(1.0, 65535.0) as u32;
         out(move_rec(mark, t, delay.round().max(0.0) as u32, x, y), t + delay.round().max(0.0) as u32)
     };
     for s in &job.sections {
-        let Some((period, on)) = section_pulse(s, m) else { continue };
+        let Some(set) = section_set(s, m, &mut width) else { continue };
         // the first section's goes before the moves (`before_moves`)
-        if !std::mem::take(&mut first) && !out(laser_rec(period, on), 0) {
+        if !std::mem::take(&mut first) && !set.into_iter().all(|r| out(r, 0)) {
             return;
         }
         // a layer with its own delays (the delay test)
         let g = &g.for_layer(&s.layer);
+        if is_fiber(m) && g.laser_on_delay != on_delay {
+            on_delay = g.laser_on_delay;
+            if !out(on_delay_rec(on_delay), 0) {
+                return;
+            }
+        }
         let mut moves = s.moves.iter().peekable();
         while let Some(mv) = moves.next() {
             let to = (mv.x, mv.y);
@@ -358,7 +459,7 @@ pub fn encode_frame(path: &[(f64, f64)], m: &Machine, loops: usize) -> JobRecord
             }
         }
     }
-    let mut start = job_start(true);
+    let mut start = job_start(None);
     // the frame's laser setting as Studio sent it (the laser stays off: jumps only)
     start.push(laser_rec(4800, 2880));
     start.push(record(2, 0x1a, &[0; 16]));
@@ -689,6 +790,69 @@ mod tests {
         for p in pack(&r.moves, &mut seq, 498) {
             assert!(p.len() <= 506);
             assert_eq!(p[p.len() - 1], check(&p[6..p.len() - 2]));
+        }
+    }
+
+    /// A job of one 20 mm line per layer, each at `power`.
+    fn lines(layers: &[(crate::model::Layer, f64)]) -> Job {
+        use crate::plan::{Mv, Section};
+        let moves = |power: f64| vec![Mv { x: 60.0, y: 60.0, power: 0.0, feed: 0.0, rapid: true }, Mv { x: 80.0, y: 60.0, power, feed: 60000.0, rapid: false }];
+        Job { sections: layers.iter().map(|(l, p)| Section { layer: l.clone(), moves: moves(*p).into(), depth: 0.0, repeat: 1 }).collect(), start: crate::model::Pt::new(70.0, 70.0) }
+    }
+    fn at(khz: f64, ns: f64) -> crate::model::Layer {
+        crate::model::Layer { frequency_khz: khz, pulse_ns: ns, ..Default::default() }
+    }
+    fn laser(kind: LaserKind) -> Machine {
+        let galvo = GalvoSettings { min_freq_khz: 1.0, max_freq_khz: 4000.0, ..Default::default() };
+        Machine { kind, bed_w: 140.0, bed_h: 140.0, galvo, ..Default::default() }
+    }
+
+    #[test]
+    fn a_fiber_source_gets_its_power_as_a_level() {
+        // 40 % at 20 kHz, as recorded on a G2: level 66 twice, period 0960 twice, on with 5000, a 100 ms wait
+        let mut m = laser(LaserKind::Fiber);
+        m.galvo.laser_on_delay = 100.0;
+        let r = encode_job(&lines(&[(at(20.0, 200.0), 0.4), (at(30.0, 200.0), 1.0)]), &m);
+        for want in ["02 14 0a 00 66 66 01 00 00 14", "02 13 0c 00 00 09 60 00 09 60 00 00", "02 10 08 00 00 01 13 88", "02 08 08 00 00 00 00 64", "0a 00 08 00 00 03 0d 40"] {
+            assert!(r.start.contains(&hex(want)), "{want}");
+        }
+        // no CO2 pulse, no MOPA width
+        let all = [r.start.clone(), r.moves.clone(), r.end.clone()].concat();
+        assert!(all.iter().filter(|r| r[..2] == [2, 0x18]).all(|r| r[4..] == [0; 26]));
+        assert!(!all.iter().any(|r| r[..2] == [2, 0x16]));
+        // the second layer's, before its moves
+        let power = r.moves.iter().position(|r| *r == hex("02 14 0a 00 ff ff 01 00 00 14")).unwrap();
+        assert!(r.moves[..power].iter().any(|r| r[1] == 0x45) && r.moves[power..].iter().any(|r| r[1] == 0x45));
+        // the source goes off after the moves
+        assert!(r.end.contains(&hex("02 10 08 00 00 00 00 00")));
+    }
+
+    #[test]
+    fn a_mopa_source_gets_its_pulse_width_with_the_source_off() {
+        // 20 % at 30 kHz, 100 ns, as recorded on a G3
+        let m = laser(LaserKind::Mopa);
+        let r = encode_job(&lines(&[(at(30.0, 100.0), 0.2), (at(30.0, 100.0), 0.5), (at(400.0, 5.0), 0.2)]), &m);
+        let pen = ["02 13 0c 00 00 06 40 00 06 40 00 00", "02 14 0a 00 33 00 01 00 00 14"].map(hex);
+        assert!(r.start.windows(2).any(|w| w == pen));
+        let width = ["02 10 08 00 00 00 00 00", "02 16 08 00 a5 01 00 64", "02 10 08 00 00 01 1f 40"].map(hex);
+        assert!(r.start.windows(3).any(|w| w == width));
+        // a layer's own laser-on delay (the delay test), then back to the laser's
+        let own = crate::model::Layer { galvo_delays: Some(crate::model::GalvoDelays { laser_on: Some(150.0), laser_off: None, polygon: None }), ..at(30.0, 100.0) };
+        let d = encode_job(&lines(&[(own, 0.2), (at(30.0, 100.0), 0.2)]), &m);
+        let delays: Vec<_> = d.moves.iter().filter(|r| r[..2] == [2, 0x08]).cloned().collect();
+        assert_eq!(delays, [hex("02 08 08 00 00 00 00 96"), hex("02 08 08 00 00 00 00 00")]);
+        // a width is sent again only when it changes
+        let widths: Vec<_> = r.moves.iter().filter(|r| r[..2] == [2, 0x16]).cloned().collect();
+        assert_eq!(widths, [hex("02 16 08 00 a5 01 00 05")]);
+    }
+
+    #[test]
+    fn co2_and_uv_keep_their_pulse() {
+        for kind in [LaserKind::Co2, LaserKind::Uv] {
+            let r = encode_job(&lines(&[(at(20.0, 200.0), 0.1)]), &laser(kind));
+            let all = [r.start, r.moves, r.end].concat();
+            assert!(all.contains(&laser_rec(2400, 360)) && all.contains(&hex("02 10 08 00 01 00 00 00")));
+            assert!(!all.iter().any(|r| r[0] == 2 && [0x13, 0x14, 0x16].contains(&r[1])), "{kind:?}");
         }
     }
 

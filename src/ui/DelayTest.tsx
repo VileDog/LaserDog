@@ -46,8 +46,8 @@ function cell(x: number, y: number): Path[] {
 /** Calibrate Laser…'s Laser timing tab; Use These saves straight away. */
 export function DelayTest({ m, set }: { m: Machine; set: (p: Partial<GalvoSettings>) => void }) {
   const g = m.galvo!;
-  // BSL sends no laser-on delay: that row would show nothing
-  const rows = ROWS.filter((r) => r.kind !== "laserOn" || m.controller === "bjjcz");
+  // on a BSL card only fiber and MOPA lasers get a laser-on delay: elsewhere that row would show nothing
+  const rows = ROWS.filter((r) => r.kind !== "laserOn" || m.controller === "bjjcz" || m.kind === "fiber" || m.kind === "mopa");
   const [v, setV] = useState(lastBurn);
   const setBurn = (p: Partial<typeof v>) => setV((o) => (lastBurn = { ...o, ...p }));
   const connected = useStore((s) => s.connected);

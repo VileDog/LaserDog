@@ -1,11 +1,11 @@
 {
   "pidev": 1,
   "id": "com.atomstack.m4",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "manufacturer": "Atomstack",
   "model": "M4",
   "author": "PiLight",
-  "about": "Fiber galvo on a BSL card. Connects, frames and burns. Its power settings follow the ones worked out on ComMarker's COX, not yet checked on this laser: start low, on scrap.",
+  "about": "Fiber galvo on a BSL card. Connects, frames and engraves. PiLight now sends power the way other software does on this card, which hasn't been tried on this laser yet: start low, on scrap.",
   "laser": { "kind": "fiber", "motion": "galvo", "watts": [20], "workArea": { "x": 70, "y": 70 } },
   "driver": { "id": "bsl" },
   "connect": { "start": "usb", "usb": {} },
