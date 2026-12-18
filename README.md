@@ -57,6 +57,26 @@ core in a native desktop app (Tauri 2).
 
 ## What's new
 
+### 0.28.1
+
+- **Fiber and MOPA lasers on BSL cards get their own power control** (Gweike G2 / G2 Pro, AtomStack M4, Monport GA and GM
+  Pro MOPA). They engraved weaker than set before. **If you raised the power to make up for it, start again at 10 to 20 %
+  on scrap: the same settings can now be much stronger.** MOPA lasers also get the layer's pulse width, and the laser-on
+  delay is now used.
+- **Linux:** the packages now run on Ubuntu 22.04, Linux Mint 21, Debian 12 and anything newer. Before, they didn't start
+  on Ubuntu 24.04 or Mint 22.
+- **Galvo job times** are worked out from the laser's speeds and delays, so they're much closer, and galvos no longer get
+  overscan.
+- **The lock between Width and Height** now also keeps proportions when you drag a handle, and PiLight remembers it.
+- **Pan further when zoomed in:** past the edge of the work area, so you can bring a corner to the middle.
+- **Units** (mm or inches) is now at the top of Preferences, which fits without scrolling.
+- The selection outline is drawn right on the shape's edge.
+- Looking for a Ruida laser says when another app, such as LightBurn, is holding its port.
+- Acmer P1 (20 W) is marked as working.
+
+The new power control, the pulse width and the galvo times haven't been tried on a real laser yet. Stay at the laser,
+and start with a small job at low power.
+
 ### 0.28.0
 
 - **The head goes back to where it started:** after a job or a frame with **Start from** set to Current position or User
