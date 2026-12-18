@@ -11,7 +11,7 @@ import { join, relative } from "node:path";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const LOCALES = join(ROOT, "src/locales");
-const CODES = ["de", "es", "fr", "zh-CN"];
+const CODES = ["de", "es", "fr", "it", "zh-CN"];
 const check = process.argv.includes("--check");
 
 function walk(dir, exts, out = []) {
