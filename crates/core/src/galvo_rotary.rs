@@ -32,9 +32,7 @@ pub fn strip_width(m: &Machine) -> f64 {
 fn swapped(job: &Job) -> Job {
     let mut j = job.clone();
     for s in &mut j.sections {
-        for mv in &mut s.moves {
-            std::mem::swap(&mut mv.x, &mut mv.y);
-        }
+        s.moves.swap_axes();
     }
     j.start = Pt::new(job.start.y, job.start.x);
     j
@@ -63,10 +61,7 @@ pub fn steps_per_mm(m: &Machine) -> f64 {
 fn turned_round(job: &Job, m: &Machine) -> Job {
     let mut j = job.clone();
     for s in &mut j.sections {
-        for mv in &mut s.moves {
-            mv.x = m.bed_w - mv.x;
-            mv.y = m.bed_h - mv.y;
-        }
+        s.moves.half_turn(m.bed_w, m.bed_h);
     }
     j.start = Pt::new(m.bed_w - job.start.x, m.bed_h - job.start.y);
     j
@@ -113,7 +108,7 @@ fn strips_across(job: &Job, m: &Machine, centre: f64) -> Vec<Strip> {
         for s in &job.sections {
             let moves = clip(s, job.start, a, b, shift);
             if !moves.is_empty() {
-                sections.push(Section { layer: s.layer.clone(), moves, depth: s.depth, repeat: s.repeat });
+                sections.push(Section { layer: s.layer.clone(), moves: moves.into(), depth: s.depth, repeat: s.repeat });
             }
         }
         if sections.is_empty() {
@@ -141,7 +136,7 @@ fn clip(s: &Section, start: Pt, a: f64, b: f64, shift: f64) -> Vec<Mv> {
                 if at.map_or(true, |c| !same(c, (p.x, p.y))) {
                     out.push(Mv { x: p.x, y: p.y + shift, power: 0.0, feed: mv.feed, rapid: true });
                 }
-                out.push(Mv { x: q.x, y: q.y + shift, ..*mv });
+                out.push(Mv { x: q.x, y: q.y + shift, ..mv });
                 at = Some((q.x, q.y));
             }
         }
@@ -192,7 +187,7 @@ mod tests {
     }
 
     fn job(moves: Vec<Mv>) -> Job {
-        Job { sections: vec![Section { layer: Layer::default(), moves, depth: 0.0, repeat: 1 }], start: Pt::new(0.0, 0.0) }
+        Job { sections: vec![Section { layer: Layer::default(), moves: moves.into(), depth: 0.0, repeat: 1 }], start: Pt::new(0.0, 0.0) }
     }
     fn rapid(x: f64, y: f64) -> Mv {
         Mv { x, y, power: 0.0, feed: 1000.0, rapid: true }
@@ -229,7 +224,7 @@ mod tests {
         assert_eq!(s.len(), 2);
         assert_eq!(s[0].turn, 0);
         assert_eq!(s[1].turn, -960); // three strips on, 30 mm × 32
-        let m = &s[1].job.sections[0].moves;
+        let m = s[1].job.sections[0].moves.list();
         assert_eq!((m[0].rapid, m[0].x, m[0].y), (true, 130.0, 70.0));
         assert_eq!((m[1].rapid, m[1].x, m[1].y), (false, 110.0, 70.0));
     }
@@ -252,7 +247,7 @@ mod tests {
         // a horizontal line 25 mm long: three strips across x, each burned at the field's middle
         let s = strips(&job(vec![rapid(100.0, 30.0), burn(125.0, 30.0)]), &m);
         assert_eq!(s.len(), 3);
-        let m0 = &s[0].job.sections[0].moves;
+        let m0 = s[0].job.sections[0].moves.list();
         // turned half round (x 20 to −5, y 110), cut from x 20 down
         assert_eq!((m0[0].x, m0[0].y, m0[1].x, m0[1].y), (65.0, 110.0, 55.0, 110.0));
         assert_eq!(s[1].turn, -320);

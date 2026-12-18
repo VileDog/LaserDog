@@ -500,6 +500,10 @@ export interface Output {
   stats: Stats;
   /** x0,y0,x1,y1,power(−1 rapid),section */
   preview: number[][];
+  /** the job's moves when `preview` holds only a share of its rows (a job too big to show whole) */
+  previewOf?: number;
+  /** `gcode` is only the job's beginning: the laser gets it all, in its own format */
+  listedOnly?: boolean;
   layerIds: string[];
   warnings: string[];
   /** the job burns or runs off the work area: shown at Start (also in warnings) */

@@ -25,6 +25,10 @@ pub struct JobCtx {
 }
 
 /// The job as a session sends it.
+/// A file a job is written to, or a buffer.
+pub trait WriteSeek: std::io::Write + std::io::Seek {}
+impl<T: std::io::Write + std::io::Seek> WriteSeek for T {}
+
 pub enum JobFile {
     /// a file uploaded whole (X1 zip, P-series packed G-code, F-series `.xf`)
     Upload(Vec<u8>),
@@ -74,6 +78,17 @@ pub trait LaserPlugin: Send + Sync {
         Err(format!("The {} driver streams its jobs line by line.", self.name()))
     }
 
+    /// `job_file`'s upload written to `out` as it's made, for lasers that page their jobs (`pages_jobs`); `None`: this
+    /// laser's upload is only built whole.
+    fn write_job(&self, _job: &Job, _m: &Machine, _out: &mut dyn WriteSeek) -> Option<Result<(), String>> {
+        None
+    }
+    /// The job as its galvo card takes it, one USB transfer's worth at a time with the µs of motion in it, made as
+    /// they're taken; `out` says whether to go on.
+    fn card_job(&self, _job: &Job, _m: &Machine, _out: &mut dyn FnMut(Vec<u8>, u64) -> bool) -> Result<(), String> {
+        Err(format!("The {} driver has no galvo card.", self.name()))
+    }
+
     // planning rules (§4.3): the host plans; a plug-in only adjusts a layer's values and the travel speed
 
     /// The layer as this laser runs it (speed caps, run-ups). `None`: as it is.
@@ -104,6 +119,12 @@ pub trait LaserPlugin: Send + Sync {
     /// Whether the laser repeats a layer's passes itself: the job holds one pass and a repeat count
     /// (`Section::repeat`) instead of every pass, so a 256-pass job is no bigger than one pass.
     fn repeats_passes(&self, _m: &Machine) -> bool {
+        false
+    }
+
+    /// Whether a job is made and sent bit by bit, whatever its length. Elsewhere the whole job is built first (G-code text
+    /// in the window, a job zip), and it stays under `plan::MAX_MOVES`.
+    fn pages_jobs(&self, _m: &Machine) -> bool {
         false
     }
 
@@ -262,7 +283,12 @@ impl LaserPlugin for XtoolV2 {
     }
     fn layer_for_job(&self, l: &Layer, m: &Machine) -> Option<Layer> {
         // they scan no faster than they can, with xTool's run-ups, so the preview, estimate and frame match the job
-        Self::gantry(m).then(|| if Self::p_series(m) { crate::xtool_p3::p3_layer_for_job(l) } else { crate::xtool_v2::x1_layer_for_job(l) })
+        Some(match (Self::gantry(m), Self::p_series(m)) {
+            (true, true) => crate::xtool_p3::p3_layer_for_job(l),
+            (true, false) => crate::xtool_v2::x1_layer_for_job(l),
+            // the F-series' galvos: none, as Studio's own fills ("overDist": 0, recorded on the F2 Ultra)
+            (false, _) => no_run_up(l),
+        })
     }
     fn min_overscan(&self, m: &Machine, speed_mm_s: f64) -> Option<f64> {
         Self::gantry(m).then(|| if Self::p_series(m) { crate::xtool_p3::raster_overscan(speed_mm_s) } else { crate::xtool_v2::x1_raster_overscan(speed_mm_s) })
@@ -278,6 +304,13 @@ impl LaserPlugin for XtoolV2 {
     fn job_overhead_s(&self, m: &Machine) -> f64 {
         // the X1 also checks its air nozzle, moves its focus and homes
         if Self::gantry(m) { crate::xtool_v2::job_overhead_s(m) } else { 0.0 }
+    }
+    fn write_job(&self, job: &Job, m: &Machine, out: &mut dyn WriteSeek) -> Option<Result<(), String>> {
+        self.pages_jobs(m).then(|| crate::xtool_gs::write_xf(job, m, out))
+    }
+    fn pages_jobs(&self, m: &Machine) -> bool {
+        // the F-series' `.xf`, written to a file and uploaded from it
+        !Self::gantry(m) && m.option("jobFormat") != "gcode" && !m.rotary.enabled
     }
     fn repeats_passes(&self, m: &Machine) -> bool {
         // the F-series' `.xf`: description.json has a repeat count per layer. Untested on the laser (2026-12-08):
@@ -383,8 +416,13 @@ impl LaserPlugin for Ruida {
     }
     fn layer_for_job(&self, l: &Layer, _m: &Machine) -> Option<Layer> {
         // the controller makes its own run-ups when it scans
-        crate::ruida_job::scans(l).then(|| Layer { overscan: 0.0, overscan_pct: None, overscan_auto: false, ..l.clone() })
+        crate::ruida_job::scans(l).then(|| no_run_up(l))
     }
+}
+
+/// The layer with no laser-off run-up past its rows.
+fn no_run_up(l: &Layer) -> Layer {
+    Layer { overscan: 0.0, overscan_pct: None, overscan_auto: false, ..l.clone() }
 }
 
 /// Drivers with no machine code to show: galvo cards (their sessions send `job_file`).
@@ -421,6 +459,22 @@ impl LaserPlugin for Planned {
             Controller::Bjjcz => Ok(JobFile::Jcz(crate::jcz::encode_job(job, m))),
             _ => Err(format!("PiLight can't send {} jobs yet.", self.name)),
         }
+    }
+    fn card_job(&self, job: &Job, m: &Machine, out: &mut dyn FnMut(Vec<u8>, u64) -> bool) -> Result<(), String> {
+        match self.controller {
+            Controller::Bsl => crate::bsl::job_bodies(job, m, crate::bsl::MAX_BODY, out),
+            Controller::Bjjcz => crate::jcz::job_lists(job, m, out),
+            _ => return Err(format!("PiLight can't send {} jobs yet.", self.name)),
+        }
+        Ok(())
+    }
+    fn layer_for_job(&self, l: &Layer, _m: &Machine) -> Option<Layer> {
+        // a galvo card's mirrors are at speed at once; its laser on / off delays see to the row ends
+        matches!(self.controller, Controller::Bsl | Controller::Bjjcz).then(|| no_run_up(l))
+    }
+    fn pages_jobs(&self, m: &Machine) -> bool {
+        // not a rotary's: it's cut into strips, which are lists
+        matches!(self.controller, Controller::Bsl | Controller::Bjjcz) && !m.rotary.enabled
     }
     fn usb_ids(&self) -> &'static [UsbId] {
         self.usb
@@ -522,7 +576,8 @@ mod tests {
         assert!(plugin_for(&m).layer_for_job(&fast, &m).unwrap().speed < 2000.0, "the X1 caps raster speed");
         assert!(plugin_for(&m).min_overscan(&m, 300.0).is_some());
         m.motion = Motion::Galvo;
-        assert!(plugin_for(&m).layer_for_job(&fast, &m).is_none() && plugin_for(&m).min_overscan(&m, 300.0).is_none());
+        let run = plugin_for(&m).layer_for_job(&fast, &m).unwrap();
+        assert!(run.speed == fast.speed && run.overscan == 0.0 && plugin_for(&m).min_overscan(&m, 300.0).is_none());
         assert_eq!(plugin_for(&m).job_overhead_s(&m), 0.0);
     }
 }

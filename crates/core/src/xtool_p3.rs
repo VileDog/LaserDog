@@ -141,7 +141,7 @@ fn write_bitmap_block(g: &mut String, s: &crate::plan::Section, m: &Machine, lif
         if (ny - y).abs() > 1e-6 {
             line.push_str(&format!("Y{}", num(ny)));
         }
-        let s_now = s_value(mv, m);
+        let s_now = s_value(&mv, m);
         if line.len() == 2 {
             continue;
         }
@@ -447,7 +447,7 @@ mod tests {
         let job = Job {
             sections: vec![crate::plan::Section {
                 layer,
-                moves: vec![mv(494.92, 204.95, true), mv(506.383, 204.95, false), mv(506.383, 214.236, false), mv(494.92, 214.236, false), mv(494.92, 204.95, false)],
+                moves: vec![mv(494.92, 204.95, true), mv(506.383, 204.95, false), mv(506.383, 214.236, false), mv(494.92, 214.236, false), mv(494.92, 204.95, false)].into(),
                 depth: 0.0,
                 repeat: 1,
             }],
@@ -470,7 +470,7 @@ mod tests {
         let job = Job {
             sections: vec![crate::plan::Section {
                 layer,
-                moves: vec![mv(224.108, 85.307, true), mv(249.004, 85.307, false), mv(249.004, 118.324, false), mv(224.108, 118.324, false), mv(224.108, 85.307, false)],
+                moves: vec![mv(224.108, 85.307, true), mv(249.004, 85.307, false), mv(249.004, 118.324, false), mv(224.108, 118.324, false), mv(224.108, 85.307, false)].into(),
                 depth: 0.0,
                 repeat: 1,
             }],

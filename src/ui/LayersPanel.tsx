@@ -477,7 +477,7 @@ export function LayersPanel() {
               </div>
             )}
             {/* Overscan starts its own line, on the left, with Scan angle beside it (the user, 2026-12-04) */}
-            {layer.mode !== "line" && !(layer.mode === "fill" && layer.offsetFill) && (
+            {layer.mode !== "line" && !(layer.mode === "fill" && layer.offsetFill) && fields.has("overscan") && (
               <div className="grid-left">
                 <OverscanField layer={layer} up={up} />
               </div>

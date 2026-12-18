@@ -326,7 +326,7 @@ mod tests {
         Job {
             sections: vec![Section {
                 layer: Default::default(),
-                moves: vec![mv(x, y, true), mv(x + w, y, false), mv(x + w, y + h, false), mv(x, y + h, false), mv(x, y, false)],
+                moves: vec![mv(x, y, true), mv(x + w, y, false), mv(x + w, y + h, false), mv(x, y + h, false), mv(x, y, false)].into(),
                 depth: 0.0,
                 repeat: 1,
             }],
@@ -358,7 +358,7 @@ mod tests {
             moves.push(Mv { x: 10.0 + i as f64 * 0.1234567, y: 10.0 + (i % 7) as f64 * 0.3333333, power: 0.5, feed: 3000.0, rapid: false });
         }
         let last = *moves.last().unwrap();
-        let job = Job { sections: vec![Section { layer: Default::default(), moves, depth: 0.0, repeat: 1 }], start: Default::default() };
+        let job = Job { sections: vec![Section { layer: Default::default(), moves: moves.into(), depth: 0.0, repeat: 1 }], start: Default::default() };
         let b = job_bounds(&job, &m).unwrap();
         let g = work_gcode(&job, &m, &b);
         let (mut x, mut y) = (b.x0, b.y0);
@@ -391,7 +391,9 @@ mod tests {
     #[test]
     fn refuses_a_job_off_the_bed() {
         let mut job = square();
-        job.sections[0].moves[2].x = 700.0;
+        let mut far = job.sections[0].moves.list().into_owned();
+        far[2].x = 700.0;
+        job.sections[0].moves = far.into();
         assert!(build_al(&job, &x1(), ("d", "t"), "v").unwrap_err().contains("off the work area"));
     }
 

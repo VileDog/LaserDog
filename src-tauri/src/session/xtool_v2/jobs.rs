@@ -11,6 +11,43 @@ fn job_upload(job: &pilight_core::plan::Job, m: &Machine, ctx: &JobCtx) -> Resul
     }
 }
 
+/// A job's file on disk while it's uploaded; gone when this is dropped.
+struct JobOnDisk {
+    file: std::fs::File,
+    path: std::path::PathBuf,
+}
+
+impl JobOnDisk {
+    fn len(&self) -> Result<u64, String> {
+        self.file.metadata().map(|m| m.len()).map_err(|e| format!("the job file can't be read: {e}"))
+    }
+}
+
+impl Drop for JobOnDisk {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
+/// The job written to a file as it's made (a relief's is hundreds of megabytes), to upload from there.
+fn job_on_disk(job: &pilight_core::plan::Job, m: &Machine, ctx: &JobCtx) -> Result<JobOnDisk, String> {
+    use std::io::{BufWriter, Write};
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!("pilight-job-{}-{n}.tmp", std::process::id()));
+    let cant = |e: std::io::Error| format!("the job file can't be written: {e}");
+    let file = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&path).map_err(cant)?;
+    let on_disk = JobOnDisk { file, path };
+    let mut out = BufWriter::new(&on_disk.file);
+    match pilight_core::plugin::plugin_for(m).write_job(job, m, &mut out) {
+        Some(r) => r?,
+        None => out.write_all(&job_upload(job, m, ctx)?).map_err(cant)?,
+    }
+    out.flush().map_err(cant)?;
+    drop(out);
+    Ok(on_disk)
+}
+
 impl XtoolV2 {
     pub(super) fn send_job(&mut self, h: &Host, job: &pilight_core::plan::Job, machine: &Machine, thickness: f64, task_id: &str) -> Next {
         if self.busy() {
@@ -79,13 +116,12 @@ impl XtoolV2 {
         let tid36 = &task_id[..task_id.len().min(36)];
         // the job file from the laser's plug-in: the P-series' packed G-code or the F2 Ultra's .xf
         let thickness = if machine.option("jobFormat") == "gcode" { pilight_core::xtool_p3::job_height(thickness, self.measured_lift) } else { thickness };
-        let file = job_upload(job, machine, &JobCtx { thickness, bed_focus_v: None });
         // jobs go as one packed G-code file, not the F2 Ultra's .xf (P2, P2S, P3)
         let sent = if self.option("jobFormat") == "gcode" {
             let plain_upload = self.option("jobStart") == "upload";
             let est_s = self.est_s;
             let client = &mut self.client;
-            file.and_then(|b| {
+            job_upload(job, machine, &JobCtx { thickness, bed_focus_v: None }).and_then(|b| {
                 h.console("info", format!("Uploading job ({:.1} KB)…", b.len() as f64 / 1024.0));
                 upload_event(h.app, "sending", b.len());
                 if plain_upload {
@@ -99,10 +135,11 @@ impl XtoolV2 {
                 }
             })
         } else {
-            file.and_then(|xf| {
-                h.console("info", format!("Uploading job ({:.1} KB)…", xf.len() as f64 / 1024.0));
-                upload_event(h.app, "sending", xf.len());
-                self.client.gs_send_job(&xf, tid36)
+            job_on_disk(job, machine, &JobCtx { thickness, bed_focus_v: None }).and_then(|mut xf| {
+                let size = xf.len()?;
+                h.console("info", if size < 1 << 20 { format!("Uploading job ({:.1} KB)…", size as f64 / 1024.0) } else { format!("Uploading job ({:.1} MB)…", size as f64 / 1048576.0) });
+                upload_event(h.app, "sending", size as usize);
+                self.client.gs_send_job(&mut xf.file, tid36)
             })
         };
         upload_event(h.app, if sent.is_ok() { "done" } else { "failed" }, 0);

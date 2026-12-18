@@ -57,7 +57,7 @@ fn main() {
         moves.push(mv(cx, cy + 7.0, true));
     }
     let mut job = Job::default();
-    job.sections.push(Section { layer: Default::default(), depth: 0.0, repeat: 1, moves });
+    job.sections.push(Section { layer: Default::default(), depth: 0.0, repeat: 1, moves: moves.into() });
     let focus = Focus { thickness, ..Default::default() };
     let zip = build_job_zip(&job, &m, focus).unwrap();
     std::fs::write(out, &zip).unwrap();

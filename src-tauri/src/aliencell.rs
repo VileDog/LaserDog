@@ -816,7 +816,7 @@ mod tests {
             let mv = |(x, y): (f64, f64), rapid| Mv { x, y, power: if rapid { 0.0 } else { 0.10 }, feed: 6000.0, rapid };
             let mut moves = vec![mv(corners[0], true)];
             moves.extend(corners[1..].iter().map(|&c| mv(c, false)));
-            let job = Job { sections: vec![Section { layer: Default::default(), moves, depth: 0.0, repeat: 1 }], start: Default::default() };
+            let job = Job { sections: vec![Section { layer: Default::default(), moves: moves.into(), depth: 0.0, repeat: 1 }], start: Default::default() };
             let al = pilight_core::aliencell::build_al(&job, &m, ("2026-12-08", "12:00:00"), "test").unwrap();
             let path = a.upload("/ALFile/upload", "PiLight.al", &al).unwrap();
             println!("uploaded {path} ({} bytes)", al.len());

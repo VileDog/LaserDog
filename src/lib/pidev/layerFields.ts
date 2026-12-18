@@ -61,6 +61,8 @@ export function layerFieldsFor(m: Machine | null | undefined): LayerFields {
   if (m?.zAxis && capsFor(m).jobZ) ["zOffset", "zStep"].forEach((k) => listed.add(k));
   const hidden = new Set(lf.hide ?? []);
   if (m?.fixedPower) hidden.add("power");
+  // mirrors need no run-up: PiLight gives these galvos none (`layer_for_job` in crates/core/src/plugin.rs)
+  if (m?.motion === "galvo" && !d?.caps?.gcodeJobs) hidden.add("overscan");
   const galvo = m?.motion === "galvo" && driverOf(m)?.galvoCard ? m.galvo : undefined;
   // the scan head's own limits; a G-code galvo's controller has its own (WeCreat Lumos)
   const xg = m?.motion === "galvo" && !driverOf(m)?.caps?.gcodeJobs ? m.galvo : undefined;

@@ -5,6 +5,9 @@ use pilight_core::machine::Machine;
 use pilight_core::model::Doc;
 use pilight_core::raster::{GrayImage, ImageStore};
 
+#[path = "shared/mod.rs"]
+mod shared;
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let save: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&a[1]).unwrap()).unwrap();
@@ -16,7 +19,7 @@ fn main() {
     let mut store = ImageStore::new();
     for (id, url) in save["images"].as_object().unwrap() {
         let b64 = url.as_str().unwrap().split(',').nth(1).unwrap();
-        let bytes = base64_decode(b64);
+        let bytes = shared::base64_decode(b64);
         let img = image::load_from_memory(&bytes).unwrap().to_rgba8();
         // transparent → white, then gray (0 black … 1 white)
         let data = img
@@ -46,13 +49,14 @@ fn main() {
         // rows: runs of moves at one y
         let mut shown = 0;
         let mut i = 0;
+        let moves = s.moves.list();
         while i < s.moves.len() && shown < rows {
-            let y = s.moves[i].y;
+            let y = moves[i].y;
             let mut j = i;
-            while j < s.moves.len() && (s.moves[j].y - y).abs() < 1e-9 {
+            while j < s.moves.len() && (moves[j].y - y).abs() < 1e-9 {
                 j += 1;
             }
-            let row = &s.moves[i..j];
+            let row = &moves[i..j];
             let burn: Vec<f64> = row.iter().filter(|mv| mv.power > 0.0).map(|mv| mv.x).collect();
             let xs: Vec<f64> = row.iter().map(|mv| mv.x).collect();
             let lo = xs.iter().cloned().fold(f64::MAX, f64::min);
@@ -64,18 +68,4 @@ fn main() {
             i = j.max(i + 1);
         }
     }
-}
-
-fn base64_decode(s: &str) -> Vec<u8> {
-    let t = |c: u8| match c { b'A'..=b'Z' => c - b'A', b'a'..=b'z' => c - b'a' + 26, b'0'..=b'9' => c - b'0' + 52, b'+' => 62, _ => 63 } as u32;
-    let b: Vec<u8> = s.bytes().filter(|c| *c != b'=' && !c.is_ascii_whitespace()).collect();
-    let mut out = Vec::with_capacity(b.len() * 3 / 4);
-    for ch in b.chunks(4) {
-        let mut n = 0u32;
-        for (i, &c) in ch.iter().enumerate() { n |= t(c) << (18 - 6 * i); }
-        out.push((n >> 16) as u8);
-        if ch.len() > 2 { out.push((n >> 8) as u8); }
-        if ch.len() > 3 { out.push(n as u8); }
-    }
-    out
 }

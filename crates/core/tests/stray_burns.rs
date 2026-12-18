@@ -67,7 +67,7 @@ fn every_section_starts_with_a_travel() {
     let j = job(&doc(vec![layer("a"), fill, steps], its), &m);
     assert!(j.sections.len() >= 5);
     for s in &j.sections {
-        assert!(s.moves[0].rapid, "layer {}", s.layer.id);
+        assert!(s.moves.first().unwrap().rapid, "layer {}", s.layer.id);
     }
 }
 
@@ -87,8 +87,8 @@ fn rotary_strips_hold_only_the_design() {
             .iter()
             .flat_map(|st| st.job.sections.iter())
             .map(|s| {
-                assert!(s.moves[0].rapid);
-                s.moves.windows(2).filter(|w| !w[1].rapid && w[1].power > 0.0).map(|w| (w[1].x - w[0].x).hypot(w[1].y - w[0].y)).sum::<f64>()
+                assert!(s.moves.first().unwrap().rapid);
+                s.moves.list().windows(2).filter(|w| !w[1].rapid && w[1].power > 0.0).map(|w| (w[1].x - w[0].x).hypot(w[1].y - w[0].y)).sum::<f64>()
             })
             .sum()
     };

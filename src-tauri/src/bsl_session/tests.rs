@@ -4,9 +4,9 @@
 use super::*;
 use crate::bsl_link::{Pipe, PipeErr};
 use pilight_core::model::{Layer, Pt};
-use pilight_core::plan::{Job, Mv, Section};
+use pilight_core::plan::{Mv, Section};
 use std::sync::mpsc::{channel, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use tauri::Listener;
 
 #[derive(Debug, PartialEq, Clone, Copy)]
@@ -136,7 +136,7 @@ fn planned(job: Box<Job>, m: Box<pilight_core::Machine>) -> Cmd {
 fn job(depths: &[f64]) -> Box<Job> {
     let sec = |&depth: &f64| Section {
         layer: Layer::default(),
-        moves: vec![Mv { x: 60.0, y: 70.0, power: 0.0, feed: 60000.0, rapid: true }, Mv { x: 62.0, y: 70.0, power: 0.3, feed: 6000.0, rapid: false }],
+        moves: vec![Mv { x: 60.0, y: 70.0, power: 0.0, feed: 60000.0, rapid: true }, Mv { x: 62.0, y: 70.0, power: 0.3, feed: 6000.0, rapid: false }].into(),
         depth,
         repeat: 1,
     };

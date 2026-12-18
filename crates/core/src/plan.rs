@@ -3,11 +3,12 @@
 
 use serde::Serialize;
 
-use crate::dither::dither;
 use crate::geom::{path_bbox, rotate, BBox};
 use crate::machine::Machine;
 use crate::model::{CutDirection, Dither, Doc, ImageItem, Item, Layer, LayerMode, Path, Pt};
-use crate::raster::{resample, Adjust, ImageStore};
+use crate::moves::{Moves, Sum};
+use crate::raster::ImageStore;
+use crate::scan::{Kept, PictureScan};
 
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct Mv {
@@ -23,7 +24,7 @@ pub struct Mv {
 #[derive(Clone, Debug)]
 pub struct Section {
     pub layer: Layer,
-    pub moves: Vec<Mv>,
+    pub moves: Moves,
     /// focus depth for this section, mm below the focused height (machines
     /// with a Z axis; 0 = in focus)
     pub depth: f64,
@@ -39,17 +40,44 @@ pub struct Job {
     pub start: Pt,
 }
 
-struct Builder {
-    moves: Vec<Mv>,
+impl Job {
+    /// The job's first `n` moves.
+    pub fn take(&self, n: usize) -> Job {
+        let mut left = n;
+        let mut sections = Vec::new();
+        for s in &self.sections {
+            if left == 0 {
+                break;
+            }
+            let moves = s.moves.take(left);
+            left -= moves.len();
+            sections.push(Section { layer: s.layer.clone(), moves, ..*s });
+        }
+        Job { sections, start: self.start }
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Builder {
+    pub(crate) moves: Vec<Mv>,
+    /// what this section has before `moves`
+    before: Moves,
     pos: Pt,
     rapid_feed: f64,
     /// whether this section has moved to its start yet: each section begins with a laser-off move, even to where the
     /// beam should already be. The head may be anywhere when a job starts, and a driver may leave out the section
     /// before (0 % power) or burn it in strips; without the move the first burn ran from there (review, 2026-12-12).
     placed: bool,
+    /// moves held as lists so far in the job, and how many of those are picture passes that could be made as they're
+    /// read instead
+    held: usize,
+    pageable: usize,
 }
 
 impl Builder {
+    pub(crate) fn at(pos: Pt, placed: bool, rapid_feed: f64) -> Self {
+        Builder { pos, placed, rapid_feed, ..Default::default() }
+    }
     fn rapid(&mut self, p: Pt) {
         if self.placed && p.dist(self.pos) < 1e-6 {
             return;
@@ -58,7 +86,7 @@ impl Builder {
         self.moves.push(Mv { x: p.x, y: p.y, power: 0.0, feed: self.rapid_feed, rapid: true });
         self.pos = p;
     }
-    fn cut(&mut self, p: Pt, power: f64, feed: f64) {
+    pub(crate) fn cut(&mut self, p: Pt, power: f64, feed: f64) {
         if p.dist(self.pos) < 1e-9 {
             return;
         }
@@ -69,12 +97,51 @@ impl Builder {
         self.pos = p;
     }
     /// The moves so far, as a section's; the next section starts with its own laser-off move.
-    fn take_section(&mut self) -> Vec<Mv> {
+    fn take_section(&mut self) -> Moves {
         self.placed = false;
-        std::mem::take(&mut self.moves)
+        self.close_list();
+        std::mem::take(&mut self.before)
+    }
+    fn close_list(&mut self) {
+        self.held += self.moves.len();
+        let v = std::mem::take(&mut self.moves);
+        self.before.push_list(v);
+    }
+    /// Every move held as a list so far.
+    fn held(&self) -> usize {
+        self.held + self.moves.len()
+    }
+    /// A picture's pass: written out while the job is small (readers go over it several times), else kept as its scan.
+    /// `pageable`: whether the scan may be kept (it holds the prepared picture).
+    fn picture(&mut self, scan: PictureScan, pageable: bool, hold: usize) {
+        let from = self.moves.len();
+        let (mut sum, mut listed) = (Sum::default(), true);
+        let mut run = scan.run();
+        while run.more() {
+            let moves = run.moves();
+            sum.add(moves);
+            if listed {
+                self.moves.extend_from_slice(moves);
+                if pageable && self.held() > hold {
+                    self.moves.truncate(from);
+                    listed = false;
+                }
+            }
+        }
+        drop(run);
+        if let Some(l) = sum.last {
+            self.pos = Pt::new(l.x, l.y);
+            self.placed = true;
+        }
+        if !listed {
+            self.close_list();
+            self.before.push_scan(scan, &sum);
+        } else if pageable {
+            self.pageable += sum.len;
+        }
     }
     /// Short hops stay as laser-off G1 moves so raster rows flow smoothly.
-    fn travel(&mut self, p: Pt, feed: f64, near: f64) {
+    pub(crate) fn travel(&mut self, p: Pt, feed: f64, near: f64) {
         if self.placed && p.dist(self.pos) <= near {
             self.cut(p, 0.0, feed);
         } else {
@@ -83,14 +150,22 @@ impl Builder {
     }
 }
 
-const MAX_RASTER_PIXELS: usize = 80_000_000;
+pub(crate) const MAX_RASTER_PIXELS: usize = 80_000_000;
 /// Bézier flattening tolerance for output, mm.
-const CURVE_TOL: f64 = 0.01;
+pub(crate) const CURVE_TOL: f64 = 0.01;
 
 /// The most moves a job may have. Beyond this its machine code runs to hundreds of megabytes and the
 /// app's window can't take it (a 256-pass, 0.025 mm image job made 200 million moves, 3.6 GB of
 /// G-code, and the window crashed), so the job is refused with the layer to change instead.
 pub const MAX_MOVES: usize = 20_000_000;
+
+/// The most for a laser whose job is made and sent bit by bit (`LaserPlugin::pages_jobs`). Only what isn't a picture
+/// has to fit in memory, and stays under `MAX_MOVES`; this stops a slip (a 600 mm picture at 0.01 mm) from planning
+/// for hours.
+pub const MAX_PAGED_MOVES: usize = 1_000_000_000;
+
+/// Picture moves a job holds as lists before the rest are made as they're read (80 MB of them).
+const HELD_MOVES: usize = 2_000_000;
 
 pub fn plan(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<Job, String> {
     plan_noted(doc, machine, images).map(|(job, _)| job)
@@ -98,6 +173,10 @@ pub fn plan(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<Job, St
 
 /// The job, and what the user should know about it (cuts the kerf couldn't be made up for).
 pub fn plan_noted(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<(Job, Vec<String>), String> {
+    plan_holding(doc, machine, images, HELD_MOVES)
+}
+
+fn plan_holding(doc: &Doc, machine: &Machine, images: &ImageStore, hold: usize) -> Result<(Job, Vec<String>), String> {
     // sub-layer outlines of pictures follow what each picture burns
     let traced;
     let doc = if doc.picture_outlines.is_empty() {
@@ -119,9 +198,10 @@ pub fn plan_noted(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<(
     // the laser's plug-in sets its rules: travel speed, speed caps and run-ups (docs/PLUGINS.md §4.3)
     let plugin = crate::plugin::plugin_for(machine);
     let rapid_feed = plugin.rapid_feed(machine);
-    let mut b = Builder { moves: Vec::new(), pos: start, rapid_feed, placed: false };
-    let mut sections = Vec::new();
+    let mut b = Builder::at(start, false, rapid_feed);
+    let mut sections: Vec<Section> = Vec::new();
     let mut notes = Vec::new();
+    let most = if plugin.pages_jobs(machine) { MAX_PAGED_MOVES } else { MAX_MOVES };
 
     for layer in doc.layers.iter().filter(|l| l.burns()) {
         // Overscan in % of the speed (LightBurn's way; new layers) → mm: of the speed the laser runs the layer at
@@ -173,8 +253,10 @@ pub fn plan_noted(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<(
         // and step Z only on galvos (the user, 2026-12-10), where the fields are shown
         let z_step = if sliced && machine.motion != crate::machine::Motion::Galvo { 0.0 } else { layer.z_step };
         let z_moves = machine.z_axis && (z_offset != 0.0 || z_step != 0.0);
-        let planned = |b: &Builder, sections: &Vec<Section>| b.moves.len() + sections.iter().map(|s: &Section| s.moves.len()).sum::<usize>();
+        let planned = |b: &Builder, sections: &Vec<Section>| b.before.len() + b.moves.len() + sections.iter().map(|s: &Section| s.moves.len()).sum::<usize>();
         let before = planned(&b, &sections);
+        // what has to be held whatever the laser: everything but the pictures
+        let lists_before = b.held() - b.pageable;
         // a laser that repeats layers itself gets one pass and the count, when every pass is the same
         // (relief slices differ from pass to pass, so they are never repeated)
         let repeat = if plugin.repeats_passes(machine) && !z_moves && layer.angle_step == 0.0 && !sliced { layer.passes.max(1) } else { 1 };
@@ -222,23 +304,27 @@ pub fn plan_noted(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<(
             let angle = layer.scan_angle + pass as f64 * layer.angle_step;
             let mut held = 0;
             for (im, kept) in imgs.iter().zip(&mut kept) {
-                plan_image_at(&mut b, im, layer, images, (pass as usize, passes as usize), angle, kept)?;
-                // a layer of many big pictures: the ones past this are prepared again each pass, to spare the memory
-                held += kept.len();
-                if held > 2 * MAX_RASTER_PIXELS {
-                    held -= kept.len();
+                let scan = PictureScan::new(im, layer, images, (pass as usize, passes as usize), angle, (b.pos, b.placed, rapid_feed), kept)?;
+                // a layer of many big pictures: the ones past this are prepared again each pass and their moves held, to
+                // spare the memory
+                let holds = scan.holds();
+                let spare = held + holds <= 2 * MAX_RASTER_PIXELS;
+                if spare {
+                    held += holds;
+                } else {
                     *kept = Kept::Nothing;
                 }
+                b.picture(scan, spare, hold);
             }
             // too big? a relief's slices shrink pass by pass (its first is by far the biggest: the coin's 128 made
             // 29 million moves by the first × 128, far more than they do), so it counts its real moves after each
             // slice and stops once past the limit
-            if sliced && planned(&b, &sections) > MAX_MOVES {
+            if sliced && (planned(&b, &sections) > most || b.held() > MAX_MOVES) {
                 return Err(format!(
                     "This job is too big: layer \"{}\" passed {} million moves by slice {} of {passes}, and PiLight stops there. \
                      Use fewer slices, a wider line interval or a smaller area on that layer.",
                     layer.name,
-                    MAX_MOVES / 1_000_000,
+                    (if b.held() > MAX_MOVES { MAX_MOVES } else { most }) / 1_000_000,
                     pass + 1
                 ));
             }
@@ -246,7 +332,9 @@ pub fn plan_noted(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<(
             if pass == 0 && !sliced {
                 let one = planned(&b, &sections) - before;
                 let passes = passes as usize;
-                if before + one.saturating_mul(passes) > MAX_MOVES {
+                let lists = (b.held() - b.pageable - lists_before).saturating_mul(passes);
+                let too_many = lists_before + lists > MAX_MOVES;
+                if before + one.saturating_mul(passes) > most || too_many {
                     let n = one.saturating_mul(passes);
                     let many = if n >= 1_000_000 { format!("{:.0} million", n as f64 / 1e6) } else { n.to_string() };
                     let times = if passes > 1 { format!(" ({passes} passes)") } else { String::new() };
@@ -254,7 +342,7 @@ pub fn plan_noted(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<(
                         "This job is too big: layer \"{}\" would make about {many} moves{times}, and PiLight stops at {} million in a job. \
                          Use fewer passes, a wider line interval or a smaller area on that layer.",
                         layer.name,
-                        MAX_MOVES / 1_000_000
+                        (if too_many { MAX_MOVES } else { most }) / 1_000_000
                     ));
                 }
             }
@@ -354,9 +442,7 @@ pub fn keep_on_bed(job: &mut Job, m: &Machine) {
         dy = -lo;
     }
     if dy != 0.0 {
-        for mv in job.sections.iter_mut().flat_map(|s| s.moves.iter_mut()) {
-            mv.y += dy;
-        }
+        job.sections.iter_mut().for_each(|s| s.moves.shift(0.0, dy));
     }
 }
 
@@ -416,10 +502,7 @@ pub fn place(job: &mut Job, machine: &Machine) {
         job.start = Pt::new(tx, ty);
     }
     for sec in &mut job.sections {
-        for mv in &mut sec.moves {
-            mv.x += dx;
-            mv.y += dy;
-        }
+        sec.moves.shift(dx, dy);
     }
 }
 
@@ -1085,269 +1168,6 @@ fn edt1(f: &[f64], d: &mut [f64]) {
     }
 }
 
-// ---------------------------------------------------------------- image mode
-
-/// What a picture keeps from one pass of its layer to the next, so a coin's hundreds of passes don't each prepare it
-/// again (2026-12-16: that was most of a coin job's time).
-enum Kept {
-    Nothing,
-    /// the picture at the line interval, not turned yet: each pass scans at its own angle
-    Picture(Vec<f32>),
-    /// what burns, before relief slicing: every pass scans at the same angle
-    Burn(Vec<f32>),
-}
-
-impl Kept {
-    fn len(&self) -> usize {
-        match self {
-            Kept::Nothing => 0,
-            Kept::Picture(v) | Kept::Burn(v) => v.len(),
-        }
-    }
-}
-
-/// The rows a picture is scanned in, on the machine's scan axes. Unrotated pictures map 1:1; rotated / mirrored ones are
-/// resampled in their own frame first (`lc` × `lr`), then bilinearly sampled onto horizontal scan lines over their
-/// bounding box (white outside the picture).
-struct Grid<'a> {
-    im: &'a ImageItem,
-    lc: usize,
-    lr: usize,
-    cols: usize,
-    rows: usize,
-    x0: f64,
-    y0: f64,
-    px_w: f64,
-    px_h: f64,
-    plain: bool,
-}
-
-impl<'a> Grid<'a> {
-    fn new(im: &'a ImageItem, iv: f64) -> Result<Self, String> {
-        let too_big = |c: usize, r: usize| format!("'{}' is {c}×{r} dots at this interval — increase the line interval", im.name);
-        let lc = ((im.w / iv).round() as usize).max(1);
-        let lr = ((im.h / iv).round() as usize).max(1);
-        if lc * lr > MAX_RASTER_PIXELS {
-            return Err(too_big(lc, lr));
-        }
-        let rot = im.rotation.rem_euclid(360.0);
-        if (rot < 1e-9 || (360.0 - rot) < 1e-9) && !im.flip_x && !im.flip_y {
-            return Ok(Grid { im, lc, lr, cols: lc, rows: lr, x0: im.x, y0: im.y, px_w: im.w / lc as f64, px_h: im.h / lr as f64, plain: true });
-        }
-        let (s, c) = im.rotation.to_radians().sin_cos();
-        let (cx, cy) = (im.x + im.w / 2.0, im.y + im.h / 2.0);
-        let (hw, hh) = (im.w / 2.0, im.h / 2.0);
-        // rotated corners → bounding box
-        let mut bb = BBox::empty();
-        for (lx, ly) in [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)] {
-            bb.add(Pt::new(cx + lx * c - ly * s, cy + lx * s + ly * c));
-        }
-        let cols = (((bb.max_x - bb.min_x) / iv).ceil() as usize).max(1);
-        let rows = (((bb.max_y - bb.min_y) / iv).ceil() as usize).max(1);
-        if cols * rows > MAX_RASTER_PIXELS {
-            return Err(too_big(cols, rows));
-        }
-        Ok(Grid { im, lc, lr, cols, rows, x0: bb.min_x, y0: bb.min_y, px_w: iv, px_h: iv, plain: false })
-    }
-
-    /// Scan line `r` of `local` (the picture at the line interval, `lc` × `lr`), in gray.
-    fn gray_row(&self, local: &[f32], r: usize, out: &mut [f32]) {
-        let (lc, lr, im) = (self.lc, self.lr, self.im);
-        if self.plain {
-            out.copy_from_slice(&local[r * lc..(r + 1) * lc]);
-            return;
-        }
-        let (s, c) = im.rotation.to_radians().sin_cos();
-        let (cx, cy) = (im.x + im.w / 2.0, im.y + im.h / 2.0);
-        let (hw, hh) = (im.w / 2.0, im.h / 2.0);
-        let (sx, sy) = (lc as f64 / im.w, lr as f64 / im.h);
-        let wy = self.y0 + (r as f64 + 0.5) * self.px_h - cy;
-        for (col, o) in out.iter_mut().enumerate() {
-            let wx = self.x0 + (col as f64 + 0.5) * self.px_w - cx;
-            // world → image frame (inverse rotation), then mirror
-            let mut u = wx * c + wy * s;
-            let mut v = -wx * s + wy * c;
-            if im.flip_x {
-                u = -u;
-            }
-            if im.flip_y {
-                v = -v;
-            }
-            if u.abs() > hw || v.abs() > hh {
-                *o = 1.0;
-                continue;
-            }
-            let gx = ((u + hw) * sx - 0.5).clamp(0.0, (lc - 1) as f64);
-            let gy = ((v + hh) * sy - 0.5).clamp(0.0, (lr - 1) as f64);
-            let (x0i, y0i) = (gx.floor() as usize, gy.floor() as usize);
-            let (x1i, y1i) = ((x0i + 1).min(lc - 1), (y0i + 1).min(lr - 1));
-            let (fx, fy) = ((gx - x0i as f64) as f32, (gy - y0i as f64) as f32);
-            let at = |x: usize, y: usize| local[y * lc + x];
-            let top = at(x0i, y0i) * (1.0 - fx) + at(x1i, y0i) * fx;
-            let bot = at(x0i, y1i) * (1.0 - fx) + at(x1i, y1i) * fx;
-            *o = top * (1.0 - fy) + bot * fy;
-        }
-    }
-
-    /// The whole picture as it burns on this grid, before relief slicing and the mask: for dithers and sharpening that
-    /// look at neighboring rows, and to keep when every pass is the same.
-    fn burn(&self, local: &[f32], layer: &Layer, iv: f64) -> Vec<f32> {
-        let mut gray = vec![1.0f32; self.cols * self.rows];
-        let each = self.cols * lines_at_once(self.cols, self.rows);
-        let parts: Vec<std::sync::Mutex<&mut [f32]>> = gray.chunks_mut(each).map(std::sync::Mutex::new).collect();
-        crate::nest::in_parallel(parts.len(), |i| {
-            let mut part = parts[i].lock().unwrap();
-            for (k, row) in part.chunks_mut(self.cols).enumerate() {
-                self.gray_row(local, i * each / self.cols + k, row);
-            }
-            Some(())
-        });
-        drop(parts);
-        // sharpen on the grid the laser will actually scan
-        let im = self.im;
-        let gray = if im.sharpen > 0.0 {
-            crate::raster::unsharp(&gray, self.cols, self.rows, im.sharpen_radius.max(0.01) / iv, im.sharpen)
-        } else {
-            gray
-        };
-        // dither on the final (possibly rotated) grid, so patterns stay crisp at any angle
-        if layer.dither == Dither::Halftone {
-            crate::dither::halftone(&gray, self.cols, self.rows, layer.halftone_cell / iv, layer.halftone_angle)
-        } else {
-            dither(&gray, self.cols, self.rows, layer.dither)
-        }
-    }
-}
-
-/// How many scan lines one core takes at a time: small enough to share the work evenly, and a small picture in one go.
-fn lines_at_once(cols: usize, rows: usize) -> usize {
-    (rows / 100).max(60_000 / cols.max(1)).max(1)
-}
-
-/// A picture scanned at `angle` degrees: turned back about its center by the angle, scanned in
-/// rows as usual, and the moves turned forward again (the same way round as fill scan lines).
-fn plan_image_at(b: &mut Builder, im: &ImageItem, layer: &Layer, images: &ImageStore, slice: (usize, usize), angle: f64, kept: &mut Kept) -> Result<(), String> {
-    let angle = angle.rem_euclid(360.0);
-    if angle.abs() < 1e-9 || (360.0 - angle).abs() < 1e-9 {
-        return plan_image(b, im, layer, images, slice, kept);
-    }
-    let c = Pt::new(im.x + im.w / 2.0, im.y + im.h / 2.0);
-    let turn = |p: Pt, deg: f64| {
-        let q = rotate(Pt::new(p.x - c.x, p.y - c.y), deg);
-        Pt::new(q.x + c.x, q.y + c.y)
-    };
-    let mask = im
-        .mask
-        .iter()
-        .map(|p| {
-            let r = p.resolved(CURVE_TOL);
-            Path { pts: r.pts.iter().map(|q| turn(*q, -angle)).collect(), closed: r.closed, nodes: None }
-        })
-        .collect();
-    let turned = ImageItem { rotation: im.rotation - angle, mask, ..im.clone() };
-    let mut t = Builder { moves: Vec::new(), pos: turn(b.pos, -angle), rapid_feed: b.rapid_feed, placed: b.placed };
-    plan_image(&mut t, &turned, layer, images, slice, kept)?;
-    for mv in t.moves {
-        let p = turn(Pt::new(mv.x, mv.y), angle);
-        b.moves.push(Mv { x: p.x, y: p.y, ..mv });
-        b.pos = p;
-        b.placed = true;
-    }
-    Ok(())
-}
-
-/// `slice`: (this pass, passes), used by relief slices.
-fn plan_image(b: &mut Builder, im: &ImageItem, layer: &Layer, images: &ImageStore, slice: (usize, usize), kept: &mut Kept) -> Result<(), String> {
-    let img = images.get(&im.image_id).ok_or_else(|| format!("image '{}' is not loaded", im.name))?;
-    let iv = layer.interval.max(0.01);
-    let grid = Grid::new(im, iv)?;
-    let Grid { cols, rows, x0, y0, px_w, px_h, .. } = grid;
-    // each row burns by itself, whatever the rows next to it hold: no need for the whole turned picture at once
-    let by_row = im.sharpen <= 0.0 && matches!(layer.dither, Dither::Slices | Dither::Grayscale | Dither::Threshold);
-    let (last, same_angle) = (slice.0 + 1 >= slice.1, layer.angle_step == 0.0);
-    let src = match std::mem::replace(kept, Kept::Nothing) {
-        Kept::Nothing => Kept::Picture(resample(img, grid.lc, grid.lr, &Adjust::of(im))),
-        k => k,
-    };
-    // `src` is kept for the next pass; `whole` is this pass's own
-    let (src, whole) = match src {
-        Kept::Picture(local) if same_angle && !(by_row && last) => (Kept::Burn(grid.burn(&local, layer, iv)), None),
-        Kept::Picture(local) if !by_row => {
-            let w = grid.burn(&local, layer, iv);
-            (Kept::Picture(local), Some(w))
-        }
-        k => (k, None),
-    };
-    let (pmin, pmax) = (layer.power_min / 100.0, layer.power_max / 100.0);
-    let gs = layer.dither == Dither::Grayscale;
-    let pw = |v: f32| -> f64 {
-        let v = v as f64;
-        let p = if gs {
-            if v < 0.004 { 0.0 } else { pmin + v * (pmax - pmin) }
-        } else {
-            v * pmax
-        };
-        (p * 255.0).round() / 255.0
-    };
-    let x_at = |c: usize| x0 + c as f64 * px_w;
-    let feed = layer.speed * 60.0;
-    let ov = layer.overscan.max(0.0);
-    let near = (2.0 * ov + 4.0 * px_h).max(5.0);
-    let dot = if gs { 0.0 } else { layer.dot_width.max(0.0) };
-    // mask: nothing burns outside the shape (applied after dithering, so its edge stays crisp)
-    let mask: Vec<Vec<Pt>> = im.mask.iter().filter(|p| p.closed && p.pts.len() >= 3).map(|p| p.resolved(CURVE_TOL).pts).collect();
-    let row_burns = |r: usize, gray: &mut [f32]| {
-        let cells = r * cols..(r + 1) * cols;
-        let mut row = match (&whole, &src) {
-            (Some(w), _) | (None, Kept::Burn(w)) => w[cells].to_vec(),
-            (None, Kept::Picture(local)) => {
-                grid.gray_row(local, r, gray);
-                dither(gray, cols, 1, layer.dither)
-            }
-            (None, Kept::Nothing) => unreachable!("the picture was prepared above"),
-        };
-        if layer.dither == Dither::Slices {
-            row = crate::dither::slice(&row, slice.0, slice.1);
-        }
-        if !mask.is_empty() {
-            mask_row(&mut row, y0 + (r as f64 + 0.5) * px_h, x0, px_w, &mask);
-        }
-        row_segments(&row, &pw, &x_at, dot)
-    };
-    // the rows are worked out on all the cores, then turned into moves in order
-    let at_once = lines_at_once(cols, rows);
-    let burns = crate::nest::in_parallel(rows.div_ceil(at_once), |i| {
-        let mut gray = vec![1.0f32; cols];
-        Some((i * at_once..((i + 1) * at_once).min(rows)).map(|r| (r, row_burns(r, &mut gray))).filter(|(_, s)| !s.is_empty()).collect::<Vec<_>>())
-    });
-    if !last {
-        *kept = src;
-    }
-    let mut flip = false;
-    for (r, segs) in burns.into_iter().flatten().flatten() {
-        let y = y0 + (r as f64 + 0.5) * px_h;
-        let (start, end) = (segs[0].0, segs[segs.len() - 1].1);
-        let rev = layer.bidir && flip;
-        if !rev {
-            b.travel(Pt::new(start - ov, y), feed, near);
-            for &(a, z, p) in &segs {
-                b.cut(Pt::new(a, y), 0.0, feed);
-                b.cut(Pt::new(z, y), p, feed);
-            }
-            b.cut(Pt::new(end + ov, y), 0.0, feed);
-        } else {
-            b.travel(Pt::new(end + ov, y), feed, near);
-            for &(a, z, p) in segs.iter().rev() {
-                b.cut(Pt::new(z, y), 0.0, feed);
-                b.cut(Pt::new(a, y), p, feed);
-            }
-            b.cut(Pt::new(start - ov, y), 0.0, feed);
-        }
-        flip = !flip;
-    }
-    Ok(())
-}
-
 /// Clear every cell of the scan line at `y` whose center is outside the mask (even-odd, so holes in the mask stay clear).
 pub fn mask_row(row: &mut [f32], y: f64, x0: f64, px_w: f64, polys: &[Vec<Pt>]) {
     let mut xs: Vec<f64> = Vec::new();
@@ -1503,7 +1323,7 @@ mod picture_pass_tests {
         let doc = Doc { layers: vec![layer], items: vec![Item::Image(im)], ..Default::default() };
         let job = plan(&doc, &crate::machine::presets().remove(0), &store).unwrap();
         // the burning strokes: where each starts and ends (the travel between passes differs from a job of its own)
-        let moves: Vec<Mv> = job.sections.into_iter().flat_map(|s| s.moves).collect();
+        let moves: Vec<Mv> = job.sections.into_iter().flat_map(|s| s.moves.list().into_owned()).collect();
         moves.windows(2).filter(|w| w[1].power > 0.0).flat_map(|w| [w[0], w[1]]).collect()
     }
 
@@ -1525,5 +1345,85 @@ mod picture_pass_tests {
         let (kept, again) = (burns(Dither::Slices, 0.0, 0.0, 8, 0.0, 60.0), burns(Dither::Slices, 0.0, 360.0, 8, 0.0, 60.0));
         assert!(kept.len() > 1000 && kept.len() == again.len());
         assert!(kept.iter().zip(&again).all(|(a, b)| (a.x, a.y) == (b.x, b.y)));
+    }
+}
+
+#[cfg(test)]
+mod paging_tests {
+    use super::*;
+    use crate::raster::GrayImage;
+
+    fn relief(dither: Dither, scan_angle: f64, angle_step: f64, sharpen: f64, masked: bool) -> (Doc, ImageStore) {
+        let mut doc = Doc::default();
+        let layer = |id: &str| Layer { id: id.into(), name: id.into(), mode: LayerMode::Image, dither, scan_angle, angle_step, passes: 5, interval: 0.05, bidir: true, overscan: 1.0, ..Default::default() };
+        doc.layers.push(layer("a"));
+        doc.layers.push(Layer { mode: LayerMode::Line, passes: 2, ..layer("cut") });
+        doc.layers.push(Layer { bidir: false, dot_width: 0.02, ..layer("b") });
+        let mask = if masked { vec![Path::new((0..40).map(|i| (i as f64 / 40.0 * std::f64::consts::TAU).sin_cos()).map(|(s, c)| Pt::new(105.0 + 4.0 * c, 104.0 + 3.0 * s)).collect(), true)] } else { vec![] };
+        let pic = |layer: &str, x: f64| {
+            Item::Image(ImageItem {
+                id: format!("{layer}{x}"), layer_id: layer.into(), name: "p".into(), image_id: "g".into(), x, y: 100.0, w: 10.0, h: 8.0, brightness: 0.0, contrast: 0.0,
+                gamma: 1.0, invert: false, black_point: 0.0, white_point: 1.0, sharpen, sharpen_radius: 0.3, mask: mask.clone(), rotation: 0.0, flip_x: false, flip_y: true,
+            })
+        };
+        // two on one layer, so their passes take turns
+        doc.items.extend([pic("a", 100.0), pic("a", 115.0), pic("b", 100.0)]);
+        let sq = Path::new(vec![Pt::new(100.0, 100.0), Pt::new(110.0, 100.0), Pt::new(110.0, 110.0)], true);
+        doc.items.push(Item::Vector(crate::model::VectorItem { id: "v".into(), layer_id: "cut".into(), name: "v".into(), paths: vec![sq] }));
+        let data = (0..64 * 64).map(|i| ((i % 64) as f32 / 64.0 * ((i / 64) as f32 / 40.0).sin().abs()).clamp(0.0, 1.0)).collect();
+        (doc, ImageStore::from([("g".to_string(), GrayImage { w: 64, h: 64, data })]))
+    }
+
+    /// Moves made as they're read are the moves as a list, bit for bit.
+    #[test]
+    fn paged_pictures_burn_as_listed_ones() {
+        let mut m = crate::machine::presets().into_iter().find(|m| m.id == "commarker-cox").unwrap();
+        m.z_axis = true;
+        for (dither, angle, step, sharpen, masked, z) in [
+            (Dither::Slices, 0.0, 0.0, 0.0, false, 0.0),
+            (Dither::Slices, 6.0, 0.0, 0.0, true, 0.02),
+            (Dither::Slices, 6.0, 17.0, 0.0, true, 0.0),
+            (Dither::Grayscale, 0.0, 0.0, 0.0, true, 0.0),
+            (Dither::Threshold, 30.0, 11.0, 0.5, false, 0.0),
+            (Dither::Jarvis, 0.0, 0.0, 0.0, false, 0.02),
+            (Dither::Jarvis, 12.0, 17.0, 0.0, false, 0.0),
+        ] {
+            let (mut doc, images) = relief(dither, angle, step, sharpen, masked);
+            doc.layers.iter_mut().for_each(|l| l.z_step = z);
+            let listed = plan_holding(&doc, &m, &images, usize::MAX).unwrap().0;
+            // the first passes held, then none
+            for hold in [0, 3000] {
+                let paged = plan_holding(&doc, &m, &images, hold).unwrap().0;
+                assert_eq!(listed.sections.len(), paged.sections.len());
+                for (a, b) in listed.sections.iter().zip(&paged.sections) {
+                    let bits = |m: &Moves| m.iter().map(|v| (v.x.to_bits(), v.y.to_bits(), v.power.to_bits(), v.feed.to_bits(), v.rapid)).collect::<Vec<_>>();
+                    assert!(a.moves.len() > 0 && bits(&a.moves) == bits(&b.moves), "{dither:?} at {angle}°, held {hold}");
+                    assert_eq!((a.moves.len(), a.moves.max_power(), a.depth), (b.moves.len(), b.moves.max_power(), b.depth));
+                    assert_eq!(a.moves.iter().count(), a.moves.len());
+                    let (f, l) = (b.moves.first().unwrap(), b.moves.last().unwrap());
+                    assert_eq!((f.x, f.y), (a.moves.first().unwrap().x, a.moves.first().unwrap().y));
+                    assert_eq!((l.x, l.y), (a.moves.iter().last().unwrap().x, a.moves.iter().last().unwrap().y));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn placed_moves_move_together() {
+        let (doc, images) = relief(Dither::Slices, 6.0, 0.0, 0.0, false);
+        let m = crate::machine::presets().into_iter().find(|m| m.id == "commarker-cox").unwrap();
+        for hold in [0, usize::MAX] {
+            let mut s = plan_holding(&doc, &m, &images, hold).unwrap().0.sections.remove(0);
+            let was = s.moves.list().into_owned();
+            s.moves.shift(1.0, 2.0);
+            s.moves.swap_axes();
+            s.moves.half_turn(100.0, 50.0);
+            s.moves.lead_with(Mv { x: 7.0, y: 8.0, power: 0.0, feed: 1.0, rapid: true });
+            assert_eq!(s.moves.len(), was.len() + 1);
+            assert_eq!((s.moves.first().unwrap().x, s.moves.last().unwrap().x), (7.0, 100.0 - (was.last().unwrap().y + 2.0)));
+            for (a, b) in was.iter().zip(s.moves.iter().skip(1)) {
+                assert_eq!((100.0 - (a.y + 2.0), 50.0 - (a.x + 1.0)), (b.x, b.y));
+            }
+        }
     }
 }

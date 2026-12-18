@@ -210,38 +210,90 @@ fn job_start(frame: bool) -> Vec<Vec<u8>> {
 /// into ≤ 2 ms pieces, jumps at the galvo jump speed, the galvo delays at corners and line ends.
 /// Pictures with gray levels burn at one power per layer for now.
 pub fn encode_job(job: &Job, m: &Machine) -> JobRecords {
+    let (mut moves, mut times) = (Vec::new(), Vec::new());
+    job_moves(job, m, &mut |r, us| {
+        moves.push(r);
+        times.push(us);
+        true
+    });
+    JobRecords { start: before_moves(job, m), moves, moves_us: times, end: after_moves() }
+}
+
+/// The same job in packet bodies of at most `max_body` bytes, each with the µs of moves it carries, made as they're
+/// taken; `out` says whether to go on.
+pub fn job_bodies(job: &Job, m: &Machine, max_body: usize, out: &mut dyn FnMut(Vec<u8>, u64) -> bool) {
+    let mut go = true;
+    let mut body: Vec<u8> = Vec::new();
+    let mut us = 0u64;
+    let mut take = |r: &[u8], t: u32, go: &mut bool| {
+        // an empty record closes the body: the start, the moves and the end each begin a packet
+        if !body.is_empty() && (r.is_empty() || body.len() + r.len() > max_body) {
+            *go = *go && out(std::mem::take(&mut body), std::mem::take(&mut us));
+        }
+        body.extend_from_slice(r);
+        us += t as u64;
+    };
+    before_moves(job, m).iter().for_each(|r| take(r, 0, &mut go));
+    take(&[], 0, &mut go);
+    job_moves(job, m, &mut |r, us| {
+        take(&r, us, &mut go);
+        go
+    });
+    take(&[], 0, &mut go);
+    after_moves().iter().for_each(|r| take(r, 0, &mut go));
+    take(&[], 0, &mut go);
+}
+
+/// A section's laser setting (period, on time); none when nothing in it burns.
+fn section_pulse(s: &crate::plan::Section, m: &Machine) -> Option<(u32, u32)> {
+    let g = &m.galvo;
+    let power = s.moves.max_power();
+    let freq = s.layer.frequency_khz.clamp(g.min_freq_khz.max(0.1), g.max_freq_khz.max(g.min_freq_khz).max(0.1));
+    (power > 0.0).then(|| pulse(freq, power))
+}
+
+fn before_moves(job: &Job, m: &Machine) -> Vec<Vec<u8>> {
+    let mut start = job_start(false);
+    let first = job.sections.iter().find_map(|s| section_pulse(s, m)).map(|(period, on)| laser_rec(period, on));
+    start.push(first.unwrap_or_else(|| laser_rec(pulse(20.0, 0.0).0, 0)));
+    start.push(record(2, 0x1a, &[0; 16]));
+    start
+}
+
+fn after_moves() -> Vec<Vec<u8>> {
+    vec![
+        record(0x0a, 0, &[0, 0, 0, 0x64]),
+        record(2, 0x05, &[]),
+        move_rec(false, 5000, 200, CENTRE, CENTRE),
+        record(2, 0x10, &[0; 4]),
+        record(0x0a, 0, &[0, 0, 0, 2]),
+    ]
+}
+
+/// Each record of the job's moves with its µs; `out` says whether to go on.
+fn job_moves(job: &Job, m: &Machine, out: &mut dyn FnMut(Vec<u8>, u32) -> bool) {
     let f = Field::new(m);
     let g = &m.galvo;
-    let mut moves = Vec::new();
-    let mut times = Vec::new();
     let mut at = (job.start.x, job.start.y);
     // the header parks the beam at the card's own center, which isn't the design's where the field has an offset (or
     // the job starts from another point), so the first move always goes out, timed from there
     let mut parked = true;
-    let mut first_settings = None;
-    let push = |mark: bool, t: f64, delay: f64, p: (f64, f64), moves: &mut Vec<Vec<u8>>, times: &mut Vec<u32>| {
+    let mut first = true;
+    let push = |mark: bool, t: f64, delay: f64, p: (f64, f64), out: &mut dyn FnMut(Vec<u8>, u32) -> bool| {
         let (x, y) = f.units(p.0, p.1);
         let t = t.round().clamp(1.0, 65535.0) as u32;
-        moves.push(move_rec(mark, t, delay.round().max(0.0) as u32, x, y));
-        times.push(t + delay.round().max(0.0) as u32);
+        out(move_rec(mark, t, delay.round().max(0.0) as u32, x, y), t + delay.round().max(0.0) as u32)
     };
     for s in &job.sections {
-        let power = s.moves.iter().filter(|mv| !mv.rapid && mv.power > 0.0).map(|mv| mv.power).fold(0.0_f64, f64::max);
-        if power <= 0.0 {
-            continue;
+        let Some((period, on)) = section_pulse(s, m) else { continue };
+        // the first section's goes before the moves (`before_moves`)
+        if !std::mem::take(&mut first) && !out(laser_rec(period, on), 0) {
+            return;
         }
-        let freq = s.layer.frequency_khz.clamp(g.min_freq_khz.max(0.1), g.max_freq_khz.max(g.min_freq_khz).max(0.1));
-        let (period, on) = pulse(freq, power);
-        if first_settings.is_none() {
-            first_settings = Some(laser_rec(period, on));
-        } else {
-            moves.push(laser_rec(period, on));
-            times.push(0);
-        }
-        let n = s.moves.len();
         // a layer with its own delays (the delay test)
         let g = &g.for_layer(&s.layer);
-        for (i, mv) in s.moves.iter().enumerate() {
+        let mut moves = s.moves.iter().peekable();
+        while let Some(mv) = moves.next() {
             let to = (mv.x, mv.y);
             let mut d = ((to.0 - at.0).powi(2) + (to.1 - at.1).powi(2)).sqrt();
             let burning = !mv.rapid && mv.power > 0.0;
@@ -255,34 +307,27 @@ pub fn encode_job(job: &Job, m: &Machine) -> JobRecords {
             if !burning {
                 let t = d / g.jump_speed.max(1.0) * 1e6;
                 let delay = if d > g.jump_distance_limit { g.max_jump_delay } else { g.min_jump_delay };
-                push(false, t, delay, to, &mut moves, &mut times);
+                if !push(false, t, delay, to, out) {
+                    return;
+                }
             } else {
                 let speed = (mv.feed / 60.0).max(0.1);
                 let total = d / speed * 1e6;
                 let pieces = (total / PIECE_US).ceil().max(1.0) as usize;
                 // the delay after this line: a corner if the next move burns on, else the line's end
-                let next_burns = s.moves.get(i + 1).map(|nx| !nx.rapid && nx.power > 0.0).unwrap_or(false);
-                let end_delay = if next_burns && i + 1 < n { g.polygon_delay } else { g.laser_off_delay };
+                let next_burns = moves.peek().is_some_and(|nx| !nx.rapid && nx.power > 0.0);
+                let end_delay = if next_burns { g.polygon_delay } else { g.laser_off_delay };
                 for k in 1..=pieces {
                     let r = k as f64 / pieces as f64;
                     let p = (at.0 + (to.0 - at.0) * r, at.1 + (to.1 - at.1) * r);
-                    push(true, total / pieces as f64, if k == pieces { end_delay } else { 0.0 }, p, &mut moves, &mut times);
+                    if !push(true, total / pieces as f64, if k == pieces { end_delay } else { 0.0 }, p, out) {
+                        return;
+                    }
                 }
             }
             at = to;
         }
     }
-    let mut start = job_start(false);
-    start.push(first_settings.unwrap_or_else(|| laser_rec(pulse(20.0, 0.0).0, 0)));
-    start.push(record(2, 0x1a, &[0; 16]));
-    let end = vec![
-        record(0x0a, 0, &[0, 0, 0, 0x64]),
-        record(2, 0x05, &[]),
-        move_rec(false, 5000, 200, CENTRE, CENTRE),
-        record(2, 0x10, &[0; 4]),
-        record(0x0a, 0, &[0, 0, 0, 2]),
-    ];
-    JobRecords { start, moves, moves_us: times, end }
 }
 
 /// A frame: the closed path traced with jumps (laser off) at the frame speed, `loops` times.
@@ -325,6 +370,9 @@ pub fn encode_frame(path: &[(f64, f64)], m: &Machine, loops: usize) -> JobRecord
     let end = vec![record(0x0a, 0, &[0, 0, 0, 0x64]), record(2, 0x05, &[]), move_rec(false, 5000, 200, CENTRE, CENTRE)];
     JobRecords { start, moves, moves_us: times, end }
 }
+
+/// Body bytes per packet (Studio's packets were up to 506 bytes in all).
+pub const MAX_BODY: usize = 498;
 
 /// Pack records into packets of at most `max_body` bytes (Studio's were ≤ 506 bytes in all),
 /// numbering them from `seq` (1…127, wrapping).
@@ -623,7 +671,7 @@ mod tests {
         let mut moves = vec![Mv { x: 60.0, y: 60.0, power: 0.0, feed: 0.0, rapid: true }];
         moves.extend(pts[1..].iter().map(|&(x, y)| Mv { x, y, power: 0.1, feed: 60000.0, rapid: false }));
         let layer = crate::model::Layer { frequency_khz: 20.0, ..Default::default() };
-        let job = Job { sections: vec![Section { layer, moves, depth: 0.0, repeat: 1 }], start: crate::model::Pt::new(70.0, 70.0) };
+        let job = Job { sections: vec![Section { layer, moves: moves.into(), depth: 0.0, repeat: 1 }], start: crate::model::Pt::new(70.0, 70.0) };
         let r = encode_job(&job, &m);
         // 4 sides × 10 pieces of 2 mm (2000 µs) + the jump in
         assert_eq!(r.moves.len(), 41);
@@ -656,7 +704,7 @@ mod tests {
         };
         let plain = crate::model::Layer { frequency_khz: 20.0, ..Default::default() };
         let own = crate::model::Layer { galvo_delays: Some(crate::model::GalvoDelays { polygon: Some(300.0), laser_off: Some(250.0), laser_on: None }), ..plain.clone() };
-        let job = Job { sections: vec![Section { layer: plain, moves: sq(0.0), depth: 0.0, repeat: 1 }, Section { layer: own, moves: sq(-30.0), depth: 0.0, repeat: 1 }], start: crate::model::Pt::new(70.0, 70.0) };
+        let job = Job { sections: vec![Section { layer: plain, moves: sq(0.0).into(), depth: 0.0, repeat: 1 }, Section { layer: own, moves: sq(-30.0).into(), depth: 0.0, repeat: 1 }], start: crate::model::Pt::new(70.0, 70.0) };
         let r = encode_job(&job, &m);
         let delay = |rec: &Vec<u8>| u16::from_be_bytes([rec[6], rec[7]]);
         let delays: Vec<u16> = r.moves.iter().filter(|rec| rec.len() > 8).map(delay).filter(|&d| d > 0).collect();

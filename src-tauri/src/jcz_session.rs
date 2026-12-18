@@ -10,10 +10,12 @@
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::mpsc::Receiver;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use pilight_core::jcz;
 use pilight_core::machine::Machine;
+use pilight_core::plan::Job;
 use tauri::AppHandle;
 
 use crate::jcz_link::JczLink;
@@ -35,6 +37,7 @@ impl crate::connect::Connect for ConnectJcz {
         Ok(())
     }
 }
+use crate::feed::{job_us, Feed};
 use crate::session::{Cmd, ConsoleMsg, Heard, Host, MeasureHow, Next, Progress, Session, Status};
 
 /// Frame loops per refill.
@@ -43,7 +46,7 @@ const FRAME_LOOPS: usize = 40;
 struct Run {
     frame: Option<(Vec<(f64, f64)>, Box<Machine>)>,
     /// lists still to send, with the µs of motion in each
-    queue: VecDeque<(Vec<u8>, u64)>,
+    queue: Feed,
     sent_lists: usize,
     started_card: bool,
     finished_sending: bool,
@@ -62,7 +65,7 @@ struct Run {
 }
 
 struct RotaryRun {
-    rest: VecDeque<(jcz::Lists, i64)>,
+    rest: VecDeque<(Arc<Job>, i64)>,
     /// steps turned since the job began (turned back at the end), counted once the card has taken the turn: it finishes
     /// it whatever happens to the wait
     turned: i64,
@@ -127,11 +130,16 @@ impl Session for Jcz {
         }
         // a rotary: the job in strips across the field's middle, the object turned between them
         let mut rotary = None;
-        let lists = if pilight_core::galvo_rotary::applies(&machine) {
+        let job: Arc<Job> = job.into();
+        let mut total_us = 0u64;
+        let first = if pilight_core::galvo_rotary::applies(&machine) {
             let mut rest = VecDeque::new();
             for st in pilight_core::galvo_rotary::strips(&job, &machine) {
-                match lists_for(&st.job, &machine) {
-                    Ok(l) => rest.push_back((l, st.turn)),
+                match job_us(&st.job, &machine) {
+                    Ok(us) => {
+                        total_us += us;
+                        rest.push_back((Arc::new(st.job), st.turn));
+                    }
                     Err(e) => {
                         h.console("error", e);
                         return Next::Go;
@@ -146,8 +154,11 @@ impl Session for Jcz {
             rotary = Some(RotaryRun { strips: rest.len() + 1, rest, turned: 0, per_rotation: machine.rotary.steps() });
             first
         } else {
-            match lists_for(&job, &machine) {
-                Ok(l) => l,
+            match job_us(&job, &machine) {
+                Ok(us) => {
+                    total_us = us;
+                    job.clone()
+                }
                 Err(e) => {
                     h.console("error", e);
                     return Next::Go;
@@ -155,7 +166,7 @@ impl Session for Jcz {
             }
         };
         let m2 = machine.clone();
-        if !lists.cmds.iter().any(|c| c[0] == 0x05 && c[1] == 0x80) {
+        if !first.sections.iter().any(|s| s.moves.burns()) {
             h.console("error", "Nothing to burn.".into());
             return Next::Go;
         }
@@ -171,10 +182,9 @@ impl Session for Jcz {
             }
             self.mo_used = true;
         }
-        let mut total_us = lists.total_us();
         if let Some(rot) = &rotary {
             let per = rot.per_rotation.max(1.0);
-            total_us += rot.rest.iter().map(|(l, t)| l.total_us() + (t.unsigned_abs() as f64 * 2.0 * 1.5e6 / per) as u64 + 400_000).sum::<u64>();
+            total_us += rot.rest.iter().map(|(_, t)| (t.unsigned_abs() as f64 * 2.0 * 1.5e6 / per) as u64 + 400_000).sum::<u64>();
             h.console("info", format!("Rotary: {} splits, turning the object between them.", rot.strips));
         }
         let secs = total_us as f64 / 1e6;
@@ -183,7 +193,7 @@ impl Session for Jcz {
         status_ev(h.app, "Run");
         self.run = Some(Run {
             frame: None,
-            queue: lists.packed().into(),
+            queue: Feed::of(&first, &machine),
             sent_lists: 0,
             started_card: false,
             finished_sending: false,
@@ -216,7 +226,8 @@ impl Session for Jcz {
         while l.cmds.len() < jcz::LIST_LEN * 2 {
             at = jcz::frame_loops(&mut l, &path, &machine, at, FRAME_LOOPS);
         }
-        let first: VecDeque<(Vec<u8>, u64)> = l.take_full().into_iter().map(|b| (b, 0)).collect();
+        let mut first = Feed::default();
+        l.take_full().into_iter().for_each(|b| first.push(b, 0));
         let m2 = machine.clone();
         h.console("info", "Framing — press Stop when you're done.".into());
         status_ev(h.app, "Run");
@@ -299,7 +310,7 @@ impl Session for Jcz {
                             while r.frame_rest.cmds.len() < jcz::LIST_LEN {
                                 r.frame_at = jcz::frame_loops(&mut r.frame_rest, path, m, r.frame_at, FRAME_LOOPS);
                             }
-                            r.queue = r.frame_rest.take_full().into_iter().map(|b| (b, 0)).collect();
+                            r.frame_rest.take_full().into_iter().for_each(|b| r.queue.push(b, 0));
                             continue;
                         }
                         break;
@@ -312,7 +323,7 @@ impl Session for Jcz {
                             return Next::Quit;
                         }
                     }
-                    let (b, _) = r.queue.pop_front().unwrap();
+                    let (b, _) = r.queue.pop().unwrap();
                     let sent = link.list(&b).and_then(|_| link.command(&jcz::cmd(jcz::OP_LIST_SENT, [0; 5])));
                     if let Err(e) = sent {
                         h.console("error", format!("Lost contact with the laser: {e}"));
@@ -453,14 +464,6 @@ fn stop(link: &mut JczLink, framing: bool, m: &Machine) -> Result<(), String> {
     Ok(())
 }
 
-/// The card's lists for a job, from the laser's plug-in.
-fn lists_for(job: &pilight_core::plan::Job, m: &Machine) -> Result<jcz::Lists, String> {
-    match pilight_core::plugin::plugin_for(m).job_file(job, m, &Default::default())? {
-        pilight_core::plugin::JobFile::Jcz(l) => Ok(l),
-        _ => Err("This laser isn't on a JCZ (EZCAD) card.".into()),
-    }
-}
-
 /// Where PiLight last sent a JCZ card's axis, kept over a reconnect: the card moves to positions, and goes on counting
 /// from its own while it stays on.
 static AXIS_AT: AtomicI64 = AtomicI64::new(0);
@@ -532,7 +535,7 @@ fn turn(link: &mut JczLink, at: &mut i64, read: &mut bool, steps: i64, per_rotat
 /// `heard`: a Stop or Disconnect pressed while the object turned; nothing more burns then.
 fn next_strip(link: &mut JczLink, at: &mut i64, read: &mut bool, r: &mut Run, h: &Host, heard: &mut Heard) -> Result<(), String> {
     let Some(rot) = r.rotary.as_mut() else { return Ok(()) };
-    let Some((lists, steps)) = rot.rest.pop_front() else { return Ok(()) };
+    let Some((job, steps)) = rot.rest.pop_front() else { return Ok(()) };
     let fiber = jcz::is_fiber(&r.machine);
     if fiber {
         link.command(&jcz::fiber_mo(false))?;
@@ -559,7 +562,7 @@ fn next_strip(link: &mut JczLink, at: &mut i64, read: &mut bool, r: &mut Run, h:
     if fiber {
         link.command(&jcz::fiber_mo(true))?;
     }
-    r.queue = lists.packed().into();
+    r.queue = Feed::of(&job, &r.machine);
     r.sent_lists = 0;
     r.started_card = false;
     r.finished_sending = false;

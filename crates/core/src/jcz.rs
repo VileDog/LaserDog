@@ -282,6 +282,18 @@ impl Lists {
     }
 }
 
+/// Where a job's commands go as they're made.
+struct Sink<'a, 'b> {
+    out: &'a mut Take<'b>,
+    go: bool,
+}
+
+impl Sink<'_, '_> {
+    fn push(&mut self, c: [u8; 12], us: f64) {
+        self.go = self.go && (self.out)(c, us);
+    }
+}
+
 /// What a fiber / MOPA burn sets besides speed and frequency: the power word and (MOPA) the pulse width, ns.
 #[derive(Clone, Copy, PartialEq)]
 struct FiberSet {
@@ -290,7 +302,7 @@ struct FiberSet {
 }
 
 /// The settings sent at the start of a burn and again when a layer's speed, frequency or (fiber) power changes.
-fn settings(l: &mut Lists, t: &Timing, khz: f64, mark_speed: u16, jump_speed: u16, fiber: Option<FiberSet>) {
+fn settings(l: &mut Sink, t: &Timing, khz: f64, mark_speed: u16, jump_speed: u16, fiber: Option<FiberSet>) {
     if let Some(f) = fiber {
         l.push(cmd(0x801b, [qswitch_word(khz), 0, 0, 0, 0]), 0.0);
         l.push(cmd(0x8012, [f.power, 0, 0, 0, 0]), 0.0);
@@ -322,6 +334,41 @@ fn max_piece(m: &Machine, k: f64) -> f64 {
 /// A burn: a setting block per layer (speed and frequency; for fiber and MOPA also the power, per move, and the
 /// pulse width), jumps and marks as the manufacturer's software wrote them, then back to the middle.
 pub fn encode_job(job: &Job, m: &Machine) -> Lists {
+    let mut l = Lists { cmds: vec![], us: vec![] };
+    job_commands(job, m, &mut |c, us| {
+        l.push(c, us);
+        true
+    });
+    l
+}
+
+/// The same job as the card takes it, one 3072-byte list at a time with its µs of motion (the last padded, as
+/// `Lists::packed`), made as they're taken; `out` says whether to go on.
+pub fn job_lists(job: &Job, m: &Machine, out: &mut dyn FnMut(Vec<u8>, u64) -> bool) {
+    let mut l = Lists { cmds: Vec::with_capacity(LIST_LEN), us: Vec::with_capacity(LIST_LEN) };
+    let mut go = true;
+    let mut hand = |l: &mut Lists| {
+        let more = l.packed().into_iter().all(|(b, us)| out(b, us));
+        l.cmds.clear();
+        l.us.clear();
+        more
+    };
+    job_commands(job, m, &mut |c, us| {
+        l.push(c, us);
+        if l.cmds.len() == LIST_LEN {
+            go = hand(&mut l);
+        }
+        go
+    });
+    if go {
+        hand(&mut l);
+    }
+}
+
+/// Takes a list command and its µs; says whether to go on.
+type Take<'a> = dyn FnMut([u8; 12], f64) -> bool + 'a;
+
+fn job_commands(job: &Job, m: &Machine, out: &mut Take) {
     let fiber = is_fiber(m);
     let fiber_set = |layer: &crate::model::Layer, power: f64| {
         fiber.then(|| FiberSet {
@@ -335,7 +382,7 @@ pub fn encode_job(job: &Job, m: &Machine) -> Lists {
     let mut t = Timing::of(m);
     let jump = speed_word(g.jump_speed, k);
     let jump_mm_s = g.jump_speed.max(1.0);
-    let mut l = Lists { cmds: vec![], us: vec![] };
+    let mut l = Sink { out, go: true };
     l.push(cmd(0x8051, [0; 5]), 0.0);
     let mut at = (CENTRE, CENTRE);
     let mut at_mm = (m.bed_w / 2.0, m.bed_h / 2.0);
@@ -346,7 +393,7 @@ pub fn encode_job(job: &Job, m: &Machine) -> Lists {
     let mut last_set: Option<(u16, u16, Option<FiberSet>)> = None;
     let unit = |p: (f64, f64)| to_units(&f, m, p);
     for s in &job.sections {
-        if !s.moves.iter().any(|mv| !mv.rapid && mv.power > 0.0) {
+        if !s.moves.burns() {
             continue;
         }
         let khz = s.layer.frequency_khz.clamp(g.min_freq_khz.max(1.0), g.max_freq_khz.max(g.min_freq_khz).max(1.0));
@@ -361,6 +408,9 @@ pub fn encode_job(job: &Job, m: &Machine) -> Lists {
             last_set = None;
         }
         for mv in &s.moves {
+            if !l.go {
+                return;
+            }
             let to_mm = (mv.x, mv.y);
             let d_mm = (to_mm.0 - at_mm.0).hypot(to_mm.1 - at_mm.1);
             let burn = !mv.rapid && mv.power > 0.0;
@@ -417,7 +467,6 @@ pub fn encode_job(job: &Job, m: &Machine) -> Lists {
         l.push(cmd(0x8001, [q.0, q.1, 0, dist(at, q), 0]), us);
         at = q;
     }
-    l
 }
 
 /// A jump cut into pieces the 16-bit length word can carry.
@@ -744,7 +793,7 @@ mod tests {
         }
         let mut layer = crate::model::Layer::default();
         layer.frequency_khz = 30.0;
-        let job = Job { sections: vec![Section { layer, moves, depth: 0.0, repeat: 1 }], ..Default::default() };
+        let job = Job { sections: vec![Section { layer, moves: moves.into(), depth: 0.0, repeat: 1 }], ..Default::default() };
         let l = encode_job(&job, &m);
         let got: Vec<String> = l.cmds.iter().map(|c| hex(c)).collect();
         let want = [
@@ -795,7 +844,7 @@ mod tests {
         let mut layer = crate::model::Layer::default();
         layer.frequency_khz = 40.0;
         layer.pulse_ns = 100.0;
-        let job = Job { sections: vec![Section { layer, moves, depth: 0.0, repeat: 1 }], ..Default::default() };
+        let job = Job { sections: vec![Section { layer, moves: moves.into(), depth: 0.0, repeat: 1 }], ..Default::default() };
         let words = |m: &Machine, op: u16| -> Vec<u16> {
             encode_job(&job, m).cmds.iter().filter(|c| u16::from_le_bytes([c[0], c[1]]) == op).map(|c| u16::from_le_bytes([c[2], c[3]])).collect()
         };
@@ -948,7 +997,7 @@ mod tests {
         let line = |y: f64| vec![Mv { x: 60.0, y, rapid: true, power: 0.0, feed: 0.0 }, Mv { x: 80.0, y, rapid: false, power: 0.5, feed: 500.0 * 60.0 }, Mv { x: 80.0, y: y + 5.0, rapid: false, power: 0.5, feed: 500.0 * 60.0 }];
         let plain = crate::model::Layer { frequency_khz: 30.0, ..Default::default() };
         let own = crate::model::Layer { galvo_delays: Some(crate::model::GalvoDelays { laser_on: Some(150.0), laser_off: None, polygon: Some(250.0) }), ..plain.clone() };
-        let job = Job { sections: vec![Section { layer: plain.clone(), moves: line(60.0), depth: 0.0, repeat: 1 }, Section { layer: own, moves: line(70.0), depth: 0.0, repeat: 1 }, Section { layer: plain, moves: line(80.0), depth: 0.0, repeat: 1 }], ..Default::default() };
+        let job = Job { sections: vec![Section { layer: plain.clone(), moves: line(60.0).into(), depth: 0.0, repeat: 1 }, Section { layer: own, moves: line(70.0).into(), depth: 0.0, repeat: 1 }, Section { layer: plain, moves: line(80.0).into(), depth: 0.0, repeat: 1 }], ..Default::default() };
         let words = |op: u16| -> Vec<u16> { encode_job(&job, &m).cmds.iter().filter(|c| u16::from_le_bytes([c[0], c[1]]) == op).map(|c| u16::from_le_bytes([c[2], c[3]])).collect() };
         let t = Timing::of(&m);
         // a settings block per change: the laser's, the layer's (on 150 µs, corner 25 tens), the laser's again

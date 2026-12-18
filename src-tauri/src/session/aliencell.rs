@@ -483,7 +483,7 @@ mod tests {
         }
         fn start_job(&self) {
             let mv = |x, power, rapid| pilight_core::plan::Mv { x, y: 20.0, power, feed: 3000.0, rapid };
-            let section = pilight_core::plan::Section { layer: Default::default(), moves: vec![mv(20.0, 0.0, true), mv(60.0, 0.5, false)], depth: 0.0, repeat: 1 };
+            let section = pilight_core::plan::Section { layer: Default::default(), moves: vec![mv(20.0, 0.0, true), mv(60.0, 0.5, false)].into(), depth: 0.0, repeat: 1 };
             let job = pilight_core::plan::Job { sections: vec![section], ..Default::default() };
             self.tx.send(Cmd::JobV2(Box::new(job), x1(), 0.0, String::new())).unwrap();
         }

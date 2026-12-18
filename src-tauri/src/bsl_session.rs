@@ -8,6 +8,7 @@
 
 use std::collections::VecDeque;
 use std::sync::mpsc::Receiver;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use pilight_core::{bsl, galvo_rotary};
@@ -32,21 +33,21 @@ impl crate::connect::Connect for ConnectBsl {
         Ok(())
     }
 }
+use crate::feed::{job_us, Feed};
+use pilight_core::plan::Job;
 use crate::session::{Cmd, ConsoleMsg, Heard, HeightMsg, Host, MeasureHow, Next, Progress, Session, Status};
 
 /// How far ahead of the laser PiLight sends, µs of moves.
 const LEAD_US: u64 = 2_000_000;
 /// Sending ahead pauses after this long to hear Stop: very short moves can take longer to send than to burn.
 const SEND_FOR: Duration = Duration::from_millis(50);
-/// Body bytes per packet (Studio's packets were up to 506 bytes in all).
-const MAX_BODY: usize = 498;
 /// Frame loops queued at a time.
 const FRAME_LOOPS: usize = 4;
 
 struct Run {
     frame: Option<(Vec<(f64, f64)>, Box<pilight_core::machine::Machine>)>,
-    /// packets still to send, with the µs of moves in each
-    queue: VecDeque<(Vec<u8>, u64)>,
+    /// packet bodies still to send, with the µs of moves in each (numbered as they go)
+    queue: Feed,
     end: Vec<Vec<u8>>,
     started: Instant,
     /// when this strip began (a rotary job; else the job): the card may take a moment to say it's busy
@@ -58,11 +59,12 @@ struct Run {
     rotary: Option<RotaryRun>,
     /// a job that steps the focus down: the stretches still to burn after this one
     z: Option<ZRun>,
+    machine: Box<pilight_core::machine::Machine>,
 }
 
 struct ZRun {
     /// each with the head's motor steps below where the job began
-    rest: VecDeque<(bsl::JobRecords, i64)>,
+    rest: VecDeque<(Arc<Job>, i64)>,
     /// steps down so far, counted once the card has taken the move
     down: i64,
     steps_per_mm: f64,
@@ -70,7 +72,7 @@ struct ZRun {
 }
 
 struct RotaryRun {
-    rest: VecDeque<(bsl::JobRecords, i64)>,
+    rest: VecDeque<(Arc<Job>, i64)>,
     /// steps turned since the job began (turned back at the end), counted once the card has taken the turn: it finishes
     /// it whatever happens to the wait
     turned: i64,
@@ -92,7 +94,7 @@ pub fn run_bsl<R: Runtime>(app: AppHandle<R>, link: BslLink, rx: Receiver<Cmd>) 
             return;
         }
     }
-    for p in bsl::pack(&[bsl::hello_jump()], &mut seq, MAX_BODY) {
+    for p in bsl::pack(&[bsl::hello_jump()], &mut seq, bsl::MAX_BODY) {
         if let Err(e) = link.command(&p) {
             console("error", format!("The laser's USB card didn't take a command: {e}"));
             crate::session::closed(&app);
@@ -109,21 +111,20 @@ fn status_ev<R: Runtime>(app: &AppHandle<R>, state: &str) {
     crate::session::emit(&app, "laser-status", Status { state: state.into(), has_pos: false, ..Default::default() });
 }
 
-/// Queue a set of records as packets, each with the µs of moves it carries.
-fn queue_records(records: &[Vec<u8>], times: Option<&[u32]>, seq: &mut u8, q: &mut VecDeque<(Vec<u8>, u64)>) {
+/// Queue a set of records as packet bodies, each with the µs of moves it carries.
+fn queue_records(records: &[Vec<u8>], times: Option<&[u32]>, q: &mut Feed) {
     let mut body: Vec<u8> = Vec::new();
     let mut us = 0u64;
     for (i, r) in records.iter().enumerate() {
-        if !body.is_empty() && body.len() + r.len() > MAX_BODY {
-            q.push_back((bsl::packet(bump(seq), &body), us));
-            body.clear();
+        if !body.is_empty() && body.len() + r.len() > bsl::MAX_BODY {
+            q.push(std::mem::take(&mut body), us);
             us = 0;
         }
         body.extend_from_slice(r);
         us += times.and_then(|t| t.get(i)).copied().unwrap_or(0) as u64;
     }
     if !body.is_empty() {
-        q.push_back((bsl::packet(bump(seq), &body), us));
+        q.push(body, us);
     }
 }
 
@@ -147,11 +148,13 @@ impl<R: Runtime> Session<R> for Bsl {
             h.console("error", why);
             return Next::Go;
         }
+        let job: Arc<Job> = job.into();
         // a rotary: the job in strips across the field's middle, the object turned between them
         let mut rotary = None;
         let mut z = None;
         let stepped = pilight_core::galvo_z::applies(&job, &machine);
-        let recs = if stepped && galvo_rotary::applies(&machine) {
+        let mut total_us = 0u64;
+        let first = if stepped && galvo_rotary::applies(&machine) {
             h.alert("PiLight can't step the focus down in a rotary job on this laser: set the layers' Focus offset and Z steps to 0, or switch the rotary off.".into());
             return Next::Go;
         } else if stepped && machine.galvo.z_steps_per_mm <= 0.0 {
@@ -162,7 +165,8 @@ impl<R: Runtime> Session<R> for Bsl {
             let mut rest = VecDeque::new();
             let built = pilight_core::galvo_z::stretches(&job).and_then(|all| {
                 for s in all {
-                    rest.push_back((records(&s.job, &machine)?, (s.depth * k).round() as i64));
+                    total_us += job_us(&s.job, &machine)?;
+                    rest.push_back((Arc::new(s.job), (s.depth * k).round() as i64));
                 }
                 Ok(())
             });
@@ -187,8 +191,11 @@ impl<R: Runtime> Session<R> for Bsl {
         } else if galvo_rotary::applies(&machine) {
             let mut rest = VecDeque::new();
             for st in galvo_rotary::strips(&job, &machine) {
-                match records(&st.job, &machine) {
-                    Ok(r) => rest.push_back((r, st.turn)),
+                match job_us(&st.job, &machine) {
+                    Ok(us) => {
+                        total_us += us;
+                        rest.push_back((Arc::new(st.job), st.turn));
+                    }
                     Err(e) => {
                         h.console("error", e);
                         return Next::Go;
@@ -202,36 +209,34 @@ impl<R: Runtime> Session<R> for Bsl {
             rotary = Some(RotaryRun { strips: rest.len() + 1, rest, turned: 0, per_rotation: machine.rotary.steps() });
             first
         } else {
-            match records(&job, &machine) {
-                Ok(r) => r,
+            match job_us(&job, &machine) {
+                Ok(us) => {
+                    total_us = us;
+                    job.clone()
+                }
                 Err(e) => {
                     h.console("error", e);
                     return Next::Go;
                 }
             }
         };
-        if recs.moves.is_empty() {
+        // the laser's moves all take time: none, nothing to burn
+        if total_us == 0 {
             h.console("error", "Nothing to burn.".into());
             return Next::Go;
         }
         for p in bsl::before_job(self.screen) {
             let _ = self.link.status(&p);
         }
-        let mut q = VecDeque::new();
-        queue_records(&recs.start, None, &mut self.seq, &mut q);
-        queue_records(&recs.moves, Some(&recs.moves_us), &mut self.seq, &mut q);
-        queue_records(&recs.end, None, &mut self.seq, &mut q);
-        let mut total_us: u64 = recs.moves_us.iter().map(|&t| t as u64).sum();
+        let queue = Feed::of(&first, &machine);
         if let Some(rot) = &rotary {
-            let more: u64 = rot.rest.iter().flat_map(|(r, _)| r.moves_us.iter()).map(|&t| t as u64).sum();
             let per = rot.per_rotation.max(1.0);
             let turns: u64 = rot.rest.iter().map(|(_, t)| (t.unsigned_abs() as f64 * 2.0 * 1.5e6 / per) as u64 + 400_000).sum();
-            total_us += more + turns;
+            total_us += turns;
             h.console("info", format!("Rotary: {} splits, turning the object between them.", rot.strips));
         }
         if let Some(z) = &z {
-            let more: u64 = z.rest.iter().flat_map(|(r, _)| r.moves_us.iter()).map(|&t| t as u64).sum();
-            total_us += more + z.rest.len() as u64 * (pilight_core::galvo_z::STEP_S * 1e6) as u64;
+            total_us += z.rest.len() as u64 * (pilight_core::galvo_z::STEP_S * 1e6) as u64;
             let last = z.rest.back().map_or(z.down, |r| r.1);
             h.console("info", format!("The head goes down {:.2} mm in all, in {} steps.", last as f64 / z.steps_per_mm, z.rest.len() + (z.down > 0) as usize));
         }
@@ -239,7 +244,7 @@ impl<R: Runtime> Session<R> for Bsl {
         let about = if secs < 10.0 { format!("{secs:.1} s") } else { format!("{secs:.0} s") };
         h.console("info", format!("Burning… (about {about}). The laser's emergency stop stops it at once; PiLight's Stop within ~2 s."));
         status_ev(h.app, "Run");
-        self.run = Some(Run { frame: None, queue: q, end: vec![], started: Instant::now(), strip_started: Instant::now(), sent_us: 0, total_us, stopping: false, rotary, z });
+        self.run = Some(Run { frame: None, queue, end: vec![], started: Instant::now(), strip_started: Instant::now(), sent_us: 0, total_us, stopping: false, rotary, z, machine });
         Next::Go
     }
 
@@ -255,12 +260,12 @@ impl<R: Runtime> Session<R> for Bsl {
         for p in bsl::before_job(self.screen) {
             let _ = self.link.status(&p);
         }
-        let mut q = VecDeque::new();
-        queue_records(&recs.start, None, &mut self.seq, &mut q);
-        queue_records(&recs.moves, Some(&recs.moves_us), &mut self.seq, &mut q);
+        let mut q = Feed::default();
+        queue_records(&recs.start, None, &mut q);
+        queue_records(&recs.moves, Some(&recs.moves_us), &mut q);
         h.console("info", "Framing (laser off) — press Stop when you're done.".into());
         status_ev(h.app, "Run");
-        self.run = Some(Run { frame: Some((path, machine)), queue: q, end: recs.end, started: Instant::now(), strip_started: Instant::now(), sent_us: 0, total_us: 0, stopping: false, rotary: None, z: None });
+        self.run = Some(Run { frame: Some((path, machine.clone())), queue: q, end: recs.end, started: Instant::now(), strip_started: Instant::now(), sent_us: 0, total_us: 0, stopping: false, rotary: None, z: None, machine });
     }
 
     fn stop(&mut self, h: &Host<R>) {
@@ -269,7 +274,7 @@ impl<R: Runtime> Session<R> for Bsl {
                 r.stopping = true;
                 r.queue.clear();
                 let end = if r.frame.is_some() { std::mem::take(&mut r.end) } else { encode_end() };
-                queue_records(&end, None, &mut self.seq, &mut r.queue);
+                queue_records(&end, None, &mut r.queue);
                 r.frame = None;
                 h.console("info", "Stopping… the laser finishes what it already has (under 2 s).".into());
             }
@@ -349,13 +354,13 @@ impl<R: Runtime> Session<R> for Bsl {
                     // framing: another few loops until Stop
                     if let Some((path, m)) = r.frame.as_ref() {
                         let recs = bsl::encode_frame(path, m, FRAME_LOOPS);
-                        queue_records(&recs.moves, Some(&recs.moves_us), &mut self.seq, &mut r.queue);
+                        queue_records(&recs.moves, Some(&recs.moves_us), &mut r.queue);
                         continue;
                     }
                     break;
                 }
-                let (p, us) = r.queue.pop_front().unwrap();
-                if let Err(e) = self.link.command(&p) {
+                let (body, us) = r.queue.pop().unwrap();
+                if let Err(e) = self.link.command(&bsl::packet(bump(&mut self.seq), &body)) {
                     h.console("error", format!("Lost contact with the laser: {e}"));
                     return Next::Quit;
                 }
@@ -457,14 +462,6 @@ impl<R: Runtime> Session<R> for Bsl {
     }
 }
 
-/// The card's records for a job, from the laser's plug-in.
-fn records(job: &pilight_core::plan::Job, m: &pilight_core::machine::Machine) -> Result<bsl::JobRecords, String> {
-    match pilight_core::plugin::plugin_for(m).job_file(job, m, &Default::default())? {
-        pilight_core::plugin::JobFile::Bsl(r) => Ok(r),
-        _ => Err("This laser isn't on a BSL card.".into()),
-    }
-}
-
 /// Turn the rotary by motor steps and wait until it has stopped. `listen` is called while it waits; setting its flag
 /// gives up waiting (the motor finishes the turn it was given: the card has no known way to halt it). `turned` gets
 /// the steps as soon as the card has taken the turn, so it's right even when the wait fails.
@@ -500,7 +497,7 @@ fn next_strip<R: Runtime>(link: &mut BslLink, seq: &mut u8, screen: &mut u8, r: 
         link.status(&p)?;
     }
     *screen = screen.wrapping_add(2);
-    let (recs, steps) = rot.rest.pop_front().unwrap();
+    let (job, steps) = rot.rest.pop_front().unwrap();
     turn(link, seq, steps, rot.per_rotation, &mut rot.turned, &mut |give_up| {
         let before = *heard;
         heard.listen(h, "The laser is busy; stop it first.");
@@ -519,9 +516,7 @@ fn next_strip<R: Runtime>(link: &mut BslLink, seq: &mut u8, screen: &mut u8, r: 
     for p in bsl::before_job(*screen) {
         link.status(&p)?;
     }
-    queue_records(&recs.start, None, seq, &mut r.queue);
-    queue_records(&recs.moves, Some(&recs.moves_us), seq, &mut r.queue);
-    queue_records(&recs.end, None, seq, &mut r.queue);
+    r.queue = Feed::of(&job, &r.machine);
     // send ahead from now (the turn took time the moves didn't)
     r.sent_us = r.started.elapsed().as_micros() as u64;
     r.strip_started = Instant::now();
@@ -558,7 +553,7 @@ fn next_depth<R: Runtime>(link: &mut BslLink, seq: &mut u8, screen: &mut u8, r: 
         link.status(&p)?;
     }
     *screen = screen.wrapping_add(2);
-    let (recs, to) = z.rest.pop_front().unwrap();
+    let (job, to) = z.rest.pop_front().unwrap();
     lower(link, seq, to, &mut z.down, &mut |give_up| {
         let before = *heard;
         heard.listen(h, "The laser is busy; stop it first.");
@@ -576,9 +571,7 @@ fn next_depth<R: Runtime>(link: &mut BslLink, seq: &mut u8, screen: &mut u8, r: 
     for p in bsl::before_job(*screen) {
         link.status(&p)?;
     }
-    queue_records(&recs.start, None, seq, &mut r.queue);
-    queue_records(&recs.moves, Some(&recs.moves_us), seq, &mut r.queue);
-    queue_records(&recs.end, None, seq, &mut r.queue);
+    r.queue = Feed::of(&job, &r.machine);
     // send ahead from now (the step took time the moves didn't)
     r.sent_us = r.started.elapsed().as_micros() as u64;
     r.strip_started = Instant::now();

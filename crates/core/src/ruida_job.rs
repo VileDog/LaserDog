@@ -110,7 +110,8 @@ fn work_of(sec: &Section, from: (f64, f64)) -> Vec<(usize, Work)> {
     let mut out: Vec<(usize, Work)> = Vec::new();
     let mut pos = from;
     let mut off = 0; // where the laser-off moves before the next burn began
-    for (i, mv) in sec.moves.iter().enumerate() {
+    let moves = &*sec.moves.list();
+    for (i, mv) in moves.iter().enumerate() {
         if burns(mv) {
             let (dx, dy) = ((mv.x - pos.0).abs(), (mv.y - pos.1).abs());
             let w = if dy < 5e-4 && dx > dy {
@@ -148,12 +149,13 @@ fn parts(job: &Job, m: &Machine) -> Result<Vec<Part>, String> {
         let air = sec.layer.air_assist;
         let color = color_bgr(&sec.layer.color);
         let works = work_of(sec, pos);
+        let moves = &*sec.moves.list();
         for (k, &(a, work)) in works.iter().enumerate() {
-            let end = works.get(k + 1).map_or(sec.moves.len(), |w| w.0);
+            let end = works.get(k + 1).map_or(moves.len(), |w| w.0);
             let mut cur: Option<Part> = None;
             // laser-off moves waiting for the burn they lead to
             let mut lead: Vec<(i64, i64, bool)> = Vec::new();
-            for mv in &sec.moves[a..end] {
+            for mv in &moves[a..end] {
                 let (x, y) = m.to_machine(mv.x, mv.y);
                 if !x.is_finite() || !y.is_finite() {
                     return Err("The job has a position that isn't a number.".into());
@@ -456,7 +458,7 @@ mod tests {
         Mv { x, y, power: 0.0, feed: 30000.0, rapid: true }
     }
     fn job(sections: Vec<(Layer, Vec<Mv>)>) -> Job {
-        Job { sections: sections.into_iter().map(|(layer, moves)| Section { layer, moves, depth: 0.0, repeat: 1 }).collect(), start: Pt::new(900.0, 0.0) }
+        Job { sections: sections.into_iter().map(|(layer, moves)| Section { layer, moves: moves.into(), depth: 0.0, repeat: 1 }).collect(), start: Pt::new(900.0, 0.0) }
     }
     fn line() -> Layer {
         Layer { mode: LayerMode::Line, ..Default::default() }
@@ -494,7 +496,7 @@ mod tests {
     #[test]
     fn each_speed_and_power_is_a_part_that_starts_laser_off() {
         let m = laser();
-        let moves = vec![rapid(10.0, 10.0), mv(20.0, 10.0, 0.5, 20.0), mv(30.0, 10.0, 0.2, 20.0), mv(40.0, 10.0, 0.0, 20.0), mv(50.0, 10.0, 0.2, 20.0)];
+        let moves = vec![rapid(10.0, 10.0), mv(20.0, 10.0, 0.5, 20.0), mv(30.0, 10.0, 0.2, 20.0), mv(40.0, 10.0, 0.0, 20.0), mv(50.0, 10.0, 0.2, 20.0)].into();
         let r = read(&commands(&job(vec![(line(), moves)]), &m).unwrap()).unwrap();
         assert_eq!(r.parts.len(), 2);
         assert!(r.parts.iter().all(|p| !p.moves[0].2), "a part starts with the laser off");

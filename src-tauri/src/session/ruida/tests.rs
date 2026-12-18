@@ -109,7 +109,7 @@ fn job(n: usize) -> Box<Plan> {
         moves.push(Mv { x: 100.0, y, power: 0.0, feed: 30000.0, rapid: true });
         moves.push(Mv { x: 120.0, y, power: 0.4, feed: 1200.0, rapid: false });
     }
-    Box::new(Plan { sections: vec![Section { layer: Layer { mode: LayerMode::Line, ..Default::default() }, moves, depth: 0.0, repeat: 1 }], start: Pt::new(900.0, 0.0) })
+    Box::new(Plan { sections: vec![Section { layer: Layer { mode: LayerMode::Line, ..Default::default() }, moves: moves.into(), depth: 0.0, repeat: 1 }], start: Pt::new(900.0, 0.0) })
 }
 
 #[test]

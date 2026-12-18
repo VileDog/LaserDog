@@ -202,7 +202,7 @@ pub fn emit_gcode(job: &Job, m: &Machine, dialect: &Dialect, arc_count: &mut usi
         let air = if l.air_assist { &air_on } else { &air_off };
         let _ = writeln!(out, "{air}");
         forget(air, &mut last_s, &mut last_f);
-        let moves = &sec.moves;
+        let moves = &*sec.moves.list();
         if let Some(r) = &rotary {
             // rotary: straight segments only (arcs would be distorted), surface-speed feeds
             for mv in moves {
@@ -524,88 +524,103 @@ pub fn move_time(d: f64, feed: f64, accel: f64) -> f64 {
     if d > v * v / a { d / v + v / a } else { 2.0 * (d / a).sqrt() }
 }
 
-/// Seconds for each move of the job, in order. Moves that carry straight on at the same feed
-/// don't stop in between (a picture row is many short on/off moves in one line): each straight
-/// run is timed as one move from rest to rest and shared out by length. Before 2026-12-02 each
-/// move was timed from rest, which made a 30 mm dithered picture on the P3 (accel 3000) 7 min
-/// 54 s instead of xTool Studio's 1 min 20 s.
-pub fn move_times(job: &Job, m: &Machine) -> Vec<f64> {
+/// A move of the job with how long it takes.
+pub struct Timed {
+    /// its section in the job
+    pub section: usize,
+    pub from: Pt,
+    pub mv: crate::plan::Mv,
+    pub len: f64,
+    /// seconds
+    pub t: f64,
+}
+
+/// Go through the job's moves in order with their times, one straight run at a time. Moves that carry straight on at
+/// the same feed don't stop in between (a picture row is many short on/off moves in one line): each straight run is
+/// timed as one move from rest to rest and shared out by length. Before 2026-12-02 each move was timed from rest, which
+/// made a 30 mm dithered picture on the P3 (accel 3000) 7 min 54 s instead of xTool Studio's 1 min 20 s.
+pub fn for_each_run(job: &Job, m: &Machine, mut f: impl FnMut(&[Timed])) {
     // a laser that runs layers at their own acceleration (xTool P-series: lines vs pictures)
     let plugin = crate::plugin::plugin_for(m);
     let accel_of = |sec: &crate::plan::Section| -> f64 { plugin.accel_for(&sec.layer, m).max(1.0) };
     let mut a = job.sections.first().map(accel_of).unwrap_or(m.accel.max(1.0));
-    let mut out = Vec::new();
     let mut pos = job.start;
-    // the straight run being built: direction, feed, total length, first move's index
-    let mut run: Option<((f64, f64), f64, f64, usize)> = None;
-    let mut lens = Vec::new();
-    let close = |out: &mut Vec<f64>, lens: &[f64], r: Option<((f64, f64), f64, f64, usize)>, a: f64| {
-        if let Some((_, f, len, from)) = r {
-            let t = move_time(len, f, a);
-            for i in from..out.len() {
-                out[i] = if len > 0.0 { t * lens[i] / len } else { 0.0 };
+    // the straight run being built: direction, feed, total length; its moves are in `held`
+    let mut run: Option<((f64, f64), f64, f64)> = None;
+    let mut held: Vec<Timed> = Vec::new();
+    let mut close = |held: &mut Vec<Timed>, r: Option<((f64, f64), f64, f64)>, a: f64| {
+        if let Some((_, feed, len)) = r {
+            let t = move_time(len, feed, a);
+            for mv in held.iter_mut() {
+                mv.t = if len > 0.0 { t * mv.len / len } else { 0.0 };
             }
         }
+        if !held.is_empty() {
+            f(held);
+            held.clear();
+        }
     };
-    for sec in &job.sections {
+    for (section, sec) in job.sections.iter().enumerate() {
         // a new section with another acceleration: finish the run so far at the old one
         let sa = accel_of(sec);
         if (sa - a).abs() > 1e-9 {
-            close(&mut out, &lens, run.take(), a);
+            close(&mut held, run.take(), a);
             a = sa;
         }
         for mv in &sec.moves {
             let p = Pt::new(mv.x, mv.y);
             let d = p.dist(pos);
-            let i = out.len();
-            out.push(0.0);
-            lens.push(d);
             if d > 1e-9 {
                 let dir = ((p.x - pos.x) / d, (p.y - pos.y) / d);
-                match run {
-                    Some((rd, f, len, from)) if (f - mv.feed).abs() < 1e-6 && rd.0 * dir.0 + rd.1 * dir.1 > 0.9998 => {
-                        run = Some((rd, f, len + d, from));
-                    }
+                run = match run {
+                    Some((rd, feed, len)) if (feed - mv.feed).abs() < 1e-6 && rd.0 * dir.0 + rd.1 * dir.1 > 0.9998 => Some((rd, feed, len + d)),
                     r => {
-                        // the run ended before this move: time it (moves up to i - 1)
-                        let o = out.pop();
-                        close(&mut out, &lens, r, a);
-                        out.push(o.unwrap_or(0.0));
-                        run = Some((dir, mv.feed, d, i));
+                        // the run ended before this move
+                        close(&mut held, r, a);
+                        Some((dir, mv.feed, d))
                     }
-                }
+                };
             }
+            held.push(Timed { section, from: pos, mv, len: d, t: 0.0 });
             pos = p;
         }
     }
-    close(&mut out, &lens, run, a);
+    close(&mut held, run, a);
+}
+
+/// Seconds for each move of the job, in order (see `for_each_run`).
+pub fn move_times(job: &Job, m: &Machine) -> Vec<f64> {
+    let mut out = Vec::new();
+    for_each_run(job, m, |run| out.extend(run.iter().map(|mv| mv.t)));
     out
 }
 
-pub fn estimate(job: &Job, m: &Machine) -> Stats {
-    let mut st = Stats { bbox: BBox::empty(), ..Default::default() };
-    let mut pos = job.start;
-    let times = move_times(job, m);
-    let mut k = 0;
-    for sec in &job.sections {
-        // a section the laser repeats itself counts each time it runs (the first move's way in is timed once)
-        let r = sec.repeat.max(1) as f64;
-        for mv in &sec.moves {
-            let p = Pt::new(mv.x, mv.y);
-            let d = p.dist(pos);
-            st.time_s += times[k] * r;
-            k += 1;
-            if mv.power > 0.0 {
-                st.cut_mm += d * r;
-                st.bbox.add(pos);
-                st.bbox.add(p);
+impl Stats {
+    pub fn new() -> Self {
+        Stats { bbox: BBox::empty(), ..Default::default() }
+    }
+    /// Count a run of moves.
+    pub fn add(&mut self, job: &Job, run: &[Timed]) {
+        for mv in run {
+            // a section the laser repeats itself counts each time it runs (the first move's way in is timed once)
+            let repeat = job.sections[mv.section].repeat.max(1);
+            let r = repeat as f64;
+            self.time_s += mv.t * r;
+            if mv.mv.power > 0.0 {
+                self.cut_mm += mv.len * r;
+                self.bbox.add(mv.from);
+                self.bbox.add(Pt::new(mv.mv.x, mv.mv.y));
             } else {
-                st.travel_mm += d * r;
+                self.travel_mm += mv.len * r;
             }
-            st.moves += sec.repeat.max(1) as usize;
-            pos = p;
+            self.moves += repeat as usize;
         }
     }
+}
+
+pub fn estimate(job: &Job, m: &Machine) -> Stats {
+    let mut st = Stats::new();
+    for_each_run(job, m, |run| st.add(job, run));
     st
 }
 
@@ -618,7 +633,7 @@ mod timing_tests {
         use crate::plan::{Job, Mv, Section};
         // 100 on/off moves of 0.1 mm in one line at 300 mm/s: timed like one 10 mm move
         let moves: Vec<Mv> = (1..=100).map(|i| Mv { x: i as f64 * 0.1, y: 0.0, power: if i % 2 == 0 { 0.5 } else { 0.0 }, feed: 18000.0, rapid: false }).collect();
-        let job = Job { sections: vec![Section { layer: Default::default(), moves, depth: 0.0, repeat: 1 }], ..Default::default() };
+        let job = Job { sections: vec![Section { layer: Default::default(), moves: moves.into(), depth: 0.0, repeat: 1 }], ..Default::default() };
         let m = Machine { accel: 3000.0, ..Default::default() };
         let t = estimate(&job, &m).time_s;
         assert!((t - move_time(10.0, 18000.0, 3000.0)).abs() < 1e-9, "{t}");
@@ -660,9 +675,9 @@ mod custom_field_tests {
         // layer a in two sections (passes), then layer b
         let job = Job {
             sections: vec![
-                Section { layer: a.clone(), moves: vec![cut(1.0)], depth: 0.0, repeat: 1 },
-                Section { layer: a, moves: vec![cut(2.0)], depth: 0.0, repeat: 1 },
-                Section { layer: b, moves: vec![cut(3.0)], depth: 0.0, repeat: 1 },
+                Section { layer: a.clone(), moves: vec![cut(1.0)].into(), depth: 0.0, repeat: 1 },
+                Section { layer: a, moves: vec![cut(2.0)].into(), depth: 0.0, repeat: 1 },
+                Section { layer: b, moves: vec![cut(3.0)].into(), depth: 0.0, repeat: 1 },
             ],
             ..Default::default()
         };
@@ -682,7 +697,7 @@ mod custom_field_tests {
         let two = |m: &Machine| {
             let sec = |id: &str, x: f64| Section {
                 layer: Layer { id: id.into(), ..Default::default() },
-                moves: vec![Mv { x, y: 0.0, power: 0.0, feed: 0.0, rapid: true }, Mv { x: x + 1.0, y: 0.0, power: 0.5, feed: 600.0, rapid: false }],
+                moves: vec![Mv { x, y: 0.0, power: 0.0, feed: 0.0, rapid: true }, Mv { x: x + 1.0, y: 0.0, power: 0.5, feed: 600.0, rapid: false }].into(),
                 depth: 0.0,
                 repeat: 1,
             };
@@ -715,7 +730,7 @@ mod custom_field_tests {
             ],
             ..Default::default()
         };
-        let job = Job { sections: vec![Section { layer: Layer::default(), moves: vec![Mv { x: 1.0, y: 0.0, power: 0.5, feed: 600.0, rapid: false }], depth: 0.0, repeat: 1 }], ..Default::default() };
+        let job = Job { sections: vec![Section { layer: Layer::default(), moves: vec![Mv { x: 1.0, y: 0.0, power: 0.5, feed: 600.0, rapid: false }].into(), depth: 0.0, repeat: 1 }], ..Default::default() };
         let g = emit_gcode(&job, &m, &Dialect::grbl(&job, &m), &mut 0);
         let (start, setup, cut, end) = (g.find("M8 P1\n").unwrap(), g.find("G90\n").unwrap(), g.find("X1").unwrap(), g.find("G4 P6\n").unwrap());
         assert!(setup < start && start < cut && cut < end, "{g}");

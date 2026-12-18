@@ -313,6 +313,7 @@ export function JobPreview({ out, machine, doc }: { out: Output; machine: Machin
       </div>
       <div className="timeline-info">
         <b>{fmtTime(t)}</b> of {fmtTime(total)} · {pct}% · {fmtTime(Math.max(0, total - t))} left{layerName ? ` · ${layerName}` : ""}
+        {out.previewOf ? <span title={`The job has ${out.previewOf.toLocaleString()} moves. The laser burns every row; the preview shows some of them, from all of the job.`}> · showing about 1 row in {Math.max(2, Math.round(out.previewOf / segs.length))}</span> : null}
       </div>
     </div>
   );

@@ -8,6 +8,7 @@ mod link;
 mod linktest;
 mod icons;
 mod bsl_link;
+mod feed;
 mod cyusb3;
 mod bsl_session;
 mod jcz_link;

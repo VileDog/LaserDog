@@ -27,7 +27,7 @@ pub fn stretches(job: &Job) -> Result<Vec<Stretch>, String> {
     let mut out: Vec<Stretch> = Vec::new();
     let mut pos = job.start;
     for s in &job.sections {
-        let burns = s.moves.iter().any(|mv| !mv.rapid && mv.power > 0.0);
+        let burns = s.moves.burns();
         let from = pos;
         if let Some(l) = s.moves.last() {
             pos = Pt::new(l.x, l.y);
@@ -49,8 +49,8 @@ pub fn stretches(job: &Job) -> Result<Vec<Stretch>, String> {
         }
         let mut s = s.clone();
         // every stretch begins with the beam parked, so it must start with a laser-off move to its first burn
-        if s.moves.first().is_some_and(|mv| !mv.rapid && mv.power > 0.0) {
-            s.moves.insert(0, Mv { x: from.x, y: from.y, power: 0.0, feed: s.moves[0].feed, rapid: true });
+        if let Some(mv) = s.moves.first().filter(|mv| !mv.rapid && mv.power > 0.0) {
+            s.moves.lead_with(Mv { x: from.x, y: from.y, power: 0.0, feed: mv.feed, rapid: true });
         }
         match out.last_mut() {
             Some(o) if (s.depth - o.depth).abs() <= 1e-9 => o.job.sections.push(s),
@@ -69,7 +69,7 @@ mod tests {
     fn job(depths: &[f64]) -> Job {
         let sec = |&depth: &f64| Section {
             layer: Layer::default(),
-            moves: vec![Mv { x: 10.0, y: 10.0, power: 0.0, feed: 6000.0, rapid: true }, Mv { x: 20.0, y: 10.0, power: 0.5, feed: 6000.0, rapid: false }],
+            moves: vec![Mv { x: 10.0, y: 10.0, power: 0.0, feed: 6000.0, rapid: true }, Mv { x: 20.0, y: 10.0, power: 0.5, feed: 6000.0, rapid: false }].into(),
             depth,
             repeat: 1,
         };
@@ -92,9 +92,9 @@ mod tests {
     #[test]
     fn a_stretch_starts_with_the_laser_off() {
         let mut j = job(&[0.0, 0.1]);
-        j.sections[1].moves.remove(0);
+        j.sections[1].moves = j.sections[1].moves.list()[1..].to_vec().into();
         let s = stretches(&j).unwrap();
-        let first = &s[1].job.sections[0].moves[0];
+        let first = s[1].job.sections[0].moves.first().unwrap();
         assert!(first.rapid && (first.x, first.y) == (20.0, 10.0));
     }
 }

@@ -8,6 +8,6 @@ fn main() {
     let mut job = Job::default();
     job.sections.push(Section { layer: Default::default(), depth: 0.0, repeat: 1, moves: vec![
         mv(250.0, 100.0, 0.0, true), mv(280.0, 100.0, 0.02, false), mv(280.0, 130.0, 0.02, false),
-        mv(250.0, 130.0, 0.02, false), mv(250.0, 100.0, 0.02, false)] });
+        mv(250.0, 130.0, 0.02, false), mv(250.0, 100.0, 0.02, false)].into() });
     std::fs::write(&out, pilight_core::xtool_v2::build_job_zip(&job, &m, Default::default()).unwrap()).unwrap();
 }

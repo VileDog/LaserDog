@@ -48,8 +48,21 @@ fn diode(l: &crate::model::Layer) -> bool {
 
 /// The job's G-code as text, laid out like xTool Studio's (setup, one block per layer, tail).
 pub fn gs_motion_gcode(job: &Job, m: &Machine) -> String {
+    let mut all = String::new();
+    motion_gcode(job, m, &mut |g| {
+        all.push_str(g);
+        Ok(())
+    })
+    .expect("a String takes everything");
+    all
+}
+
+/// The same, handed over in pieces of whole lines: a relief's runs to hundreds of megabytes.
+fn motion_gcode(job: &Job, m: &Machine, out: &mut dyn FnMut(&str) -> Result<(), String>) -> Result<(), String> {
+    use std::fmt::Write;
+    const PIECE: usize = 1 << 16;
     let mark = mark(m);
-    let mut g = String::new();
+    let mut g = String::with_capacity(PIECE + 256);
     g.push_str("# date=\n# version=1.10.15\n# algorithmVersion=\n");
     g.push_str(&format!("# gc={{\"size\":{{\"w\":{},\"h\":{}}}}}\n", num(m.bed_w), num(m.bed_h)));
     g.push_str("# gc={\"offset\":{\"x\":0,\"y\":0}}\n# gc={\"start\":{\"x\":0,\"y\":0.0000}}\n");
@@ -71,7 +84,7 @@ pub fn gs_motion_gcode(job: &Job, m: &Machine) -> String {
     let mut real = (0.0_f64, 0.0_f64);
     let mut planned = (job.start.x, job.start.y);
     for s in &job.sections {
-        let layer_max = s.moves.iter().filter(|mv| !mv.rapid && mv.power > 0.0).map(|mv| mv.power).fold(0.0_f64, f64::max);
+        let layer_max = s.moves.max_power();
         if layer_max <= 0.0 {
             if let Some(mv) = s.moves.last() {
                 planned = (mv.x, mv.y);
@@ -101,7 +114,11 @@ pub fn gs_motion_gcode(job: &Job, m: &Machine) -> String {
                 // Studio puts S and F on the first cut of a block; repeating them is harmless
                 let _ = first_cut;
                 first_cut = false;
-                g.push_str(&format!("G1X{}Y{}S{}F{}\n", num(x), num(y), sv, num(mv.feed)));
+                let _ = writeln!(g, "G1X{}Y{}S{}F{}", num(x), num(y), sv, num(mv.feed));
+            }
+            if g.len() >= PIECE {
+                out(&g)?;
+                g.clear();
             }
             real = (x, y);
             planned = (x, y);
@@ -109,7 +126,7 @@ pub fn gs_motion_gcode(job: &Job, m: &Machine) -> String {
         g.push_str(&format!("# {mark} VECTOR TAIL\n# motion_end\n"));
     }
     g.push_str(&format!("# END\n# {mark} TAIL\nG90\nG0 S0\nG1 F180000\nM536 U0\nM6 P1\n"));
-    g
+    out(&g)
 }
 
 /// A frame trace round `path` (design mm, closed), as Studio's `tmpFrame.gcode`: the diode at
@@ -158,12 +175,13 @@ pub fn encode_bgcode(text: &str) -> Vec<u8> {
                 while i < b.len() && b[i].is_ascii_digit() {
                     i += 1;
                 }
-                let mut digits: Vec<u8> = b[start..i].iter().map(|d| d - b'0').collect();
-                if digits.len() % 2 == 1 {
-                    if after_point { digits.push(0) } else { digits.insert(0, 0) }
+                let mut digits = &b[start..i];
+                if digits.len() % 2 == 1 && !after_point {
+                    out.push(digits[0] - b'0');
+                    digits = &digits[1..];
                 }
                 for pair in digits.chunks(2) {
-                    out.push(pair[0] << 4 | pair[1]);
+                    out.push((pair[0] - b'0') << 4 | pair.get(1).map_or(0, |d| d - b'0'));
                 }
                 after_point = false;
                 continue;
@@ -204,7 +222,7 @@ fn description(job: &Job, m: &Machine) -> String {
     let mut params = Vec::new();
     let (mut red, mut blue) = (false, false);
     for (i, s) in job.sections.iter().enumerate() {
-        let max = s.moves.iter().filter(|mv| !mv.rapid && mv.power > 0.0).map(|mv| mv.power).fold(0.0_f64, f64::max);
+        let max = s.moves.max_power();
         if max <= 0.0 {
             continue;
         }
@@ -284,46 +302,71 @@ fn preview_jpg() -> Vec<u8> {
 
 /// The complete `tmp.xf` (a tar) for a job.
 pub fn build_xf(job: &Job, m: &Machine) -> Result<Vec<u8>, String> {
-    let motion = gs_motion_gcode(job, m);
+    let mut out = std::io::Cursor::new(Vec::new());
+    write_xf(job, m, &mut out)?;
+    Ok(out.into_inner())
+}
+
+/// `build_xf` into a file, as it's made.
+pub fn write_xf(job: &Job, m: &Machine, out: &mut dyn crate::plugin::WriteSeek) -> Result<(), String> {
     let outline = job_outline(job);
     if outline.is_empty() {
         return Err("Nothing to burn.".into());
     }
     let border = gs_frame_gcode(&outline, m);
-    let files: [(&str, Vec<u8>); 4] = [
-        ("preview.jpg", preview_jpg()),
-        ("border.gcode", border.into_bytes()),
-        ("motion.bgcode", encode_bgcode(&motion)),
-        ("description.json", description(job, m).into_bytes()),
-    ];
-    Ok(tar(&files))
+    let full = |e: std::io::Error| match e.kind() {
+        std::io::ErrorKind::StorageFull => "There isn't enough free disk space to build this job.".to_string(),
+        _ => format!("The job file could not be written: {e}"),
+    };
+    tar_file(out, "preview.jpg", &preview_jpg()).map_err(full)?;
+    tar_file(out, "border.gcode", border.as_bytes()).map_err(full)?;
+    // its size goes in its header once it's known
+    let at = out.stream_position().map_err(full)?;
+    out.write_all(&[0u8; 512]).map_err(full)?;
+    let mut size = 0u64;
+    motion_gcode(job, m, &mut |g| {
+        let b = encode_bgcode(g);
+        size += b.len() as u64;
+        out.write_all(&b).map_err(full)
+    })?;
+    // the size field's 11 octal digits
+    if size >= 1 << 33 {
+        return Err("This job is too big for the laser's job file (8 GB). Use fewer slices or a wider line interval.".into());
+    }
+    out.write_all(&vec![0u8; (size.div_ceil(512) * 512 - size) as usize]).map_err(full)?;
+    let end = out.stream_position().map_err(full)?;
+    out.seek(std::io::SeekFrom::Start(at)).map_err(full)?;
+    out.write_all(&tar_header("motion.bgcode", size)).map_err(full)?;
+    out.seek(std::io::SeekFrom::Start(end)).map_err(full)?;
+    tar_file(out, "description.json", description(job, m).as_bytes()).map_err(full)?;
+    out.write_all(&[0u8; 1024]).map_err(full)?;
+    out.flush().map_err(full)
 }
 
-/// A plain ustar archive.
-fn tar(files: &[(&str, Vec<u8>)]) -> Vec<u8> {
-    let mut out = Vec::new();
-    for (name, data) in files {
-        let mut h = [0u8; 512];
-        h[..name.len()].copy_from_slice(name.as_bytes());
-        let put = |h: &mut [u8; 512], at: usize, s: &str| h[at..at + s.len()].copy_from_slice(s.as_bytes());
-        put(&mut h, 100, "000644 \0");
-        put(&mut h, 108, "000765 \0");
-        put(&mut h, 116, "000024 \0");
-        put(&mut h, 124, &format!("{:011o} ", data.len()));
-        put(&mut h, 136, &format!("{:011o} ", 0));
-        h[156] = b'0';
-        put(&mut h, 257, "ustar\0");
-        put(&mut h, 263, "00");
-        // checksum: the header's bytes with the checksum field as spaces
-        h[148..156].copy_from_slice(b"        ");
-        let sum: u32 = h.iter().map(|&b| b as u32).sum();
-        put(&mut h, 148, &format!("{:06o}\0 ", sum));
-        out.extend_from_slice(&h);
-        out.extend_from_slice(data);
-        out.resize(out.len().div_ceil(512) * 512, 0);
-    }
-    out.extend_from_slice(&[0u8; 1024]);
-    out
+fn tar_file(out: &mut dyn crate::plugin::WriteSeek, name: &str, data: &[u8]) -> std::io::Result<()> {
+    out.write_all(&tar_header(name, data.len() as u64))?;
+    out.write_all(data)?;
+    out.write_all(&vec![0u8; data.len().div_ceil(512) * 512 - data.len()])
+}
+
+/// A plain ustar header.
+fn tar_header(name: &str, size: u64) -> [u8; 512] {
+    let mut h = [0u8; 512];
+    h[..name.len()].copy_from_slice(name.as_bytes());
+    let put = |h: &mut [u8; 512], at: usize, s: &str| h[at..at + s.len()].copy_from_slice(s.as_bytes());
+    put(&mut h, 100, "000644 \0");
+    put(&mut h, 108, "000765 \0");
+    put(&mut h, 116, "000024 \0");
+    put(&mut h, 124, &format!("{size:011o} "));
+    put(&mut h, 136, &format!("{:011o} ", 0));
+    h[156] = b'0';
+    put(&mut h, 257, "ustar\0");
+    put(&mut h, 263, "00");
+    // checksum: the header's bytes with the checksum field as spaces
+    h[148..156].copy_from_slice(b"        ");
+    let sum: u32 = h.iter().map(|&b| b as u32).sum();
+    put(&mut h, 148, &format!("{sum:06o}\0 "));
+    h
 }
 
 #[cfg(test)]
@@ -354,7 +397,7 @@ mod tests {
             moves: vec![
                 crate::plan::Mv { x: 80.0, y: 94.0, power: 0.0, feed: 30000.0, rapid: true },
                 crate::plan::Mv { x: 90.0, y: 94.0, power: 0.01, feed: 1200.0, rapid: false },
-            ],
+            ].into(),
         });
         let xf = build_xf(&job, &m).unwrap();
         assert_eq!(&xf[257..262], b"ustar");
@@ -382,7 +425,7 @@ mod tests {
             moves: vec![
                 crate::plan::Mv { x: 99.379, y: 79.577, power: 0.0, feed: 30000.0, rapid: true },
                 crate::plan::Mv { x: 106.586, y: 79.577, power: 0.17, feed: 6000.0, rapid: false },
-            ],
+            ].into(),
         });
         let text = gs_motion_gcode(&job, &m);
         assert!(text.contains("# gc={\"size\":{\"w\":200,\"h\":200}}"), "{text}");
@@ -399,7 +442,7 @@ mod tests {
         centered.sections[0].moves = vec![
             crate::plan::Mv { x: 120.0, y: 100.0, power: 0.3, feed: 6000.0, rapid: false },
             crate::plan::Mv { x: 120.0, y: 120.0, power: 0.3, feed: 6000.0, rapid: false },
-        ];
+        ].into();
         let c = gs_motion_gcode(&centered, &m);
         assert!(c.contains("M523P40\n# blockConfig={\"powerFactor\":0.3,\"isVector\":true,\"crossDot\":false}\nG0X100Y100\nG1X120Y100S300F6000\nG1X120Y120S300F6000\n"), "{c}");
         assert_eq!(c.matches("G0X100Y100").count(), 1, "{c}");

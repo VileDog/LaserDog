@@ -207,6 +207,11 @@ On that layer, try one or more of these:
 - A wider **line interval** (the gap between engraved lines), which also means a lower DPI.
 - A smaller area: make the picture or fill smaller.
 
+Galvo lasers connected by USB (fiber, MOPA, CO2 and UV) and the xTool F-series take far bigger jobs, such as a relief
+with hundreds of slices: PiLight makes the moves a few rows at a time as the laser needs them. For a job like that the
+preview shows a share of its rows, taken evenly from the whole job, and the G-code tab lists only the beginning. The
+laser still burns every row.
+
 ## Previewing the job
 
 Look at the job before you burn it. There are two ways.

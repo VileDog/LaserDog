@@ -164,6 +164,7 @@
 <div class="callout note"><p>This job is too big: layer "Photo" would make about 30 million moves (4 passes), and PiLight stops at 20 million in a job.</p></div>
 <p>On that layer, try one or more of these:</p>
 <ul><li>Fewer <strong>passes</strong> (or, for 3D slices pictures, fewer slices).</li><li>A wider <strong>line interval</strong> (the gap between engraved lines), which also means a lower DPI.</li><li>A smaller area: make the picture or fill smaller.</li></ul>
+<p>Galvo lasers connected by USB (fiber, MOPA, CO2 and UV) and the xTool F-series take far bigger jobs, such as a relief with hundreds of slices: PiLight makes the moves a few rows at a time as the laser needs them. For a job like that the preview shows a share of its rows, taken evenly from the whole job, and the G-code tab lists only the beginning. The laser still burns every row.</p>
 <h2 id="previewing-the-job">Previewing the job<a class="anchor" href="#previewing-the-job" aria-label="Link to this section"></a></h2>
 <p>Look at the job before you burn it. There are two ways.</p>
 <h3 id="preview--machine-code">Preview &amp; Machine Code<a class="anchor" href="#preview--machine-code" aria-label="Link to this section"></a></h3>

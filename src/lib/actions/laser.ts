@@ -119,6 +119,7 @@ export async function exportMachineFile() {
     }
     return;
   }
+  if (out.listedOnly) return toast(t("This job is too big to save as G-code. The laser gets it in its own format."), "error");
   const path = await save({ filters: [{ name: "G-code file", extensions: [ext, "nc", "gc"] }], defaultPath: `job.${ext}` });
   if (!path) return;
   await api.writeText(path, out.gcode);

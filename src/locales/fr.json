@@ -1063,6 +1063,7 @@
  "Thin": "Fin",
  "This is in a group. Ungroup it to edit its shapes or text.": "Cet élément fait partie d'un groupe. Dissociez-le pour modifier ses formes ou ses textes.",
  "This is the {paper} sheet, so PiLight switched the paper size to it.": "C'est la feuille {paper} : PiLight a donc choisi ce format de papier.",
+ "This job is too big to save as G-code. The laser gets it in its own format.": "Ce travail est trop volumineux pour être enregistré en G-code. Le laser le reçoit dans son propre format.",
  "This laser pauses and carries on with its own button. PiLight can't stop or pause it.": "Ce laser se met en pause et reprend avec son propre bouton. PiLight ne peut ni l'arrêter ni le mettre en pause.",
  "This laser takes {min}–{max} kHz": "Ce laser accepte {min}–{max} kHz",
  "This laser takes jobs as a G-code file (send it with {maker}'s app, or copy it to the laser's card or USB stick). The manufacturer's start and end code are added for you.": "Ce laser reçoit les tâches sous forme de fichier G-code (envoyez-le avec l'application de {maker}, ou copiez-le sur la carte ou la clé USB du laser). Le code de début et de fin du fabricant est ajouté pour vous.",

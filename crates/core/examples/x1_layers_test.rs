@@ -20,7 +20,7 @@ fn main() {
         let corners = [(x + size, y), (x + size, y + size), (x, y + size), (x, y)];
         let mut moves = vec![Mv { x, y, power: 0.0, feed: 30000.0, rapid: true }];
         moves.extend(corners.iter().map(|&(cx, cy)| Mv { x: cx, y: cy, power, feed: speed, rapid: false }));
-        job.sections.push(Section { layer, depth: 0.0, repeat: 1, moves });
+        job.sections.push(Section { layer, depth: 0.0, repeat: 1, moves: moves.into() });
     }
     let focus = Focus { thickness, ..Default::default() };
     std::fs::write(out, build_job_zip(&job, &m, focus).unwrap()).unwrap();

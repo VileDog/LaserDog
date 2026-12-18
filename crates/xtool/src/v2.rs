@@ -621,6 +621,15 @@ impl XtoolV2 {
     /// Upload a file the machine pulls over the file_stream socket, then wait for the
     /// machine's own `filetransfer/finish` (see `send_job`).
     fn upload_file(&mut self, data: &[u8], filename: &str) -> Result<(), String> {
+        self.upload_from(&mut io::Cursor::new(data), filename)
+    }
+
+    /// `upload_file` from a file, read as the machine asks for it (a relief's job runs to hundreds of megabytes).
+    fn upload_from(&mut self, data: &mut dyn ReadSeek, filename: &str) -> Result<(), String> {
+        let unread = |e: io::Error| format!("the job file can't be read: {e}");
+        let size = data.seek(io::SeekFrom::End(0)).map_err(unread)? as usize;
+        data.rewind().map_err(unread)?;
+        let digest = md5_of(data).map_err(unread)?;
         let channel = self.next_channel();
         let result = (|| {
             // the data socket must be open before the upload request: the machine
@@ -631,16 +640,16 @@ impl XtoolV2 {
                 .request_ok(
                     "PUT",
                     "/v1/filetransfer/upload",
-                    json!({"channel": channel, "digestdata": md5_hex(data), "digesttype": 1,
-                           "filename": filename, "filesize": data.len(), "filetype": 1, "packetsize": packet}),
+                    json!({"channel": channel, "digestdata": digest, "digesttype": 1,
+                           "filename": filename, "filesize": size, "filetype": 1, "packetsize": packet}),
                 )
-                .and_then(|_| self.serve_file(&mut fs, channel, data));
+                .and_then(|_| self.serve_file(&mut fs, channel, data, size));
             self.return_file_socket(fs, served.is_ok());
             served?;
             // The X1 checks the file and then sends *us* `filetransfer/finish` (xTool Studio
             // waits for it, recorded 2026-12-01). Finishing it ourselves straight away cut big
             // files off: jobs over ~14.5 KB uploaded but never armed.
-            match self.wait_finish(channel, Duration::from_secs(10 + data.len() as u64 / 20_000)) {
+            match self.wait_finish(channel, Duration::from_secs(10 + size as u64 / 20_000)) {
                 Some(0) => {}
                 Some(code) => return Err(format!("the laser rejected the file (code {code})")),
                 // older firmware (Bernie's small jobs) never sent one: finish it ourselves
@@ -657,18 +666,18 @@ impl XtoolV2 {
         result
     }
 
-    /// Answer the machine's data requests on the file_stream socket until it has asked for every byte of `data`:
-    /// a request is `01 <ch> <offset> <length>` (`file_request`), the reply `81 <ch> <offset>` + the bytes.
-    fn serve_file(&mut self, fs: &mut WsConn, channel: u8, data: &[u8]) -> Result<(), String> {
+    /// Answer the machine's data requests on the file_stream socket until it has asked for every byte of `data`
+    /// (`size` of them): a request is `01 <ch> <offset> <length>` (`file_request`), the reply `81 <ch> <offset>` + the bytes.
+    fn serve_file(&mut self, fs: &mut WsConn, channel: u8, data: &mut dyn ReadSeek, size: usize) -> Result<(), String> {
         let mut deadline = Instant::now() + Duration::from_secs(20);
         let mut served = 0usize;
         let mut last_beat = Instant::now();
-        while served < data.len() {
+        while served < size {
             if Instant::now() > deadline {
                 if served == 0 {
-                    return Err(format!("the laser took the request but never asked for the file ({} bytes)", data.len()));
+                    return Err(format!("the laser took the request but never asked for the file ({size} bytes)"));
                 }
-                return Err(format!("the laser stopped asking for the file ({served} of {} bytes sent)", data.len()));
+                return Err(format!("the laser stopped asking for the file ({served} of {size} bytes sent)"));
             }
             self.beat(fs, &mut last_beat);
             let Some((ty, body)) = fs.recv(Duration::from_millis(300))? else { continue };
@@ -677,14 +686,16 @@ impl XtoolV2 {
             }
             let (offset, len) = file_request(&body);
             if std::env::var_os("PILIGHT_XTOOL_DEBUG").is_some() {
-                eprintln!("file request: byte {offset} len {len} (file {} bytes)", data.len());
+                eprintln!("file request: byte {offset} len {len} (file {size} bytes)");
             }
-            let start = offset.min(data.len());
-            let end = offset.saturating_add(len).min(data.len());
+            let start = offset.min(size);
+            let end = offset.saturating_add(len).min(size);
             let mut reply = Vec::with_capacity(7 + end - start);
             reply.extend_from_slice(&[0x81, channel]);
             reply.extend_from_slice(&offset_bytes(offset));
-            reply.extend_from_slice(&data[start..end]);
+            let head = reply.len();
+            reply.resize(head + end - start, 0);
+            data.seek(io::SeekFrom::Start(start as u64)).and_then(|_| data.read_exact(&mut reply[head..])).map_err(|e| format!("the job file can't be read: {e}"))?;
             fs.send(T_FILE, &reply)?;
             served = served.max(end);
             deadline = Instant::now() + Duration::from_secs(20);
@@ -724,8 +735,8 @@ impl XtoolV2 {
     }
 
     /// Upload a job (`tmp.xf`) and arm it: the machine's button starts it.
-    pub fn gs_send_job(&mut self, xf: &[u8], task_id: &str) -> Result<(), String> {
-        self.upload_file(xf, "tmp.xf")?;
+    pub fn gs_send_job(&mut self, xf: &mut dyn ReadSeek, task_id: &str) -> Result<(), String> {
+        self.upload_from(xf, "tmp.xf")?;
         let tid = self.next_tid();
         self.send_request_params(
             "PUT",
@@ -739,7 +750,7 @@ impl XtoolV2 {
 
     /// A P-series `PUT /v1/peripheral/param {type}` request (head and lift moves, the IR sensor),
     /// waiting up to `wait` for the answer (moves answer when they've finished).
-    fn p3_param(&mut self, kind: &str, data: Value, wait: Duration) -> Result<Value, String> {
+    pub fn p3_param(&mut self, kind: &str, data: Value, wait: Duration) -> Result<Value, String> {
         let tid = self.next_tid();
         self.send_request_params("PUT", "/v1/peripheral/param", json!({"type": kind}), data, tid)?;
         let v = self.wait_response(tid, wait)?.ok_or_else(|| format!("the laser didn't answer ({kind})"))?;
@@ -1530,8 +1541,16 @@ pub fn task_id(watts: f64) -> String {
     )
 }
 
-/// Minimal MD5 (RFC 1321) — the upload digest the firmware expects.
+/// A file to upload, or a buffer.
+pub trait ReadSeek: Read + io::Seek {}
+impl<T: Read + io::Seek> ReadSeek for T {}
+
 fn md5_hex(data: &[u8]) -> String {
+    md5_of(&mut io::Cursor::new(data)).unwrap()
+}
+
+/// Minimal MD5 (RFC 1321) of what's left to read — the upload digest the firmware expects.
+fn md5_of(data: &mut dyn ReadSeek) -> io::Result<String> {
     let mut a0: u32 = 0x67452301;
     let mut b0: u32 = 0xefcdab89;
     let mut c0: u32 = 0x98badcfe;
@@ -1551,14 +1570,7 @@ fn md5_hex(data: &[u8]) -> String {
         0xffeff47d, 0x85845dd1, 0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb,
         0xeb86d391,
     ];
-    let mut msg = data.to_vec();
-    let bitlen = (data.len() as u64).wrapping_mul(8);
-    msg.push(0x80);
-    while msg.len() % 64 != 56 {
-        msg.push(0);
-    }
-    msg.extend_from_slice(&bitlen.to_le_bytes());
-    for block in msg.chunks(64) {
+    let mut eat = |block: &[u8]| {
         let mut m = [0u32; 16];
         for (i, w) in m.iter_mut().enumerate() {
             *w = u32::from_le_bytes(block[i * 4..i * 4 + 4].try_into().unwrap());
@@ -1581,14 +1593,32 @@ fn md5_hex(data: &[u8]) -> String {
         b0 = b0.wrapping_add(b);
         c0 = c0.wrapping_add(c);
         d0 = d0.wrapping_add(d);
+    };
+    // whole blocks as they come, then the rest with its padding and the length
+    let mut msg = Vec::new();
+    let mut len = 0u64;
+    loop {
+        msg.clear();
+        let n = (&mut *data).take(1 << 20).read_to_end(&mut msg)? as u64;
+        len += n;
+        if n < 1 << 20 {
+            break;
+        }
+        msg.chunks(64).for_each(&mut eat);
     }
+    msg.push(0x80);
+    while msg.len() % 64 != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&len.wrapping_mul(8).to_le_bytes());
+    msg.chunks(64).for_each(&mut eat);
     let mut out = String::with_capacity(32);
     for v in [a0, b0, c0, d0] {
         for byte in v.to_le_bytes() {
             out.push_str(&format!("{byte:02x}"));
         }
     }
-    out
+    Ok(out)
 }
 
 #[cfg(test)]

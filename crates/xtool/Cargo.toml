@@ -23,3 +23,7 @@ path = "src/bin/virtual-xtool.rs"
 [[bin]]
 name = "xtool-capture"
 path = "src/bin/xtool-capture.rs"
+
+[[example]]
+name = "v2-gs-z"
+test = true

@@ -1063,6 +1063,7 @@
  "Thin": "细",
  "This is in a group. Ungroup it to edit its shapes or text.": "这在一个组中。取消组合后才能编辑其中的形状或文字。",
  "This is the {paper} sheet, so PiLight switched the paper size to it.": "这是 {paper} 纸张，PiLight 已将纸张尺寸切换为它。",
+ "This job is too big to save as G-code. The laser gets it in its own format.": "此作业太大，无法保存为 G 代码。激光器会以自己的格式接收它。",
  "This laser pauses and carries on with its own button. PiLight can't stop or pause it.": "此激光器通过自身的按钮暂停和继续。PiLight 无法停止或暂停它。",
  "This laser takes {min}–{max} kHz": "此激光器支持 {min}–{max} kHz",
  "This laser takes jobs as a G-code file (send it with {maker}'s app, or copy it to the laser's card or USB stick). The manufacturer's start and end code are added for you.": "此激光器以 G-code 文件接收作业（用 {maker} 的应用发送，或复制到激光器的存储卡或 U 盘）。制造商的起始和结束代码会自动添加。",

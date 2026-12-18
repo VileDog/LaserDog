@@ -13,6 +13,8 @@ pub mod import;
 pub mod imgpreview;
 pub mod machine;
 pub mod model;
+pub mod moves;
+mod scan;
 pub mod kerf;
 pub mod nest;
 pub mod output;
@@ -55,6 +57,12 @@ pub struct Output {
     pub binary: bool,
     pub stats: Stats,
     pub preview: Vec<Seg>,
+    /// the job's moves when it has too many to show them all: the preview then holds a share of its rows; else 0
+    #[serde(skip_serializing_if = "none")]
+    pub preview_of: usize,
+    /// `gcode` is only the job's beginning (a huge job for a laser that gets it in its own format)
+    #[serde(skip_serializing_if = "is_false")]
+    pub listed_only: bool,
     pub layer_ids: Vec<String>,
     pub warnings: Vec<String>,
     /// the job burns or runs off the work area: what to tell the user at Start (also in `warnings`)
@@ -64,38 +72,64 @@ pub struct Output {
     pub hull: Vec<[f64; 2]>,
 }
 
-const MAX_PREVIEW: usize = 3_000_000;
-
-/// How far the head goes past the work area on each axis, mm, travel and run-ups included.
-fn runs_over(job: &plan::Job, m: &Machine) -> (f64, f64) {
-    let (mut ox, mut oy) = (0.0_f64, 0.0_f64);
-    for mv in job.sections.iter().flat_map(|s| s.moves.iter()) {
-        ox = ox.max(-mv.x).max(mv.x - m.bed_w);
-        oy = oy.max(-mv.y).max(mv.y - m.bed_h);
-    }
-    (ox, oy)
+fn none(n: &usize) -> bool {
+    *n == 0
+}
+fn is_false(b: &bool) -> bool {
+    !b
 }
 
-/// Both ends of every burning move.
-fn burn_points(job: &plan::Job) -> Vec<model::Pt> {
-    let mut out = Vec::new();
-    let mut pos = job.start;
-    for sec in &job.sections {
-        for mv in &sec.moves {
-            let p = model::Pt::new(mv.x, mv.y);
-            if !mv.rapid && mv.power > 0.0 {
-                out.push(pos);
-                out.push(p);
-            }
-            pos = p;
+/// Moves in the preview: a bigger job shows a share of its rows, spread evenly over all of it.
+const MAX_PREVIEW: usize = 1_000_000;
+
+/// Past this many moves, a job the laser gets in its own format lists only its first `LISTED` as G-code.
+const MAX_LISTING: usize = 2_000_000;
+const LISTED: usize = 100_000;
+
+/// The convex hull of points as they come, without keeping them all.
+#[derive(Default)]
+struct Hull(Vec<model::Pt>);
+
+impl Hull {
+    fn add(&mut self, p: model::Pt) {
+        if self.0.len() >= 200_000 {
+            let corners = geom::convex_hull(std::mem::take(&mut self.0));
+            self.0.extend(corners.iter().map(|c| model::Pt::new(c[0], c[1])));
         }
+        self.0.push(p);
     }
-    out
 }
 
 pub fn generate(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<Output, String> {
     let (job, notes) = plan::plan_noted(doc, machine, images)?;
-    let mut stats = gcode::estimate(&job, machine);
+    // everything that takes going through the moves, in one go: a big picture's are made each time they're read
+    let total: usize = job.sections.iter().map(|s| s.moves.len()).sum();
+    let mut stats = gcode::Stats::new();
+    let mut hull = Hull::default();
+    // how far the head goes past the work area on each axis, mm, travel and run-ups included
+    let (mut ox, mut oy) = (0.0_f64, 0.0_f64);
+    let mut preview = Vec::with_capacity(total.min(MAX_PREVIEW));
+    let (mut clock, mut seen) = (0.0f64, 0usize);
+    gcode::for_each_run(&job, machine, |run| {
+        stats.add(&job, run);
+        // the last too: the preview's timeline ends where the job does
+        let shown = total <= MAX_PREVIEW || seen + run.len() == total || preview.len() as f64 * total as f64 <= seen as f64 * MAX_PREVIEW as f64;
+        seen += run.len();
+        for gcode::Timed { section, from, mv, t, .. } in run {
+            ox = ox.max(-mv.x).max(mv.x - machine.bed_w);
+            oy = oy.max(-mv.y).max(mv.y - machine.bed_h);
+            if !mv.rapid && mv.power > 0.0 {
+                hull.add(*from);
+                hull.add(model::Pt::new(mv.x, mv.y));
+            }
+            // a section the laser repeats itself: its one pass shown over the time of all of them
+            clock += t * job.sections[*section].repeat.max(1) as f64;
+            if shown {
+                let p = if mv.rapid { -1.0 } else { mv.power as f32 };
+                preview.push([from.x as f32, from.y as f32, mv.x as f32, mv.y as f32, p, *section as f32, clock as f32]);
+            }
+        }
+    });
     let plugin = plugin::plugin_for(machine);
     // the laser's fixed start and end (the X1 checks its air nozzle, moves its focus and homes: ~15 s a job)
     stats.time_s += plugin.job_overhead_s(machine);
@@ -103,7 +137,8 @@ pub fn generate(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<Out
     let mut binary = false;
     // Every job goes through the controller's output driver. Drivers that are
     // not written yet fall back to GRBL so the job can still be simulated.
-    let gcode = match plugin.emit(&job, machine) {
+    let listed = if plugin.pages_jobs(machine) && total > MAX_LISTING { LISTED } else { total };
+    let mut gcode = match plugin.emit(&job, machine) {
         Ok(output::Payload::Text(t)) => {
             stats.arcs = t.lines().filter(|l| l.starts_with("G2X") || l.starts_with("G3X")).count();
             t
@@ -113,13 +148,19 @@ pub fn generate(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<Out
             format!("; binary job, {} bytes", b.len())
         }
         Err(e) => {
-            warnings.push(format!("{e} Showing GRBL G-code so the job can be simulated."));
+            // nothing missing for a laser whose job only its session builds
+            if !plugin.pages_jobs(machine) {
+                warnings.push(format!("{e} Showing GRBL G-code so the job can be simulated."));
+            }
             let mut n = 0;
-            let t = gcode::emit_grbl_counted(&job, machine, &mut n);
+            let t = if listed < total { gcode::emit_grbl_counted(&job.take(listed), machine, &mut n) } else { gcode::emit_grbl_counted(&job, machine, &mut n) };
             stats.arcs = n;
             t
         }
     };
+    if listed < total {
+        gcode.push_str(&format!("; … the first {listed} of {total} moves. The laser gets them all, in its own format.\n"));
+    }
 
     // on a rotary only along the object: round it the design is once round the object, not the bed
     let round_x = machine.rotary.enabled && machine.motion == machine::Motion::Galvo && machine.rotary.front_to_back;
@@ -132,7 +173,6 @@ pub fn generate(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<Out
         off_bed = Some("Part of the job is outside the machine's work area.".to_string());
     } else if !stats.bbox.is_empty() && machine.motion == machine::Motion::Gantry {
         // what burns fits, but the head's run-up past it (overscan) doesn't: it would hit the end of the rail
-        let (ox, oy) = runs_over(&job, machine);
         let over = (if round_x { 0.0 } else { ox }).max(if round_y { 0.0 } else { oy });
         if over > 0.01 {
             off_bed = Some(format!(
@@ -174,28 +214,10 @@ pub fn generate(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<Out
         }
     }
 
-    let mut preview = Vec::new();
-    let mut pos = job.start;
-    let mut clock = 0.0f64;
-    let times = gcode::move_times(&job, machine);
-    let mut k = 0;
-    'outer: for (si, sec) in job.sections.iter().enumerate() {
-        for mv in &sec.moves {
-            if preview.len() >= MAX_PREVIEW {
-                warnings.push("Preview truncated (job is very large).".into());
-                break 'outer;
-            }
-            let p = if mv.rapid { -1.0 } else { mv.power as f32 };
-            // a section the laser repeats itself: its one pass shown over the time of all of them
-            clock += times[k] * sec.repeat.max(1) as f64;
-            k += 1;
-            preview.push([pos.x as f32, pos.y as f32, mv.x as f32, mv.y as f32, p, si as f32, clock as f32]);
-            pos = model::Pt::new(mv.x, mv.y);
-        }
-    }
     let layer_ids = job.sections.iter().map(|s| s.layer.id.clone()).collect();
-    let hull = geom::convex_hull(burn_points(&job));
-    Ok(Output { gcode, binary, stats, preview, layer_ids, warnings, off_bed, hull })
+    let hull = geom::convex_hull(hull.0);
+    let preview_of = if total > MAX_PREVIEW { total } else { 0 };
+    Ok(Output { gcode, binary, stats, preview, preview_of, listed_only: listed < total, layer_ids, warnings, off_bed, hull })
 }
 
 /// Moves a simulated job may hold when the laser repeats its passes itself (`Section::repeat`): past it, one pass.
@@ -208,6 +230,10 @@ pub fn simulated_gcode(doc: &Doc, machine: &Machine, images: &ImageStore) -> Res
     let mut job = plan::plan(doc, machine, images)?;
     // passes the laser would repeat itself: each one written out
     let all: usize = job.sections.iter().map(|s| s.moves.len() * s.repeat.max(1) as usize).sum();
+    // its G-code goes to the window whole (a laser that takes its jobs bit by bit has a higher limit)
+    if job.sections.iter().map(|s| s.moves.len()).sum::<usize>() > plan::MAX_MOVES {
+        return Err(format!("This job is too big to simulate: it has more than {} million moves.", plan::MAX_MOVES / 1_000_000));
+    }
     if all <= MAX_SIMULATED {
         job.sections = job.sections.into_iter().flat_map(|s| {
             let n = s.repeat.max(1) as usize;
@@ -511,10 +537,10 @@ mod tests {
         assert!(out.warnings.is_empty(), "{:?}", out.warnings);
         // rear-left origin: design (10,10) is machine (10,10) — no Y flip
         assert!(out.gcode.contains("X10Y10"));
-        // A galvo V2 model (F1) has no captured job format yet: falls back to GRBL with a warning.
+        // The F-series (galvo V2) get a job file from their session: the window lists GRBL, with nothing to warn of.
         let f1 = machine::presets().into_iter().find(|m| m.id == "xtool-f1").unwrap();
         let out = generate(&doc, &f1, &ImageStore::new()).unwrap();
-        assert!(out.warnings.iter().any(|w| w.contains("galvo")), "{:?}", out.warnings);
+        assert!(out.warnings.is_empty() && out.gcode.contains("G1") && !out.listed_only, "{:?}", out.warnings);
         // The X1 (gantry V2) now builds a job zip — no warning, binary payload.
         let x1 = machine::presets().into_iter().find(|m| m.id == "xtool-x1").unwrap();
         let out = generate(&doc, &x1, &ImageStore::new()).unwrap();

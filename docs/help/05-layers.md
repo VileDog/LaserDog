@@ -280,6 +280,9 @@ It's a percentage of the speed: the run-out in mm is speed × % ÷ 100, so 2.5% 
 the field shows the run-out in mm. New layers start at 2.5%. Some lasers need at least a certain run-out for a speed;
 then the field can't go below it and the hint says so.
 
+Galvo lasers connected by USB (fiber, MOPA, CO2 and UV) and the xTool F-series don't show Overscan. They aim the beam
+with small mirrors that reach full speed almost at once, so their lines have no run-out.
+
 ### Scan angle
 
 **Scan angle** (°) turns the direction the lines run. 0° scans left to right. Try 45° or 90° if you see lines or

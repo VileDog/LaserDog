@@ -1063,6 +1063,7 @@
  "Thin": "Dünn",
  "This is in a group. Ungroup it to edit its shapes or text.": "Das gehört zu einer Gruppe. Heben Sie die Gruppierung auf, um ihre Formen oder Texte zu bearbeiten.",
  "This is the {paper} sheet, so PiLight switched the paper size to it.": "Das ist das {paper}-Blatt, daher hat PiLight die Papiergröße darauf umgestellt.",
+ "This job is too big to save as G-code. The laser gets it in its own format.": "Dieser Auftrag ist zu groß, um ihn als G-Code zu speichern. Der Laser bekommt ihn in seinem eigenen Format.",
  "This laser pauses and carries on with its own button. PiLight can't stop or pause it.": "Dieser Laser pausiert und setzt mit seiner eigenen Taste fort. PiLight kann ihn nicht anhalten oder pausieren.",
  "This laser takes {min}–{max} kHz": "Dieser Laser akzeptiert {min}–{max} kHz",
  "This laser takes jobs as a G-code file (send it with {maker}'s app, or copy it to the laser's card or USB stick). The manufacturer's start and end code are added for you.": "Dieser Laser nimmt Aufträge als G-code-Datei an (mit der App von {maker} senden oder auf die Karte oder den USB-Stick des Lasers kopieren). Start- und Endcode des Herstellers werden automatisch hinzugefügt.",
