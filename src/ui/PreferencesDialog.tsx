@@ -84,7 +84,8 @@ export function PreferencesDialog() {
     toast("Everything is back to how PiLight came.");
   };
   return (
-    <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
+    // no dimming behind Preferences: the theme being tried shows its true colors, as it will after OK (#13)
+    <div className="modal-back see-through" onMouseDown={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
       <div className="modal prefs-dialog">
         <header>
           <h2>Preferences</h2>
