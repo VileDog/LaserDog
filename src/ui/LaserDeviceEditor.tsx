@@ -3,6 +3,7 @@
 // itself; the driver's settings form comes from its descriptor (pidev/drivers.ts). Saved devices go into Add
 // Laser's list like any other, and can be saved as a file to share or ship. In Add Laser it is "Set it up myself";
 // Laser Settings ▸ Edit Device… opens it on its own.
+import { t as tr } from "../lib/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { api } from "../lib/api";
@@ -26,17 +27,17 @@ import { PopSelect, Segmented, Toggle } from "./fields";
 type Json = any;
 export interface DevicePackage { json: Json; files: Files }
 
-const KINDS: [LaserKind, string][] = [["diode", "Diode"], ["co2", "CO2"], ["fiber", "Fiber"], ["mopa", "MOPA"], ["uv", "UV"]];
-const LINKS: [string, string][] = [["usb", "USB"], ["wifi", "Wi-Fi"], ["ethernet", "Ethernet"], ["file", "Saved G-code file"]];
-const STEPS = [["start", "Start from"], ["name", "Name it"], ["laser", "The laser"], ["driver", "Driver"], ["connect", "Connections"], ["more", "More"], ["check", "Check and save"]] as const;
+const KINDS: [LaserKind, string][] = [["diode", tr("Diode")], ["co2", tr("CO2")], ["fiber", tr("Fiber")], ["mopa", tr("MOPA")], ["uv", tr("UV")]];
+const LINKS: [string, string][] = [["usb", "USB"], ["wifi", tr("Wi-Fi")], ["ethernet", tr("Ethernet")], ["file", tr("Saved G-code file")]];
+const STEPS = [["start", tr("Start from")], ["name", tr("Name it")], ["laser", tr("The laser")], ["driver", tr("Driver")], ["connect", tr("Connections")], ["more", tr("More")], ["check", tr("Check and save")]] as const;
 type StepId = (typeof STEPS)[number][0];
 
 /** Field names for the layer field checklist. */
 const FIELD_LABEL: Record<string, string> = {
-  speed: "Speed", power: "Power", powerMin: "Min power", passes: "Passes", interval: "Line interval", scanAngle: "Scan angle",
-  overscan: "Overscan", bidir: "Bidirectional fill", dither: "Dithering", airAssist: "Air assist", airLevel: "Air strength",
-  zOffset: "Z offset", zStep: "Z step per pass", frequency: "Frequency", qPulse: "Q-pulse", laserSource: "Laser source",
-  wobble: "Wobble", crosshatch: "Crosshatch", tabs: "Tabs", overcut: "Overcut", leadIn: "Lead-in", perforate: "Perforate",
+  speed: tr("Speed"), power: tr("Power"), powerMin: tr("Min power"), passes: tr("Passes"), interval: tr("Line interval"), scanAngle: tr("Scan angle"),
+  overscan: tr("Overscan"), bidir: tr("Bidirectional fill"), dither: tr("Dithering"), airAssist: tr("Air assist"), airLevel: tr("Air strength"),
+  zOffset: tr("Z offset"), zStep: tr("Z step per pass"), frequency: tr("Frequency"), qPulse: tr("Q-pulse"), laserSource: tr("Laser source"),
+  wobble: tr("Wobble"), crosshatch: tr("Crosshatch"), tabs: tr("Tabs"), overcut: tr("Overcut"), leadIn: tr("Lead-in"), perforate: tr("Perforate"),
 };
 
 /** device.json with a dotted path set (undefined removes it; emptied objects go too). */
@@ -134,7 +135,7 @@ export function LaserDeviceEditor({ start, preset, onAdd, onClose, stepBack }: {
     const p = await openFile({ filters: [{ name: "Picture", extensions: Object.keys(PICTURE_TYPES) }] });
     if (!p || Array.isArray(p) || !pkg) return;
     const bytes = Uint8Array.from(atob(await api.readB64(p)), (c) => c.charCodeAt(0));
-    if (bytes.length > 2_000_000) return toast("That picture is over 2 MB: a smaller one, please (about 600 pixels across is plenty).", "error");
+    if (bytes.length > 2_000_000) return toast(tr("That picture is over 2 MB: a smaller one, please (about 600 pixels across is plenty)."), "error");
     const name = `picture.${p.split(".").pop()!.toLowerCase()}`;
     const files = { ...pkg.files };
     if (pkg.json.image) delete files[pkg.json.image];
@@ -194,7 +195,7 @@ export function LaserDeviceEditor({ start, preset, onAdd, onClose, stepBack }: {
         const m = fromCatalog(catalog(), maker, model, model.powers[0]);
         if (m) onAdd(preset ? { ...m, ...pick(preset, ["connKind", "address", "link", "baud", "family"]) } : m);
       } else {
-        toast(`Saved the ${maker} ${dev.json.model} device: it's in Add Laser's list.`);
+        toast(tr("Saved the {maker} {model} device: it's in Add Laser's list.", { maker: String(maker), model: String(dev.json.model) }));
         onClose?.();
       }
     } catch (e) {
@@ -208,7 +209,7 @@ export function LaserDeviceEditor({ start, preset, onAdd, onClose, stepBack }: {
     const { saveDeviceFile } = await import("../lib/pidev/installed");
     try {
       const path = await saveDeviceFile(forSaving(pkg.json), pkg.files);
-      if (path) { toast(`Saved ${path.split(/[\\/]/).pop()}.`); api.revealFile(path).catch(() => {}); }
+      if (path) { toast(tr("Saved {v}.", { v: String(path.split(/[\\/]/).pop()) })); api.revealFile(path).catch(() => {}); }
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e), "error");
     }
@@ -224,31 +225,31 @@ export function LaserDeviceEditor({ start, preset, onAdd, onClose, stepBack }: {
       <div className="device-editor-body">
         {step === "start" && (
           <div className="wiz-form">
-            <p className="wiz-lead">Describe the laser once, as a laser device file. It joins Add Laser's list, and you can share it.</p>
+            <p className="wiz-lead">{tr("Describe the laser once, as a laser device file. It joins Add Laser's list, and you can share it.")}</p>
             <div className="device-starts">
-              <button className="btn" onClick={() => begin({ json: blankDevice("grbl", "diode", catalog()), files: {} })}>Start from scratch</button>
-              <button className="btn" onClick={fromLightBurn} title="A LightBurn device file (.lbdev), manufacturer file (.lbvendor) or settings bundle (.lbzip)">From a LightBurn file…</button>
-              <button className="btn" onClick={fromPidev}>From a laser device file (.pidev)…</button>
+              <button className="btn" onClick={() => begin({ json: blankDevice("grbl", "diode", catalog()), files: {} })}>{tr("Start from scratch")}</button>
+              <button className="btn" onClick={fromLightBurn} title={tr("A LightBurn device file (.lbdev), manufacturer file (.lbvendor) or settings bundle (.lbzip)")}>{tr("From a LightBurn file…")}</button>
+              <button className="btn" onClick={fromPidev}>{tr("From a laser device file (.pidev)…")}</button>
             </div>
             {lb && (
               <label className="field">
-                <span className="field-label">The file has {lb.length} lasers: which one?</span>
-                <PopSelect value="" onChange={(v) => takeLb(lb[+v], (lb[+v] as { maker?: string }).maker)} options={[{ value: "", label: "Choose…" }, ...lb.map((x, i) => ({ value: String(i), label: x.name }))]} />
+                <span className="field-label">{tr("The file has")}{" "}{lb.length}{" "}{tr("lasers: which one?")}</span>
+                <PopSelect value="" onChange={(v) => takeLb(lb[+v], (lb[+v] as { maker?: string }).maker)} options={[{ value: "", label: tr("Choose…") }, ...lb.map((x, i) => ({ value: String(i), label: x.name }))]} />
               </label>
             )}
             {loaded && (
               <div className="wiz-summary">
-                <div><span>Read</span>{loaded.json.manufacturer} {loaded.json.model}, version {loaded.json.version}</div>
+                <div><span>{tr("Read")}</span>{loaded.json.manufacturer} {loaded.json.model}{tr(", version")}{" "}{loaded.json.version}</div>
                 <div className="row">
-                  <button className="btn" onClick={() => begin({ json: { ...loaded.json, version: nextVersion(loaded.json.version) }, files: loaded.files }, true)} title="Same device, next version: lasers set up from it take its new values">Edit it (version {nextVersion(loaded.json.version)})</button>
-                  <button className="btn" onClick={() => begin({ json: { ...loaded.json, version: "1.0.0", model: `${loaded.json.model} (mine)`, verified: undefined }, files: loaded.files })} title="A device of its own, with a new id: the two never depend on each other">Make a new device based on it</button>
+                  <button className="btn" onClick={() => begin({ json: { ...loaded.json, version: nextVersion(loaded.json.version) }, files: loaded.files }, true)} title={tr("Same device, next version: lasers set up from it take its new values")}>{tr("Edit it (version")}{" "}{nextVersion(loaded.json.version)})</button>
+                  <button className="btn" onClick={() => begin({ json: { ...loaded.json, version: "1.0.0", model: `${loaded.json.model} (mine)`, verified: undefined }, files: loaded.files })} title={tr("A device of its own, with a new id: the two never depend on each other")}>{tr("Make a new device based on it")}</button>
                 </div>
               </div>
             )}
             {machines.some((m) => !m.virtualLaser) && (
               <label className="field">
-                <span className="field-label">From one of my lasers</span>
-                <PopSelect value="" onChange={(id) => { const m = machines.find((x) => x.id === id); if (m) begin(packageFromMachine(m)); }} options={[{ value: "", label: "Choose…" }, ...machines.filter((m) => !m.virtualLaser).map((m) => ({ value: m.id, label: m.name }))]} />
+                <span className="field-label">{tr("From one of my lasers")}</span>
+                <PopSelect value="" onChange={(id) => { const m = machines.find((x) => x.id === id); if (m) begin(packageFromMachine(m)); }} options={[{ value: "", label: tr("Choose…") }, ...machines.filter((m) => !m.virtualLaser).map((m) => ({ value: m.id, label: m.name }))]} />
               </label>
             )}
           </div>
@@ -256,28 +257,28 @@ export function LaserDeviceEditor({ start, preset, onAdd, onClose, stepBack }: {
 
         {j && step === "name" && (
           <div className="wiz-form">
-            <p className="wiz-lead">Who makes it, and what is it called? (Built it yourself? Put your own name.)</p>
+            <p className="wiz-lead">{tr("Who makes it, and what is it called? (Built it yourself? Put your own name.)")}</p>
             <div className="grid2">
-              <Text label="Manufacturer" value={j.manufacturer} onChange={(v) => set("manufacturer", v)} />
-              <Text label="Model" value={j.model} onChange={(v) => set("model", v)} />
-              <Text label="Written by" value={j.author ?? ""} onChange={(v) => set("author", v || undefined)} hint="You, or the manufacturer" />
-              <Text label="Support page (optional)" value={j.supportUrl ?? ""} onChange={(v) => set("supportUrl", v || undefined)} />
+              <Text label={tr("Manufacturer")} value={j.manufacturer} onChange={(v) => set("manufacturer", v)} />
+              <Text label={tr("Model")} value={j.model} onChange={(v) => set("model", v)} />
+              <Text label={tr("Written by")} value={j.author ?? ""} onChange={(v) => set("author", v || undefined)} hint={tr("You, or the manufacturer")} />
+              <Text label={tr("Support page (optional)")} value={j.supportUrl ?? ""} onChange={(v) => set("supportUrl", v || undefined)} />
             </div>
             <div className="field">
-              <span className="field-label">Picture (optional, shown in Add Laser)</span>
+              <span className="field-label">{tr("Picture (optional, shown in Add Laser)")}</span>
               <div className="row device-picture">
                 {picture && <img src={picture} alt="" />}
-                <button className="btn small" onClick={choosePicture}>{picture ? "Change…" : "Choose…"}</button>
-                {picture && <button className="btn small" onClick={dropPicture}>Remove</button>}
+                <button className="btn small" onClick={choosePicture}>{picture ? tr("Change…") : tr("Choose…")}</button>
+                {picture && <button className="btn small" onClick={dropPicture}>{tr("Remove")}</button>}
               </div>
             </div>
             <label className="field">
-              <span className="field-label">About it (shown when it's picked)</span>
+              <span className="field-label">{tr("About it (shown when it's picked)")}</span>
               <textarea rows={2} value={j.about ?? ""} onChange={(e) => set("about", e.target.value || undefined)} />
             </label>
             <div className="grid2">
-              <Text label="Device id" value={j.id} onChange={(v) => { setIdEdited(true); set("id", v); }} hint="Never reused: a manufacturer uses its web address backwards (com.example.model)" />
-              <Text label="Version" value={j.version} onChange={(v) => set("version", v)} hint="Higher versions replace lower ones" />
+              <Text label={tr("Device id")} value={j.id} onChange={(v) => { setIdEdited(true); set("id", v); }} hint={tr("Never reused: a manufacturer uses its web address backwards (com.example.model)")} />
+              <Text label={tr("Version")} value={j.version} onChange={(v) => set("version", v)} hint={tr("Higher versions replace lower ones")} />
             </div>
           </div>
         )}
@@ -285,7 +286,7 @@ export function LaserDeviceEditor({ start, preset, onAdd, onClose, stepBack }: {
         {j && step === "laser" && (
           <div className="wiz-form">
             <div className="field">
-              <span className="field-label">Laser type</span>
+              <span className="field-label">{tr("Laser type")}</span>
               <Segmented<LaserKind> value={j.laser.kind} onChange={(k) => {
                 let json = setPath(j, "laser.kind", k);
                 // a driver that can't drive it: the first one that can
@@ -297,27 +298,27 @@ export function LaserDeviceEditor({ start, preset, onAdd, onClose, stepBack }: {
             </div>
             {d && d.motion.length > 1 && (
               <div className="field">
-                <span className="field-label">Motion</span>
-                <Segmented<string> value={j.laser.motion} onChange={(v) => set("laser.motion", v)} options={[["gantry", "Gantry (XY)"], ["galvo", "Galvo (scan head)"]]} />
+                <span className="field-label">{tr("Motion")}</span>
+                <Segmented<string> value={j.laser.motion} onChange={(v) => set("laser.motion", v)} options={[["gantry", tr("Gantry (XY)")], ["galvo", tr("Galvo (scan head)")]]} />
               </div>
             )}
             <div className="grid2">
-              <Text label="Power choices (W)" value={(j.laser.watts ?? []).join(", ")} onChange={(v) => set("laser.watts", v.split(/[,\s]+/).map(Number).filter((x) => x > 0))} hint="The first is the default, e.g. 10, 20, 40" />
+              <Text label={tr("Power choices (W)")} value={(j.laser.watts ?? []).join(", ")} onChange={(v) => set("laser.watts", v.split(/[,\s]+/).map(Number).filter((x) => x > 0))} hint={tr("The first is the default, e.g. 10, 20, 40")} />
               <span />
-              <NumIn label={j.laser.motion === "galvo" ? "Field width (mm)" : "Work area width (mm)"} value={j.laser.workArea?.x} onChange={(v) => set("laser.workArea.x", v)} />
-              <NumIn label={j.laser.motion === "galvo" ? "Field depth (mm)" : "Work area depth (mm)"} value={j.laser.workArea?.y} onChange={(v) => set("laser.workArea.y", v)} />
-              <NumIn label="Max height (mm, optional)" value={j.laser.maxHeight} onChange={(v) => set("laser.maxHeight", v)} />
-              <NumIn label="Beam spot (mm, optional)" value={j.laser.spot} onChange={(v) => set("laser.spot", v)} />
+              <NumIn label={j.laser.motion === "galvo" ? tr("Field width (mm)") : tr("Work area width (mm)")} value={j.laser.workArea?.x} onChange={(v) => set("laser.workArea.x", v)} />
+              <NumIn label={j.laser.motion === "galvo" ? tr("Field depth (mm)") : tr("Work area depth (mm)")} value={j.laser.workArea?.y} onChange={(v) => set("laser.workArea.y", v)} />
+              <NumIn label={tr("Max height (mm, optional)")} value={j.laser.maxHeight} onChange={(v) => set("laser.maxHeight", v)} />
+              <NumIn label={tr("Beam spot (mm, optional)")} value={j.laser.spot} onChange={(v) => set("laser.spot", v)} />
             </div>
             <div className="field">
-              <span className="field-label">Origin (where X0 Y0 is)</span>
-              <Segmented<string> value={j.laser.workArea?.origin ?? (j.laser.motion === "galvo" ? "center" : "frontLeft")} onChange={(v) => set("laser.workArea.origin", v)} options={[["rearLeft", "Rear left"], ["rearRight", "Rear right"], ["frontLeft", "Front left"], ["center", "Center"]]} />
+              <span className="field-label">{tr("Origin (where X0 Y0 is)")}</span>
+              <Segmented<string> value={j.laser.workArea?.origin ?? (j.laser.motion === "galvo" ? "center" : "frontLeft")} onChange={(v) => set("laser.workArea.origin", v)} options={[["rearLeft", tr("Rear left")], ["rearRight", tr("Rear right")], ["frontLeft", tr("Front left")], ["center", tr("Center")]]} />
             </div>
             <div className="wiz-toggles">
-              {([["zAxis", "Motorized Z"], ["autoFocus", "Auto focus"], ["camera", "Camera"], ["rotary", "Rotary"], ["airAssist", "Air assist"]] as const).map(([k, label]) => (
+              {([["zAxis", tr("Motorized Z")], ["autoFocus", tr("Auto focus")], ["camera", tr("Camera")], ["rotary", tr("Rotary")], ["airAssist", tr("Air assist")]] as const).map(([k, label]) => (
                 <Toggle key={k} label={label} value={!!j.laser.features?.[k]} onChange={(v) => set(`laser.features.${k}`, v || undefined)} />
               ))}
-              <Toggle label="Fixed power (the layer pane has no Power)" value={(j.layerFields?.hide ?? []).includes("power")} onChange={(v) => set("layerFields.hide", toggleIn(j.layerFields?.hide, "power", v))} />
+              <Toggle label={tr("Fixed power (the layer pane has no Power)")} value={(j.layerFields?.hide ?? []).includes("power")} onChange={(v) => set("layerFields.hide", toggleIn(j.layerFields?.hide, "power", v))} />
             </div>
           </div>
         )}
@@ -326,7 +327,7 @@ export function LaserDeviceEditor({ start, preset, onAdd, onClose, stepBack }: {
 
         {j && d && step === "connect" && (
           <div className="wiz-form">
-            <p className="wiz-lead">How does it connect? Tick every way it can; PiLight starts on the one you pick.</p>
+            <p className="wiz-lead">{tr("How does it connect? Tick every way it can; PiLight starts on the one you pick.")}</p>
             <div className="wiz-toggles">
               {LINKS.filter(([l]) => d.links.includes(l as never)).map(([l, label]) => (
                 <Toggle key={l} label={label} value={j.connect?.[l] !== undefined} onChange={(v) => {
@@ -338,14 +339,14 @@ export function LaserDeviceEditor({ start, preset, onAdd, onClose, stepBack }: {
               ))}
             </div>
             <div className="field">
-              <span className="field-label">Starts on</span>
+              <span className="field-label">{tr("Starts on")}</span>
               <Segmented<string> value={j.connect?.start ?? ""} onChange={(v) => set("connect.start", v)} options={LINKS.filter(([l]) => j.connect?.[l] !== undefined) as [string, string][]} />
             </div>
             {j.connect?.usb !== undefined && (
               <UsbIds ids={j.connect.usb.ids ?? []} galvo={!!d.galvoCard} onChange={(ids) => set("connect.usb.ids", ids.length ? ids : undefined)} />
             )}
             {d.id === "grbl" && (
-              <Text label="What its controller says when it starts (optional)" value={(j.connect?.grblBanner ?? []).join(", ")} onChange={(v) => set("connect.grblBanner", v.trim() ? v.split(/\s*,\s*/).filter(Boolean) : undefined)} hint="Words from its start-up line, e.g. OLF for Ortur, so Find my Laser can name it" />
+              <Text label={tr("What its controller says when it starts (optional)")} value={(j.connect?.grblBanner ?? []).join(", ")} onChange={(v) => set("connect.grblBanner", v.trim() ? v.split(/\s*,\s*/).filter(Boolean) : undefined)} hint={tr("Words from its start-up line, e.g. OLF for Ortur, so Find my Laser can name it")} />
             )}
           </div>
         )}
@@ -356,25 +357,25 @@ export function LaserDeviceEditor({ start, preset, onAdd, onClose, stepBack }: {
           <div className="wiz-form">
             {check.errors.length ? (
               <div className="device-problems">
-                <b>Fix these first:</b>
+                <b>{tr("Fix these first:")}</b>
                 <ul>{check.errors.map((e) => <li key={e}>{e}</li>)}</ul>
               </div>
             ) : (
-              <p className="wiz-lead">The {j.manufacturer} {j.model} is ready{j.variants?.length ? ` (${j.variants.length} versions)` : ""}.</p>
+              <p className="wiz-lead">{tr("The")}{" "}{j.manufacturer} {j.model}{" "}{tr("is ready")}{j.variants?.length ? (" " + tr("({length} versions)", { length: String(j.variants.length) })) : ""}.</p>
             )}
-            {check.warnings.length > 0 && <div className="muted-text">Ignored: {check.warnings.join("; ")}</div>}
-            <div className="muted-text">It stays on this computer until you share it. It shows as “unverified” until it has run a job.</div>
+            {check.warnings.length > 0 && <div className="muted-text">{tr("Ignored:")}{" "}{check.warnings.join("; ")}</div>}
+            <div className="muted-text">{tr("It stays on this computer until you share it. It shows as “unverified” until it has run a job.")}</div>
             <div className="row">
               <span className="spacer" />
-              <button className="btn" disabled={!!check.errors.length} onClick={saveFile}>Save the device file…</button>
+              <button className="btn" disabled={!!check.errors.length} onClick={saveFile}>{tr("Save the device file…")}</button>
               {onAdd
-                ? <button className="btn primary" disabled={!!check.errors.length || busy} onClick={() => install(true)}>Add this laser</button>
-                : <button className="btn primary" disabled={!!check.errors.length || busy} onClick={() => install(false)}>Save to Add Laser's list</button>}
+                ? <button className="btn primary" disabled={!!check.errors.length || busy} onClick={() => install(true)}>{tr("Add this laser")}</button>
+                : <button className="btn primary" disabled={!!check.errors.length || busy} onClick={() => install(false)}>{tr("Save to Add Laser's list")}</button>}
             </div>
           </div>
         )}
         {pkg && step !== "check" && step !== "start" && (
-          <div className="row"><span className="spacer" />{onClose && <button className="btn" onClick={onClose}>Cancel</button>}<button className="btn primary" onClick={nextStep}>Next</button></div>
+          <div className="row"><span className="spacer" />{onClose && <button className="btn" onClick={onClose}>{tr("Cancel")}</button>}<button className="btn primary" onClick={nextStep}>{tr("Next")}</button></div>
         )}
       </div>
     </div>
@@ -436,10 +437,10 @@ function NumIn({ label, value, onChange, placeholder, hint }: { label: string; v
 
 /** The driver, its profile (xTool) and its settings form, made from its descriptor; galvos read the manufacturer's files. */
 /** The xTool driver's options and their choices, in words. */
-const OPTION_LABEL: Record<string, string> = { rasterRules: "Fill and picture rules", jobFormat: "Job format", jobStart: "Starting a job", camera: "Camera", focus: "Measuring the material" };
+const OPTION_LABEL: Record<string, string> = { rasterRules: tr("Fill and picture rules"), jobFormat: tr("Job format"), jobStart: tr("Starting a job"), camera: tr("Camera"), focus: tr("Measuring the material") };
 const OPTION_VALUE: Record<string, string> = {
-  x1: "X1", pSeries: "P-series", xf: ".xf file", gcode: "Packed G-code", liftTable: "Sets the table", upload: "Plain upload (lid shut)",
-  auto: "The laser's cameras", lidOpen: "Camera in the lid", overview: "Fixed overview camera", measure: "The laser's own", bedLift: "IR sensor, bed raised",
+  x1: tr("X1"), pSeries: tr("P-series"), xf: tr(".xf file"), gcode: tr("Packed G-code"), liftTable: tr("Sets the table"), upload: tr("Plain upload (lid shut)"),
+  auto: tr("The laser's cameras"), lidOpen: tr("Camera in the lid"), overview: tr("Fixed overview camera"), measure: tr("The laser's own"), bedLift: tr("IR sensor, bed raised"),
 };
 
 function DriverStep({ j, d, files, setPkg }: { j: Json; d: DriverDescriptor; files: Files; setPkg: (json: Json, files?: Files) => void }) {
@@ -467,14 +468,14 @@ function DriverStep({ j, d, files, setPkg }: { j: Json; d: DriverDescriptor; fil
   return (
     <div className="wiz-form">
       <label className="field">
-        <span className="field-label">Driver (the controller inside)</span>
+        <span className="field-label">{tr("Driver (the controller inside)")}</span>
         <PopSelect value={d.id} onChange={(id) => {
           const nd = driverById(id)!;
           const profile = nd.profiles ? Object.keys(nd.profiles)[0] : undefined;
           let json = setPath(j, "driver", { id, ...(profile ? { settings: { profile } } : {}) });
           if (!nd.kinds.includes(json.laser.kind)) {
             json = setPath(json, "laser.kind", nd.kinds[0]);
-            toast(`Laser type set to ${kindName(nd.kinds[0])}: ${nd.label} drives ${nd.kinds.map(kindName).join(", ")} lasers.`);
+            toast(tr("Laser type set to {v}: {label} drives {v2} lasers.", { v: String(kindName(nd.kinds[0])), label: String(nd.label), v2: String(nd.kinds.map(kindName).join(", ")) }));
           }
           if (!nd.motion.includes(json.laser.motion)) json = setPath(json, "laser.motion", nd.motion[0]);
           // links the new driver can't use go
@@ -485,7 +486,7 @@ function DriverStep({ j, d, files, setPkg }: { j: Json; d: DriverDescriptor; fil
       </label>
       {d.profiles && (
         <label className="field">
-          <span className="field-label">Model family</span>
+          <span className="field-label">{tr("Model family")}</span>
           <PopSelect value={s.profile ?? ""} onChange={(v) => setS("profile", v)} options={Object.keys(d.profiles).map((p) => ({ value: p, label: p.toUpperCase().replace(/-/g, " ") }))} />
         </label>
       )}
@@ -502,7 +503,7 @@ function DriverStep({ j, d, files, setPkg }: { j: Json; d: DriverDescriptor; fil
             return (
               <label key={k} className="field" title={o.hint}>
                 <span className="field-label">{o.user?.label ?? OPTION_LABEL[k] ?? labelFor(k)}</span>
-                <PopSelect value={s.options?.[k] ?? given} onChange={set} options={o.values.map((v) => ({ value: v, label: (o.user ? o.user.values[v] ?? v : OPTION_VALUE[v] ?? v) + (v === given ? " (the family's)" : "") }))} />
+                <PopSelect value={s.options?.[k] ?? given} onChange={set} options={o.values.map((v) => ({ value: v, label: (o.user ? o.user.values[v] ?? v : OPTION_VALUE[v] ?? v) + (v === given ? (" " + tr("(the family's)")) : "") }))} />
               </label>
             );
           })}
@@ -510,14 +511,14 @@ function DriverStep({ j, d, files, setPkg }: { j: Json; d: DriverDescriptor; fil
       )}
       {galvo && (
         <div className="field">
-          <span className="field-label">Manufacturer's files</span>
+          <span className="field-label">{tr("Manufacturer's files")}</span>
           <div className="row">
-            <span className="muted-text" style={{ flex: 1 }}>{j.corrections?.lens?.cor ? "Lens corrections read." : "The markcfg file (and its .cor) from the laser's USB stick or the manufacturer's download set the scan head up."}</span>
-            <button className="btn small" onClick={readMaker}>Choose…</button>
+            <span className="muted-text" style={{ flex: 1 }}>{j.corrections?.lens?.cor ? tr("Lens corrections read.") : tr("The markcfg file (and its .cor) from the laser's USB stick or the manufacturer's download set the scan head up.")}</span>
+            <button className="btn small" onClick={readMaker}>{tr("Choose…")}</button>
           </div>
         </div>
       )}
-      <div className="muted-text">Leave a setting empty for the driver's value (shown in gray).</div>
+      <div className="muted-text">{tr("Leave a setting empty for the driver's value (shown in gray).")}</div>
       <div className="grid2">
         {Object.entries(d.settings).filter(([k, spec]) => spec.type !== "object" && k !== "camera").map(([k, spec]) =>
           spec.type === "boolean" ? (
@@ -534,13 +535,13 @@ function DriverStep({ j, d, files, setPkg }: { j: Json; d: DriverDescriptor; fil
 }
 
 const SETTING_LABEL: Record<string, string> = {
-  sMax: "Max power value (S)", maxRate: "Max speed (mm/min)", accel: "Acceleration (mm/s²)", baud: "USB speed (baud)",
-  offsetX: "Offset X (mm)", offsetY: "Offset Y (mm)", angle: "Rotation (°)", frameSpeed: "Frame speed (mm/s)", jumpSpeed: "Jump speed (mm/s)",
-  minJumpDelay: "Min jump delay (µs)", maxJumpDelay: "Max jump delay (µs)", jumpDistanceLimit: "Jump distance limit (mm)",
-  laserOnDelay: "Laser on delay (µs)", laserOffDelay: "Laser off delay (µs)", endDelay: "End delay (µs)", polygonDelay: "Polygon delay (µs)",
-  ticklePulseUs: "Tickle pulse (µs)", tickleKhz: "Tickle frequency (kHz)", fpkStartPower: "FPK start power (%)", fpkIncrement: "FPK increment", zStepsPerMm: "Powered Z (steps per mm, 0 = not known)",
-  fiberType: "Fiber type", qPulse: "Q-pulse control", pwm: "PWM power control", tickle: "Tickle",
-  sourceOutput: "Source output (from 0, -1 = none)", sourceHigh: "Source output high for blue", irScale1: "Infrared scale, galvo 1 (%)", irScale2: "Infrared scale, galvo 2 (%)", jobOutput: "Output on during jobs (from 0, -1 = none)",
+  sMax: tr("Max power value (S)"), maxRate: tr("Max speed (mm/min)"), accel: tr("Acceleration (mm/s²)"), baud: tr("USB speed (baud)"),
+  offsetX: tr("Offset X (mm)"), offsetY: tr("Offset Y (mm)"), angle: tr("Rotation (°)"), frameSpeed: tr("Frame speed (mm/s)"), jumpSpeed: tr("Jump speed (mm/s)"),
+  minJumpDelay: tr("Min jump delay (µs)"), maxJumpDelay: tr("Max jump delay (µs)"), jumpDistanceLimit: tr("Jump distance limit (mm)"),
+  laserOnDelay: tr("Laser on delay (µs)"), laserOffDelay: tr("Laser off delay (µs)"), endDelay: tr("End delay (µs)"), polygonDelay: tr("Polygon delay (µs)"),
+  ticklePulseUs: tr("Tickle pulse (µs)"), tickleKhz: tr("Tickle frequency (kHz)"), fpkStartPower: tr("FPK start power (%)"), fpkIncrement: tr("FPK increment"), zStepsPerMm: tr("Powered Z (steps per mm, 0 = not known)"),
+  fiberType: tr("Fiber type"), qPulse: tr("Q-pulse control"), pwm: tr("PWM power control"), tickle: tr("Tickle"),
+  sourceOutput: tr("Source output (from 0, -1 = none)"), sourceHigh: tr("Source output high for blue"), irScale1: tr("Infrared scale, galvo 1 (%)"), irScale2: tr("Infrared scale, galvo 2 (%)"), jobOutput: tr("Output on during jobs (from 0, -1 = none)"),
 };
 const labelFor = (k: string) => {
   if (SETTING_LABEL[k]) return SETTING_LABEL[k];
@@ -559,9 +560,9 @@ function MoreStep({ j, d, set, files, setPkg }: { j: Json; d: DriverDescriptor; 
   const macros: Json[] = j.macros ?? [];
   return (
     <div className="wiz-form">
-      <p className="wiz-lead">Nothing here is needed: the driver's values work. Change them to fit this laser.</p>
+      <p className="wiz-lead">{tr("Nothing here is needed: the driver's values work. Change them to fit this laser.")}</p>
       <div className="field">
-        <span className="field-label">Layer settings it shows</span>
+        <span className="field-label">{tr("Layer settings it shows")}</span>
         <div className="device-fields">
           {[...standard, ...optional].map((k) => (
             <label key={k} className="toggle">
@@ -572,33 +573,33 @@ function MoreStep({ j, d, set, files, setPkg }: { j: Json; d: DriverDescriptor; 
         </div>
       </div>
       <div className="field">
-        <span className="field-label">Ranges (empty: the driver's)</span>
+        <span className="field-label">{tr("Ranges (empty: the driver's)")}</span>
         {ranged.map((k) => {
           const lim = d.layerFields.limits[k] ?? {};
           return (
             <div key={k} className="grid2 device-range">
-              <NumIn label={`${FIELD_LABEL[k] ?? k} from`} value={lf.ranges?.[k]?.min} placeholder={lim.min !== undefined ? String(lim.min) : ""} onChange={(v) => set(`layerFields.ranges.${k}.min`, v)} />
-              <NumIn label="to" value={lf.ranges?.[k]?.max} placeholder={lim.max !== undefined ? String(lim.max) : ""} onChange={(v) => set(`layerFields.ranges.${k}.max`, v)} />
+              <NumIn label={tr("{v} from", { v: String(FIELD_LABEL[k] ?? k) })} value={lf.ranges?.[k]?.min} placeholder={lim.min !== undefined ? String(lim.min) : ""} onChange={(v) => set(`layerFields.ranges.${k}.min`, v)} />
+              <NumIn label={tr("to")} value={lf.ranges?.[k]?.max} placeholder={lim.max !== undefined ? String(lim.max) : ""} onChange={(v) => set(`layerFields.ranges.${k}.max`, v)} />
             </div>
           );
         })}
       </div>
       <div className="field">
-        <span className="field-label">Macros (Console buttons it comes with)</span>
+        <span className="field-label">{tr("Macros (Console buttons it comes with)")}</span>
         {macros.map((m, i) => (
           <div key={m.id ?? i} className="device-macro">
-            <input value={m.name ?? ""} placeholder="Name" onChange={(e) => set("macros", macros.map((x, n) => (n === i ? { ...x, name: e.target.value } : x)))} />
-            <textarea rows={2} value={m.gcode ?? ""} placeholder="G-code" onChange={(e) => set("macros", macros.map((x, n) => (n === i ? { ...x, gcode: e.target.value } : x)))} />
-            <button className="btn small" onClick={() => set("macros", macros.length > 1 ? macros.filter((_, n) => n !== i) : undefined)}>Remove</button>
+            <input value={m.name ?? ""} placeholder={tr("Name")} onChange={(e) => set("macros", macros.map((x, n) => (n === i ? { ...x, name: e.target.value } : x)))} />
+            <textarea rows={2} value={m.gcode ?? ""} placeholder={tr("G-code")} onChange={(e) => set("macros", macros.map((x, n) => (n === i ? { ...x, gcode: e.target.value } : x)))} />
+            <button className="btn small" onClick={() => set("macros", macros.length > 1 ? macros.filter((_, n) => n !== i) : undefined)}>{tr("Remove")}</button>
           </div>
         ))}
-        <button className="btn small" onClick={() => set("macros", [...macros, { id: `m${Date.now().toString(36)}`, name: "", gcode: "" }])}>Add a macro</button>
+        <button className="btn small" onClick={() => set("macros", [...macros, { id: `m${Date.now().toString(36)}`, name: "", gcode: "" }])}>{tr("Add a macro")}</button>
       </div>
       {d.id === "grbl" && <CustomFieldsEdit j={j} set={set} />}
       <VariantsEdit j={j} d={d} files={files} setPkg={setPkg} />
       <MaterialsEdit j={j} files={files} setPkg={setPkg} />
       <PagesEdit j={j} set={set} />
-      <Toggle label="It has run jobs with PiLight (verified)" value={!!j.verified} onChange={(v) => set("verified", v || undefined)} />
+      <Toggle label={tr("It has run jobs with PiLight (verified)")} value={!!j.verified} onChange={(v) => set("verified", v || undefined)} />
     </div>
   );
 }
@@ -616,7 +617,7 @@ function UsbIds({ ids, galvo, onChange }: { ids: { vid: string; pid: string }[];
   const look = async () => {
     const list = galvo
       ? (await api.findUsbLasers().catch(() => [])).map((u) => ({ label: `${u.maker} ${u.product}`.trim() || u.name, vid: hex4(u.vid), pid: hex4(u.pid) }))
-      : (await api.listPorts().catch(() => [])).filter((p) => p.vid != null && p.pid != null).map((p) => ({ label: `${p.desc || "USB serial"} (${p.name})`, vid: hex4(p.vid!), pid: hex4(p.pid!) }));
+      : (await api.listPorts().catch(() => [])).filter((p) => p.vid != null && p.pid != null).map((p) => ({ label: `${p.desc || tr("USB serial")} (${p.name})`, vid: hex4(p.vid!), pid: hex4(p.pid!) }));
     setFound(list);
   };
   const take = (f: { vid: string; pid: string }) => {
@@ -625,24 +626,24 @@ function UsbIds({ ids, galvo, onChange }: { ids: { vid: string; pid: string }[];
   };
   return (
     <div className="field">
-      <span className="field-label">USB ids (optional)</span>
+      <span className="field-label">{tr("USB ids (optional)")}</span>
       <div className="row">
-        <input style={{ flex: 1 }} value={text} placeholder="vendor:product, e.g. 0x1a86:0x7523" onChange={(e) => setText(e.target.value)} onBlur={() => { if (!bad) onChange(parse(text)); }} />
-        <button className="btn small" onClick={look}>Read from the laser…</button>
+        <input style={{ flex: 1 }} value={text} placeholder={tr("vendor:product, e.g. 0x1a86:0x7523")} onChange={(e) => setText(e.target.value)} onBlur={() => { if (!bad) onChange(parse(text)); }} />
+        <button className="btn small" onClick={look}>{tr("Read from the laser…")}</button>
       </div>
-      {bad && <div className="warning">Write each as vendor:product in hex, e.g. 0x1a86:0x7523.</div>}
+      {bad && <div className="warning">{tr("Write each as vendor:product in hex, e.g. 0x1a86:0x7523.")}</div>}
       {found && (found.length ? (
         <div className="device-usb-found">
-          <span className="muted-text">Plug the laser in and pick it:</span>
+          <span className="muted-text">{tr("Plug the laser in and pick it:")}</span>
           {found.map((f, i) => <button key={i} className="btn small" onClick={() => take(f)}>{f.label} · {f.vid}:{f.pid}</button>)}
         </div>
-      ) : <div className="muted-text">No USB {galvo ? "galvo card" : "serial device"} found. Is the laser plugged in and switched on?</div>)}
-      <div className="muted-text">So PiLight can tell it's this laser. Many lasers share a USB chip (CH340 is 0x1a86:0x7523), so the ids alone may not name it.</div>
+      ) : <div className="muted-text">{tr("No USB")}{" "}{galvo ? tr("galvo card") : tr("serial device")}{" "}{tr("found. Is the laser plugged in and switched on?")}</div>)}
+      <div className="muted-text">{tr("So PiLight can tell it's this laser. Many lasers share a USB chip (CH340 is 0x1a86:0x7523), so the ids alone may not name it.")}</div>
     </div>
   );
 }
 
-const PAGE_KIND: [string, string][] = [["number", "Number"], ["toggle", "On / off"], ["choice", "Choice"], ["text", "Text"], ["gcode", "G-code"]];
+const PAGE_KIND: [string, string][] = [["number", tr("Number")], ["toggle", tr("On / off")], ["choice", tr("Choice")], ["text", tr("Text")], ["gcode", tr("G-code")]];
 
 /** The manufacturer's Laser Settings pages (tabs of their own in Laser Settings): sections of fields, as data. */
 function PagesEdit({ j, set }: { j: Json; set: (path: string, v: unknown) => void }) {
@@ -658,62 +659,62 @@ function PagesEdit({ j, set }: { j: Json; set: (path: string, v: unknown) => voi
   const parseOpts = (t: string): [string, string][] => t.split(",").map((x) => x.trim()).filter(Boolean).map((x) => { const [v, l] = x.split("=").map((y) => y.trim()); return [v, l || v]; });
   return (
     <div className="field">
-      <span className="field-label">Laser Settings pages of its own</span>
-      <div className="muted-text">Tabs in Laser Settings with the manufacturer's own settings. People see and change them there; PiLight keeps the values with the laser. On GRBL and other plain G-code lasers a field can also send G-code at the start or end of each job: <code>{"{value}"}</code> is the field's value, and the page's other number, on / off and choice fields go by their keys.</div>
+      <span className="field-label">{tr("Laser Settings pages of its own")}</span>
+      <div className="muted-text">{tr("Tabs in Laser Settings with the manufacturer's own settings. People see and change them there; PiLight keeps the values with the laser. On GRBL and other plain G-code lasers a field can also send G-code at the start or end of each job:")}{" "}<code>{tr("{value}")}</code>{" "}{tr("is the field's value, and the page's other number, on / off and choice fields go by their keys.")}</div>
       {pages.map((pg, pi) => (
         <div key={pi} className="device-custom">
           <div className="grid2">
-            <Text label="Tab name" value={pg.label ?? ""} onChange={(label) => putPage(pi, { ...pg, label, ...(pg.idEdited ? {} : { id: slugId(label) }) })} />
-            <Text label="Id (keep it between versions)" value={pg.id ?? ""} onChange={(id) => putPage(pi, { ...pg, id, idEdited: true })} />
+            <Text label={tr("Tab name")} value={pg.label ?? ""} onChange={(label) => putPage(pi, { ...pg, label, ...(pg.idEdited ? {} : { id: slugId(label) }) })} />
+            <Text label={tr("Id (keep it between versions)")} value={pg.id ?? ""} onChange={(id) => putPage(pi, { ...pg, id, idEdited: true })} />
           </div>
           {(pg.sections ?? []).map((sec: Json, si: number) => (
             <div key={si} className="device-page-section">
               <div className="grid2">
-                <Text label="Section" value={sec.title ?? ""} onChange={(title) => putSec(pi, si, { ...sec, title })} />
-                <Text label="Note (optional)" value={sec.note ?? ""} onChange={(note) => putSec(pi, si, { ...sec, note: note || undefined })} />
+                <Text label={tr("Section")} value={sec.title ?? ""} onChange={(title) => putSec(pi, si, { ...sec, title })} />
+                <Text label={tr("Note (optional)")} value={sec.note ?? ""} onChange={(note) => putSec(pi, si, { ...sec, note: note || undefined })} />
               </div>
               <div className="row">
-                <Segmented<string> value={String(sec.column ?? 1)} onChange={(c) => putSec(pi, si, { ...sec, column: c === "2" ? 2 : undefined })} options={[["1", "Left column"], ["2", "Right column"]]} />
+                <Segmented<string> value={String(sec.column ?? 1)} onChange={(c) => putSec(pi, si, { ...sec, column: c === "2" ? 2 : undefined })} options={[["1", tr("Left column")], ["2", tr("Right column")]]} />
                 <span className="spacer" />
-                <button className="btn small" onClick={() => putPage(pi, { ...pg, sections: pg.sections.filter((_: Json, n: number) => n !== si) })}>Remove section</button>
+                <button className="btn small" onClick={() => putPage(pi, { ...pg, sections: pg.sections.filter((_: Json, n: number) => n !== si) })}>{tr("Remove section")}</button>
               </div>
               {(sec.fields ?? []).map((f: Json, fi: number) => (
                 <div key={fi} className="device-page-field">
-                  <input value={f.label ?? ""} placeholder="Label" onChange={(e) => putField(pi, si, fi, { ...f, label: e.target.value, ...(f.keyEdited ? {} : { key: slugKey(e.target.value) }) })} />
-                  <input value={f.key ?? ""} placeholder="key" onChange={(e) => putField(pi, si, fi, { ...f, key: e.target.value, keyEdited: true })} />
+                  <input value={f.label ?? ""} placeholder={tr("Label")} onChange={(e) => putField(pi, si, fi, { ...f, label: e.target.value, ...(f.keyEdited ? {} : { key: slugKey(e.target.value) }) })} />
+                  <input value={f.key ?? ""} placeholder={tr("key")} onChange={(e) => putField(pi, si, fi, { ...f, key: e.target.value, keyEdited: true })} />
                   <PopSelect value={f.kind ?? "number"} onChange={(kind) => putField(pi, si, fi, { key: f.key, label: f.label, kind, keyEdited: f.keyEdited, ...(kind === "choice" ? { options: [["a", "A"], ["b", "B"]] } : {}) })} options={PAGE_KIND.map(([value, label]) => ({ value, label }))} />
-                  {f.kind === "number" && <input value={f.unit ?? ""} placeholder="unit" onChange={(e) => putField(pi, si, fi, { ...f, unit: e.target.value || undefined })} />}
+                  {f.kind === "number" && <input value={f.unit ?? ""} placeholder={tr("unit")} onChange={(e) => putField(pi, si, fi, { ...f, unit: e.target.value || undefined })} />}
                   {f.kind === "number" && <input value={f.min ?? ""} placeholder="min" onChange={(e) => putField(pi, si, fi, { ...f, min: e.target.value === "" ? undefined : Number(e.target.value) })} />}
-                  {f.kind === "number" && <input value={f.max ?? ""} placeholder="max" onChange={(e) => putField(pi, si, fi, { ...f, max: e.target.value === "" ? undefined : Number(e.target.value) })} />}
-                  {f.kind === "choice" && <input className="wide" value={optText(f.options)} placeholder="value=Label, value=Label" onChange={(e) => putField(pi, si, fi, { ...f, options: parseOpts(e.target.value) })} />}
+                  {f.kind === "number" && <input value={f.max ?? ""} placeholder={tr("max")} onChange={(e) => putField(pi, si, fi, { ...f, max: e.target.value === "" ? undefined : Number(e.target.value) })} />}
+                  {f.kind === "choice" && <input className="wide" value={optText(f.options)} placeholder={tr("value=Label, value=Label")} onChange={(e) => putField(pi, si, fi, { ...f, options: parseOpts(e.target.value) })} />}
                   {f.kind === "toggle"
-                    ? <label className="toggle"><input type="checkbox" checked={!!f.default} onChange={(e) => putField(pi, si, fi, { ...f, default: e.target.checked || undefined })} /><span>on</span></label>
-                    : <input value={f.default ?? ""} placeholder="starts as" onChange={(e) => putField(pi, si, fi, { ...f, default: e.target.value === "" ? undefined : f.kind === "number" ? Number(e.target.value) : e.target.value })} />}
-                  <input className="wide" value={f.hint ?? ""} placeholder="hint (optional)" onChange={(e) => putField(pi, si, fi, { ...f, hint: e.target.value || undefined })} />
+                    ? <label className="toggle"><input type="checkbox" checked={!!f.default} onChange={(e) => putField(pi, si, fi, { ...f, default: e.target.checked || undefined })} /><span>{tr("on")}</span></label>
+                    : <input value={f.default ?? ""} placeholder={tr("starts as")} onChange={(e) => putField(pi, si, fi, { ...f, default: e.target.value === "" ? undefined : f.kind === "number" ? Number(e.target.value) : e.target.value })} />}
+                  <input className="wide" value={f.hint ?? ""} placeholder={tr("hint (optional)")} onChange={(e) => putField(pi, si, fi, { ...f, hint: e.target.value || undefined })} />
                   <button className="btn small" onClick={() => putSec(pi, si, { ...sec, fields: sec.fields.filter((_: Json, n: number) => n !== fi) })}>✕</button>
                   {f.kind !== "text" && (
                     <div className="device-page-send">
                       <PopSelect value={f.send?.at ?? ""} onChange={(at) => putField(pi, si, fi, { ...f, send: at ? { ...f.send, at } : undefined })}
-                        options={[{ value: "", label: "Sends nothing" }, { value: "start", label: "Sends G-code at each job's start" }, { value: "end", label: "Sends G-code at each job's end" }]} />
+                        options={[{ value: "", label: tr("Sends nothing") }, { value: "start", label: tr("Sends G-code at each job's start") }, { value: "end", label: tr("Sends G-code at each job's end") }]} />
                       {f.send && (f.kind === "gcode"
-                        ? <input className="wide" value={f.send.gcode ?? ""} placeholder="its own text, or G-code here" onChange={(e) => putField(pi, si, fi, { ...f, send: { ...f.send, gcode: e.target.value || undefined } })} />
-                        : <input className="wide" value={f.send.gcode ?? ""} placeholder={f.kind === "toggle" ? "G-code while on" : "G-code, e.g. M106 S{value*2.55}"} onChange={(e) => putField(pi, si, fi, { ...f, send: { ...f.send, gcode: e.target.value || undefined } })} />)}
-                      {f.send && f.kind === "toggle" && <input className="wide" value={f.send.gcodeOff ?? ""} placeholder="G-code while off" onChange={(e) => putField(pi, si, fi, { ...f, send: { ...f.send, gcodeOff: e.target.value || undefined } })} />}
+                        ? <input className="wide" value={f.send.gcode ?? ""} placeholder={tr("its own text, or G-code here")} onChange={(e) => putField(pi, si, fi, { ...f, send: { ...f.send, gcode: e.target.value || undefined } })} />
+                        : <input className="wide" value={f.send.gcode ?? ""} placeholder={f.kind === "toggle" ? tr("G-code while on") : tr("G-code, e.g. M106 S{value*2.55}")} onChange={(e) => putField(pi, si, fi, { ...f, send: { ...f.send, gcode: e.target.value || undefined } })} />)}
+                      {f.send && f.kind === "toggle" && <input className="wide" value={f.send.gcodeOff ?? ""} placeholder={tr("G-code while off")} onChange={(e) => putField(pi, si, fi, { ...f, send: { ...f.send, gcodeOff: e.target.value || undefined } })} />}
                     </div>
                   )}
                 </div>
               ))}
-              <button className="btn small" onClick={() => putSec(pi, si, { ...sec, fields: [...(sec.fields ?? []), { key: `field${(sec.fields?.length ?? 0) + 1}`, label: "", kind: "number" }] })}>Add a field</button>
+              <button className="btn small" onClick={() => putSec(pi, si, { ...sec, fields: [...(sec.fields ?? []), { key: `field${(sec.fields?.length ?? 0) + 1}`, label: "", kind: "number" }] })}>{tr("Add a field")}</button>
             </div>
           ))}
           <div className="row">
-            <button className="btn small" onClick={() => putPage(pi, { ...pg, sections: [...(pg.sections ?? []), { title: "Settings", fields: [] }] })}>Add a section</button>
+            <button className="btn small" onClick={() => putPage(pi, { ...pg, sections: [...(pg.sections ?? []), { title: tr("Settings"), fields: [] }] })}>{tr("Add a section")}</button>
             <span className="spacer" />
-            <button className="btn small" onClick={() => put(pages.filter((_, n) => n !== pi))}>Remove page</button>
+            <button className="btn small" onClick={() => put(pages.filter((_, n) => n !== pi))}>{tr("Remove page")}</button>
           </div>
         </div>
       ))}
-      <button className="btn small" onClick={() => put([...pages, { id: `page${pages.length + 1}`, label: "", sections: [{ title: "Settings", fields: [] }] }])}>Add a page</button>
+      <button className="btn small" onClick={() => put([...pages, { id: `page${pages.length + 1}`, label: "", sections: [{ title: tr("Settings"), fields: [] }] }])}>{tr("Add a page")}</button>
     </div>
   );
 }
@@ -740,39 +741,39 @@ function CustomFieldsEdit({ j, set }: { j: Json; set: (path: string, v: unknown)
     const keys = new Set(list.map((f) => f.key));
     let k = "fan", n = 2;
     while (keys.has(k)) k = `fan${n++}`;
-    set("layerFields.custom", [...list, { key: k, label: "Fan", kind: "number", unit: "%", min: 0, max: 100, default: 100, send: { gcodeBefore: `M106 S{${k}*2.55}`, gcodeAfter: "M107" } }]);
+    set("layerFields.custom", [...list, { key: k, label: tr("Fan"), kind: "number", unit: "%", min: 0, max: 100, default: 100, send: { gcodeBefore: `M106 S{${k}*2.55}`, gcodeAfter: "M107" } }]);
   };
   return (
     <div className="field">
-      <span className="field-label">Layer settings of its own (sent as G-code around each layer)</span>
-      <div className="muted-text">{"For fans, extra air, outputs and Z moves. Put a value in braces: M106 S{fan*2.55}. Only air, fan, output, dwell and Z commands are allowed."}</div>
+      <span className="field-label">{tr("Layer settings of its own (sent as G-code around each layer)")}</span>
+      <div className="muted-text">{tr("For fans, extra air, outputs and Z moves. Put a value in braces: M106 S{fan*2.55}. Only air, fan, output, dwell and Z commands are allowed.")}</div>
       {list.map((f, i) => (
         <div key={i} className="device-custom">
           <div className="grid2">
-            <Text label="Name" value={f.label ?? ""} onChange={(v) => put(i, { label: v, ...(f.keyEdited ? {} : { key: slugKey(v) }) })} />
-            <Text label="Key (in the G-code)" value={f.key ?? ""} onChange={(v) => put(i, { key: v, keyEdited: true })} />
+            <Text label={tr("Name")} value={f.label ?? ""} onChange={(v) => put(i, { label: v, ...(f.keyEdited ? {} : { key: slugKey(v) }) })} />
+            <Text label={tr("Key (in the G-code)")} value={f.key ?? ""} onChange={(v) => put(i, { key: v, keyEdited: true })} />
           </div>
           <div className="row">
-            <Segmented<string> value={f.kind ?? "number"} onChange={(kind) => put(i, kind === "boolean" ? { kind, unit: undefined, min: undefined, max: undefined, default: !!f.default } : { kind, default: Number(f.default) || 0 })} options={[["number", "Number"], ["boolean", "On / off"]]} />
+            <Segmented<string> value={f.kind ?? "number"} onChange={(kind) => put(i, kind === "boolean" ? { kind, unit: undefined, min: undefined, max: undefined, default: !!f.default } : { kind, default: Number(f.default) || 0 })} options={[["number", tr("Number")], ["boolean", tr("On / off")]]} />
           </div>
           {f.kind !== "boolean" ? (
             <div className="grid4">
-              <Text label="Unit" value={f.unit ?? ""} onChange={(v) => put(i, { unit: v || undefined })} />
-              <NumIn label="From" value={f.min} onChange={(v) => put(i, { min: v })} />
-              <NumIn label="To" value={f.max} onChange={(v) => put(i, { max: v })} />
-              <NumIn label="Starts at" value={f.default} onChange={(v) => put(i, { default: v ?? 0 })} />
+              <Text label={tr("Unit")} value={f.unit ?? ""} onChange={(v) => put(i, { unit: v || undefined })} />
+              <NumIn label={tr("From")} value={f.min} onChange={(v) => put(i, { min: v })} />
+              <NumIn label={tr("To")} value={f.max} onChange={(v) => put(i, { max: v })} />
+              <NumIn label={tr("Starts at")} value={f.default} onChange={(v) => put(i, { default: v ?? 0 })} />
             </div>
           ) : (
-            <Toggle label="On for new layers" value={!!f.default} onChange={(v) => put(i, { default: v })} />
+            <Toggle label={tr("On for new layers")} value={!!f.default} onChange={(v) => put(i, { default: v })} />
           )}
           <div className="grid2">
-            <label className="field"><span className="field-label">Before the layer</span><textarea rows={2} value={f.send?.gcodeBefore ?? ""} onChange={(e) => put(i, { send: { ...f.send, gcodeBefore: e.target.value || undefined } })} /></label>
-            <label className="field"><span className="field-label">After the layer</span><textarea rows={2} value={f.send?.gcodeAfter ?? ""} onChange={(e) => put(i, { send: { ...f.send, gcodeAfter: e.target.value || undefined } })} /></label>
+            <label className="field"><span className="field-label">{tr("Before the layer")}</span><textarea rows={2} value={f.send?.gcodeBefore ?? ""} onChange={(e) => put(i, { send: { ...f.send, gcodeBefore: e.target.value || undefined } })} /></label>
+            <label className="field"><span className="field-label">{tr("After the layer")}</span><textarea rows={2} value={f.send?.gcodeAfter ?? ""} onChange={(e) => put(i, { send: { ...f.send, gcodeAfter: e.target.value || undefined } })} /></label>
           </div>
-          <button className="btn small" onClick={() => set("layerFields.custom", list.length > 1 ? list.filter((_, n) => n !== i) : undefined)}>Remove</button>
+          <button className="btn small" onClick={() => set("layerFields.custom", list.length > 1 ? list.filter((_, n) => n !== i) : undefined)}>{tr("Remove")}</button>
         </div>
       ))}
-      <button className="btn small" onClick={add}>Add a layer setting</button>
+      <button className="btn small" onClick={add}>{tr("Add a layer setting")}</button>
     </div>
   );
 }
@@ -792,8 +793,8 @@ function VariantsEdit({ j, d, files, setPkg }: { j: Json; d: DriverDescriptor; f
     putOne(i, { ...vs[i], set });
   };
   const start = () => put([
-    { id: "a", label: "Version 1", default: true, set: {} },
-    { id: "b", label: "Version 2", set: {} },
+    { id: "a", label: tr("Version 1"), default: true, set: {} },
+    { id: "b", label: tr("Version 2"), set: {} },
   ]);
   const lensFile = async (i: number) => {
     const { chooseCor } = await import("../lib/jczFiles");
@@ -806,11 +807,11 @@ function VariantsEdit({ j, d, files, setPkg }: { j: Json; d: DriverDescriptor; f
   };
   return (
     <div className="field">
-      <span className="field-label">Versions (lenses, sources, powers)</span>
+      <span className="field-label">{tr("Versions (lenses, sources, powers)")}</span>
       {!vs.length ? (
         <div className="row">
-          <span className="muted-text" style={{ flex: 1 }}>One version. Add versions when the laser comes with different lenses or powers: Add Laser then asks which one.</span>
-          <button className="btn small" onClick={start}>Add versions</button>
+          <span className="muted-text" style={{ flex: 1 }}>{tr("One version. Add versions when the laser comes with different lenses or powers: Add Laser then asks which one.")}</span>
+          <button className="btn small" onClick={start}>{tr("Add versions")}</button>
         </div>
       ) : (
         <>
@@ -820,27 +821,27 @@ function VariantsEdit({ j, d, files, setPkg }: { j: Json; d: DriverDescriptor; f
             return (
               <div key={i} className="device-custom">
                 <div className="grid2">
-                  <Text label="Name" value={v.label ?? ""} onChange={(label) => putOne(i, { ...v, label, ...(v.idEdited ? {} : { id: slugId(label) }) })} />
-                  <Text label="Id" value={v.id ?? ""} onChange={(id) => putOne(i, { ...v, id, idEdited: true })} />
+                  <Text label={tr("Name")} value={v.label ?? ""} onChange={(label) => putOne(i, { ...v, label, ...(v.idEdited ? {} : { id: slugId(label) }) })} />
+                  <Text label={tr("Id")} value={v.id ?? ""} onChange={(id) => putOne(i, { ...v, id, idEdited: true })} />
                 </div>
                 <div className="grid4">
-                  <NumIn label="Width" value={wa.x} placeholder={String(j.laser.workArea?.x ?? "")} onChange={(x) => setIn(i, "laser.workArea", { ...wa, x })} />
-                  <NumIn label="Height" value={wa.y} placeholder={String(j.laser.workArea?.y ?? "")} onChange={(y) => setIn(i, "laser.workArea", { ...wa, y })} />
-                  <Text label="Powers (W)" value={(v.set?.["laser.watts"] ?? []).join(", ")} hint={(j.laser.watts ?? []).join(", ")} onChange={(t) => { const w = t.split(/[ ,]+/).map(Number).filter((x) => x > 0); setIn(i, "laser.watts", w.length ? w : undefined); }} />
-                  {galvo && <NumIn label="Lens field" value={lens.fieldSize} placeholder={String(j.corrections?.lens?.fieldSize ?? "")} onChange={(fieldSize) => setIn(i, "corrections.lens", { ...lens, fieldSize })} />}
+                  <NumIn label={tr("Width")} value={wa.x} placeholder={String(j.laser.workArea?.x ?? "")} onChange={(x) => setIn(i, "laser.workArea", { ...wa, x })} />
+                  <NumIn label={tr("Height")} value={wa.y} placeholder={String(j.laser.workArea?.y ?? "")} onChange={(y) => setIn(i, "laser.workArea", { ...wa, y })} />
+                  <Text label={tr("Powers (W)")} value={(v.set?.["laser.watts"] ?? []).join(", ")} hint={(j.laser.watts ?? []).join(", ")} onChange={(t) => { const w = t.split(/[ ,]+/).map(Number).filter((x) => x > 0); setIn(i, "laser.watts", w.length ? w : undefined); }} />
+                  {galvo && <NumIn label={tr("Lens field")} value={lens.fieldSize} placeholder={String(j.corrections?.lens?.fieldSize ?? "")} onChange={(fieldSize) => setIn(i, "corrections.lens", { ...lens, fieldSize })} />}
                 </div>
-                <Text label="About this version (optional)" value={v.about ?? ""} onChange={(about) => putOne(i, { ...v, about: about || undefined })} />
+                <Text label={tr("About this version (optional)")} value={v.about ?? ""} onChange={(about) => putOne(i, { ...v, about: about || undefined })} />
                 <OtherChanges set={v.set ?? {}} onChange={(rest) => putOne(i, { ...v, set: { ...pickKeys(v.set ?? {}, HANDLED), ...rest } })} />
                 <div className="row">
-                  <label className="toggle"><input type="radio" checked={!!v.default} onChange={() => put(vs.map((x, n) => ({ ...x, default: n === i ? true : undefined })))} /><span>Picked first</span></label>
-                  {galvo && <button className="btn small" onClick={() => lensFile(i)}>{lens.cor ? "Lens corrections read · Change…" : "Lens corrections (.cor)…"}</button>}
+                  <label className="toggle"><input type="radio" checked={!!v.default} onChange={() => put(vs.map((x, n) => ({ ...x, default: n === i ? true : undefined })))} /><span>{tr("Picked first")}</span></label>
+                  {galvo && <button className="btn small" onClick={() => lensFile(i)}>{lens.cor ? tr("Lens corrections read · Change…") : tr("Lens corrections (.cor)…")}</button>}
                   <span className="spacer" />
-                  <button className="btn small" onClick={() => put(vs.length > 2 ? vs.filter((_, n) => n !== i) : undefined)}>{vs.length > 2 ? "Remove" : "Back to one version"}</button>
+                  <button className="btn small" onClick={() => put(vs.length > 2 ? vs.filter((_, n) => n !== i) : undefined)}>{vs.length > 2 ? tr("Remove") : tr("Back to one version")}</button>
                 </div>
               </div>
             );
           })}
-          <button className="btn small" onClick={() => put([...vs, { id: `v${vs.length + 1}`, label: `Version ${vs.length + 1}`, set: {} }])}>Add a version</button>
+          <button className="btn small" onClick={() => put([...vs, { id: `v${vs.length + 1}`, label: tr("Version {v}", { v: String(vs.length + 1) }), set: {} }])}>{tr("Add a version")}</button>
         </>
       )}
     </div>
@@ -863,7 +864,7 @@ function OtherChanges({ set, onChange }: { set: Json; onChange: (rest: Json) => 
     if (!text.trim()) { setBad(""); onChange({}); return; }
     try {
       const v = JSON.parse(text);
-      if (typeof v !== "object" || v === null || Array.isArray(v)) throw new Error("It should be an object: {\"path\": value}.");
+      if (typeof v !== "object" || v === null || Array.isArray(v)) throw new Error(tr("It should be an object: {\"path\": value}."));
       setBad("");
       onChange(v);
     } catch (e) {
@@ -872,8 +873,8 @@ function OtherChanges({ set, onChange }: { set: Json; onChange: (rest: Json) => 
   };
   return (
     <label className="field">
-      <span className="field-label">Other changes (optional, JSON)</span>
-      <textarea className="mono" rows={2} spellCheck={false} value={text} placeholder={'{"driver.settings": {"maxRate": 6000}, "laser.spot": 0.05}'} onChange={(e) => setText(e.target.value)} onBlur={commit} />
+      <span className="field-label">{tr("Other changes (optional, JSON)")}</span>
+      <textarea className="mono" rows={2} spellCheck={false} value={text} placeholder={tr("{\"driver.settings\": {\"maxRate\": 6000}, \"laser.spot\": 0.05}")} onChange={(e) => setText(e.target.value)} onBlur={commit} />
       {bad && <div className="warning">{bad}</div>}
     </label>
   );
@@ -920,16 +921,16 @@ function MaterialsEdit({ j, files, setPkg }: { j: Json; files: Files; setPkg: (j
   };
   return (
     <div className="field">
-      <span className="field-label">Material settings it comes with</span>
-      <TextInput label="From (shown in the library)" value={j.materials?.source ?? ""} placeholder={j.manufacturer} disabled={!j.materials} onChange={(v) => setPkg({ ...j, materials: { ...j.materials, source: v || undefined } })} />
+      <span className="field-label">{tr("Material settings it comes with")}</span>
+      <TextInput label={tr("From (shown in the library)")} value={j.materials?.source ?? ""} placeholder={j.manufacturer} disabled={!j.materials} onChange={(v) => setPkg({ ...j, materials: { ...j.materials, source: v || undefined } })} />
       {sets.map((st) => (!st.watts.length ? (
-        <div key={st.name} className="muted-text">{st.label ? `${st.label}: ` : ""}Give the laser its power choices first: material settings go by power.</div>
+        <div key={st.name} className="muted-text">{st.label ? `${st.label}: ` : ""}{tr("Give the laser its power choices first: material settings go by power.")}</div>
       ) : st.watts.map((w) => (
         <div key={`${st.name}-${w}`} className="row device-materials">
-          <span style={{ flex: 1 }}>{st.label ? `${st.label}, ` : ""}{w} W: {count(st.name, w) ? `${count(st.name, w)} settings` : "none"}</span>
-          <PopSelect value="" onChange={(id) => fromLaser(id, st.name, w)} options={[{ value: "", label: "From my laser…" }, ...machines.filter((m) => !m.virtualLaser).map((m) => ({ value: m.id, label: m.name }))]} />
-          <button className="btn small" onClick={() => fromFile(st.name, w)}>From a file…</button>
-          {count(st.name, w) > 0 && <button className="btn small" onClick={() => store(st.name, w, null)}>Clear</button>}
+          <span style={{ flex: 1 }}>{st.label ? `${st.label}, ` : ""}{w} W: {count(st.name, w) ? tr("{v} settings", { v: String(count(st.name, w)) }) : "none"}</span>
+          <PopSelect value="" onChange={(id) => fromLaser(id, st.name, w)} options={[{ value: "", label: tr("From my laser…") }, ...machines.filter((m) => !m.virtualLaser).map((m) => ({ value: m.id, label: m.name }))]} />
+          <button className="btn small" onClick={() => fromFile(st.name, w)}>{tr("From a file…")}</button>
+          {count(st.name, w) > 0 && <button className="btn small" onClick={() => store(st.name, w, null)}>{tr("Clear")}</button>}
         </div>
       ))))}
     </div>
@@ -959,7 +960,7 @@ export function LaserDeviceEditorWindow() {
     <div className="modal-back">
       <div className="modal wizard">
         <header>
-          <h2>{open.start ? `Edit ${open.start.json.manufacturer} ${open.start.json.model}` : "New laser device"}</h2>
+          <h2>{open.start ? tr("Edit {manufacturer} {model}", { manufacturer: String(open.start.json.manufacturer), model: String(open.start.json.model) }) : tr("New laser device")}</h2>
           <button className="icon-btn" onClick={close}>✕</button>
         </header>
         <div className="wiz-body">
@@ -986,7 +987,7 @@ export async function editDeviceOf(m: Machine): Promise<void> {
     ? { ...dev.json, version: nextVersion(dev.json.version) }
     : { ...dev.json, id: suggestId(dev.json.manufacturer, `${dev.json.model} mine`), version: "1.0.0", model: `${dev.json.model} (mine)`, verified: undefined };
   setState({ deviceEditor: { start: { json, files } } });
-  if (!own) toast("PiLight's own device can't be changed here: this is a new device based on it.");
+  if (!own) toast(tr("PiLight's own device can't be changed here: this is a new device based on it."));
 }
 
 
@@ -1044,16 +1045,16 @@ export function LaserDevicesWindow() {
   const lib = () => import("../lib/pidev/installed");
   const remove = async (d: Installed) => {
     const { ask } = await import("@tauri-apps/plugin-dialog");
-    const keeps = d.lasers.length ? `\n\n${d.lasers.join(", ")} keep${d.lasers.length === 1 ? "s" : ""} its settings.` : "";
-    const back = d.shipped ? "\n\nPiLight's own version of it comes back in Add Laser's list." : "";
-    if (!(await ask(`Remove the ${d.manufacturer} ${d.model} (version ${d.version}) from Add Laser's list?${back}${keeps}\n\nSave it as a file first if you may want it again.`, { title: "Remove laser device", kind: "warning", okLabel: "Remove", cancelLabel: "Cancel" }))) return;
+    const keeps = d.lasers.length ? tr("{v} keep{s} its settings.", { v: String(d.lasers.join(", ")), s: String(d.lasers.length === 1 ? "s" : "") }) : "";
+    const back = d.shipped ? ("\n\n" + tr("PiLight's own version of it comes back in Add Laser's list.")) : "";
+    if (!(await ask(tr("Remove the {manufacturer} {model} (version {version}) from Add Laser's list?{back}{keeps}\n\nSave it as a file first if you may want it again.", { manufacturer: String(d.manufacturer), model: String(d.model), version: String(d.version), back: String(back), keeps: String(keeps) }), { title: tr("Remove laser device"), kind: "warning", okLabel: tr("Remove"), cancelLabel: tr("Cancel") }))) return;
     await (await lib()).removeInstalledDevice(d.file);
-    toast(`Removed the ${d.manufacturer} ${d.model}.`);
+    toast(tr("Removed the {manufacturer} {model}.", { manufacturer: String(d.manufacturer), model: String(d.model) }));
     setTick((t) => t + 1);
   };
   const save = async (d: Installed) => {
     const path = await (await lib()).exportInstalledDevice(d.file);
-    if (path) toast(`Saved ${path.split(/[\\/]/).pop()}.`);
+    if (path) toast(tr("Saved {v}.", { v: String(path.split(/[\\/]/).pop()) }));
   };
   const edit = async (d: Installed) => {
     const dev = await (await lib()).devicePackage(d.id);
@@ -1066,21 +1067,21 @@ export function LaserDevicesWindow() {
     <div className="modal-back">
       <div className="modal device-list">
         <header>
-          <h2>Laser devices</h2>
+          <h2>{tr("Laser devices")}</h2>
           <button className="icon-btn" onClick={close}>✕</button>
         </header>
         <div className="device-list-body">
-          <div className="muted-text">Devices you imported or made. PiLight's own are always in Add Laser's list.</div>
-          {list === null ? <div className="muted-text">Loading…</div> : !list.length ? <div className="muted-text">None yet. Import… below, or dropping a .pidev file on the window, adds one; New… or Add Laser ▸ Set it up myself makes one.</div> : (
+          <div className="muted-text">{tr("Devices you imported or made. PiLight's own are always in Add Laser's list.")}</div>
+          {list === null ? <div className="muted-text">{tr("Loading…")}</div> : !list.length ? <div className="muted-text">{tr("None yet. Import… below, or dropping a .pidev file on the window, adds one; New… or Add Laser ▸ Set it up myself makes one.")}</div> : (
             <table className="device-list-table">
               <tbody>
                 {list.map((d) => (
                   <tr key={d.file}>
-                    <td><b>{d.manufacturer} {d.model}</b><div className="muted-text">{d.id} · version {d.version}{d.from ? ` · ${fromLabel(d.from)}, from PiLight's online list` : ""}{d.shipped ? " · replaces PiLight's own" : ""}{d.lasers.length ? ` · used by ${d.lasers.join(", ")}` : ""}</div></td>
+                    <td><b>{d.manufacturer} {d.model}</b><div className="muted-text">{d.id}{" "}{tr("· version")}{" "}{d.version}{d.from ? (" " + tr("· {v}, from PiLight's online list", { v: String(fromLabel(d.from)) })) : ""}{d.shipped ? (" " + tr("· replaces PiLight's own")) : ""}{d.lasers.length ? (" " + tr("· used by {v}", { v: String(d.lasers.join(", ")) })) : ""}</div></td>
                     <td className="device-list-actions">
-                      <button className="btn small" onClick={() => edit(d)}>Edit…</button>
-                      <button className="btn small" onClick={() => save(d)}>Save as File…</button>
-                      <button className="btn small danger" onClick={() => remove(d)}>Remove…</button>
+                      <button className="btn small" onClick={() => edit(d)}>{tr("Edit…")}</button>
+                      <button className="btn small" onClick={() => save(d)}>{tr("Save as File…")}</button>
+                      <button className="btn small danger" onClick={() => remove(d)}>{tr("Remove…")}</button>
                     </td>
                   </tr>
                 ))}
@@ -1089,11 +1090,11 @@ export function LaserDevicesWindow() {
           )}
         </div>
         <footer>
-          <button className="btn" onClick={() => import("../lib/pidev/installed").then((m) => m.importLaserDevice()).then(() => setTick((t) => t + 1))}>Import…</button>
-          <button className="btn" onClick={() => setState({ deviceList: false, deviceEditor: { start: null } })}>New…</button>
-          <button className="btn" onClick={() => setState({ deviceOnline: true })}>Look Online…</button>
+          <button className="btn" onClick={() => import("../lib/pidev/installed").then((m) => m.importLaserDevice()).then(() => setTick((t) => t + 1))}>{tr("Import…")}</button>
+          <button className="btn" onClick={() => setState({ deviceList: false, deviceEditor: { start: null } })}>{tr("New…")}</button>
+          <button className="btn" onClick={() => setState({ deviceOnline: true })}>{tr("Look Online…")}</button>
           <span style={{ flex: 1 }} />
-          <button className="btn primary" onClick={close}>Done</button>
+          <button className="btn primary" onClick={close}>{tr("Done")}</button>
         </footer>
       </div>
     </div>
@@ -1123,10 +1124,10 @@ export function DeviceOnlineWindow() {
     setBusy(e.id);
     try {
       await (await import("../lib/pidev/installed")).installOnlineDevice(e);
-      toast(`Added the ${e.manufacturer} ${e.model} (version ${e.version}) to Add Laser's list.`);
+      toast(tr("Added the {manufacturer} {model} (version {version}) to Add Laser's list.", { manufacturer: String(e.manufacturer), model: String(e.model), version: String(e.version) }));
       setTick((t) => t + 1);
     } catch (x) {
-      toast(`The ${e.manufacturer} ${e.model} wasn't added: ${(x as Error).message ?? x}`, "error");
+      toast(tr("The {manufacturer} {model} wasn't added: {v}", { manufacturer: String(e.manufacturer), model: String(e.model), v: String((x as Error).message ?? x) }), "error");
     } finally {
       setBusy("");
     }
@@ -1139,15 +1140,15 @@ export function DeviceOnlineWindow() {
     <div className="modal-back">
       <div className="modal device-list">
         <header>
-          <h2>Laser devices online</h2>
+          <h2>{tr("Laser devices online")}</h2>
           <button className="icon-btn" onClick={close}>✕</button>
         </header>
         <div className="device-list-body">
-          <div className="muted-text">Lasers PiLight lists online, newer than this PiLight or not in it yet. PiLight checks the list was signed by PiLight and each file is the one it lists.</div>
-          {err ? <div className="warning">{err}</div> : list === null ? <div className="muted-text">Reading PiLight's list…</div> : (
+          <div className="muted-text">{tr("Lasers PiLight lists online, newer than this PiLight or not in it yet. PiLight checks the list was signed by PiLight and each file is the one it lists.")}</div>
+          {err ? <div className="warning">{err}</div> : list === null ? <div className="muted-text">{tr("Reading PiLight's list…")}</div> : (
             <>
-              <input className="device-online-find" value={find} placeholder="Find a manufacturer or model" onChange={(e) => setFind(e.target.value)} />
-              {!shown.length ? <div className="muted-text">{list.length ? "Nothing matches." : "The list is empty for now."}</div> : (
+              <input className="device-online-find" value={find} placeholder={tr("Find a manufacturer or model")} onChange={(e) => setFind(e.target.value)} />
+              {!shown.length ? <div className="muted-text">{list.length ? tr("Nothing matches.") : tr("The list is empty for now.")}</div> : (
                 <table className="device-list-table">
                   <tbody>
                     {shown.map((e) => {
@@ -1156,12 +1157,12 @@ export function DeviceOnlineWindow() {
                         <tr key={e.id}>
                           <td>
                             <b>{e.manufacturer} {e.model}</b>
-                            <div className="muted-text">version {e.version} · {fromLabel(e.from)}{e.verified ? " · tried on a real laser" : ""}{e.versions?.length ? ` · ${e.versions.join(", ")}` : ""}</div>
+                            <div className="muted-text">{tr("version")}{" "}{e.version} · {fromLabel(e.from)}{e.verified ? (" " + tr("· tried on a real laser")) : ""}{e.versions?.length ? ` · ${e.versions.join(", ")}` : ""}</div>
                             {e.about && <div className="muted-text">{e.about}</div>}
                           </td>
                           <td className="device-list-actions">
-                            {st.state === "have" ? <span className="muted-text">You have {st.have === e.version ? "it" : `version ${st.have}`}</span>
-                              : <button className="btn small primary" disabled={!!busy} onClick={() => add(e)}>{busy === e.id ? "Adding…" : st.state === "update" ? `Update from ${st.have}` : "Add"}</button>}
+                            {st.state === "have" ? <span className="muted-text">{tr("You have")}{" "}{st.have === e.version ? tr("it") : tr("version {have}", { have: String(st.have) })}</span>
+                              : <button className="btn small primary" disabled={!!busy} onClick={() => add(e)}>{busy === e.id ? tr("Adding…") : st.state === "update" ? tr("Update from {have}", { have: String(st.have) }) : tr("Add")}</button>}
                           </td>
                         </tr>
                       );
@@ -1174,7 +1175,7 @@ export function DeviceOnlineWindow() {
         </div>
         <footer>
           <span style={{ flex: 1 }} />
-          <button className="btn primary" onClick={close}>Done</button>
+          <button className="btn primary" onClick={close}>{tr("Done")}</button>
         </footer>
       </div>
     </div>

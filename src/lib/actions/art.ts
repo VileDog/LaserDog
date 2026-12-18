@@ -1,4 +1,5 @@
 // The art library: saved artwork to insert again.
+import { t } from "../i18n";
 import { workArea } from "../workArea";
 import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
@@ -31,7 +32,7 @@ export async function artEntries(): Promise<ArtEntry[]> {
 async function storeArt(entries: ArtEntry[]) {
   artCache = entries;
   artListeners.forEach((f) => f());
-  await invoke("appdata_save", { name: "artlib.json", json: JSON.stringify({ version: 1, entries }) }).catch((e) => toast(`Couldn't save the art library: ${e}`, "error"));
+  await invoke("appdata_save", { name: "artlib.json", json: JSON.stringify({ version: 1, entries }) }).catch((e) => toast(t("Couldn't save the art library: {e}", { e: String(e) }), "error"));
 }
 
 /** Save the selection (whole groups) to the art library under `name`. */
@@ -40,14 +41,14 @@ export async function saveSelectionToArt(name: string) {
   const ids = withGroups(st.selection, st.doc.items);
   const items = st.doc.items.filter((i) => ids.includes(i.id));
   const box = unionBox(items);
-  if (!items.length || !box) return toast("Select what to save first.", "error");
+  if (!items.length || !box) return toast(t("Select what to save first."), "error");
   const { items: atOrigin, width, height } = normalize(items, box, translate);
   const layers = st.doc.layers.filter((l) => items.some((i) => i.layerId === l.id));
   const images: Record<string, string> = {};
   for (const it of items) if (it.kind === "image") { const c = imageCache.get(it.imageId); if (c) images[it.imageId] = c.dataUrl; }
   const entry: ArtEntry = { id: `a${Date.now().toString(36)}`, name: name.trim() || "Untitled", items: atOrigin, layers, images, width, height, savedAt: Date.now() };
   await storeArt([entry, ...(await artEntries())]);
-  toast(`Saved “${entry.name}” to the art library.`);
+  toast(t("Saved “{name}” to the art library.", { name: String(entry.name) }));
 }
 
 /** Drop an entry into the design, centered on the work area (or at its top-left if it's bigger). */

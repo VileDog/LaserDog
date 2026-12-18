@@ -1,3 +1,4 @@
+import { t as tr } from "../lib/i18n";
 import { findLayer } from "../lib/subLayers";
 import { useEffect, useRef, useState } from "react";
 import { PopSelect } from "./fields";
@@ -72,7 +73,7 @@ export function Sim3D({ src, shown }: { src: SimSource; shown: boolean }) {
     <div className={`sim-wrap ${shown ? "" : "away"}`}>
       <div ref={host} className="sim-host" />
       <div className="sim-toolbar">
-        <PopSelect className="auto" value={matKey} onChange={setMatKey} hint="Material on the bed" options={Object.entries(MATERIALS).map(([k, m]) => ({ value: k, label: m.name }))} />
+        <PopSelect className="auto" value={matKey} onChange={setMatKey} hint={tr("Material on the bed")} options={Object.entries(MATERIALS).map(([k, m]) => ({ value: k, label: m.name }))} />
         <button
           className="btn small"
           disabled={previewing}
@@ -80,14 +81,14 @@ export function Sim3D({ src, shown }: { src: SimSource; shown: boolean }) {
             setPreviewing(true);
             void api.current?.preview().finally(() => setPreviewing(false));
           }}
-          title="Render the whole job instantly from the generated toolpath"
+          title={tr("Render the whole job instantly from the generated toolpath")}
         >
-          {previewing ? "Generating…" : "Instant preview"}
+          {previewing ? tr("Generating…") : tr("Instant preview")}
         </button>
-        <button className="btn small" onClick={() => api.current?.clear()}>Fresh material</button>
-        <label className="toggle"><input type="checkbox" checked={showTravel} onChange={(e) => setShowTravel(e.target.checked)} /> <span>Show travel moves</span></label>
-        <label className="sim-speed" title="How many times faster than real time jobs run">
-          <span>Speed</span>
+        <button className="btn small" onClick={() => api.current?.clear()}>{tr("Fresh material")}</button>
+        <label className="toggle"><input type="checkbox" checked={showTravel} onChange={(e) => setShowTravel(e.target.checked)} /> <span>{tr("Show travel moves")}</span></label>
+        <label className="sim-speed" title={tr("How many times faster than real time jobs run")}>
+          <span>{tr("Speed")}</span>
           <input
             type="range" min={0} max={3} step={0.01} value={Math.log10(speed)}
             onChange={(e) => {
@@ -99,7 +100,7 @@ export function Sim3D({ src, shown }: { src: SimSource; shown: boolean }) {
           <b>{speed}×</b>
         </label>
       </div>
-      <div className="sim-help">Drag to orbit · right-drag to pan · scroll to zoom. Press <b>Start simulation</b> in the Job panel to watch the job run.</div>
+      <div className="sim-help">{tr("Drag to orbit · right-drag to pan · scroll to zoom. Press")}{" "}<b>{tr("Start simulation")}</b>{" "}{tr("in the Job panel to watch the job run.")}</div>
     </div>
   );
 }

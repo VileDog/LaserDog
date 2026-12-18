@@ -9,7 +9,7 @@ import { fmtLen, fmtSizeU, type Units } from "../lib/units";
 import { bedUpY } from "../lib/coords";
 
 // design points shown with 0,0 at the lower left
-const fmtPt = (x: number, y: number, u: Units) => (u === "in" ? `${(x / 25.4).toFixed(2)}, ${(bedUpY(y) / 25.4).toFixed(2)} in` : `${x.toFixed(1)}, ${bedUpY(y).toFixed(1)} mm`);
+const fmtPt = (x: number, y: number, u: Units) => (u === "in" ? t("{v}, {v2} in", { v: String((x / 25.4).toFixed(2)), v2: String((bedUpY(y) / 25.4).toFixed(2)) }) : t("{v}, {v2} mm", { v: String(x.toFixed(1)), v2: String(bedUpY(y).toFixed(1)) }));
 import { CameraRow } from "./CameraRow";
 import { RotaryPanel } from "./RotaryPanel";
 import { deleteMachine, patchMachine } from "../lib/machineSettings";

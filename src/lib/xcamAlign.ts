@@ -6,6 +6,7 @@
 // are then found in a homed photo and remembered by where they *appear* on the
 // bed plane. Every later photo re-fits the homography from the markers alone,
 // so a bumped lid or camera is corrected without the red dot.
+import { t as tr } from "./i18n";
 import { applyH, bedToImage, calibrate, autoK1, distort, fitHomography, imageToBed, invert3, undistort, type CameraCalib } from "./camera";
 import type { Pt } from "./types";
 
@@ -62,18 +63,18 @@ export type LearnResult =
 
 /** Fit the camera from the red-dot survey, then learn the markers in the homed photo. */
 export function learnFromDots(dots: DotSeen[], blobs: Blob[], imageW: number, imageH: number, bedW: number, bedH: number): LearnResult {
-  if (dots.length < 6) return { error: `The camera saw the red dot at only ${dots.length} spots (6 or more are needed). Is the lid closed and the bed clear?` };
+  if (dots.length < 6) return { error: tr("The camera saw the red dot at only {length} spots (6 or more are needed). Is the lid closed and the bed clear?", { length: String(dots.length) }) };
   const seen = dots.map((d) => ({ x: d.imgX, y: d.imgY }));
   const bed = dots.map((d) => ({ x: d.bedX, y: d.bedY }));
   const k1 = autoK1(seen, bed, imageW, imageH);
   const fit = calibrate(seen, bed, k1, imageW, imageH);
-  if (!(fit.rmsMm < 3)) return { error: `The calibration didn't fit (±${fit.rmsMm.toFixed(0)} mm), so it wasn't saved. The red dot was probably hidden behind the head at some spots.` };
+  if (!(fit.rmsMm < 3)) return { error: tr("The calibration didn't fit (±{v} mm), so it wasn't saved. The red dot was probably hidden behind the head at some spots.", { v: String(fit.rmsMm.toFixed(0)) }) };
   const probe: CameraCalib = { machineId: "", source: "", label: "", imageW, imageH, k1, h: fit.h, hInv: fit.hInv, rmsMm: fit.rmsMm, maxMm: fit.maxMm, created: "" };
   // keep markers that land near the bed (the frame's rail holes etc. are further out)
   const markers = pickMarkers(blobs)
     .map((m) => ({ kind: m.kind, bed: imageToBed(probe, m.img) }))
     .filter((m) => m.bed.x > -80 && m.bed.y > -80 && m.bed.x < bedW + 80 && m.bed.y < bedH + 80);
-  if (markers.length < 4) return { error: `Found only ${markers.length} of the X1's bed targets in the photo. Clear the bed (no honeycomb or grid) and try again.` };
+  if (markers.length < 4) return { error: tr("Found only {length} of the X1's bed targets in the photo. Clear the bed (no honeycomb or grid) and try again.", { length: String(markers.length) }) };
   return { k1, h: fit.h, hInv: fit.hInv, rmsMm: fit.rmsMm, maxMm: fit.maxMm, markers };
 }
 
@@ -97,9 +98,9 @@ export function realign(calib: CameraCalib, markers: Marker[], blobs: Blob[], se
       bed.push(m.bed);
     }
   }
-  if (seen.length < 4) return { error: `Found only ${seen.length} of ${markers.length} bed targets in the photo — is something covering them?` };
+  if (seen.length < 4) return { error: tr("Found only {length} of {length2} bed targets in the photo — is something covering them?", { length: String(seen.length), length2: String(markers.length) }) };
   const fit = calibrate(seen, bed, calib.k1, calib.imageW, calib.imageH);
-  if (!(fit.rmsMm < 3)) return { error: `the bed targets didn't fit (±${fit.rmsMm.toFixed(0)} mm)` };
+  if (!(fit.rmsMm < 3)) return { error: tr("the bed targets didn't fit (±{v} mm)", { v: String(fit.rmsMm.toFixed(0)) }) };
   return { ...fit, matched: seen.length };
 }
 
@@ -388,10 +389,10 @@ export function x1ModelFromBlobs(blobs: Blob[], imageW: number, imageH: number, 
   }
   // a first fit has 12 unknowns: 7+ targets leave something to check; a re-fit keeps the lens (11)
   const need = prev ? 6 : 7;
-  if (obs.length < need) return { error: `Found only ${obs.length} of the X1's 8 bed targets in the photo (${need} are needed). Clear the bed (no honeycomb or grid) and try again.` };
+  if (obs.length < need) return { error: tr("Found only {length} of the X1's 8 bed targets in the photo ({need} are needed). Clear the bed (no honeycomb or grid) and try again.", { length: String(obs.length), need: String(need) }) };
   const m = fitX1Model(obs, imageW, imageH, prev ? { k1: prev.k1, k2: prev.k2, k3: prev.k3 } : lens);
-  if (!m) return { error: "Couldn't fit the camera to the bed targets." };
-  if (!(m.rmsMm < 2)) return { error: `The bed targets don't fit the measurements (±${m.rmsMm.toFixed(1)} mm). Check the target measurements.` };
+  if (!m) return { error: tr("Couldn't fit the camera to the bed targets.") };
+  if (!(m.rmsMm < 2)) return { error: tr("The bed targets don't fit the measurements (±{v} mm). Check the target measurements.", { v: String(m.rmsMm.toFixed(1)) }) };
   return { ...m, targetsFound: obs.length };
 }
 
@@ -416,7 +417,7 @@ export function x1Predict(m: X1Model, pl: Placement, laser: Pt, imageW: number, 
  * the bed raised by `z` mm (the X1's axes are taken as parallel to its bed
  * targets: translation only). */
 export function x1Place(m: X1Model, dots: DotSeen[], imageW: number, imageH: number, z = 0, dotCorrection: Pt = X1_DOT_CORRECTION): { place: Placement; rmsMm: number } | { error: string } {
-  if (!dots.length) return { error: "The camera didn't see the red dot. Is the lid closed and the back-left of the bed clear?" };
+  if (!dots.length) return { error: tr("The camera didn't see the red dot. Is the lid closed and the back-left of the bed clear?") };
   const all = dots.map((d) => {
     const local = x1ImageToLocal(m, { x: d.imgX, y: d.imgY }, z, imageW, imageH);
     return { local, laser: { x: d.bedX, y: d.bedY }, t: { x: d.bedX - local.x, y: d.bedY - local.y } };
@@ -425,7 +426,7 @@ export function x1Place(m: X1Model, dots: DotSeen[], imageW: number, imageH: num
   const med = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
   const mx = med(all.map((p) => p.t.x)), my = med(all.map((p) => p.t.y));
   const pairs = all.filter((p) => Math.hypot(p.t.x - mx, p.t.y - my) < 3);
-  if (pairs.length < 2) return { error: `The camera saw the red dot clearly at only ${pairs.length} spot${pairs.length === 1 ? "" : "s"} (2 are needed). Is the lid closed and the back-left of the bed clear?` };
+  if (pairs.length < 2) return { error: tr("The camera saw the red dot clearly at only {length} spot{s} (2 are needed). Is the lid closed and the back-left of the bed clear?", { length: String(pairs.length), s: String(pairs.length === 1 ? "" : "s") }) };
   const tx0 = pairs.reduce((s, p) => s + p.t.x, 0) / pairs.length;
   const ty0 = pairs.reduce((s, p) => s + p.t.y, 0) / pairs.length;
   const errs = pairs.map((p) => Math.hypot(p.local.x + tx0 - p.laser.x, p.local.y + ty0 - p.laser.y));

@@ -1,6 +1,7 @@
 // Material test grids: one setting changes down the rows, another across the
 // columns; every cell gets its own layer so it burns with its own values.
 // Pure functions only, so they can be tested in node.
+import { t as tr } from "./i18n";
 import type { Layer, LayerMode } from "./types";
 import { fmtSpeed, type SpeedUnit } from "./units";
 
@@ -8,11 +9,11 @@ export type TestParam = "speed" | "power" | "interval" | "passes" | "frequency";
 
 // `short` goes in front of the value in the test's layer names ("S100 · P50%"); passes read "2×" by themselves
 export const PARAM_INFO: Record<TestParam, { label: string; short: string; unit: string; key: keyof Layer; integer?: boolean }> = {
-  speed: { label: "Speed", short: "S", unit: "mm/s", key: "speed" },
-  power: { label: "Power", short: "P", unit: "%", key: "powerMax" },
-  interval: { label: "Line interval", short: "I", unit: "mm", key: "interval" },
-  passes: { label: "Passes", short: "", unit: "×", key: "passes", integer: true },
-  frequency: { label: "Frequency", short: "F", unit: "kHz", key: "frequencyKhz" },
+  speed: { label: tr("Speed"), short: "S", unit: "mm/s", key: "speed" },
+  power: { label: tr("Power"), short: "P", unit: "%", key: "powerMax" },
+  interval: { label: tr("Line interval"), short: "I", unit: "mm", key: "interval" },
+  passes: { label: tr("Passes"), short: "", unit: "×", key: "passes", integer: true },
+  frequency: { label: tr("Frequency"), short: "F", unit: "kHz", key: "frequencyKhz" },
 };
 
 export interface Axis {
@@ -28,6 +29,8 @@ export interface TestSpec {
   rows: Axis;
   cols: Axis;
   mode: LayerMode;
+  /** which source burns it, on lasers with two (as `Layer.laserSource`); none = the laser's first */
+  source?: string;
   /** settings for whatever isn't being varied */
   base: { speed: number; power: number; interval: number; passes: number; frequency: number };
   cell: number;
@@ -86,6 +89,7 @@ export function planTest(s: TestSpec, su: SpeedUnit = "mm/s"): { cells: CellPlan
     interval: s.base.interval,
     passes: s.base.passes,
     frequencyKhz: s.base.frequency,
+    ...(s.source ? { laserSource: s.source } : {}),
   };
   const pitch = s.cell + s.gap;
   const cells: CellPlan[] = [];
@@ -140,14 +144,20 @@ export function withPreset(list: TestSpec[], spec: TestSpec): TestSpec[] {
   return i < 0 ? [...list, saved].sort((a, b) => testName(a).localeCompare(testName(b), undefined, { numeric: true, sensitivity: "base" })) : list.map((p, j) => (j === i ? saved : p));
 }
 
-/** Sensible starting ranges for each setting. */
-export function defaultAxis(p: TestParam, galvo: boolean): Axis {
+/** Sensible starting ranges for each setting. `ir`: the 2 W-class infrared source of a blue / infrared laser marks
+ *  metal only slowly (Mecpow's own table for the X1: fills at 100 %, steel and brass 30 mm/s, iron 50, anodized
+ *  aluminum 100). `khz`: the frequencies the laser takes. */
+export function defaultAxis(p: TestParam, galvo: boolean, ir = false, khz: { min?: number; max?: number } = {}): Axis {
+  if (ir && p === "speed") return { param: p, from: 20, to: 100, count: 5 };
+  if (p === "frequency") {
+    const from = Math.max(20, khz.min ?? 0), to = Math.min(100, khz.max ?? 100);
+    return from < to ? { param: p, from, to, count: 5 } : { param: p, from: khz.min ?? to, to, count: 5 };
+  }
   switch (p) {
     case "speed": return galvo ? { param: p, from: 250, to: 2000, count: 5 } : { param: p, from: 50, to: 400, count: 5 };
     case "power": return { param: p, from: 20, to: 100, count: 5 };
     case "interval": return galvo ? { param: p, from: 0.01, to: 0.05, count: 5 } : { param: p, from: 0.05, to: 0.25, count: 5 };
     case "passes": return { param: p, from: 1, to: 4, count: 4 };
-    case "frequency": return { param: p, from: 20, to: 100, count: 5 };
   }
 }
 

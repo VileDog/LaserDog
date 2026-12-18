@@ -1,6 +1,7 @@
 // Unverified lasers: catalog models nobody has confirmed with PiLight yet. After a job finishes on one, PiLight asks
 // once (a note, and a banner in Laser Settings) whether it works; "It works" sends a one-line report to PiLight's
 // report service (maker, model, PiLight version, system, connection: nothing personal, no settings).
+import { t } from "./i18n";
 import { api } from "./api";
 import { getState, setState, toast } from "./store";
 import { rememberMachine } from "./machineSettings";
@@ -24,7 +25,7 @@ export function watchFirstJobs() {
     if (!m || m.jobDone || simulating(getState())) return;
     keep({ ...m, jobDone: true });
     if (unverifiedModel(m) && !m.worksSent)
-      toast(`First job done on the ${m.maker} ${m.model}. This model isn't verified with PiLight yet: if it went well, say so in Laser Settings.`);
+      toast(t("First job done on the {maker} {model}. This model isn't verified with PiLight yet: if it went well, say so in Laser Settings.", { maker: String(m.maker), model: String(m.model) }));
   });
 }
 
@@ -43,7 +44,7 @@ export async function sendWorks(m: Machine, extra: { comment?: string; contact?:
   // a laser from the user's own device file: the file now says it works (docs/PIDEV.md §11.4)
   if (m.device) {
     const { markDeviceVerified } = await import("./pidev/installed");
-    if (await markDeviceVerified(m.device.id).catch(() => false)) toast(`Your ${m.maker} ${m.model} device file now says it works.`);
+    if (await markDeviceVerified(m.device.id).catch(() => false)) toast(t("Your {maker} {model} device file now says it works.", { maker: String(m.maker), model: String(m.model) }));
   }
   return next;
 }

@@ -1,6 +1,7 @@
 // What each PiLight driver offers a laser device file (.pidev, docs/PIDEV.md §6): the lasers it can drive, the
 // links it speaks, its layer fields and their limits, its settings, and the built-in profile it starts from.
 // A device names one driver and only says what differs; it never refers to another device.
+import { t } from "../i18n";
 import type { Controller, LaserKind } from "../types";
 
 export type DeviceLink = "usb" | "wifi" | "ethernet" | "file";
@@ -172,16 +173,16 @@ const b = (hint?: string): SettingSpec => ({ type: "boolean", hint });
 /** The galvo card settings JCZ and BSL share (LightBurn's galvo pages). The lens field and corrections come from
  *  `corrections.lens`; the frequency range and top speed from `layerFields.ranges`. */
 const GALVO_SETTINGS: Record<string, SettingSpec> = {
-  maxRate: n(1, undefined, "Top travel speed, mm/min (time estimates)"),
+  maxRate: n(1, undefined, t("Top travel speed, mm/min (time estimates)")),
   offsetX: n(), offsetY: n(), angle: n(-360, 360),
-  galvo2IsX: b("Galvo 2 moves X"),
+  galvo2IsX: b(t("Galvo 2 moves X")),
   galvo1: { type: "object" }, galvo2: { type: "object" },
   frameSpeed: n(1), jumpSpeed: n(1),
   minJumpDelay: n(0), maxJumpDelay: n(0), jumpDistanceLimit: n(0),
   laserOnDelay: n(), laserOffDelay: n(), endDelay: n(), polygonDelay: n(),
   pwm: b(), fiberType: { type: "string" }, qPulse: b(),
   tickle: b(), ticklePulseUs: n(0), tickleKhz: n(0),
-  fpk: b("First pulse killer"), fpkStartPower: n(0, 100), fpkIncrement: n(0),
+  fpk: b(t("First pulse killer")), fpkStartPower: n(0, 100), fpkIncrement: n(0),
   redDotOffsetX: n(), redDotOffsetY: n(), redDotScaleX: n(), redDotScaleY: n(),
 };
 
@@ -190,12 +191,12 @@ const Z = ["zOffset", "zStep"];
 const GALVO_BASES: Partial<Record<LaserKind, string>> = { fiber: "fiber-30w", mopa: "mopa-60w", uv: "uv-5w" };
 
 const XTOOL_SETTINGS: Record<string, SettingSpec> = {
-  homeFirst: b("Home first and use absolute coordinates"),
-  camera: { type: "string", hint: "A JSON file in the package: camera targets, red dot and Measure data measured on a real machine" },
+  homeFirst: b(t("Home first and use absolute coordinates")),
+  camera: { type: "string", hint: t("A JSON file in the package: camera targets, red dot and Measure data measured on a real machine") },
 };
 const XTOOL_V2_SETTINGS: Record<string, SettingSpec> = {
   ...XTOOL_SETTINGS,
-  bedZ: n(0, 100, "Galvos: the lift position the laser reports when it measures the bare bed, mm"),
+  bedZ: n(0, 100, t("Galvos: the lift position the laser reports when it measures the bare bed, mm")),
 };
 const XTOOL_FIELDS = { default: ["speed", "power", "passes", "interval", "scanAngle", "bidir", "airAssist"], optional: Z, limits: { power: { min: 0, max: 100 } } };
 
@@ -212,10 +213,10 @@ export const DRIVERS: DriverDescriptor[] = [
       limits: { power: { min: 0, max: 100 }, speed: { min: 0 } },
     },
     settings: {
-      sMax: n(1, 100000, "The S value that means full power ($30)"),
+      sMax: n(1, 100000, t("The S value that means full power ($30)")),
       maxRate: n(1), accel: n(1), baud: n(1200, 4000000),
-      dynamicPower: b("M4: power follows speed"), arcFitting: b("Send arcs as G2/G3"),
-      homeOnConnect: b(), zReverse: b("Deeper focus is +Z"),
+      dynamicPower: b("M4: power follows speed"), arcFitting: b(t("Send arcs as G2/G3")),
+      homeOnConnect: b(), zReverse: b(t("Deeper focus is +Z")),
       gcode: { type: "object" },
     },
   },
@@ -234,14 +235,14 @@ export const DRIVERS: DriverDescriptor[] = [
       limits: { power: { min: 0, max: 100 }, speed: { min: 0 } },
     },
     settings: {
-      sMax: n(1, 100000, "The S value that means full power ($30, USB)"),
+      sMax: n(1, 100000, t("The S value that means full power ($30, USB)")),
       maxRate: n(1), accel: n(1), baud: n(1200, 4000000),
       dynamicPower: b("M4: power follows speed"), homeOnConnect: b(),
       gcode: { type: "object" },
     },
   },
   {
-    id: "jcz", version: 1, name: "JCZ (EZCAD) galvo card", controller: "bjjcz", label: "JCZ (EZCAD)", galvoCard: true,
+    id: "jcz", version: 1, name: "JCZ (EZCAD) galvo card", controller: "bjjcz", label: t("JCZ (EZCAD)"), galvoCard: true,
     motion: ["galvo"], kinds: ["fiber", "mopa", "uv"], links: ["usb"],
     baseByKind: GALVO_BASES,
     // UV as recorded, fiber / MOPA from the published command list
@@ -256,7 +257,7 @@ export const DRIVERS: DriverDescriptor[] = [
     settings: GALVO_SETTINGS,
   },
   {
-    id: "bsl", version: 1, name: "BSL galvo card", controller: "bsl", label: "BSL", galvoCard: true,
+    id: "bsl", version: 1, name: "BSL galvo card", controller: "bsl", label: t("BSL"), galvoCard: true,
     motion: ["galvo"], kinds: ["fiber", "mopa", "uv", "co2"], links: ["usb"],
     baseByKind: { ...GALVO_BASES, co2: "commarker-cox" },
     // power: fiber and MOPA as a level of their own; CO2 and UV by the COX's RF CO2 mapping
@@ -267,10 +268,10 @@ export const DRIVERS: DriverDescriptor[] = [
       when: [{ kind: ["mopa", "uv"], show: ["qPulse"] }],
       limits: { power: { min: 0, max: 100 }, frequency: { min: 1, max: 4000 }, speed: { min: 1, max: 20000 } },
     },
-    settings: { ...GALVO_SETTINGS, zStepsPerMm: n(0, undefined, "Powered Z: motor steps per mm (0: not known, so jobs don't move Z)"),
-      sourceOutput: n(-1, 31, "Two sources: the card output, from 0, that picks one (-1: none)"), sourceHigh: b("Level of that output for the blue source: on = high"),
-      irScale1: n(0, undefined, "Galvo 1 scale with the infrared source, % (0: as the blue one)"), irScale2: n(0, undefined, "Galvo 2 scale with the infrared source, %"),
-      jobOutput: n(-1, 31, "A card output, from 0, held on while a job burns, such as a fan's (-1: none)") },
+    settings: { ...GALVO_SETTINGS, zStepsPerMm: n(0, undefined, t("Powered Z: motor steps per mm (0: not known, so jobs don't move Z)")),
+      sourceOutput: n(-1, 31, t("Two sources: the card output, from 0, that picks one (-1: none)")), sourceHigh: b(t("Level of that output for the blue source: on = high")),
+      irScale1: n(0, undefined, t("Galvo 1 scale with the infrared source, % (0: as the blue one)")), irScale2: n(0, undefined, t("Galvo 2 scale with the infrared source, %")),
+      jobOutput: n(-1, 31, t("A card output, from 0, held on while a job burns, such as a fan's (-1: none)")) },
   },
   {
     id: "xtool-v2", version: 1, name: "xTool (V2: X1, P2, P3, F-series, M-series)", controller: "xtool", label: "xTool", makerApp: "xTool Studio",
@@ -291,24 +292,24 @@ export const DRIVERS: DriverDescriptor[] = [
     },
     // what the P-series does differently from the X1 and F2 Ultra (recorded on the P3 and P2S, 2026-12-01/02)
     options: {
-      rasterRules: { values: ["x1", "pSeries"], default: "x1", hint: "How fills and pictures run: the X1's run-ups and top raster speed, or the P-series' run-ups, accelerations and start time (as xTool Studio)" },
-      jobFormat: { values: ["xf", "gcode"], default: "xf", hint: "Jobs go as an .xf file (F2 Ultra) or one packed G-code file (P-series)", caps: { gcode: { frameWaits: true } } },
-      jobStart: { values: ["liftTable", "upload"], default: "liftTable", hint: "G-code jobs: sent with the request that sets the table (P3) or as a plain upload with the lid shut (P2, P2S)",
+      rasterRules: { values: ["x1", "pSeries"], default: "x1", hint: t("How fills and pictures run: the X1's run-ups and top raster speed, or the P-series' run-ups, accelerations and start time (as xTool Studio)") },
+      jobFormat: { values: ["xf", "gcode"], default: "xf", hint: t("Jobs go as an .xf file (F2 Ultra) or one packed G-code file (P-series)"), caps: { gcode: { frameWaits: true } } },
+      jobStart: { values: ["liftTable", "upload"], default: "liftTable", hint: t("G-code jobs: sent with the request that sets the table (P3) or as a plain upload with the lid shut (P2, P2S)"),
         // framing was recorded on the P3 only, and the F2 Ultra's frame starts by itself with the laser on: never send that
         caps: { upload: { noFrame: true } } },
       // the P2S's own job file, recorded from xTool Studio 2026-12-17: "P2s" markers, focus by the head's Z, no bed lift
-      gcodeStyle: { values: ["p3", "p2s"], default: "p3", hint: "G-code jobs: written as xTool Studio writes them for the P3 (bed lift) or the P2S (head focus)" },
+      gcodeStyle: { values: ["p3", "p2s"], default: "p3", hint: t("G-code jobs: written as xTool Studio writes them for the P3 (bed lift) or the P2S (head focus)") },
       // xTool Studio opens the P2S's file socket once at connect and keeps it (recorded 2026-12-17)
-      fileSocket: { values: ["perTransfer", "kept"], default: "perTransfer", hint: "File transfers: a new file connection for each, or one kept open from connecting on (P2S)" },
-      camera: { values: ["auto", "lidOpen", "overview"], default: "auto", hint: "Photos: the laser's usual cameras, the camera in the lid (opened first), or a fixed overview camera above the bed" },
+      fileSocket: { values: ["perTransfer", "kept"], default: "perTransfer", hint: t("File transfers: a new file connection for each, or one kept open from connecting on (P2S)") },
+      camera: { values: ["auto", "lidOpen", "overview"], default: "auto", hint: t("Photos: the laser's usual cameras, the camera in the lid (opened first), or a fixed overview camera above the bed") },
       // the F2 Ultra's .xf has a repeat count per layer: a 256-pass coin is one pass and the count (2026-12-08;
       // not yet run on the laser)
-      passes: { values: ["inJob", "repeat"], default: "inJob", hint: "Several passes: each written into the job, or one pass and a repeat count the laser runs itself (F2 Ultra)" },
+      passes: { values: ["inJob", "repeat"], default: "inJob", hint: t("Several passes: each written into the job, or one pass and a repeat count the laser runs itself (F2 Ultra)") },
       // `G0 Z` between layers and passes, from the height its Measure reports; not yet run on a laser (2026-12-17)
-      jobZ: { values: ["none", "focus"], default: "none", hint: "Z steps in a job: none, or the head moved from where Measure focused it (F2 Ultra, with the zAxis feature)", caps: { focus: { galvoZ: true } } },
+      jobZ: { values: ["none", "focus"], default: "none", hint: t("Z steps in a job: none, or the head moved from where Measure focused it (F2 Ultra, with the zAxis feature)"), caps: { focus: { galvoZ: true } } },
       focus: {
         values: ["measure", "bedLift", "none"], default: "measure",
-        hint: "Measuring the material: the laser's own measure, its IR sensor with the bed raised to focus (P3), or none yet (type the height: the P2 / P2S, whose measure isn't recorded)",
+        hint: t("Measuring the material: the laser's own measure, its IR sensor with the bed raised to focus (P3), or none yet (type the height: the P2 / P2S, whose measure isn't recorded)"),
         caps: { bedLift: { measure: { gantry: "bedLift" } }, none: { measure: { gantry: "none", galvo: "none" } } },
       },
     },
@@ -343,7 +344,7 @@ export const DRIVERS: DriverDescriptor[] = [
   },
   {
     id: "xtool-s1", version: 1, name: "xTool S1", controller: "xtool", label: "xTool", makerApp: "xTool Studio",
-    note: "S1 over USB is experimental: the start sequence comes from xTool's LightBurn setup. Try a low-power test first.",
+    note: t("S1 over USB is experimental: the start sequence comes from xTool's LightBurn setup. Try a low-power test first."),
     motion: ["gantry"], kinds: ["diode"], links: ["usb"],
     caps: { jog: true, headOrigin: true, gcodeJobs: true, recorder: "xtool" },
     profiles: { s1: { base: "xtool-s1", family: "xtool-s1" } },
@@ -355,21 +356,21 @@ export const DRIVERS: DriverDescriptor[] = [
     // Ruida controllers on the network (src-tauri/src/session/ruida.rs, crates/core/src/ruida_job.rs): a first version
     // from public descriptions of the protocol (2026-12-14); owners have run jobs over Ethernet and USB since 2026-12-17. Its USB cable since 2026-12-17
     // (an FTDI serial port); a job can also be saved as an .rd file for a USB stick.
-    id: "ruida", version: 1, name: "Ruida DSP", controller: "ruida", label: "Ruida",
-    note: "Ruida support is new: it has cut and engraved on real lasers, but framing and the current position may not work right yet. Stay at the laser, and try a small job at low power first.",
+    id: "ruida", version: 1, name: "Ruida DSP", controller: "ruida", label: t("Ruida"),
+    note: t("Ruida support is new: it has cut and engraved on real lasers, but framing and the current position may not work right yet. Stay at the laser, and try a small job at low power first."),
     motion: ["gantry"], kinds: ["co2"], links: ["usb", "ethernet", "wifi", "file"],
     baseByKind: { co2: "co2-ruida" },
     caps: { jog: true, noRotary: true },
     options: {
       jobStart: {
-        values: ["panel", "run"], default: "panel", hint: "Start stores the job on the laser and you press Start on its panel, or the laser runs it as soon as it arrives",
+        values: ["panel", "run"], default: "panel", hint: t("Start stores the job on the laser and you press Start on its panel, or the laser runs it as soon as it arrives"),
         caps: { panel: { panelStart: true } },
-        user: { label: "When you press Start", values: { panel: "Store the job; start it at the laser's panel", run: "Run the job at once" } },
+        user: { label: t("When you press Start"), values: { panel: "Store the job; start it at the laser's panel", run: t("Run the job at once") } },
       },
       magic: {
         values: ["auto", "88", "10", "11", "13", "16", "1a", "33", "34", "38", "60", "75", "76", "77", "83", "99", "a1"], default: "auto",
-        hint: "How the controller scrambles what it's sent, by model. PiLight works it out when it connects on the network; over USB, and in .rd files saved for a USB stick, it uses 88 unless another is chosen",
-        user: { label: "Controller key", values: { auto: "Found when connecting (88 on USB)", "88": "88 (most controllers)" } },
+        hint: t("How the controller scrambles what it's sent, by model. PiLight works it out when it connects on the network; over USB, and in .rd files saved for a USB stick, it uses 88 unless another is chosen"),
+        user: { label: t("Controller key"), values: { auto: t("Found when connecting (88 on USB)"), "88": t("88 (most controllers)") } },
       },
     },
     connect: { kinds: [["ruida", "Network"], ["serial", "USB"]], links: { usb: "serial", ethernet: "ruida", wifi: "ruida" } },
@@ -378,7 +379,7 @@ export const DRIVERS: DriverDescriptor[] = [
       optional: [],
       limits: { power: { min: 0, max: 100 }, speed: { min: 0.1, max: 2000 } },
     },
-    settings: { maxRate: n(1, undefined, "Top travel speed, mm/min (time estimates)"), accel: n(1), homeOnConnect: b() },
+    settings: { maxRate: n(1, undefined, t("Top travel speed, mm/min (time estimates)")), accel: n(1), homeOnConnect: b() },
   },
 ];
 

@@ -89,7 +89,7 @@ export function deleteNodes() {
 
 /** Open a closed path at the node, or split an open path in two there. */
 export function breakAtNode() {
-  if (!getState().nodeSel.length) return toast("Select a node to break the path at.");
+  if (!getState().nodeSel.length) return toast(t("Select a node to break the path at."));
   editNodes((nodes, sel, p) => {
     const k = Math.min(...sel);
     if (p.closed) {
@@ -154,7 +154,7 @@ export function simplifyNodes(tol: number) {
     return { closed: p.closed, pts };
   });
   setPaths(it.id, paths, { nodeSel: [] });
-  toast(`Simplified ${before.toLocaleString()} → ${after.toLocaleString()} nodes${skipped ? ` (${skipped} curved path(s) left as is)` : ""}`);
+  toast(t("Simplified {v} → {v2} nodes{v3}", { v: String(before.toLocaleString()), v2: String(after.toLocaleString()), v3: String(skipped ? (" " + t("({skipped} curved path(s) left as is)", { skipped: String(skipped) })) : "") }));
 }
 
 export function insertNodeAt(pi: number, seg: number, t: number) {
@@ -288,7 +288,7 @@ export const countRange = (type: string) => (type === "spiral" ? { min: 1, max: 
 /** Replace selected vector shapes' outlines with fitted smooth curves. */
 export async function smoothSelection(tolerance: number, cornerAngle = 50) {
   const items = selectedItems().filter((i): i is VectorItem => i.kind === "vector");
-  if (!items.length) return toast("Select vector shapes to smooth.");
+  if (!items.length) return toast(t("Select vector shapes to smooth."));
   let before = 0, after = 0;
   const done = new Map<string, Path[]>();
   for (const it of items) {
@@ -307,7 +307,7 @@ export async function smoothSelection(tolerance: number, cornerAngle = 50) {
       return { ...rest, paths: p };
     }),
   });
-  toast(`Smoothed: ${before.toLocaleString()} → ${after.toLocaleString()} nodes (within ${fmtLen(tolerance, getState().units)}).`);
+  toast(t("Smoothed: {v} → {v2} nodes (within {tolerance}).", { v: String(before.toLocaleString()), v2: String(after.toLocaleString()), tolerance: String(fmtLen(tolerance, getState().units)) }));
 }
 
 export const shapePathsOf = (it: Item): Path[] => (it.kind === "vector" ? it.paths : []);

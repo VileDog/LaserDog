@@ -43,7 +43,7 @@ const scan = (file, re, quotes) => {
 };
 for (const f of walk(join(ROOT, "src"), [".ts", ".tsx"])) {
   if (f.includes("/locales/")) continue;
-  scan(f, /(?<![\w.$])t\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/g, `"'\``);
+  scan(f, /(?<![\w.$])(?:t|tr)\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/g, `"'\``);
 }
 for (const f of walk(join(ROOT, "src-tauri/src"), [".rs"])) scan(f, /(?<![\w.])tr\(\s*(")((?:\\.|[^"\\])*)"/g, `"`);
 

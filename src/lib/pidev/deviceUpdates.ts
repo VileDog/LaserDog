@@ -2,6 +2,7 @@
 // It remembers a stamp of every value its device gave it (`Machine.deviceBase`); a value that no longer matches its
 // stamp is the user's. When a newer version of the device arrives, the laser takes the new values everywhere the user
 // hasn't changed something, and Laser Settings can list what the user changed, with the manufacturer's value.
+import { t } from "../i18n";
 import { LASER_CATALOG, fromCatalog, type CatalogModel } from "../laserCatalog";
 import { reportsAs } from "./match";
 import type { Machine } from "../types";
@@ -242,15 +243,15 @@ export function withMakerValue(profiles: Machine[], m: Machine, path?: string): 
 }
 
 const LABELS: Record<string, string> = {
-  bedW: "Work area width", bedH: "Work area height", origin: "Origin", maxRate: "Max speed", accel: "Acceleration",
-  sMax: "Max power value", spot: "Beam spot", kind: "Laser", motion: "Motion", controller: "Controller", baud: "USB speed",
-  zAxis: "Motorized Z", zReverse: "Reverse Z", maxHeight: "Max height", autoFocus: "Auto focus", camera: "Camera",
-  homeOnConnect: "Home when connected", homeFirst: "Home first", dynamicPower: "Dynamic power", arcFitting: "Arcs",
-  fixedPower: "Fixed power", "galvo.fieldSize": "Lens field", "galvo.cor": "Lens corrections",
-  "galvo.correction": "Field calibration", "galvo.frameSpeed": "Frame speed", "galvo.jumpSpeed": "Jump speed",
-  "galvo.maxSpeed": "Top marking speed", "galvo.minFreqKhz": "Lowest frequency", "galvo.maxFreqKhz": "Highest frequency",
-  "galvo.galvo2IsX": "Galvo 2 is X", "galvo.fpk": "First pulse killer", "galvo.tickle": "Tickle", "galvo.zStepsPerMm": "Z steps per mm",
-  "galvo.sourceOutput": "Source output", "galvo.sourceHigh": "Level for blue", "galvo.irScale1": "Infrared scale, galvo 1", "galvo.irScale2": "Infrared scale, galvo 2", "galvo.jobOutput": "Output on during jobs",
+  bedW: t("Work area width"), bedH: t("Work area height"), origin: t("Origin"), maxRate: t("Max speed"), accel: t("Acceleration"),
+  sMax: t("Max power value"), spot: t("Beam spot"), kind: t("Laser"), motion: t("Motion"), controller: t("Controller"), baud: t("USB speed"),
+  zAxis: t("Motorized Z"), zReverse: t("Reverse Z"), maxHeight: t("Max height"), autoFocus: t("Auto focus"), camera: t("Camera"),
+  homeOnConnect: t("Home when connected"), homeFirst: t("Home first"), dynamicPower: t("Dynamic power"), arcFitting: t("Arcs"),
+  fixedPower: t("Fixed power"), "galvo.fieldSize": t("Lens field"), "galvo.cor": t("Lens corrections"),
+  "galvo.correction": t("Field calibration"), "galvo.frameSpeed": t("Frame speed"), "galvo.jumpSpeed": t("Jump speed"),
+  "galvo.maxSpeed": t("Top marking speed"), "galvo.minFreqKhz": t("Lowest frequency"), "galvo.maxFreqKhz": t("Highest frequency"),
+  "galvo.galvo2IsX": t("Galvo 2 is X"), "galvo.fpk": t("First pulse killer"), "galvo.tickle": t("Tickle"), "galvo.zStepsPerMm": t("Z steps per mm"),
+  "galvo.sourceOutput": t("Source output"), "galvo.sourceHigh": t("Level for blue"), "galvo.irScale1": t("Infrared scale, galvo 1"), "galvo.irScale2": t("Infrared scale, galvo 2"), "galvo.jobOutput": t("Output on during jobs"),
 };
 
 /** "galvo.laserOnDelay" → "Laser on delay"; a macro by its id. */

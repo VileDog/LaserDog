@@ -1,4 +1,5 @@
 // Text: glyphs to paths, editing text, text on a path, QR codes and barcodes.
+import { t as tr } from "../i18n";
 import { workArea } from "../workArea";
 import { getPrefs } from "../prefs";
 import { api } from "../api";
@@ -299,7 +300,7 @@ export function textAndGuide(items: Item[] = selectedItems()) {
 /** Lay the selected text along the other selected shape (the shape stays; hide or delete it after). */
 export async function putTextOnPath() {
   const pair = textAndGuide();
-  if (!pair) return toast("Select one text item and the shape it should follow.", "error");
+  if (!pair) return toast(tr("Select one text item and the shape it should follow."), "error");
   const spec: TextSpec = {
     ...pair.text.text!,
     onPath: { guide: { closed: pair.guide.closed, pts: pair.guide.pts.map((q) => ({ ...q })) }, offset: 0, spacing: 0, lift: 0, flip: false },

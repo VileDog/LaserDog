@@ -1,4 +1,5 @@
 // Shape clean-up: break apart, combine, convert to path or to a picture, image masks, join / dedupe, nesting.
+import { t } from "../i18n";
 import { workArea } from "../workArea";
 import { parkParts, placeBox } from "../parkParts";
 import { zoomBus } from "./menu";
@@ -36,23 +37,23 @@ export function breakApart() {
     made.push(...parts);
     return parts;
   });
-  if (!split) return toast("Nothing to break apart — each selected object is a single outline.");
+  if (!split) return toast(t("Nothing to break apart — each selected object is a single outline."));
   commit({ ...st.doc, items }, { selection: made.map((m) => m.id) });
-  toast(`Broke ${split} object${split === 1 ? "" : "s"} into ${made.length} pieces.`);
+  toast(t("Broke {split} object{s} into {length} pieces.", { split: String(split), s: String(split === 1 ? "" : "s"), length: String(made.length) }));
 }
 
 /** Merge the selected vector objects into one (on the first one's layer), so inner shapes act as holes. */
 export function combineSelection() {
   const st = getState();
   const chosen = st.doc.items.filter((i): i is VectorItem => st.selection.includes(i.id) && i.kind === "vector");
-  if (chosen.length < 2) return toast("Select two or more vector objects to combine.");
+  if (chosen.length < 2) return toast(t("Select two or more vector objects to combine."));
   const first = chosen[0];
   const combined: VectorItem = { ...plain(first), id: newId(), name: `${first.name} + ${chosen.length - 1}`, paths: chosen.flatMap((c) => c.paths), groupId: undefined, innerGroups: undefined };
   const ids = new Set(chosen.map((c) => c.id));
   // the combined object takes the first one's place in the stacking order
   const items = st.doc.items.flatMap((it) => (it.id === first.id ? [combined] : ids.has(it.id) ? [] : [it]));
   commit({ ...st.doc, items }, { selection: [combined.id] });
-  toast(`Combined ${chosen.length} objects.`);
+  toast(t("Combined {length} objects.", { length: String(chosen.length) }));
 }
 
 /** Text, barcodes and editable shapes become plain outlines (node-editable). */
@@ -65,9 +66,9 @@ export function convertToPath() {
     n++;
     return plain(it);
   });
-  if (!n) return toast("The selection is already plain paths.");
+  if (!n) return toast(t("The selection is already plain paths."));
   commit({ ...st.doc, items });
-  toast(`Converted ${n} object${n === 1 ? "" : "s"} to paths — they can be node-edited now, but no longer edited as text / shapes.`);
+  toast(t("Converted {n} object{s} to paths — they can be node-edited now, but no longer edited as text / shapes.", { n: String(n), s: String(n === 1 ? "" : "s") }));
 }
 
 /**
@@ -78,7 +79,7 @@ export function convertToPath() {
 export async function convertToBitmap() {
   const st = getState();
   const vecs = selectedItems().filter((i): i is VectorItem => i.kind === "vector");
-  if (!vecs.length) return toast("Select shapes or text to turn into a picture.", "error");
+  if (!vecs.length) return toast(t("Select shapes or text to turn into a picture."), "error");
   const b = unionBox(vecs);
   if (!b || ![b.minX, b.minY, b.maxX, b.maxY].every(isFinite)) return;
   const pad = 0.5; // mm of white round the edge, so outlines aren't cut off
@@ -145,11 +146,11 @@ export function maskPair(items: Item[] = selectedItems()) {
 /** Engrave the selected photo only inside the selected shape. The shape stays — handy for cutting the piece out round the photo. */
 export function maskImage() {
   const pair = maskPair();
-  if (!pair) return toast("Select one image and the closed shape to mask it with.", "error");
+  if (!pair) return toast(t("Select one image and the closed shape to mask it with."), "error");
   const mask = pair.shapes.flatMap((s) => s.paths.filter((p) => p.closed).map((p) => ({ closed: true, pts: p.pts.map((q) => ({ ...q })) })));
   updateItems([pair.image.id], (it) => ({ ...(it as ImageItem), mask }));
   setState({ selection: [pair.image.id] });
-  toast("Masked — only the part inside the shape will engrave. The shape is still there if you want to cut it out.");
+  toast(t("Masked — only the part inside the shape will engrave. The shape is still there if you want to cut it out."));
 }
 
 export function removeMask(id: string) {
@@ -170,7 +171,7 @@ export async function cleanUp(op: "join" | "dedupe", tolerance = op === "join" ?
   const st = getState();
   const ids = st.selection.length ? withGroups(st.selection, st.doc.items) : st.doc.items.filter((i) => pickable(i, st.doc)).map((i) => i.id);
   const vectors = st.doc.items.filter((i): i is VectorItem => ids.includes(i.id) && i.kind === "vector" && !i.barcode);
-  if (!vectors.length) return toast("Select the vector shapes to clean up.", "error");
+  if (!vectors.length) return toast(t("Select the vector shapes to clean up."), "error");
   const byLayer = new Map<string, VectorItem[]>();
   for (const v of vectors) byLayer.set(v.layerId, [...(byLayer.get(v.layerId) ?? []), v]);
   let before = 0, after = 0, openBefore = 0, openAfter = 0, dups = 0, overlap = 0;
@@ -189,7 +190,7 @@ export async function cleanUp(op: "join" | "dedupe", tolerance = op === "join" ?
       for (const it of items.slice(1)) replace.set(it.id, null);
     }
   } catch (e) {
-    return toast(`Clean-up failed: ${e}`, "error");
+    return toast(t("Clean-up failed: {e}", { e: String(e) }), "error");
   }
   if (replace.size) {
     const done = finishEdit(st, vectors.filter((v) => replace.has(v.id)), () => {
@@ -200,9 +201,9 @@ export async function cleanUp(op: "join" | "dedupe", tolerance = op === "join" ?
     if (!done) return;
   }
   if (op === "join") {
-    toast(replace.size ? `Joined ${before} paths into ${after} · open ends ${openBefore} → ${openAfter}${openAfter ? " (some don't meet within " + fmtLen(tolerance, getState().units) + ")" : ""}.` : "Nothing to join — the ends don't meet within " + fmtLen(tolerance, getState().units) + ".");
+    toast(replace.size ? t("Joined {before} paths into {after} · open ends {openBefore} → {openAfter}{v}.", { before: String(before), after: String(after), openBefore: String(openBefore), openAfter: String(openAfter), v: String(openAfter ? (" " + t("(some don't meet within") + " ") + fmtLen(tolerance, getState().units) + ")" : "") }) : (t("Nothing to join — the ends don't meet within") + " ") + fmtLen(tolerance, getState().units) + ".");
   } else {
-    toast(replace.size ? `Removed ${dups} duplicate path${dups === 1 ? "" : "s"} and ${fmtLen(overlap, getState().units)} of overlapping line.` : "No duplicates or overlapping lines found.");
+    toast(replace.size ? t("Removed {dups} duplicate path{s} and {overlap} of overlapping line.", { dups: String(dups), s: String(dups === 1 ? "" : "s"), overlap: String(fmtLen(overlap, getState().units)) }) : t("No duplicates or overlapping lines found."));
   }
 }
 
@@ -253,7 +254,7 @@ export async function nestSelection(s: NestSettings = nestSettings()) {
   const done = ready ? null : packingShown();
   try {
     const r = ready ?? (await packOnce(s));
-    if (!r) return toast("Nothing to nest — add some parts first.", "error");
+    if (!r) return toast(t("Nothing to nest — add some parts first."), "error");
     const { moved } = r;
     if (s.group && r.placed.size > 1) {
       const gid = autoGroupId();
@@ -264,9 +265,9 @@ export async function nestSelection(s: NestSettings = nestSettings()) {
     const placed = r.placed.size, missed = r.total - placed;
     // leftovers out of sight would look lost: zoom out to them
     if (moved.size && missed && getState().tabId === r.start.tabId) zoomBus.forEach((f) => f("parked"));
-    toast(!placed ? "None of the parts fit, so nothing was moved." : missed ? `Nested ${placed} of ${r.total} parts. ${missed} didn't fit: ${missed === 1 ? "it's" : "they're"} to the right of the work area and won't be burned.` : `Nested ${placed} part${placed === 1 ? "" : "s"}.`, missed ? "error" : "info");
+    toast(!placed ? t("None of the parts fit, so nothing was moved.") : missed ? t("Nested {placed} of {total} parts. {missed} didn't fit: {v} to the right of the work area and won't be burned.", { placed: String(placed), total: String(r.total), missed: String(missed), v: String(missed === 1 ? "it's" : "they're") }) : t("Nested {placed} part{s}.", { placed: String(placed), s: String(placed === 1 ? "" : "s") }), missed ? "error" : "info");
   } catch (e) {
-    toast(`Nesting failed: ${e}`, "error");
+    toast(t("Nesting failed: {e}", { e: String(e) }), "error");
   } finally {
     done?.();
   }
@@ -395,7 +396,7 @@ export async function improveNest(onGain: (g: NestGain) => void) {
       wait();
     });
   } catch (e) {
-    toast(`Nesting failed: ${e}`, "error");
+    toast(t("Nesting failed: {e}", { e: String(e) }), "error");
   } finally {
     clearTimeout(timer);
     if (improving === run) improving = null;

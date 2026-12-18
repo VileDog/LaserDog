@@ -7,6 +7,7 @@
 // Mating edges are always F against f with the same (odd) finger count, so
 // every tab meets a gap. At each 3-way corner exactly one panel (the bottom
 // or lid) owns the t×t×t corner cube.
+import { t as tr } from "./i18n";
 import type { Path, Pt } from "./types";
 
 export interface BoxParams {
@@ -232,8 +233,8 @@ export function makeBox(p: BoxParams): BoxResult {
   const slotH = t + clear;
   const lidZone = rail + slotH; // height used by rail + groove at the top of the walls
   const H = p.inside ? p.height + t + (fitted ? t : sliding ? lidZone : 0) : p.height;
-  if (Math.min(W, D, H) < 4 * t) warnings.push("The box is very small for this material thickness.");
-  if (p.finger < 2 * t) warnings.push("Fingers narrower than twice the thickness are fragile.");
+  if (Math.min(W, D, H) < 4 * t) warnings.push(tr("The box is very small for this material thickness."));
+  if (p.finger < 2 * t) warnings.push(tr("Fingers narrower than twice the thickness are fragile."));
 
   const lidEdge: EdgeType = fitted ? "f" : "E";
   const hf = H - lidZone; // sliding: the front wall stops below the groove so the lid passes over it
@@ -251,10 +252,10 @@ export function makeBox(p: BoxParams): BoxResult {
   const rowC = compartments(D - 2 * t, nY, t, p.rowDepths);
   const xs = colC.centers; // outer coords
   const ys = rowC.centers;
-  if (colC.squeezed) warnings.push("The column widths don't add up to the inside width — they were scaled to fit.");
-  if (rowC.squeezed) warnings.push("The row depths don't add up to the inside depth — they were scaled to fit.");
+  if (colC.squeezed) warnings.push(tr("The column widths don't add up to the inside width — they were scaled to fit."));
+  if (rowC.squeezed) warnings.push(tr("The row depths don't add up to the inside depth — they were scaled to fit."));
   if ([...colC.sizes.slice(0, nX + 1), ...rowC.sizes.slice(0, nY + 1)].some((v) => v < 2 * t) && (nX || nY))
-    warnings.push("Some compartments are narrower than twice the material thickness.");
+    warnings.push(tr("Some compartments are narrower than twice the material thickness."));
   // front→back dividers: length along Y between the front and back walls
   const lenX = D - 2 * t;
   const cx = cellCentres(lenX, ys.map((y) => y - t));
@@ -263,7 +264,7 @@ export function makeBox(p: BoxParams): BoxResult {
   const lenY = W - 2 * t;
   const cy = cellCentres(lenY, xs.map((x) => x - t));
   const tabWY = Math.min(20, cy.minCell * 0.4);
-  if ((nX || nY) && Math.min(tabWX, tabWY) < 2 * t) warnings.push("Divider cells are small — tabs will be very short.");
+  if ((nX || nY) && Math.min(tabWX, tabWY) < 2 * t) warnings.push(tr("Divider cells are small — tabs will be very short."));
 
   // floor (and lid) slots: x = width axis, y = depth axis
   const floorSlots = (): Path[] => [
@@ -277,7 +278,7 @@ export function makeBox(p: BoxParams): BoxResult {
   add("Bottom", W, D, fingerPanel(W, D, ["F", "F", "F", "F"], t, p.finger), floorSlots());
   if (fitted) add("Lid", W, D, fingerPanel(W, D, ["F", "F", "F", "F"], t, p.finger), floorSlots());
   if (sliding) {
-    if (hf < 3 * t) warnings.push("The box is too shallow for a sliding lid at this thickness.");
+    if (hf < 3 * t) warnings.push(tr("The box is too shallow for a sliding lid at this thickness."));
     add("Front", W, hf, fingerPanel(W, hf, ["E", "F", "f", "F"], t, p.finger), slotRow(xs, hf));
   } else add("Front", W, H, fingerPanel(W, H, [lidEdge, "F", "f", "F"], t, p.finger), slotRow(xs));
   // Walls are drawn as seen from outside the box, so every part is cut with
@@ -287,13 +288,13 @@ export function makeBox(p: BoxParams): BoxResult {
     // right side has the front at x = 0; the left side is its mirror image
     const right = slidingSideWall(D, H, hf, rail, slotH, t, p.finger);
     const left = right.map((q) => ({ x: D - q.x, y: q.y })).reverse();
-    add("Left side", D, H, left, slotRow(ys.map((y) => D - y)));
-    add("Right side", D, H, right, slotRow(ys));
+    add(tr("Left side"), D, H, left, slotRow(ys.map((y) => D - y)));
+    add(tr("Right side"), D, H, right, slotRow(ys));
     const lidW = W - 2 * clear, lidL = D - 2 * t - clear;
-    add("Sliding lid", lidW, lidL, slidingLid(lidW, lidL));
+    add(tr("Sliding lid"), lidW, lidL, slidingLid(lidW, lidL));
   } else {
-    add("Left side", D, H, fingerPanel(D, H, [lidEdge, "f", "f", "f"], t, p.finger), slotRow(ys.map((y) => D - y)));
-    add("Right side", D, H, fingerPanel(D, H, [lidEdge, "f", "f", "f"], t, p.finger), slotRow(ys));
+    add(tr("Left side"), D, H, fingerPanel(D, H, [lidEdge, "f", "f", "f"], t, p.finger), slotRow(ys.map((y) => D - y)));
+    add(tr("Right side"), D, H, fingerPanel(D, H, [lidEdge, "f", "f", "f"], t, p.finger), slotRow(ys));
   }
   const shift = (pts: Pt[]) => pts.map((q) => ({ x: q.x + t, y: q.y + (fitted ? t : 0) }));
   const divH = Hd + t + (fitted ? t : 0);

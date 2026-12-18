@@ -41,9 +41,7 @@ export function TextBadge({ view }: { view: View }) {
         // keep the cursor in the text being typed
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => setOpen((o) => !o)}
-      >
-        Aa
-      </button>
+      >{t("Aa")}</button>
       {open && <TextOptions it={it} anchor={badge} onClose={() => setOpen(false)} />}
     </>
   );

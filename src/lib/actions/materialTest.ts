@@ -1,6 +1,7 @@
 // Tools ▸ Material Test…: the test is built on a page of its own while the window is open ("Material test"), so
 // Frame and Start burn it as they burn any page, and closing the window takes the page away again: nothing is left
 // in the design (the user, 2026-12-15). Add to Project puts a copy on the page the window was opened from.
+import { t as tr } from "../i18n";
 import { workArea } from "../workArea";
 import { rectPath, translate, unionBox } from "../geom";
 import { addPage, allPages, commit, getState, makeLayer, newId, removePage, setState, switchPage, toast } from "../store";
@@ -34,7 +35,9 @@ export async function buildTest(spec: TestSpec, first: number): Promise<{ layers
     items.push({ kind: "vector", id: newId(), layerId: l.id, name: c.name, paths: [rectPath(c.x, c.y, spec.cell, spec.cell)], groupId: gid });
   }
   if (plan.labels.length) {
-    const lab = makeLayer(first + layers.length, { name: `${testName(spec)} labels`, mode: "fill", speed: galvo ? 1000 : Math.max(spec.base.speed, 100), powerMax: 30, interval: galvo ? 0.03 : 0.1, color: "#9aa3ad" });
+    const lab = makeLayer(first + layers.length, { name: `${testName(spec)} labels`, mode: "fill", speed: galvo ? 1000 : Math.max(spec.base.speed, 100), powerMax: 30, interval: galvo ? 0.03 : 0.1, color: "#9aa3ad", ...(spec.source ? { laserSource: spec.source, frequencyKhz: spec.base.frequency } : {}),
+      // the infrared source of a blue / infrared laser is the weak one: labels at 30 % may not show
+      ...(spec.source === "ir" ? { powerMax: Math.max(80, spec.base.power) } : {}) });
     layers.push(lab);
     for (const t of plan.labels) {
       try {
@@ -103,5 +106,5 @@ export async function addTestToProject(ref: TestPageRef | null, spec: TestSpec, 
   const placed = placeTest(items, place);
   commit({ ...getState().doc, layers: [...getState().doc.layers, ...layers], items: [...getState().doc.items, ...placed] }, { selection: placed.map((i) => i.id) });
   const r = PARAM_INFO[spec.rows.param].label.toLowerCase(), c = PARAM_INFO[spec.cols.param].label.toLowerCase();
-  toast(`Added “${testName(spec)}”, a ${spec.rows.count}×${spec.cols.count} test: rows = ${r}, columns = ${c}, one layer per square.`);
+  toast(tr("Added “{v}”, a {count}×{count2} test: rows = {r}, columns = {c}, one layer per square.", { v: String(testName(spec)), count: String(spec.rows.count), count2: String(spec.cols.count), r: String(r), c: String(c) }));
 }

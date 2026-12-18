@@ -1,3 +1,4 @@
+import { t as tr } from "../lib/i18n";
 import { findLayer } from "../lib/subLayers";
 import { LaserTree } from "./LaserTree";
 import { useEffect, useMemo, useState } from "react";
@@ -83,27 +84,27 @@ export function MaterialLibrary() {
       const text = await api.readText(path);
       const isClb = path.toLowerCase().endsWith(".clb") || text.includes("<LightBurnLibrary");
       const res = isClb ? importLightBurn(text, getState().machine) : { entries: importJson(text), skipped: 0 };
-      if (!res.entries.length) return toast("No usable settings found in that file.", "error");
+      if (!res.entries.length) return toast(tr("No usable settings found in that file."), "error");
       setPending({ ...res, lightburn: isClb, file: path.split(/[\\/]/).pop() ?? path });
     } catch (e) {
-      toast(`Import failed: ${e}`, "error");
+      toast(tr("Import failed: {e}", { e: String(e) }), "error");
     }
   };
   /** the laser model picked for the file: tag its settings for it and add them */
   const finishImport = (maker: string, model: string) => {
     if (!pending) return;
     addEntries(forModel(pending.entries, maker, model));
-    toast(`Imported ${pending.entries.length} setting${pending.entries.length === 1 ? "" : "s"} for ${maker} ${model}${pending.lightburn ? " from LightBurn; check speeds before use" : ""}.`);
+    toast(tr("Imported {length} setting{s} for {maker} {model}{v}.", { length: String(pending.entries.length), s: String(pending.entries.length === 1 ? "" : "s"), maker: String(maker), model: String(model), v: String(pending.lightburn ? (" " + tr("from LightBurn; check speeds before use")) : "") }));
     setPending(null);
   };
 
   const doExport = async () => {
     const out = list;
-    if (!out.length) return toast("Nothing to export in this view.");
+    if (!out.length) return toast(tr("Nothing to export in this view."));
     const path = await save({ filters: [{ name: "PiLight materials", extensions: ["json"] }], defaultPath: "PiLight materials.json" });
     if (!path) return;
     await api.writeText(path, exportJson(out));
-    toast(`Exported ${out.length} setting(s).`);
+    toast(tr("Exported {length} setting(s).", { length: String(out.length) }));
   };
 
   /** the manufacturer's settings for this laser (its device file), for a laser set up before they shipped */
@@ -112,16 +113,16 @@ export function MaterialLibrary() {
     if (!machine) return;
     const r = addMakerMaterials(machine);
     if (!r) return;
-    if (!r.added) return toast(`“${machine.name}” already has all ${r.had} of the manufacturer's settings.`);
+    if (!r.added) return toast(tr("“{name}” already has all {had} of the manufacturer's settings.", { name: String(machine.name), had: String(r.had) }));
     setScope("machine");
-    toast(`Added ${r.added} of the manufacturer's setting${r.added === 1 ? "" : "s"} for “${machine.name}”${r.had ? ` (it had the other ${r.had})` : ""}. Check each on a scrap first.`);
+    toast(tr("Added {added} of the manufacturer's setting{s} for “{name}”{v}. Check each on a scrap first.", { added: String(r.added), s: String(r.added === 1 ? "" : "s"), name: String(machine.name), v: String(r.had ? (" " + tr("(it had the other {had})", { had: String(r.had) })) : "") }));
   };
 
   /** A blank setting for this laser, selected and ready to name. */
   const addNew = () => {
     const now = new Date().toISOString();
     const e: MaterialEntry = {
-      id: entryId(), material: "New material", thickness: null, name: "",
+      id: entryId(), material: tr("New material"), thickness: null, name: "",
       machineId: machine?.id ?? "", machineName: machine?.name ?? "",
       settings: { ...DEFAULT_SETTINGS }, notes: "", tested: false,
       favoriteFor: [], source: "user", created: now, updated: now,
@@ -142,17 +143,15 @@ export function MaterialLibrary() {
       {pending && <ImportFor file={pending.file} count={pending.entries.length} skipped={pending.skipped} onImport={finishImport} onCancel={() => setPending(null)} />}
       <div className="modal library">
         <header>
-          <h2>Material Library</h2>
-          <Segmented<Scope> value={scope} onChange={(s) => { setScope(s); setSel(null); }} options={[["machine", "This laser"], ["all", "All lasers"]]} />
-          <button className="btn small primary" onClick={addNew} title="Add a material setting by hand">＋ New</button>
-          <input className="lib-search" placeholder="Search materials…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <h2>{tr("Material Library")}</h2>
+          <Segmented<Scope> value={scope} onChange={(s) => { setScope(s); setSel(null); }} options={[["machine", tr("This laser")], ["all", tr("All lasers")]]} />
+          <button className="btn small primary" onClick={addNew} title={tr("Add a material setting by hand")}>{tr("＋ New")}</button>
+          <input className="lib-search" placeholder={tr("Search materials…")} value={q} onChange={(e) => setQ(e.target.value)} />
           {maker && (
-            <button className="btn small" onClick={addMaker} title={`${maker.source}, ${machine!.watts} W: ${maker.list.length} settings for “${machine!.name}”. Any it already has are skipped.`}>
-              Manufacturer's Settings
-            </button>
+            <button className="btn small" onClick={addMaker} title={tr("{source}, {watts} W: {length} settings for “{name}”. Any it already has are skipped.", { source: String(maker.source), watts: String(machine!.watts), length: String(maker.list.length), name: String(machine!.name) })}>{tr("Manufacturer's Settings")}</button>
           )}
-          <button className="btn small" onClick={doImport} title="PiLight JSON or LightBurn .clb">Import…</button>
-          <button className="btn small" onClick={doExport}>Export…</button>
+          <button className="btn small" onClick={doImport} title={tr("PiLight JSON or LightBurn .clb")}>{tr("Import…")}</button>
+          <button className="btn small" onClick={doExport}>{tr("Export…")}</button>
           <button className="icon-btn" onClick={close}>✕</button>
         </header>
         <div className="lib-body">
@@ -160,8 +159,8 @@ export function MaterialLibrary() {
             {!groups.length && (
               <div className="muted-text lib-empty">
                 {scope === "machine"
-                  ? "No saved settings for this laser yet. Use “Save to library” on a layer after a good test cut, or import a LightBurn .clb."
-                  : "Nothing here."}
+                  ? tr("No saved settings for this laser yet. Use “Save to library” on a layer after a good test cut, or import a LightBurn .clb.")
+                  : tr("Nothing here.")}
               </div>
             )}
             {groups.map(([laser, mats]) => (
@@ -190,14 +189,14 @@ export function MaterialLibrary() {
                             <div key={e.id} role="button" className={`lib-row ${e.id === sel ? "on" : ""} ${isFavorite(e, machine?.id) ? "fav" : ""}`} onClick={() => setSel(e.id)} onDoubleClick={() => activeLayer && applyEntry(activeLayer.id, e)}>
                               <button
                                 className="lib-star"
-                                title={isFavorite(e, machine?.id) ? `Favorite on ${machine?.name}: click to remove it from the layer pulldown` : `Add to ${machine?.name ?? "this laser"}'s Favorite Materials`}
+                                title={isFavorite(e, machine?.id) ? tr("Favorite on {name}: click to remove it from the layer pulldown", { name: String(machine?.name) }) : tr("Add to {v}'s Favorite Materials", { v: String(machine?.name ?? tr("this laser")) })}
                                 onClick={(ev) => { ev.stopPropagation(); toggleFavorite(e.id); }}
                                 onDoubleClick={(ev) => ev.stopPropagation()}
                               >
                                 {isFavorite(e, machine?.id) ? "★" : "☆"}
                               </button>
                               <span className="lib-op">
-                                {[e.thickness != null ? thicknessLabel(e.thickness, units) : "", e.name].filter(Boolean).join(" · ") || "Any thickness"}
+                                {[e.thickness != null ? thicknessLabel(e.thickness, units) : "", e.name].filter(Boolean).join(" · ") || tr("Any thickness")}
                               </span>
                               <span className="lib-sum">{summary(e.settings, units, su)}</span>
                             </div>
@@ -214,21 +213,21 @@ export function MaterialLibrary() {
           </div>
           <div className="lib-detail">
             {!current ? (
-              <div className="muted-text">Select a setting to see or edit it. Double-click applies it to the active layer{activeLayer ? ` (“${activeLayer.name}”)` : ""}.</div>
+              <div className="muted-text">{tr("Select a setting to see or edit it. Double-click applies it to the active layer")}{activeLayer ? ` (“${activeLayer.name}”)` : ""}.</div>
             ) : (
               <>
                 <div className="lib-title">
-                  <button className={`lib-star ${isFavorite(current, machine?.id) ? "on" : ""}`} title="Favorite for this laser" onClick={() => toggleFavorite(current.id)}>{isFavorite(current, machine?.id) ? "★" : "☆"}</button>
+                  <button className={`lib-star ${isFavorite(current, machine?.id) ? "on" : ""}`} title={tr("Favorite for this laser")} onClick={() => toggleFavorite(current.id)}>{isFavorite(current, machine?.id) ? "★" : "☆"}</button>
                   {entryLabel(current, units)}
                 </div>
                 <div className="muted-text">
-                  {current.source === "lightburn" ? " · imported from LightBurn" : current.source === "shared" ? " · came with a shared laser" : current.source === "import" ? " · imported" : ""}
-                  {current.updated ? ` · updated ${new Date(current.updated).toLocaleDateString()}` : ""}
+                  {current.source === "lightburn" ? (" " + tr("· imported from LightBurn")) : current.source === "shared" ? (" " + tr("· came with a shared laser")) : current.source === "import" ? (" " + tr("· imported")) : ""}
+                  {current.updated ? (" " + tr("· updated {v}", { v: String(new Date(current.updated).toLocaleDateString()) })) : ""}
                 </div>
                 <fieldset className="lib-fields">
                   <div className="grid2">
                     <label className="field">
-                      <span className="field-label">Laser</span>
+                      <span className="field-label">{tr("Laser")}</span>
                       <PopSelect
                         value={current.model ? "model:" : current.machineId}
                         onChange={(v) => {
@@ -236,25 +235,25 @@ export function MaterialLibrary() {
                           const m = machines.find((x) => x.id === v);
                           up({ machineId: m?.id ?? "", machineName: m?.name ?? "", maker: undefined, model: undefined });
                         }}
-                        hint="The laser these settings were tuned on (Any laser = they suit every laser)"
+                        hint={tr("The laser these settings were tuned on (Any laser = they suit every laser)")}
                         options={[
-                          { value: "", label: "Any laser" },
-                          ...(current.model ? [{ value: "model:", label: `Every ${current.maker} ${current.model}` }] : []),
+                          { value: "", label: tr("Any laser") },
+                          ...(current.model ? [{ value: "model:", label: tr("Every {maker} {model}", { maker: String(current.maker), model: String(current.model) }) }] : []),
                           ...[...machines].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })).map((m) => ({ value: m.id, label: m.name })),
-                          ...(current.machineId && !machines.some((m) => m.id === current.machineId) ? [{ value: current.machineId, label: current.machineName || "Unknown laser" }] : []),
+                          ...(current.machineId && !machines.some((m) => m.id === current.machineId) ? [{ value: current.machineId, label: current.machineName || tr("Unknown laser") }] : []),
                         ]}
                       />
                     </label>
                     <label className="field">
-                      <span className="field-label">Material</span>
-                      <input list="mat-names" value={current.material} autoFocus={current.id === justAdded} onFocus={(e) => current.id === justAdded && e.target.select()} onChange={(e) => up({ material: e.target.value })} placeholder="e.g. Birch plywood" />
+                      <span className="field-label">{tr("Material")}</span>
+                      <input list="mat-names" value={current.material} autoFocus={current.id === justAdded} onFocus={(e) => current.id === justAdded && e.target.select()} onChange={(e) => up({ material: e.target.value })} placeholder={tr("e.g. Birch plywood")} />
                     </label>
                   </div>
                   <datalist id="mat-names">{[...new Set(entries.map((e) => e.material).filter(Boolean))].sort().map((n) => <option key={n} value={n} />)}</datalist>
                   <div className="grid2">
-                    <Num label="Thickness" unit="mm" value={current.thickness ?? 0} min={0} step={0.5} onChange={(v) => up({ thickness: v > 0 ? v : null })} hint="0 = doesn't matter" />
+                    <Num label={tr("Thickness")} unit="mm" value={current.thickness ?? 0} min={0} step={0.5} onChange={(v) => up({ thickness: v > 0 ? v : null })} hint={tr("0 = doesn't matter")} />
                     <Select<LibraryType>
-                      label="Type"
+                      label={tr("Type")}
                       value={libraryType(current)}
                       onChange={(c) => up(libraryTypePatch(current, c))}
                       options={LIBRARY_TYPES.map(([v, label]) => [v, label] as [LibraryType, string])}
@@ -262,45 +261,44 @@ export function MaterialLibrary() {
                     />
                   </div>
                   <label className="field">
-                    <span className="field-label">Name (optional)</span>
-                    <input value={current.name} onChange={(e) => up({ name: e.target.value })} placeholder="Tells apart settings of the same type, e.g. Deep, Blue, Fast" />
+                    <span className="field-label">{tr("Name (optional)")}</span>
+                    <input value={current.name} onChange={(e) => up({ name: e.target.value })} placeholder={tr("Tells apart settings of the same type, e.g. Deep, Blue, Fast")} />
                   </label>
                   <div className="grid3">
-                    <Num label="Speed" unit="mm/s" value={current.settings.speed} min={0.1} onChange={(speed) => upS({ speed })} />
-                    <Num label="Power" unit="%" value={current.settings.powerMax} min={0} max={100} onChange={(powerMax) => upS({ powerMax })} />
-                    <Num label="Passes" value={current.settings.passes} min={1} onChange={(v) => upS({ passes: Math.round(v) })} />
-                    {libraryType(current) === "cut" && <Num label="Kerf offset" unit="mm" value={current.settings.kerfOffset ?? 0} step={0.01} onChange={(kerfOffset) => upS({ kerfOffset })} hint="How far the cut moves outward: half the width the beam burns away (negative = inward, 0 = on the line)" />}
-                    {current.settings.mode !== "line" && <Num label="Interval" unit="mm" value={current.settings.interval} min={0.001} step={0.01} onChange={(interval) => upS({ interval })} />}
+                    <Num label={tr("Speed")} unit="mm/s" value={current.settings.speed} min={0.1} onChange={(speed) => upS({ speed })} />
+                    <Num label={tr("Power")} unit="%" value={current.settings.powerMax} min={0} max={100} onChange={(powerMax) => upS({ powerMax })} />
+                    <Num label={tr("Passes")} value={current.settings.passes} min={1} onChange={(v) => upS({ passes: Math.round(v) })} />
+                    {libraryType(current) === "cut" && <Num label={tr("Kerf offset")} unit="mm" value={current.settings.kerfOffset ?? 0} step={0.01} onChange={(kerfOffset) => upS({ kerfOffset })} hint={tr("How far the cut moves outward: half the width the beam burns away (negative = inward, 0 = on the line)")} />}
+                    {current.settings.mode !== "line" && <Num label={tr("Interval")} unit="mm" value={current.settings.interval} min={0.001} step={0.01} onChange={(interval) => upS({ interval })} />}
                     {current.settings.mode === "image" && (
-                      <Select<Dither> label="Image mode" value={current.settings.dither} onChange={(dither) => upS({ dither })}
-                        options={[["jarvis", "Jarvis"], ["stucki", "Stucki"], ["floyd", "Floyd–Steinberg"], ["atkinson", "Atkinson"], ["ordered", "Ordered"], ["threshold", "Threshold"], ["grayscale", "Grayscale"], ["slices", "3D slices"]]} />
+                      <Select<Dither> label={tr("Image mode")} value={current.settings.dither} onChange={(dither) => upS({ dither })}
+                        options={[["jarvis", tr("Jarvis")], ["stucki", tr("Stucki")], ["floyd", tr("Floyd–Steinberg")], ["atkinson", tr("Atkinson")], ["ordered", tr("Ordered")], ["threshold", tr("Threshold")], ["grayscale", tr("Grayscale")], ["slices", "3D slices"]]} />
                     )}
                     {(layerFieldsFor(machine).has("frequency") || current.settings.frequencyKhz !== 30) && (
-                      <Num label="Frequency" unit="kHz" value={current.settings.frequencyKhz} min={1} onChange={(frequencyKhz) => upS({ frequencyKhz })} />
+                      <Num label={tr("Frequency")} unit="kHz" value={current.settings.frequencyKhz} min={1} onChange={(frequencyKhz) => upS({ frequencyKhz })} />
                     )}
                   </div>
                   <div className="toggles">
-                    <Toggle label="Air assist" value={current.settings.airAssist} onChange={(airAssist) => upS({ airAssist })} />
+                    <Toggle label={tr("Air assist")} value={current.settings.airAssist} onChange={(airAssist) => upS({ airAssist })} />
                   </div>
-                  <label className="field"><span className="field-label">Notes</span>
-                    <textarea rows={2} value={current.notes} onChange={(e) => up({ notes: e.target.value })} placeholder="Focus, air, supplier, what to watch for…" />
+                  <label className="field"><span className="field-label">{tr("Notes")}</span>
+                    <textarea rows={2} value={current.notes} onChange={(e) => up({ notes: e.target.value })} placeholder={tr("Focus, air, supplier, what to watch for…")} />
                   </label>
                 </fieldset>
                 <div className="row lib-actions">
                   {(
                     <>
-                      <button className="btn" onClick={() => duplicateEntry(current.id)}>Duplicate</button>
+                      <button className="btn" onClick={() => duplicateEntry(current.id)}>{tr("Duplicate")}</button>
                       {machine && current.machineId !== machine.id && !suitsLaser(current, machine) && (
-                        <button className="btn" onClick={() => up({ machineId: machine.id, machineName: machine.name })} title="Re-tag this setting for the selected machine">Use for this machine</button>
+                        <button className="btn" onClick={() => up({ machineId: machine.id, machineName: machine.name })} title={tr("Re-tag this setting for the selected machine")}>{tr("Use for this machine")}</button>
                       )}
                       <button className="btn danger" onClick={async () => {
-                        if (await ask(`Delete “${entryLabel(current)}” from the library?`, { title: "Delete setting", kind: "warning" })) { deleteEntry(current.id); setSel(null); }
-                      }}>Delete</button>
+                        if (await ask(tr("Delete “{v}” from the library?", { v: String(entryLabel(current)) }), { title: tr("Delete setting"), kind: "warning" })) { deleteEntry(current.id); setSel(null); }
+                      }}>{tr("Delete")}</button>
                     </>
                   )}
                   <span className="spacer" />
-                  <button className="btn go" disabled={!activeLayer} onClick={() => { applyEntry(activeLayer!.id, current); toast(`Applied to layer “${activeLayer!.name}”.`); }}>
-                    Apply to “{activeLayer?.name ?? "layer"}”
+                  <button className="btn go" disabled={!activeLayer} onClick={() => { applyEntry(activeLayer!.id, current); toast(tr("Applied to layer “{name}”.", { name: String(activeLayer!.name) })); }}>{tr("Apply to “")}{activeLayer?.name ?? tr("layer")}”
                   </button>
                 </div>
               </>
@@ -324,16 +322,16 @@ function ImportFor({ file, count, skipped, onImport, onCancel }: { file: string;
   const cur = models[Math.min(mi, models.length - 1)];
   return (
     <div className="modal-back" style={{ zIndex: 60 }} onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <div className="modal gs-dialog" role="dialog" aria-label="Import materials">
-        <header><h2>Import Materials</h2></header>
+      <div className="modal gs-dialog" role="dialog" aria-label={tr("Import materials")}>
+        <header><h2>{tr("Import Materials")}</h2></header>
         <div className="gs-body">
-          <p className="wiz-lead">{count === 1 ? `Which laser is the setting in ${file} for?` : `Which laser are the ${count} settings in ${file} for?`}{skipped ? ` (${skipped} skipped)` : ""}</p>
+          <p className="wiz-lead">{count === 1 ? tr("Which laser is the setting in {file} for?", { file: String(file) }) : tr("Which laser are the {count} settings in {file} for?", { count: String(count), file: String(file) })}{skipped ? (" " + tr("({skipped} skipped)", { skipped: String(skipped) })) : ""}</p>
           <LaserTree makers={makers} maker={maker} mi={Math.min(mi, models.length - 1)} onPick={(mk, i) => { setMaker(mk); setMi(i); }} height={240} />
-          <div className="muted-text">Every laser you have of this model lists them, including ones you add later.</div>
+          <div className="muted-text">{tr("Every laser you have of this model lists them, including ones you add later.")}</div>
           <div className="row">
             <span className="spacer" />
-            <button className="btn" onClick={onCancel}>Cancel</button>
-            <button className="btn primary" onClick={() => onImport(maker, cur.model)}>Import</button>
+            <button className="btn" onClick={onCancel}>{tr("Cancel")}</button>
+            <button className="btn primary" onClick={() => onImport(maker, cur.model)}>{tr("Import")}</button>
           </div>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { placeVector, type VectorImport } from "../lib/actions";
@@ -53,9 +54,9 @@ export function PdfPagePicker() {
       const parts = [];
       for (const p of chosen) {
         const r = pages[p]?.r ?? (await api.importVector(pick.path, p));
-        parts.push({ label: `page ${p}`, r });
+        parts.push({ label: t("page {p}", { p: String(p) }), r });
       }
-      placeVector(pick.name, parts.length === 1 ? [{ label: `page ${chosen[0]}`, r: parts[0].r }] : parts);
+      placeVector(pick.name, parts.length === 1 ? [{ label: t("page {v}", { v: String(chosen[0]) }), r: parts[0].r }] : parts);
       close();
     } catch (e) {
       toast(String(e), "error");
@@ -69,7 +70,7 @@ export function PdfPagePicker() {
       <div className="modal pdf-picker">
         <header>
           <h2>{pick.name}</h2>
-          <span className="muted-text">{pick.count} pages · pick the ones to import{loaded < pick.count ? ` · reading page ${loaded + 1}…` : ""}</span>
+          <span className="muted-text">{pick.count}{" "}{t("pages · pick the ones to import")}{loaded < pick.count ? (" " + t("· reading page {v}…", { v: String(loaded + 1) })) : ""}</span>
           <button className="icon-btn" onClick={close}>✕</button>
         </header>
         <div className="page-grid">
@@ -78,27 +79,26 @@ export function PdfPagePicker() {
             const on = chosen.includes(p);
             return (
               <button key={p} className={`page-card ${on ? "on" : ""} ${st?.error ? "empty" : ""}`} disabled={!st?.r} onClick={() => toggle(p)} title={st?.error}>
-                <div className="thumb">{st?.r ? <Thumb r={st.r} /> : <span className="muted-text">{st ? "no vectors" : "…"}</span>}</div>
+                <div className="thumb">{st?.r ? <Thumb r={st.r} /> : <span className="muted-text">{st ? t("no vectors") : "…"}</span>}</div>
                 <div className="page-label">
-                  <input type="checkbox" readOnly checked={on} disabled={!st?.r} /> Page {p}
+                  <input type="checkbox" readOnly checked={on} disabled={!st?.r} />{" "}{t("Page")}{" "}{p}
                 </div>
                 {st?.r && (
                   <div className="muted-text">
-                    {fmtSizeU(st.r.widthMm, st.r.heightMm, getUnits())} · {st.r.groups.reduce((n, g) => n + g[1].length, 0)} shapes
-                  </div>
+                    {fmtSizeU(st.r.widthMm, st.r.heightMm, getUnits())} · {st.r.groups.reduce((n, g) => n + g[1].length, 0)}{" "}{t("shapes")}</div>
                 )}
-                {st?.error && <div className="muted-text">Text or images only</div>}
+                {st?.error && <div className="muted-text">{t("Text or images only")}</div>}
               </button>
             );
           })}
         </div>
         <footer>
-          <button className="link-btn" disabled={!usable.length} onClick={() => setChosen(usable.sort((a, b) => a - b))}>Select all</button>
-          <button className="link-btn" disabled={!chosen.length} onClick={() => setChosen([])}>None</button>
+          <button className="link-btn" disabled={!usable.length} onClick={() => setChosen(usable.sort((a, b) => a - b))}>{t("Select all")}</button>
+          <button className="link-btn" disabled={!chosen.length} onClick={() => setChosen([])}>{t("None")}</button>
           <span className="spacer" />
-          <button className="btn" onClick={close}>Cancel</button>
+          <button className="btn" onClick={close}>{t("Cancel")}</button>
           <button className="btn primary" disabled={!chosen.length || busy} onClick={doImport}>
-            {chosen.length > 1 ? `Import ${chosen.length} pages side by side` : chosen.length ? `Import page ${chosen[0]}` : "Choose a page"}
+            {chosen.length > 1 ? t("Import {length} pages side by side", { length: String(chosen.length) }) : chosen.length ? t("Import page {v}", { v: String(chosen[0]) }) : t("Choose a page")}
           </button>
         </footer>
       </div>

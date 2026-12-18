@@ -1,6 +1,7 @@
 // LightBurn projects (.lbrn2 / .lbrn): opened as a new design, or imported into the open one.
 // Each LightBurn layer becomes a PiLight layer with its settings; shapes, text (as the outlines
 // LightBurn saved with it) and pictures keep their place and groups.
+import { t } from "../i18n";
 import { workArea } from "../workArea";
 import { toSub } from "../subLayers";
 import { ask } from "@tauri-apps/plugin-dialog";
@@ -58,7 +59,7 @@ async function itemsOf(p: LbProject, layers: Map<number, Layer>, at: Pt): Promis
     if (it.kind === "barcode") {
       const b = await barcodeOf(it, at);
       if (b) items.push({ ...b, layerId, ...gid(it.group) });
-      else p.warnings.push(`${BAR_NAMES[it.barKind]} “${it.data.slice(0, 20)}” skipped: PiLight can't make it from that content`);
+      else p.warnings.push(t("{v} “{v2}” skipped: PiLight can't make it from that content", { v: String(BAR_NAMES[it.barKind]), v2: String(it.data.slice(0, 20)) }));
       continue;
     }
     const info = await api.importImage(it.data);
@@ -112,8 +113,8 @@ function summary(name: string, p: LbProject, layers: number, items: Item[], move
   const notes = [
     `${layers} layer${layers === 1 ? "" : "s"}`,
     `${items.length} object${items.length === 1 ? "" : "s"}`,
-    p.texts ? "text came in as outlines" : "",
-    moved ? "it didn't fit the work area where it was, so it's centered" : "",
+    p.texts ? t("text came in as outlines") : "",
+    moved ? t("it didn't fit the work area where it was, so it's centered") : "",
     ...p.warnings,
   ].filter(Boolean);
   return `${name}: ${notes.join(" · ")}`;
@@ -127,7 +128,7 @@ async function read(path: string) {
 /** File ▸ Open: the LightBurn project becomes a new, unsaved design with just its layers. */
 export async function openLightBurn(path: string) {
   try {
-    if (getState().dirty && getState().doc.items.length && !(await ask("Discard unsaved changes?", { title: "Open LightBurn Project", kind: "warning" }))) return;
+    if (getState().dirty && getState().doc.items.length && !(await ask(t("Discard unsaved changes?"), { title: t("Open LightBurn Project"), kind: "warning" }))) return;
     const { name, p } = await read(path);
     const layers = layersOf(p, []);
     const at = placing(p);
@@ -140,7 +141,7 @@ export async function openLightBurn(path: string) {
     setState({ projectPath: null, dirty: true, series: { kind: "idle" } });
     toast(summary(name, p, layers.size, items, at.centered));
   } catch (e) {
-    toast(`Could not open ${path.split(/[\\/]/).pop()}: ${e instanceof Error ? e.message : e}`, "error");
+    toast(t("Could not open {v}: {v2}", { v: String(path.split(/[\\/]/).pop()), v2: String(e instanceof Error ? e.message : e) }), "error");
   }
 }
 
@@ -152,7 +153,7 @@ export async function importLightBurn(path: string) {
     const layers = layersOf(p, doc.layers);
     const at = placing(p);
     const items = await itemsOf(p, layers, at);
-    if (!items.length) return toast(`${name} has nothing PiLight can place. ${p.warnings.join(" · ")}`, "error");
+    if (!items.length) return toast(t("{name} has nothing PiLight can place. {v}", { name: String(name), v: String(p.warnings.join(" · ")) }), "error");
     // only the layers something is on
     const used = new Set(items.map((i) => i.layerId));
     const added = [...layers.values()].filter((l) => used.has(l.id));
@@ -160,6 +161,6 @@ export async function importLightBurn(path: string) {
     commit({ ...doc, layers: [...doc.layers, ...added], items: [...doc.items, ...items] }, { selection: items.map((i) => i.id) });
     toast(summary(name, p, added.length, items, at.centered));
   } catch (e) {
-    toast(`Could not import ${path.split(/[\\/]/).pop()}: ${e instanceof Error ? e.message : e}`, "error");
+    toast(t("Could not import {v}: {v2}", { v: String(path.split(/[\\/]/).pop()), v2: String(e instanceof Error ? e.message : e) }), "error");
   }
 }

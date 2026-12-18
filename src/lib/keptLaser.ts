@@ -2,6 +2,7 @@
 // lose its calibration for good. `deleteMachine` keeps the removed laser (machineSettings.ts), and the Add Laser wizard
 // offers it back on its last step. It comes back under its old id, so what's filed under the id (camera alignment,
 // materials, setup checklist) is its again too. Pure, tested in scripts/test-kept.ts.
+import { t } from "./i18n";
 import type { GalvoSettings, Machine, Rotary } from "./types";
 
 /** A laser taken off the list, whole, and when (ISO). */
@@ -44,12 +45,12 @@ export function whatComesBack(old: Machine, fresh: Machine, filed: { camera: boo
   if (differ(RED_DOT)) out.push("red dot");
   if (differ(TIMING)) out.push("laser timing");
   const offset = (m: Machine) => [m.offsetX ?? 0, m.offsetY ?? 0, m.scaleXPct ?? 0, m.scaleYPct ?? 0];
-  if (!same(offset(old), offset(fresh))) out.push("position and scale");
+  if (!same(offset(old), offset(fresh))) out.push(t("position and scale"));
   if (filed.camera) out.push("camera alignment");
   if (old.rotary && !same(rotaryOf(old.rotary), fresh.rotary && rotaryOf(fresh.rotary))) out.push("rotary settings");
   if (old.macros && !same(old.macros, fresh.macros)) out.push("macros");
-  if (old.testPresets?.length) out.push("material test presets");
-  if (filed.materials) out.push(`${filed.materials} material setting${filed.materials === 1 ? "" : "s"}`);
+  if (old.testPresets?.length) out.push(t("material test presets"));
+  if (filed.materials) out.push(t("{materials} material setting{s}", { materials: String(filed.materials), s: String(filed.materials === 1 ? "" : "s") }));
   return out;
 }
 

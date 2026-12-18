@@ -2,6 +2,7 @@
 // layout; labels are engraved with the grid. A picture on the left shows roughly how it will come out. The test is
 // on a page of its own while the window is open, so Frame and Start burn it and closing leaves nothing in the
 // design (lib/actions/materialTest.ts); Add to Project keeps a copy, one layer per square.
+import { t } from "../lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { getState, setState, switchPage, toast, useStore } from "../lib/store";
 import { patchMachine } from "../lib/machineSettings";
@@ -39,25 +40,28 @@ function freshSpec(galvo: boolean, hasPower: boolean): TestSpec {
 /** the settings a test can vary on this laser (no Power on a fixed-power laser, Frequency only where it has one) */
 const FIELD: Record<TestParam, string> = { speed: "speed", power: "power", interval: "interval", passes: "passes", frequency: "frequency" };
 
-function AxisFields({ title, axis, onChange, exclude, galvo, shows }: { title: string; axis: Axis; onChange: (a: Axis) => void; exclude: TestParam; galvo: boolean; shows: (p: TestParam) => boolean }) {
+function AxisFields({ title, axis, onChange, exclude, galvo, ir, khz, shows }: { title: string; axis: Axis; onChange: (a: Axis) => void; exclude: TestParam; galvo: boolean; ir: boolean; khz: { min?: number; max?: number }; shows: (p: TestParam) => boolean }) {
   const info = PARAM_INFO[axis.param];
   const su = useSpeedUnit();
   const params = (Object.keys(PARAM_INFO) as TestParam[]).filter((p) => p !== exclude && shows(p));
   const unit = info.unit === "mm" ? "mm" : info.unit === "mm/s" ? "mm/s" : undefined;
+  // a frequency the laser doesn't take would be burned at its limit, and the card would show the wrong number
+  const isKhz = axis.param === "frequency", lo = isKhz ? khz.min ?? 0 : 0, hi = isKhz ? khz.max : undefined;
   return (
     <div className="test-axis">
       <div className="mini-title">{title}</div>
-      <Select<TestParam> label="Setting" value={axis.param} onChange={(p) => onChange(defaultAxis(p, galvo))} options={params.map((p) => [p, PARAM_INFO[p].label])} />
+      <Select<TestParam> label={t("Setting")} value={axis.param} onChange={(p) => onChange(defaultAxis(p, galvo, ir, khz))} options={params.map((p) => [p, PARAM_INFO[p].label])} />
       <div className="grid3">
-        <Num label="From" unit={unit} value={axis.from} min={0} step={info.integer ? 1 : undefined} onChange={(from) => onChange({ ...axis, from })} />
-        <Num label="To" unit={unit} value={axis.to} min={0} step={info.integer ? 1 : undefined} onChange={(to) => onChange({ ...axis, to })} />
-        <Num label="Count" value={axis.count} min={1} max={20} step={1} onChange={(count) => onChange({ ...axis, count: Math.round(count) })} />
+        <Num label={t("From")} unit={unit} value={axis.from} min={lo} step={info.integer ? 1 : undefined} max={hi} onChange={(from) => onChange({ ...axis, from })} />
+        <Num label={t("To")} unit={unit} value={axis.to} min={lo} step={info.integer ? 1 : undefined} max={hi} onChange={(to) => onChange({ ...axis, to })} />
+        <Num label={t("Count")} value={axis.count} min={1} max={20} step={1} onChange={(count) => onChange({ ...axis, count: Math.round(count) })} />
       </div>
       {(() => {
         // one line whatever the count, so the dialog keeps its size (the user, 2026-12-08); all of them on hover
         const text = axisValues(axis).map((v) => fmtValue(axis.param, v, su)).join(" · ") + (info.unit === "mm/s" ? ` ${su}` : info.unit && !["%", "×"].includes(info.unit) ? ` ${info.unit}` : "");
         return <div className="muted-text test-values" title={text}>{text}</div>;
       })()}
+      {isKhz && khz.min !== undefined && khz.max !== undefined && <div className="muted-text test-values">{t("This laser takes {min}–{max} kHz", { min: khz.min, max: khz.max })}</div>}
     </div>
   );
 }
@@ -102,9 +106,21 @@ export function MaterialTestDialog() {
   const shows = (p: TestParam) => fields.has(FIELD[p]);
   const kind = galvo ? "galvo" : "gantry";
   const hasPower = fields.has("power");
+  // lasers with two sources, as in the layer pane: a BSL card's blue / infrared, the xTool F2 Ultra's MOPA / diode
+  const sources: [string, string][] | null = !fields.has("laserSource") ? null
+    : machine?.controller === "bsl" ? [["blue", t("Blue")], ["ir", t("Infrared")]] : [["mopa", t("MOPA (fiber)")], ["diode", t("Diode (blue)")]];
   const [spec, setSpec] = useState<TestSpec>(() => remembered[kind] ?? freshSpec(galvo, hasPower));
   // the dialog stays mounted: start from the laser chosen when it opens (at launch no laser has loaded yet)
   useEffect(() => { if (open) setSpec(remembered[kind] ?? freshSpec(galvo, hasPower)); }, [open, kind, hasPower]);
+  // the infrared source of a blue / infrared laser needs its own starting speeds; frequencies stay within the laser's
+  const ir = !!sources && spec.source === "ir";
+  const khz = fields.range("frequency");
+  /** Changing the source: speed, power and frequency start again from what suits it (the rest of the test stays). */
+  const forSource = (source: string): Partial<TestSpec> => {
+    const toIr = source === "ir", fresh = freshSpec(galvo, hasPower).base;
+    const again = (a: Axis) => (a.param === "speed" || a.param === "frequency" ? { ...defaultAxis(a.param, galvo, toIr, khz), count: a.count } : a);
+    return { source, rows: again(spec.rows), cols: again(spec.cols), base: { ...spec.base, speed: toIr ? 50 : fresh.speed, power: toIr ? 100 : fresh.power } };
+  };
   const presets = machine?.testPresets ?? [];
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [place, setPlaceState] = useState<TestPlace>(rememberedPlace);
@@ -134,7 +150,7 @@ export function MaterialTestDialog() {
   if (!open) return null;
   const set = (p: Partial<TestSpec>) => setSpec((o) => (remembered[kind] = { ...o, ...p }));
   const close = () => {
-    if (getState().progress?.running && !getState().framing) return toast("The test is burning. Stop it first, then close.", "info");
+    if (getState().progress?.running && !getState().framing) return toast(t("The test is burning. Stop it first, then close."), "info");
     if (getState().framing) stopLaser().catch(() => {});
     setState({ materialTestOpen: false });
   };
@@ -160,36 +176,36 @@ export function MaterialTestDialog() {
   const current = presets.find((p) => testName(p).toLowerCase() === name.toLowerCase());
   const savePreset = () => {
     patchMachine({ testPresets: withPreset(presets, spec) });
-    toast(`${current ? "Updated" : "Saved"} the preset “${name}” for ${machine?.name ?? "this laser"}.`);
+    toast(t("{v} the preset “{name}” for {v2}.", { v: String(current ? t("Updated") : t("Saved")), name: String(name), v2: String(machine?.name ?? t("this laser")) }));
   };
   const deletePreset = () => {
     if (!confirmDelete) return setConfirmDelete(true);
     patchMachine({ testPresets: presets.filter((p) => p !== current) });
     setConfirmDelete(false);
-    toast(`Deleted the preset “${name}”.`);
+    toast(t("Deleted the preset “{name}”.", { name: String(name) }));
   };
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal test-dialog">
         <header>
-          <h2>Material Test</h2>
-          <span className="muted-text">Burns straight from here: nothing is added to your design</span>
+          <h2>{t("Material Test")}</h2>
+          <span className="muted-text">{t("Burns straight from here: nothing is added to your design")}</span>
           <button className="icon-btn" onClick={close}>✕</button>
         </header>
         <div className="test-split">
         <div className="test-side">
           <TestPreview spec={spec} plan={plan} />
           <div className="test-facts">
-            <div><em>Squares</em><b>{plan.cells.length}</b></div>
-            <div><em>Estimated time</em><b className={timeNow === undefined ? "stale" : undefined}>{timeS !== undefined ? fmtTime(timeS) : "…"}</b></div>
-            <div><em>Size</em><b>{fmtSizeU(spec.labels ? plan.fullWidth : plan.width, spec.labels ? plan.fullHeight : plan.height, units, units === "in" ? 2 : 0)}</b></div>
+            <div><em>{t("Squares")}</em><b>{plan.cells.length}</b></div>
+            <div><em>{t("Estimated time")}</em><b className={timeNow === undefined ? "stale" : undefined}>{timeS !== undefined ? fmtTime(timeS) : "…"}</b></div>
+            <div><em>{t("Size")}</em><b>{fmtSizeU(spec.labels ? plan.fullWidth : plan.width, spec.labels ? plan.fullHeight : plan.height, units, units === "in" ? 2 : 0)}</b></div>
           </div>
-          <div className="muted-text test-note">Shading is a guide from each square's settings, darker for more energy. Your material decides the real result.</div>
-          <div className="mini-title">Place it</div>
+          <div className="muted-text test-note">{t("Shading is a guide from each square's settings, darker for more energy. Your material decides the real result.")}</div>
+          <div className="mini-title">{t("Place it")}</div>
           <Segmented<"center" | "position">
             value={place.at}
             onChange={(at) => setPlace(at === "center" ? { at } : { at, x: Math.round(pos.x), y: Math.round(pos.y) })}
-            options={[["center", "Middle of the work area"], ["position", "At position", "Choose where the test's lower-left corner goes"]]}
+            options={[["center", t("Middle of the work area")], ["position", t("At position"), t("Choose where the test's lower-left corner goes")]]}
           />
           {place.at === "position" && (
             <div className="grid2">
@@ -197,20 +213,20 @@ export function MaterialTestDialog() {
               <Num label="Y" unit="mm" value={place.y} min={0} max={area.h} step={1} onChange={(y) => setPlace({ ...place, y: Math.min(area.h, Math.max(0, y)) })} />
             </div>
           )}
-          {place.at === "position" && <div className="muted-text test-note">The test's lower-left corner, from the lower-left corner of the work area, as on the rulers.</div>}
+          {place.at === "position" && <div className="muted-text test-note">{t("The test's lower-left corner, from the lower-left corner of the work area, as on the rulers.")}</div>}
         </div>
         <div className="test-body">
           <div className="test-name-row">
             <label className="field test-name">
-              <span className="field-label">Name</span>
-              <input value={spec.name ?? ""} placeholder="Material test" onChange={(e) => { setConfirmDelete(false); set({ name: e.target.value }); }} />
+              <span className="field-label">{t("Name")}</span>
+              <input value={spec.name ?? ""} placeholder={t("Material test")} onChange={(e) => { setConfirmDelete(false); set({ name: e.target.value }); }} />
             </label>
             {presets.length > 0 && (
               <div className="test-preset">
                 <PopSelect
-                  label="Preset"
+                  label={t("Preset")}
                   value={current ? testName(current) : ""}
-                  placeholder="Choose a preset…"
+                  placeholder={t("Choose a preset…")}
                   options={presets.map((p) => ({ value: testName(p), label: testName(p), detail: `${PARAM_INFO[p.rows.param].label.toLowerCase()} × ${PARAM_INFO[p.cols.param].label.toLowerCase()}` }))}
                   onChange={(v) => {
                     const p = presets.find((x) => testName(x) === v);
@@ -220,52 +236,63 @@ export function MaterialTestDialog() {
                 />
               </div>
             )}
-            <button className="btn" disabled={!machine} onClick={savePreset} title={`Keep these test settings under “${name}” for ${machine?.name ?? "this laser"}`}>
-              {current ? "Update Preset" : "Save as Preset"}
+            <button className="btn" disabled={!machine} onClick={savePreset} title={t("Keep these test settings under “{name}” for {v}", { name: String(name), v: String(machine?.name ?? t("this laser")) })}>
+              {current ? t("Update Preset") : t("Save as Preset")}
             </button>
             {current && (
-              <button className={`btn${confirmDelete ? " danger" : ""}`} onClick={deletePreset} onBlur={() => setConfirmDelete(false)} title="Remove this preset from this laser">
-                {confirmDelete ? "Really Delete?" : "Delete Preset"}
+              <button className={`btn${confirmDelete ? " danger" : ""}`} onClick={deletePreset} onBlur={() => setConfirmDelete(false)} title={t("Remove this preset from this laser")}>
+                {confirmDelete ? t("Really Delete?") : t("Delete Preset")}
               </button>
             )}
           </div>
           <div className="grid2">
-            <AxisFields title="Down the rows" axis={spec.rows} exclude={spec.cols.param} galvo={galvo} shows={shows} onChange={(rows) => set({ rows })} />
-            <AxisFields title="Across the columns" axis={spec.cols} exclude={spec.rows.param} galvo={galvo} shows={shows} onChange={(cols) => set({ cols })} />
+            <AxisFields title={t("Down the rows")} axis={spec.rows} exclude={spec.cols.param} galvo={galvo} ir={ir} khz={khz} shows={shows} onChange={(rows) => set({ rows })} />
+            <AxisFields title={t("Across the columns")} axis={spec.cols} exclude={spec.rows.param} galvo={galvo} ir={ir} khz={khz} shows={shows} onChange={(cols) => set({ cols })} />
           </div>
-          <div className="mini-title">Everything else</div>
-          <Segmented<LayerMode> value={spec.mode} onChange={(mode) => set({ mode })} options={[["line", "Line"], ["fill", "Fill"]]} />
+          <div className="mini-title">{t("Everything else")}</div>
+          <Segmented<LayerMode> value={spec.mode} onChange={(mode) => set({ mode })} options={[["line", t("Line")], ["fill", t("Fill")]]} />
+          {sources && (
+            <div className="grid-row">
+              <Select<string>
+                label={t("Laser source")}
+                value={spec.source && sources.some(([k]) => k === spec.source) ? spec.source : sources[0][0]}
+                options={sources}
+                onChange={(source) => set(source === "ir" || ir ? forSource(source) : { source })}
+                hint={t("Which of the laser's two sources burns the test, labels included")}
+              />
+            </div>
+          )}
           <div className="grid3">
-            {!varied.has("speed") && <Num label="Speed" unit="mm/s" value={b.speed} min={0.1} onChange={(speed) => set({ base: { ...b, speed } })} />}
-            {!varied.has("power") && <Num label="Power" unit="%" value={b.power} min={0} max={100} onChange={(power) => set({ base: { ...b, power } })} />}
-            {!varied.has("interval") && spec.mode === "fill" && <Num label="Interval" unit="mm" value={b.interval} min={0.001} step={0.01} onChange={(interval) => set({ base: { ...b, interval } })} />}
-            {!varied.has("passes") && <Num label="Passes" value={b.passes} min={1} max={50} step={1} onChange={(v) => set({ base: { ...b, passes: Math.round(v) } })} />}
-            {fields.has("frequency") && !varied.has("frequency") && <Num label="Frequency" unit="kHz" value={b.frequency} min={1} onChange={(frequency) => set({ base: { ...b, frequency } })} />}
+            {!varied.has("speed") && <Num label={t("Speed")} unit="mm/s" value={b.speed} min={0.1} onChange={(speed) => set({ base: { ...b, speed } })} />}
+            {!varied.has("power") && <Num label={t("Power")} unit="%" value={b.power} min={0} max={100} onChange={(power) => set({ base: { ...b, power } })} />}
+            {!varied.has("interval") && spec.mode === "fill" && <Num label={t("Interval")} unit="mm" value={b.interval} min={0.001} step={0.01} onChange={(interval) => set({ base: { ...b, interval } })} />}
+            {!varied.has("passes") && <Num label={t("Passes")} value={b.passes} min={1} max={50} step={1} onChange={(v) => set({ base: { ...b, passes: Math.round(v) } })} />}
+            {fields.has("frequency") && !varied.has("frequency") && <Num label={t("Frequency")} unit="kHz" value={b.frequency} min={khz.min ?? 1} max={khz.max} onChange={(frequency) => set({ base: { ...b, frequency } })} />}
           </div>
-          <div className="mini-title">Layout</div>
+          <div className="mini-title">{t("Layout")}</div>
           <div className="grid3">
-            <Num label="Square" unit="mm" value={spec.cell} min={1} step={1} onChange={(cell) => set({ cell })} />
-            <Num label="Gap" unit="mm" value={spec.gap} min={0} step={1} onChange={(gap) => set({ gap })} />
-            <Num label="Label height" unit="mm" value={spec.labelSize} min={1} step={0.5} onChange={(labelSize) => set({ labelSize })} />
+            <Num label={t("Square")} unit="mm" value={spec.cell} min={1} step={1} onChange={(cell) => set({ cell })} />
+            <Num label={t("Gap")} unit="mm" value={spec.gap} min={0} step={1} onChange={(gap) => set({ gap })} />
+            <Num label={t("Label height")} unit="mm" value={spec.labelSize} min={1} step={0.5} onChange={(labelSize) => set({ labelSize })} />
           </div>
-          <Toggle label="Engrave labels" value={spec.labels} onChange={(labels) => set({ labels })} hint="The row and column values, burned with the test" />
+          <Toggle label={t("Engrave labels")} value={spec.labels} onChange={(labels) => set({ labels })} hint={t("The row and column values, burned with the test")} />
           {/* the same box either way, two lines tall, so the dialog (centered) doesn't move when the warning comes and goes */}
           <div className={`test-size ${fits ? "muted-text" : "warning"}`}>
             {spec.labels
-              ? <>Test {fmtSizeU(plan.fullWidth, plan.fullHeight, units, units === "in" ? 2 : 0)} with labels (squares {fmtSizeU(plan.width, plan.height, units, units === "in" ? 2 : 0)})</>
-              : <>Test {fmtSizeU(plan.width, plan.height, units, units === "in" ? 2 : 0)}</>}
-            {fits ? (place.at === "position" ? `, its lower-left corner at X ${fmtLenU(place.x, units, units === "in" ? 2 : 0)}, Y ${fmtLenU(place.y, units, units === "in" ? 2 : 0)}` : ", in the middle of the work area") : runsOff ? ` — at this position it runs off the work area (${fmtSizeU(area.w, area.h, units, units === "in" ? 2 : 0)}); move it down or left` : machine ? ` — bigger than the work area (${fmtSizeU(area.w, area.h, units, units === "in" ? 2 : 0)}); use fewer or smaller squares${spec.labels ? " or smaller labels" : ""}` : ""}.
+              ? <>{t("Test")}{" "}{fmtSizeU(plan.fullWidth, plan.fullHeight, units, units === "in" ? 2 : 0)}{" "}{t("with labels (squares")}{" "}{fmtSizeU(plan.width, plan.height, units, units === "in" ? 2 : 0)})</>
+              : <>{t("Test")}{" "}{fmtSizeU(plan.width, plan.height, units, units === "in" ? 2 : 0)}</>}
+            {fits ? (place.at === "position" ? t(", its lower-left corner at X {x}, Y {y}", { x: String(fmtLenU(place.x, units, units === "in" ? 2 : 0)), y: String(fmtLenU(place.y, units, units === "in" ? 2 : 0)) }) : t(", in the middle of the work area")) : runsOff ? (" " + t("— at this position it runs off the work area ({w}); move it down or left", { w: String(fmtSizeU(area.w, area.h, units, units === "in" ? 2 : 0)) })) : machine ? (" " + t("— bigger than the work area ({w}); use fewer or smaller squares{v}", { w: String(fmtSizeU(area.w, area.h, units, units === "in" ? 2 : 0)), v: String(spec.labels ? (" " + t("or smaller labels")) : "") })) : ""}.
           </div>
         </div>
         </div>
         <footer>
-          <button className="btn" disabled={!fits || running} onClick={addToProject} title="Put the test in your design instead, one layer per square, to move or change it before burning">Add to Project</button>
+          <button className="btn" disabled={!fits || running} onClick={addToProject} title={t("Put the test in your design instead, one layer per square, to move or change it before burning")}>{t("Add to Project")}</button>
           <span className="spacer" />
-          <button className="btn" onClick={close} disabled={running}>Close</button>
-          <button className="btn" disabled={!fits || !connected || running} title={!connected ? "Connect to the laser first" : "Trace round the test, so you can see where it will burn"} onClick={() => { onPage(); frameJob(); }}>{framing ? "Framing…" : "Frame"}</button>
+          <button className="btn" onClick={close} disabled={running}>{t("Close")}</button>
+          <button className="btn" disabled={!fits || !connected || running} title={!connected ? t("Connect to the laser first") : t("Trace round the test, so you can see where it will burn")} onClick={() => { onPage(); frameJob(); }}>{framing ? t("Framing…") : t("Frame")}</button>
           {running
-            ? <button className="btn danger" onClick={() => stopLaser()}>Stop</button>
-            : <button className="btn primary" disabled={!fits || !connected} title={!fits ? (runsOff ? "The test runs off the work area at this position" : "The test is bigger than the work area") : !connected ? "Connect to the laser first" : "Burn the test now"} onClick={() => { onPage(); startJob(); }}>Start</button>}
+            ? <button className="btn danger" onClick={() => stopLaser()}>{t("Stop")}</button>
+            : <button className="btn primary" disabled={!fits || !connected} title={!fits ? (runsOff ? t("The test runs off the work area at this position") : t("The test is bigger than the work area")) : !connected ? t("Connect to the laser first") : t("Burn the test now")} onClick={() => { onPage(); startJob(); }}>{t("Start")}</button>}
         </footer>
       </div>
     </div>

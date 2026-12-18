@@ -26,7 +26,7 @@ export function setUnits(units: "mm" | "in") {
   } catch {
     /* just won't be remembered */
   }
-  toast(units === "in" ? "Showing inches." : "Showing millimeters.");
+  toast(units === "in" ? t("Showing inches.") : t("Showing millimeters."));
 }
 
 // ---------------------------------------------------------------- menu
@@ -97,12 +97,12 @@ export function handleMenu(id: string) {
     "tools.offset": () =>
       getState().doc.items.some((i) => i.kind === "vector" && getState().selection.includes(i.id))
         ? setState({ offsetOpen: true })
-        : toast("Select the shapes to offset first."),
+        : toast(t("Select the shapes to offset first.")),
     "tools.shortcuts": () => setState({ shortcutsOpen: true }),
     "tools.tangent": startTangentCircles,
-    "tools.array": () => (getState().selection.length ? setState({ view: "design", arrayAsk: "array" }) : toast("Select the objects to copy first.")),
+    "tools.array": () => (getState().selection.length ? setState({ view: "design", arrayAsk: "array" }) : toast(t("Select the objects to copy first."))),
     "arrange.group": groupSelection,
-    "arrange.nest": () => (getState().doc.items.length ? setState({ view: "design", arrayAsk: "nest" }) : toast("Nothing to nest — add some parts first.")),
+    "arrange.nest": () => (getState().doc.items.length ? setState({ view: "design", arrayAsk: "nest" }) : toast(t("Nothing to nest — add some parts first."))),
     "arrange.ungroup": ungroupSelection,
     "arrange.distH": () => distribute(true),
     "arrange.distV": () => distribute(false),
@@ -157,7 +157,7 @@ export function handleMenu(id: string) {
     "help.setup": openSetupChecklist,
     "help.suggest": () => reportIssue("feature"),
     "help.feedback": () => setState({ helpOpen: "feedback" }),
-    "help.virtualLaser": () => toast("Choose View ▸ Virtual Laser with any laser: its jobs burn in the Virtual Laser window. To test other software, run `npm run virtual-laser` and connect to TCP port 2323."),
+    "help.virtualLaser": () => toast(t("Choose View ▸ Virtual Laser with any laser: its jobs burn in the Virtual Laser window. To test other software, run `npm run virtual-laser` and connect to TCP port 2323.")),
   };
   if (id.startsWith("arrange.align") || id === "arrange.centerBed") return align(id.split(".")[1]);
   // View ▸ Panels toggles: show a hidden pane, or close a shown one.

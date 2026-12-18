@@ -1,5 +1,6 @@
 // Art library: save the selection for reuse, browse with thumbnails, drop
 // into the design.
+import { t } from "../lib/i18n";
 import { useEffect, useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { setState, useStore } from "../lib/store";
@@ -58,24 +59,22 @@ export function ArtLibrary() {
     <div className="modal-back" onMouseDown={(ev) => ev.target === ev.currentTarget && close()}>
       <div className="modal art-dialog">
         <header>
-          <h2>Art Library</h2>
-          <span className="muted-text">Your reusable designs — shared by every project</span>
+          <h2>{t("Art Library")}</h2>
+          <span className="muted-text">{t("Your reusable designs — shared by every project")}</span>
           <button className="icon-btn" onClick={close}>✕</button>
         </header>
         <div className="art-body">
           <div className="row">
-            <input className="grow" placeholder={selCount ? "Name for the selection…" : "Select objects in the design to save them here"} value={name} disabled={!selCount} onChange={(ev) => setName(ev.target.value)} onKeyDown={(ev) => ev.key === "Enter" && name.trim() && saveSelectionToArt(name).then(() => setName(""))} />
-            <button className="btn small primary" disabled={!selCount || !name.trim()} onClick={() => saveSelectionToArt(name).then(() => setName(""))}>
-              Save selection
-            </button>
+            <input className="grow" placeholder={selCount ? t("Name for the selection…") : t("Select objects in the design to save them here")} value={name} disabled={!selCount} onChange={(ev) => setName(ev.target.value)} onKeyDown={(ev) => ev.key === "Enter" && name.trim() && saveSelectionToArt(name).then(() => setName(""))} />
+            <button className="btn small primary" disabled={!selCount || !name.trim()} onClick={() => saveSelectionToArt(name).then(() => setName(""))}>{t("Save selection")}</button>
           </div>
-          {entries.length > 6 && <input placeholder={`Search ${entries.length} designs…`} value={q} onChange={(ev) => setQ(ev.target.value)} />}
+          {entries.length > 6 && <input placeholder={t("Search {length} designs…", { length: String(entries.length) })} value={q} onChange={(ev) => setQ(ev.target.value)} />}
           {!entries.length ? (
-            <div className="muted-text art-empty">Nothing saved yet. Select a logo, jig, border or anything you reuse, give it a name above, and save it — it'll be here in every project, with its layer settings.</div>
+            <div className="muted-text art-empty">{t("Nothing saved yet. Select a logo, jig, border or anything you reuse, give it a name above, and save it — it'll be here in every project, with its layer settings.")}</div>
           ) : (
             <div className="art-grid">
               {shown.map((e) => (
-                <div key={e.id} className="art-card" title={`${e.name} — ${fmtSizeU(e.width, e.height, units)} · click to add`}>
+                <div key={e.id} className="art-card" title={t("{name} — {width} · click to add", { name: String(e.name), width: String(fmtSizeU(e.width, e.height, units)) })}>
                   <button className="art-thumb" onClick={() => { insertArt(e); close(); }}>
                     <Thumb e={e} />
                   </button>
@@ -91,16 +90,16 @@ export function ArtLibrary() {
                   )}
                   <div className="art-meta">
                     {fmtSizeU(e.width, e.height, units)}
-                    <button className="link-btn" title="Delete from the library" onClick={async () => { if (await ask(`Delete “${e.name}” from the art library?`, { title: "Art Library", kind: "warning" })) deleteArt(e.id); }}>delete</button>
+                    <button className="link-btn" title={t("Delete from the library")} onClick={async () => { if (await ask(t("Delete “{name}” from the art library?", { name: String(e.name) }), { title: t("Art Library"), kind: "warning" })) deleteArt(e.id); }}>{t("delete")}</button>
                   </div>
                 </div>
               ))}
-              {!shown.length && <div className="muted-text">Nothing matches “{q}”.</div>}
+              {!shown.length && <div className="muted-text">{t("Nothing matches “")}{q}”.</div>}
             </div>
           )}
         </div>
         <footer>
-          <span className="muted-text">Click a design to add it · double-click a name to rename</span>
+          <span className="muted-text">{t("Click a design to add it · double-click a name to rename")}</span>
         </footer>
       </div>
     </div>

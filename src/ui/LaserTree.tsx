@@ -1,5 +1,6 @@
 // Add Laser's list of lasers: manufacturer ▸ model ▸ version as a tree, with a search box above it
 // (docs/PIDEV.md §11.1). Used by "By manufacturer and model" and by Find my Laser's "Which laser is it?".
+import { t as tr } from "../lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { UNVERIFIED, type CatalogMaker, type CatalogModel } from "../lib/laserCatalog";
 
@@ -57,9 +58,9 @@ export function LaserTree({ makers, maker, mi, onPick, height = 260, startFolded
   const count = (mk: CatalogMaker) => entriesOf(mk.models).length;
   return (
     <div className="laser-tree">
-      <input className="laser-tree-find" value={q} placeholder="Find a laser: manufacturer, model, lens…" onChange={(e) => setQ(e.target.value)} autoFocus />
+      <input className="laser-tree-find" value={q} placeholder={tr("Find a laser: manufacturer, model, lens…")} onChange={(e) => setQ(e.target.value)} autoFocus />
       <div className="laser-tree-list" role="tree" style={{ maxHeight: height }}>
-        {!shown.length && <div className="muted-text laser-tree-none">No laser matches “{q}”.</div>}
+        {!shown.length && <div className="muted-text laser-tree-none">{tr("No laser matches “")}{q}”.</div>}
         {shown.map(({ mk, es }) => {
           const isOpen = ws.length > 0 || open.has(mk.maker);
           return (
@@ -75,7 +76,7 @@ export function LaserTree({ makers, maker, mi, onPick, height = 260, startFolded
                     <button ref={sel ? picked : undefined} className={`laser-tree-model${sel ? " picked" : ""}${here ? " has-pick" : ""}`}
                       onClick={() => onPick(mk.maker, here ? mi : e.items[0])}>
                       {e.name}{e.unverified && <span className="laser-tree-tag">{UNVERIFIED}</span>}
-                      {e.versions > 1 && <span className="muted-text"> · {e.versions} versions</span>}
+                      {e.versions > 1 && <span className="muted-text"> · {e.versions}{" "}{tr("versions")}</span>}
                     </button>
                     {e.versions > 1 && (here || ws.length > 0) && e.items.map((i) => (
                       <button key={i} ref={mk.maker === maker && i === mi ? picked : undefined}

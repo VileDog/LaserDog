@@ -3,6 +3,7 @@
 // connection, its camera alignment and its material settings. Share This Laser's `.pidev` describes a model for someone
 // else and leaves those out. Never in it: xTool pairing tokens (xtool-pairing.json), which aren't the laser's settings.
 // Pure, tested in scripts/test-kept.ts; `restoreLaser` in actions/backup.ts carries it out.
+import { t } from "./i18n";
 import type { CameraCalib } from "./camera";
 import { suitsLaser, type MaterialEntry } from "./library";
 import type { Machine } from "./types";
@@ -37,15 +38,15 @@ export const backupName = (m: Machine, day: string) => `${m.name.trim()} ${day}`
 /** Reads a backup file; throws what's wrong with it, in words. */
 export function readBackup(raw: string): LaserBackup {
   let v: LaserBackup;
-  try { v = JSON.parse(raw); } catch { throw new Error("That backup can't be read. The file may be damaged or incomplete."); }
-  if (!v || typeof v !== "object" || typeof v.pilightLaserBackup !== "number") throw new Error("That isn't a PiLight laser backup.");
-  if (v.pilightLaserBackup > VERSION) throw new Error("That backup was made by a newer PiLight. Update PiLight, then try again.");
+  try { v = JSON.parse(raw); } catch { throw new Error(t("That backup can't be read. The file may be damaged or incomplete.")); }
+  if (!v || typeof v !== "object" || typeof v.pilightLaserBackup !== "number") throw new Error(t("That isn't a PiLight laser backup."));
+  if (v.pilightLaserBackup > VERSION) throw new Error(t("That backup was made by a newer PiLight. Update PiLight, then try again."));
   const m = v.machine;
   const size = (n: unknown) => typeof n === "number" && isFinite(n) && n > 0;
   const str = (s: unknown) => typeof s === "string" && s.trim() !== "";
   if (!m || typeof m !== "object" || !str(m.id) || !str(m.name) || !str(m.controller) || !(m.motion === "gantry" || m.motion === "galvo")
     || !size(m.bedW) || !size(m.bedH) || !m.rotary || typeof m.rotary !== "object" || (m.motion === "galvo" && m.galvo !== undefined && typeof m.galvo !== "object"))
-    throw new Error("That backup is missing some of the laser's settings, so PiLight can't use it.");
+    throw new Error(t("That backup is missing some of the laser's settings, so PiLight can't use it."));
   return {
     ...v,
     saved: typeof v.saved === "string" ? v.saved : "",
@@ -60,12 +61,12 @@ export function backupHolds(b: LaserBackup): string[] {
   const m = b.machine;
   const out = ["laser settings"];
   if (m.galvo?.correction) out.push("lens calibration");
-  if (m.offsetX || m.offsetY || m.scaleXPct || m.scaleYPct) out.push("position and scale");
+  if (m.offsetX || m.offsetY || m.scaleXPct || m.scaleYPct) out.push(t("position and scale"));
   out.push("rotary settings");
   if (b.camera) out.push("camera alignment");
   if (m.macros?.length) out.push(`${m.macros.length} macro${m.macros.length === 1 ? "" : "s"}`);
-  if (m.testPresets?.length) out.push("material test presets");
-  if (b.materials.length) out.push(`${b.materials.length} material setting${b.materials.length === 1 ? "" : "s"}`);
+  if (m.testPresets?.length) out.push(t("material test presets"));
+  if (b.materials.length) out.push(t("{length} material setting{s}", { length: String(b.materials.length), s: String(b.materials.length === 1 ? "" : "s") }));
   return out;
 }
 

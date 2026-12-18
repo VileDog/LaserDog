@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useState } from "react";
 import { headCamSnap } from "../lib/cameraRuntime";
 import { setState, toast, useStore } from "../lib/store";
@@ -17,28 +18,26 @@ export function HeadCamera() {
   const set = (patch: Partial<typeof cam>) => setState((s) => ({ headCam: { ...s.headCam, ...patch } }));
   const can = connected && !busyJob && !cam.busy;
   return (
-    <div className={`modal head-cam${zoom ? " zoomed" : ""}`} role="dialog" aria-label="Head camera">
+    <div className={`modal head-cam${zoom ? " zoomed" : ""}`} role="dialog" aria-label={t("Head camera")}>
       <header>
-        <h2>Head camera</h2>
-        <span className="muted-text">{cam.busy ? "" : cam.src ? `Close-up ${cam.at}` : ""}</span>
-        <button className="icon-btn" title="Close" onClick={() => set({ open: false, picking: false })}>✕</button>
+        <h2>{t("Head camera")}</h2>
+        <span className="muted-text">{cam.busy ? "" : cam.src ? t("Close-up {at}", { at: String(cam.at) }) : ""}</span>
+        <button className="icon-btn" title={t("Close")} onClick={() => set({ open: false, picking: false })}>✕</button>
       </header>
-      <div className="head-cam-view" onClick={() => cam.src && setZoom(!zoom)} title={cam.src ? (zoom ? "Click to fit" : "Click for full size") : undefined}>
+      <div className="head-cam-view" onClick={() => cam.src && setZoom(!zoom)} title={cam.src ? (zoom ? t("Click to fit") : t("Click for full size")) : undefined}>
         {cam.busy ? (
-          <div className="muted-text busy-line"><span className="spinner" />Taking a close-up — keep the lid closed…</div>
+          <div className="muted-text busy-line"><span className="spinner" />{t("Taking a close-up — keep the lid closed…")}</div>
         ) : cam.src ? (
-          <img src={cam.src} alt="Close-up from the laser's head camera" />
+          <img src={cam.src} alt={t("Close-up from the laser's head camera")} />
         ) : (
-          <div className="muted-text">The camera on the laser head looks straight down. Take a photo where the head is, or pick a spot to look at.</div>
+          <div className="muted-text">{t("The camera on the laser head looks straight down. Take a photo where the head is, or pick a spot to look at.")}</div>
         )}
       </div>
       <footer>
-        <button className="btn" disabled={!can} onClick={() => headCamSnap().catch((e) => toast(String(e), "error"))}>Take photo</button>
+        <button className="btn" disabled={!can} onClick={() => headCamSnap().catch((e) => toast(String(e), "error"))}>{t("Take photo")}</button>
         <button className={cam.picking ? "btn primary" : "btn"} disabled={!can} onClick={() => set({ picking: !cam.picking })}
-          title="Then click on the design: the head moves there (laser off) and takes a close-up. Esc to cancel">
-          Look at a spot
-        </button>
-        {cam.picking && <span className="muted-text">Click on the design…</span>}
+          title={t("Then click on the design: the head moves there (laser off) and takes a close-up. Esc to cancel")}>{t("Look at a spot")}</button>
+        {cam.picking && <span className="muted-text">{t("Click on the design…")}</span>}
       </footer>
     </div>
   );

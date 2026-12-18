@@ -1,6 +1,7 @@
 // Theme editor: change a theme's colors with color pickers and watch the
 // whole window follow. Saving writes an ordinary theme file (docs/THEMES.md),
 // so nobody has to touch JSON. It sits at the side without dimming the app.
+import { t as tr } from "../lib/i18n";
 import { PopSelect } from "./fields";
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -13,26 +14,62 @@ import {
 
 /** The colors, in the groups people think in. */
 const GROUPS: [string, string[]][] = [
-  ["Window", ["bg", "panel", "panel-2", "line", "inset", "well"]],
-  ["Text", ["text", "muted", "console-text"]],
-  ["Selected", ["sel", "sel-line", "sel-text"]],
-  ["Highlights", ["accent", "accent-2", "star", "laser"]],
-  ["Start / OK and Stop / errors", ["go", "go-bg", "danger", "danger-bg", "on-strong"]],
-  ["Design canvas", ["canvas-bg", "bed", "grid", "grid-major", "canvas-ink"]],
-  ["See-through layers", ["overlay", "shadow", "scrim"]],
-  ["PiLight word mark", ["brand-pi", "brand-light", "brand-outline"]],
+  [tr("Window"), ["bg", "panel", "panel-2", "line", "inset", "well"]],
+  [tr("Text"), ["text", "muted", "console-text"]],
+  [tr("Selected"), ["sel", "sel-line", "sel-text"]],
+  [tr("Highlights"), ["accent", "accent-2", "star", "laser"]],
+  [tr("Start / OK and Stop / errors"), ["go", "go-bg", "danger", "danger-bg", "on-strong"]],
+  [tr("Design canvas"), ["canvas-bg", "bed", "grid", "grid-major", "canvas-ink"]],
+  [tr("See-through layers"), ["overlay", "shadow", "scrim"]],
+  [tr("PiLight word mark"), ["brand-pi", "brand-light", "brand-outline"]],
 ];
 const LABEL: Record<string, string> = {
-  bg: "Background", panel: "Panels & toolbars", "panel-2": "Buttons & tabs", line: "Borders", inset: "Wells & lists", well: "Picture areas",
-  text: "Text", muted: "Labels & hints", "console-text": "Console replies",
-  sel: "Fill", "sel-line": "Border", "sel-text": "Text on it",
-  accent: "Accent", "accent-2": "Second accent", star: "Favorite star", laser: "Laser in previews",
-  go: "Go color", "go-bg": "Start button", danger: "Stop color", "danger-bg": "Stop button", "on-strong": "Text on those buttons",
-  "canvas-bg": "Around the work area", bed: "Work area", grid: "Grid", "grid-major": "Major grid", "canvas-ink": "Strong marks",
-  overlay: "Panels over the canvas", shadow: "Shadows", scrim: "Behind dialogs",
-  "brand-pi": "“Pi”", "brand-light": "“Light”", "brand-outline": "Outline round “Light”",
+  bg: tr("Background"), panel: tr("Panels & toolbars"), "panel-2": tr("Buttons & tabs"), line: tr("Borders"), inset: tr("Wells & lists"), well: tr("Picture areas"),
+  text: tr("Text"), muted: tr("Labels & hints"), "console-text": tr("Console replies"),
+  sel: tr("Fill"), "sel-line": tr("Border"), "sel-text": tr("Text on it"),
+  accent: tr("Accent"), "accent-2": tr("Second accent"), star: tr("Favorite star"), laser: tr("Laser in previews"),
+  go: tr("Go color"), "go-bg": tr("Start button"), danger: tr("Stop color"), "danger-bg": tr("Stop button"), "on-strong": tr("Text on those buttons"),
+  "canvas-bg": tr("Around the work area"), bed: tr("Work area"), grid: tr("Grid"), "grid-major": tr("Major grid"), "canvas-ink": tr("Strong marks"),
+  overlay: tr("Panels over the canvas"), shadow: tr("Shadows"), scrim: tr("Behind dialogs"),
+  "brand-pi": tr("“Pi”"), "brand-light": tr("“Light”"), "brand-outline": tr("Outline round “Light”"),
 };
-const HINT = Object.fromEntries(THEME_VARS);
+// themes.ts loads before the language is read: its descriptions are translated here, and listed so `npm run i18n` finds them
+const HINT = Object.fromEntries(THEME_VARS.map(([k, d]) => [k, tr(d)]));
+void [
+  tr("Window background, and the inside of text boxes and fields"),
+  tr("Toolbars, side panels, dialogs and pop-ups"),
+  tr("Raised controls on panels: buttons, the open tab, hovered rows"),
+  tr("Borders and dividers"),
+  tr("Recessed wells: the layer list, layer settings, console, dialog bodies"),
+  tr("Picture areas inside dialogs (box maker preview, camera view)"),
+  tr("Main text"),
+  tr("Secondary text, labels and hints"),
+  tr("Focus rings, hovered borders, links and highlights"),
+  tr("Second highlight: warnings, changed values, machine origin"),
+  tr("Laser-on color in previews"),
+  tr("Success and Start: borders, ticks, connected dot"),
+  tr("Fill of the Start button and done steps"),
+  tr("Errors and Stop: borders and text"),
+  tr("Fill of Stop / Delete buttons and error messages"),
+  tr("Text on the go-bg and danger-bg fills"),
+  tr("Favorite-material stars"),
+  tr("Air assist on, in the layer list (kept apart from the green output dot)"),
+  tr("Fill of selected things: the current tool, toolbar toggles, primary buttons"),
+  tr("Border of selected things"),
+  tr("Text and icons on the sel fill"),
+  tr("Around the work area on the design canvas"),
+  tr("The work area itself"),
+  tr("Minor grid lines"),
+  tr("Major grid lines and the work-area border"),
+  tr("Strong marks on the canvas (selected nodes)"),
+  tr("See-through panels over the canvas (coordinates, virtual laser help); use rgba()"),
+  tr("Drop shadows under pop-ups and dialogs; use rgba()"),
+  tr("Dimming behind a dialog; use rgba()"),
+  tr("Replies from the machine in the console"),
+  tr("The “Pi” of the PiLight word mark"),
+  tr("The “Light” of the PiLight word mark"),
+  tr("Outline round “Light”: a width and color such as 0.7px #000, or 0 transparent"),
+];
 
 // ---------------------------------------------------------------- color helpers
 
@@ -87,7 +124,7 @@ export function ThemeEditor() {
   const set = (k: string, v: string) => { setDraft({ ...draft, colors: { ...draft.colors, [k]: v } }); setDirty(true); };
   const close = () => { applyTheme(prefTheme(getPrefs())); setState({ themeEditor: null }); };
   const cancel = async () => {
-    if (dirty && !(await ask("Throw away your color changes?", { title: "Theme editor", kind: "warning" }))) return;
+    if (dirty && !(await ask(tr("Throw away your color changes?"), { title: tr("Theme editor"), kind: "warning" }))) return;
     close();
   };
   const nameClash = taken.includes(name.trim().toLowerCase());
@@ -106,13 +143,13 @@ export function ThemeEditor() {
       setPrefs(next);
       applyTheme(prefTheme(next));
       setState({ themeEditor: null });
-      toast(`Saved the theme “${n}”.`);
+      toast(tr("Saved the theme “{n}”.", { n: String(n) }));
     } catch (e) {
-      toast(`Couldn't save the theme: ${e}`, "error");
+      toast(tr("Couldn't save the theme: {e}", { e: String(e) }), "error");
     }
   };
   const remove = async () => {
-    if (!editingFile || !(await ask(`Delete the theme “${draft.name}”?`, { title: "Delete theme", kind: "warning" }))) return;
+    if (!editingFile || !(await ask(tr("Delete the theme “{name}”?", { name: String(draft.name) }), { title: tr("Delete theme"), kind: "warning" }))) return;
     await invoke("themes_delete", { file: editingFile }).catch((e) => toast(String(e), "error"));
     await loadCustomThemes();
     if (getPrefs().theme === `custom:${editingFile}`) setPrefs({ ...getPrefs(), theme: DEFAULT_THEME });
@@ -128,25 +165,25 @@ export function ThemeEditor() {
   return (
     <div className="theme-editor" onKeyDown={(e) => e.key === "Escape" && cancel()}>
       <header>
-        <h2>Theme editor</h2>
-        <button className="icon-btn" title="Close without saving" onClick={cancel}>✕</button>
+        <h2>{tr("Theme editor")}</h2>
+        <button className="icon-btn" title={tr("Close without saving")} onClick={cancel}>✕</button>
       </header>
       <div className="te-body">
         <section className="te-top">
           <label className="field">
-            <span className="field-label">Name</span>
+            <span className="field-label">{tr("Name")}</span>
             <input value={name} onChange={(e) => { setName(e.target.value); setDirty(true); }} />
           </label>
-          {nameClash && <div className="warning">There's already a theme called “{name.trim()}”.</div>}
+          {nameClash && <div className="warning">{tr("There's already a theme called “")}{name.trim()}”.</div>}
           <div className="row">
             <div className="segmented te-mode">
-              <button className={!draft.dark ? "on" : ""} onClick={() => { setDraft({ ...draft, dark: false }); setDirty(true); }} title="Text boxes, scroll bars and menus drawn light">Light</button>
-              <button className={draft.dark ? "on" : ""} onClick={() => { setDraft({ ...draft, dark: true }); setDirty(true); }} title="Text boxes, scroll bars and menus drawn dark">Dark</button>
+              <button className={!draft.dark ? "on" : ""} onClick={() => { setDraft({ ...draft, dark: false }); setDirty(true); }} title={tr("Text boxes, scroll bars and menus drawn light")}>{tr("Light")}</button>
+              <button className={draft.dark ? "on" : ""} onClick={() => { setDraft({ ...draft, dark: true }); setDirty(true); }} title={tr("Text boxes, scroll bars and menus drawn dark")}>{tr("Dark")}</button>
             </div>
             <span className="spacer" />
-            <PopSelect className="auto" value="" placeholder="Start again from…" onChange={startFrom} hint="Replace every color with a built-in theme's, then adjust" options={BUILTIN_THEMES.map((t) => ({ value: t.id, label: t.name }))} />
+            <PopSelect className="auto" value="" placeholder={tr("Start again from…")} onChange={startFrom} hint={tr("Replace every color with a built-in theme's, then adjust")} options={BUILTIN_THEMES.map((t) => ({ value: t.id, label: t.name }))} />
           </div>
-          <div className="muted-text">The whole window shows your colors as you change them.</div>
+          <div className="muted-text">{tr("The whole window shows your colors as you change them.")}</div>
         </section>
         {GROUPS.map(([title, keys]) => (
           <section key={title}>
@@ -158,10 +195,10 @@ export function ThemeEditor() {
         ))}
       </div>
       <footer>
-        {editingFile && <button className="btn danger" onClick={remove}>Delete</button>}
+        {editingFile && <button className="btn danger" onClick={remove}>{tr("Delete")}</button>}
         <span className="spacer" />
-        <button className="btn" onClick={cancel}>Cancel</button>
-        <button className="btn primary" disabled={!name.trim() || nameClash} onClick={save}>Save theme</button>
+        <button className="btn" onClick={cancel}>{tr("Cancel")}</button>
+        <button className="btn primary" disabled={!name.trim() || nameClash} onClick={save}>{tr("Save theme")}</button>
       </footer>
     </div>
   );
@@ -175,7 +212,7 @@ function ColorRow({ k, value, onChange }: { k: string; value: string; onChange: 
       <div className="te-row" title={HINT[k]}>
         <span className="te-label">{LABEL[k]}</span>
         <input type="range" min={0} max={2} step={0.1} value={w} onChange={(e) => { const nw = +e.target.value; onChange(nw ? `${nw}px ${hex}` : "0 transparent"); }} />
-        <span className="te-val">{w ? `${w} px` : "none"}</span>
+        <span className="te-val">{w ? tr("{w} px", { w: String(w) }) : "none"}</span>
         <input type="color" value={hex} disabled={!w} onChange={(e) => onChange(`${w}px ${e.target.value}`)} />
       </div>
     );
@@ -187,12 +224,12 @@ function ColorRow({ k, value, onChange }: { k: string; value: string; onChange: 
       <span className="te-label">{LABEL[k] ?? k}</span>
       {seeThrough && (
         <>
-          <input type="range" min={0} max={1} step={0.01} value={a} onChange={(e) => onChange(joinColor(hex, +e.target.value))} title="How solid it is" />
+          <input type="range" min={0} max={1} step={0.01} value={a} onChange={(e) => onChange(joinColor(hex, +e.target.value))} title={tr("How solid it is")} />
           <span className="te-val">{Math.round(a * 100)}%</span>
         </>
       )}
       <input type="color" value={hex} onChange={(e) => onChange(joinColor(e.target.value, a))} />
-      <input className="te-hex mono" value={value} spellCheck={false} onChange={(e) => onChange(e.target.value)} title="Or type any CSS color" />
+      <input className="te-hex mono" value={value} spellCheck={false} onChange={(e) => onChange(e.target.value)} title={tr("Or type any CSS color")} />
     </div>
   );
 }

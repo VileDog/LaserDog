@@ -9,8 +9,6 @@ const MARK =
 export function DiscordButton() {
   return (
     <button className="discord-btn" title={t("Questions, tips and things people made, on PiLight's Discord")} onClick={() => void openDiscord()}>
-      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d={MARK} /></svg>
-      Discord
-    </button>
+      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d={MARK} /></svg>{t("Discord")}</button>
   );
 }

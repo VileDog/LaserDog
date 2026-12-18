@@ -1,6 +1,7 @@
 // Adjust Image: edit a picture's tones with a live preview of the dots the laser will burn.
 // The preview comes from the same code that makes the job (Rust imgpreview.rs), at the layer's
 // real line interval, so what's shown is what engraves. Changes apply on OK as one undo step.
+import { t as tr } from "../lib/i18n";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { api } from "../lib/api";
 import { commit, getState, setState, toast, useStore } from "../lib/store";
@@ -22,15 +23,15 @@ const HIST_PX = 400;
 const SETTLE_MS = 250;
 
 const MODES: [Dither, string][] = [
-  ["jarvis", "Jarvis dither (photos)"], ["stucki", "Stucki dither"], ["floyd", "Floyd–Steinberg"], ["atkinson", "Atkinson (high contrast)"],
-  ["ordered", "Ordered / Bayer"], ["halftone", "Halftone (newsprint dots)"], ["threshold", "Threshold (black & white)"], ["grayscale", "Grayscale (variable power)"], ["slices", "3D slices (relief)"],
+  ["jarvis", tr("Jarvis dither (photos)")], ["stucki", tr("Stucki dither")], ["floyd", tr("Floyd–Steinberg")], ["atkinson", tr("Atkinson (high contrast)")],
+  ["ordered", tr("Ordered / Bayer")], ["halftone", tr("Halftone (newsprint dots)")], ["threshold", tr("Threshold (black & white)")], ["grayscale", tr("Grayscale (variable power)")], ["slices", "3D slices (relief)"],
 ];
 
 // what the material looks like, and what a full burn looks like on it
 const MATERIALS = {
-  light: { bg: [255, 255, 255], burn: [20, 20, 20], label: "Light material" },
-  wood: { bg: [233, 205, 160], burn: [70, 42, 20], label: "Wood" },
-  dark: { bg: [34, 34, 36], burn: [235, 235, 230], label: "Dark (slate, anodized)" },
+  light: { bg: [255, 255, 255], burn: [20, 20, 20], label: tr("Light material") },
+  wood: { bg: [233, 205, 160], burn: [70, 42, 20], label: tr("Wood") },
+  dark: { bg: [34, 34, 36], burn: [235, 235, 230], label: tr("Dark (slate, anodized)") },
 } as const;
 type Material = keyof typeof MATERIALS;
 
@@ -120,8 +121,8 @@ function Dialog({ original, originalLayer }: { original: ImageItem; originalLaye
       const [blackPoint, whitePoint] = await api.imageAutoLevels(im.imageId);
       up({ blackPoint, whitePoint });
       setLevelsNote(blackPoint === 0 && whitePoint === 1
-        ? "Nothing to stretch: the picture already goes from black to white."
-        : `Stretched ${Math.round(blackPoint * 100)}–${Math.round(whitePoint * 100)} % gray to black–white.`);
+        ? tr("Nothing to stretch: the picture already goes from black to white.")
+        : tr("Stretched {blackPoint}–{whitePoint} % gray to black–white.", { blackPoint: String(Math.round(blackPoint * 100)), whitePoint: String(Math.round(whitePoint * 100)) }));
     } catch (e) {
       toast(String(e), "error");
     }
@@ -133,64 +134,63 @@ function Dialog({ original, originalLayer }: { original: ImageItem; originalLaye
     <div className="modal-back">
       <div className="modal imgadj">
         <header>
-          <h2>Adjust Image</h2>
+          <h2>{tr("Adjust Image")}</h2>
           <span className="muted-text imgadj-name">{im.name}</span>
-          <button className="icon-btn" onClick={close} title="Cancel (Esc)">✕</button>
+          <button className="icon-btn" onClick={close} title={tr("Cancel (Esc)")}>✕</button>
         </header>
         <div className="imgadj-body">
           <div className="imgadj-view">
             <div className="row imgadj-viewbar">
               <Segmented<ViewMode> value={mode} onChange={setMode} options={[
-                ["side", "Side by side", "The picture as imported next to how it will engrave"],
-                ["split", "Before | after", "Drag the divider to compare the picture as imported with how it will engrave"],
-                ["dots", "As engraved only", "Only how it will engrave: the dots the laser burns"],
+                ["side", tr("Side by side"), tr("The picture as imported next to how it will engrave")],
+                ["split", tr("Before | after"), tr("Drag the divider to compare the picture as imported with how it will engrave")],
+                ["dots", tr("As engraved only"), tr("Only how it will engrave: the dots the laser burns")],
               ]} />
               <span className="spacer" />
-              <PopSelect className="auto" value={material} onChange={(v) => setMaterial(v as Material)} hint="Show the burn on this kind of material" options={(Object.keys(MATERIALS) as Material[]).map((m) => ({ value: m, label: MATERIALS[m].label }))} />
+              <PopSelect className="auto" value={material} onChange={(v) => setMaterial(v as Material)} hint={tr("Show the burn on this kind of material")} options={(Object.keys(MATERIALS) as Material[]).map((m) => ({ value: m, label: MATERIALS[m].label }))} />
             </div>
             <Viewer prev={prev} orig={orig} mode={mode} material={material} aspect={im.w / im.h} />
             <div className="row imgadj-info">
               {prev ? (
                 <span>
-                  {prev.realCols.toLocaleString()} × {prev.realRows.toLocaleString()} dots · {fmtLen(+ly.interval.toFixed(3), units)} lines ({Math.round(dpi)} DPI)
-                </span>
-              ) : <span>Making the preview…</span>}
+                  {prev.realCols.toLocaleString()} × {prev.realRows.toLocaleString()}{" "}{tr("dots ·")}{" "}{fmtLen(+ly.interval.toFixed(3), units)}{" "}{tr("lines (")}{Math.round(dpi)}{" "}{tr("DPI)")}</span>
+              ) : <span>{tr("Making the preview…")}</span>}
               <span className="spacer" />
-              {busy && <span className="muted-text">updating…</span>}
+              {busy && <span className="muted-text">{tr("updating…")}</span>}
               {error && <span className="err">{error}</span>}
             </div>
           </div>
 
           <div className="imgadj-controls">
-            <div className="mini-title">Tones</div>
+            <div className="mini-title">{tr("Tones")}</div>
             <Histogram prev={prev} black={im.blackPoint ?? 0} white={im.whitePoint ?? 1} onChange={(blackPoint, whitePoint) => up({ blackPoint, whitePoint })} />
             <div className="row">
-              <button className="btn small" onClick={autoLevels} title="Stretch the darkest and lightest tones to black and white">Auto levels</button>
-              <span className={levelsNote ? "imgadj-note" : "muted-text"}>{levelsNote || "or drag the ▲ markers"}</span>
+              <button className="btn small" onClick={autoLevels} title={tr("Stretch the darkest and lightest tones to black and white")}>{tr("Auto levels")}</button>
+              <span className={levelsNote ? "imgadj-note" : "muted-text"}>{levelsNote || tr("or drag the ▲ markers")}</span>
             </div>
-            <Slider label="Brightness" value={im.brightness} min={-1} max={1} step={0.01} onChange={(brightness) => up({ brightness })} />
-            <Slider label="Contrast" value={im.contrast} min={-1} max={3} step={0.01} onChange={(contrast) => up({ contrast })} />
-            <Slider label="Gamma" value={im.gamma} min={0.2} max={4} step={0.01} onChange={(gamma) => up({ gamma })} hint="Below 1 lightens the mid-tones, above 1 darkens them" />
-            <Slider label="Sharpen" value={im.sharpen ?? 0} min={0} max={5} step={0.05} onChange={(sharpen) => up({ sharpen })} hint="Brings back detail the laser spot softens. 0 = off, 1 = moderate, 2–3 = strong" />
+            <Slider label={tr("Brightness")} value={im.brightness} min={-1} max={1} step={0.01} onChange={(brightness) => up({ brightness })} />
+            <Slider label={tr("Contrast")} value={im.contrast} min={-1} max={3} step={0.01} onChange={(contrast) => up({ contrast })} />
+            <Slider label={tr("Gamma")} value={im.gamma} min={0.2} max={4} step={0.01} onChange={(gamma) => up({ gamma })} hint={tr("Below 1 lightens the mid-tones, above 1 darkens them")} />
+            <Slider label={tr("Sharpen")} value={im.sharpen ?? 0} min={0} max={5} step={0.05} onChange={(sharpen) => up({ sharpen })} hint={tr("Brings back detail the laser spot softens. 0 = off, 1 = moderate, 2–3 = strong")} />
             {(im.sharpen ?? 0) > 0 && (
-              <Slider label="Sharpen radius" unit="mm" value={im.sharpenRadius ?? 0.3} min={0.05} max={3} step={0.05} onChange={(sharpenRadius) => up({ sharpenRadius })} hint="Size of the detail to sharpen — about 2–4 line intervals" />
+              <Slider label={tr("Sharpen radius")} unit="mm" value={im.sharpenRadius ?? 0.3} min={0.05} max={3} step={0.05} onChange={(sharpenRadius) => up({ sharpenRadius })} hint={tr("Size of the detail to sharpen — about 2–4 line intervals")} />
             )}
-            <Toggle label="Negative (burn the light parts)" value={im.invert} onChange={(invert) => up({ invert })} hint="For dark materials where the burn comes out light, like slate or anodized aluminum" />
+            <Toggle label={tr("Negative (burn the light parts)")} value={im.invert} onChange={(invert) => up({ invert })} hint={tr("For dark materials where the burn comes out light, like slate or anodized aluminum")} />
 
-            <div className="mini-title imgadj-layer-title">Engraving · layer “{ly.name}”</div>
-            {others > 0 && <div className="muted-text">These also change the layer's {others} other {others === 1 ? "image" : "images"}.</div>}
-            <Select<Dither> label="Image mode" value={ly.dither} options={MODES} onChange={(dither) => upL({ dither })} />
+            <div className="mini-title imgadj-layer-title">{tr("Engraving · layer “")}{ly.name}”</div>
+            {others > 0 && <div className="muted-text">{tr("These also change the layer's")}{" "}{others} other {others === 1 ? "image" : tr("images")}.</div>}
+            <Select<Dither> label={tr("Image mode")} value={ly.dither} options={MODES} onChange={(dither) => upL({ dither })} />
             {/* one setting, two ways to say it: DPI = 25.4 ÷ line interval (mm) */}
-            <Slider label="Line interval" unit="mm" value={ly.interval} min={0.02} max={1} step={0.001} digits={3} reset={originalLayer.interval}
-              onChange={(interval) => upL({ interval })} hint="Distance between engraved lines and dots. Bigger = fewer, coarser dots; the picture stays the same size" />
-            <Slider label="DPI" unit="dpi" value={dpi} min={25} max={1270} step={1} digits={0} reset={25.4 / originalLayer.interval}
-              onChange={(d) => d > 0 && upL({ interval: Math.round((25.4 / d) * 100000) / 100000 })} hint="Dots per inch: the same setting as the line interval, the other way round" />
-            {prev && <div className="muted-text">{prev.realCols.toLocaleString()} × {prev.realRows.toLocaleString()} dots across the same {fmtSizeU(im.w, im.h, units, units === "in" ? 2 : 1)}</div>}
+            <Slider label={tr("Line interval")} unit="mm" value={ly.interval} min={0.02} max={1} step={0.001} digits={3} reset={originalLayer.interval}
+              onChange={(interval) => upL({ interval })} hint={tr("Distance between engraved lines and dots. Bigger = fewer, coarser dots; the picture stays the same size")} />
+            <Slider label={tr("DPI")} unit="dpi" value={dpi} min={25} max={1270} step={1} digits={0} reset={25.4 / originalLayer.interval}
+              onChange={(d) => d > 0 && upL({ interval: Math.round((25.4 / d) * 100000) / 100000 })} hint={tr("Dots per inch: the same setting as the line interval, the other way round")} />
+            {prev && <div className="muted-text">{prev.realCols.toLocaleString()} × {prev.realRows.toLocaleString()}{" "}{tr("dots across the same")}{" "}{fmtSizeU(im.w, im.h, units, units === "in" ? 2 : 1)}</div>}
             <div className="grid2">
               {ly.dither === "halftone" && (
                 <>
-                  <Num label="Halftone cell" unit="mm" value={ly.halftoneCell} min={0.1} step={0.05} onChange={(halftoneCell) => upL({ halftoneCell })} hint="Size of each newsprint dot's cell" />
-                  <Num label="Halftone angle" unit="°" value={ly.halftoneAngle} step={1} onChange={(halftoneAngle) => upL({ halftoneAngle })} />
+                  <Num label={tr("Halftone cell")} unit="mm" value={ly.halftoneCell} min={0.1} step={0.05} onChange={(halftoneCell) => upL({ halftoneCell })} hint={tr("Size of each newsprint dot's cell")} />
+                  <Num label={tr("Halftone angle")} unit="°" value={ly.halftoneAngle} step={1} onChange={(halftoneAngle) => upL({ halftoneAngle })} />
                 </>
               )}
             </div>
@@ -203,13 +203,11 @@ function Dialog({ original, originalLayer }: { original: ImageItem; originalLaye
               up(IMAGE_DEFAULTS);
               upL({ dither: originalLayer.dither, interval: originalLayer.interval, halftoneCell: originalLayer.halftoneCell, halftoneAngle: originalLayer.halftoneAngle });
             }}
-            title="Clear the tone settings, and put the image mode, line interval and DPI back to how they were when this opened"
-          >
-            Reset
-          </button>
+            title={tr("Clear the tone settings, and put the image mode, line interval and DPI back to how they were when this opened")}
+          >{tr("Reset")}</button>
           <span className="spacer" />
-          <button className="btn" onClick={close}>Cancel</button>
-          <button className="btn primary" onClick={ok}>OK</button>
+          <button className="btn" onClick={close}>{tr("Cancel")}</button>
+          <button className="btn primary" onClick={ok}>{tr("OK")}</button>
         </footer>
       </div>
     </div>
@@ -222,7 +220,7 @@ function Dialog({ original, originalLayer }: { original: ImageItem; originalLaye
 function Slider(props: { label: string; value: number; min: number; max: number; step: number; digits?: number; reset?: number; unit?: string; hint?: string; onChange: (v: number) => void }) {
   const [text, setText] = useState<string | null>(null);
   const digits = props.digits ?? (props.step < 0.1 ? 2 : props.step < 1 ? 1 : 0);
-  const neutral = props.reset ?? (props.label === "Gamma" ? 1 : props.label === "Sharpen radius" ? 0.3 : 0);
+  const neutral = props.reset ?? (props.label === tr("Gamma") ? 1 : props.label === tr("Sharpen radius") ? 0.3 : 0);
   const typed = (t: string) => {
     setText(t);
     const v = parseFloat(t);
@@ -337,7 +335,7 @@ function Viewer({ prev, orig, mode, material, aspect }: { prev: Preview | null; 
     <div className="imgadj-pane" key={key} style={{ width: pw, height: ph }}>
       <PaneCanvas pics={pics} which={which} view={view} scale={scale} aspect={aspect} w={pw} h={ph} split={split} />
       <span className="imgadj-label">{label}</span>
-      {which === "split" && <span className="imgadj-label right">As engraved</span>}
+      {which === "split" && <span className="imgadj-label right">{tr("As engraved")}</span>}
     </div>
   );
   return (
@@ -355,16 +353,16 @@ function Viewer({ prev, orig, mode, material, aspect }: { prev: Preview | null; 
         }}
         onDoubleClick={() => setView({ zoom: 1, cx: 0.5, cy: 0.5 })}
       >
-        {mode === "side" && [pane("original", "o", "As imported"), pane("dots", "d", "As engraved")]}
-        {mode === "split" && pane("split", "s", "As imported")}
-        {mode === "dots" && pane("dots", "d", "As engraved")}
-        {!pics && <div className="imgadj-wait">Making the preview…</div>}
+        {mode === "side" && [pane("original", "o", tr("As imported")), pane("dots", "d", tr("As engraved"))]}
+        {mode === "split" && pane("split", "s", tr("As imported"))}
+        {mode === "dots" && pane("dots", "d", tr("As engraved"))}
+        {!pics && <div className="imgadj-wait">{tr("Making the preview…")}</div>}
       </div>
       <div className="imgadj-zoom">
-        <button className="btn small" onClick={() => setView({ zoom: 1, cx: 0.5, cy: 0.5 })} title="Whole picture (double-click the preview)">Fit</button>
-        <button className="btn small" onClick={() => setView((v) => clampView({ ...v, zoom: Math.max(1, actual) }))} title="One engraved dot per screen pixel">1:1 dots</button>
-        <button className="btn small" onClick={() => zoomAt(1 / 1.5)} title="Zoom out (scroll wheel)">−</button>
-        <button className="btn small" onClick={() => zoomAt(1.5)} title="Zoom in (scroll wheel)">+</button>
+        <button className="btn small" onClick={() => setView({ zoom: 1, cx: 0.5, cy: 0.5 })} title={tr("Whole picture (double-click the preview)")}>{tr("Fit")}</button>
+        <button className="btn small" onClick={() => setView((v) => clampView({ ...v, zoom: Math.max(1, actual) }))} title={tr("One engraved dot per screen pixel")}>{tr("1:1 dots")}</button>
+        <button className="btn small" onClick={() => zoomAt(1 / 1.5)} title={tr("Zoom out (scroll wheel)")}>−</button>
+        <button className="btn small" onClick={() => zoomAt(1.5)} title={tr("Zoom in (scroll wheel)")}>+</button>
         <span className="muted-text">{Math.round(view.zoom * 100)}%</span>
       </div>
     </div>
@@ -479,7 +477,7 @@ function Histogram({ prev, black, white, onChange }: { prev: Preview | null; bla
   return (
     <div
       className="imgadj-hist"
-      title="Tones in the picture: gray = original, colored = adjusted. Drag the markers to set the black and white points"
+      title={tr("Tones in the picture: gray = original, colored = adjusted. Drag the markers to set the black and white points")}
       onPointerDown={(e) => {
         const v = at(e);
         drag.current = Math.abs(v - black) <= Math.abs(v - white) ? "b" : "w";

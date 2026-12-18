@@ -1,5 +1,6 @@
 // Laser devices the user installed (a .pidev dropped on the window, or Look Online…): the .pidev files, kept as they came in
 // PiLight's app data (devices.json), loaded into the catalog at start.
+import { t as tr } from "../i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { ask, message, open as openFile, save as saveFile } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
@@ -55,19 +56,19 @@ function summary(dev: Device): string {
   const j = dev.json;
   const { models } = deviceModels(dev);
   const d = driverById(j.driver.id);
-  const links = ["usb", "wifi", "ethernet", "file"].filter((l) => j.connect?.[l] !== undefined).map((l) => ({ usb: "USB", wifi: "Wi-Fi", ethernet: "Ethernet", file: "a saved file" })[l]);
+  const links = ["usb", "wifi", "ethernet", "file"].filter((l) => j.connect?.[l] !== undefined).map((l) => ({ usb: "USB", wifi: "Wi-Fi", ethernet: "Ethernet", file: tr("a saved file") })[l]);
   const materials = models.reduce((n, m) => n + Object.values(m.makerMaterials?.byPower ?? {}).reduce((k, l) => k + (l?.length ?? 0), 0), 0);
   const lines = [
-    `${j.manufacturer} ${j.model}, version ${j.version}${j.author ? ` (by ${j.author})` : ""}`,
+    tr("{manufacturer} {model}, version {version}{v}", { manufacturer: String(j.manufacturer), model: String(j.model), version: String(j.version), v: String(j.author ? ` (by ${j.author})` : "") }),
     models.length > 1 ? `Versions: ${models.map((m) => m.variant).join(", ")}` : "",
     `Driver: ${d?.name ?? j.driver.id}`,
-    links.length ? `Connects over: ${links.join(", ")}` : "",
-    materials ? `Material settings: ${materials}` : "",
-    j.verified ? "Its author says it has been run on a real laser with PiLight." : "Not yet run on a real laser with PiLight (unverified).",
+    links.length ? tr("Connects over: {v}", { v: String(links.join(", ")) }) : "",
+    materials ? tr("Material settings: {materials}", { materials: String(materials) }) : "",
+    j.verified ? tr("Its author says it has been run on a real laser with PiLight.") : tr("Not yet run on a real laser with PiLight (unverified)."),
   ];
   const templates = deviceTemplates(j);
   if (templates.length) {
-    lines.push("", "G-code it sends:");
+    lines.push("", tr("G-code it sends:"));
     for (const t of templates) for (const g of t.gcode.split(/\r?\n/).filter((x) => x.trim())) lines.push(`• ${t.where}: ${describeGcode(g)}   [${g.trim()}]`);
   }
   return lines.filter((l, i) => l || i > 0).join("\n");
@@ -75,7 +76,7 @@ function summary(dev: Device): string {
 
 /** A .pidev dropped on the window: check it, show what it adds, and install it. */
 export async function importLaserDevice(given?: string): Promise<void> {
-  const path = given ?? (await openFile({ multiple: false, title: "Import a laser device file", filters: [{ name: "PiLight laser device", extensions: ["pidev"] }] }));
+  const path = given ?? (await openFile({ multiple: false, title: tr("Import a laser device file"), filters: [{ name: "PiLight laser device", extensions: ["pidev"] }] }));
   if (typeof path !== "string") return;
   const file = path.split(/[\\/]/).pop() ?? path;
   await loadInstalledDevices();
@@ -85,26 +86,26 @@ export async function importLaserDevice(given?: string): Promise<void> {
     b64 = await api.readB64(path);
     dev = await readPidev(bytesOf(b64), file);
   } catch (e) {
-    await message(String((e as Error).message ?? e), { title: "Can't use that file", kind: "error" });
+    await message(String((e as Error).message ?? e), { title: tr("Can't use that file"), kind: "error" });
     return;
   }
   const c = checkDevice(dev);
   if (c.errors.length) {
-    await message(`PiLight can't use this laser device:\n\n• ${c.errors.slice(0, 12).join("\n• ")}${c.errors.length > 12 ? `\n…and ${c.errors.length - 12} more` : ""}`, { title: `${file}`, kind: "error" });
+    await message(tr("PiLight can't use this laser device:\n\n• {v}{v2}", { v: String(c.errors.slice(0, 12).join("\n• ")), v2: String(c.errors.length > 12 ? tr("…and {v} more", { v: String(c.errors.length - 12) }) : "") }), { title: `${file}`, kind: "error" });
     return;
   }
   const have = LASER_CATALOG.flatMap((m) => m.models).find((m) => m.device?.id === dev.json.id)?.device;
   if (have && newer(have.version, dev.json.version) > 0) {
-    await message(`PiLight already has version ${have.version} of the ${dev.json.manufacturer} ${dev.json.model}, which is newer than this file's ${dev.json.version}.`, { title: file, kind: "info" });
+    await message(tr("PiLight already has version {version} of the {manufacturer} {model}, which is newer than this file's {version2}.", { version: String(have.version), manufacturer: String(dev.json.manufacturer), model: String(dev.json.model), version2: String(dev.json.version) }), { title: file, kind: "info" });
     return;
   }
   const notes = c.warnings.length ? `\n\nIgnored:\n• ${c.warnings.join("\n• ")}` : "";
-  const go = await ask(`${summary(dev)}${notes}\n\nAdd it to PiLight's lasers?`, { title: "Import laser device", kind: "info", okLabel: "Add It", cancelLabel: "Cancel" });
+  const go = await ask(tr("{v}{notes}\n\nAdd it to PiLight's lasers?", { v: String(summary(dev)), notes: String(notes) }), { title: tr("Import laser device"), kind: "info", okLabel: tr("Add It"), cancelLabel: tr("Cancel") });
   if (!go) return;
   addDevice(dev);
   stored = [...stored.filter((s) => s.file !== file && !sameId(s, dev.json.id)), { file, b64 }];
   persist();
-  toast(`Added the ${dev.json.manufacturer} ${dev.json.model} to Add Laser's list.`);
+  toast(tr("Added the {manufacturer} {model} to Add Laser's list.", { manufacturer: String(dev.json.manufacturer), model: String(dev.json.model) }));
   // lasers already set up from an older version take its new values
   updateLasersFromDevices();
 }
@@ -134,15 +135,15 @@ export function updateLasersFromDevices(): void {
     if (!u) return m;
     rememberMachine(u.machine);
     if (u.from) {
-      const kept = u.kept.length ? ` Kept your own ${u.kept.map((p) => labelOf(p)).join(", ")}.` : "";
-      log({ dir: "info", text: `${m.name}: its device file is now version ${u.to} (was ${u.from}). Took the manufacturer's new ${u.taken.map((p) => labelOf(p)).join(", ") || "settings"}.${kept}` });
+      const kept = u.kept.length ? (" " + tr("Kept your own {v}.", { v: String(u.kept.map((p) => labelOf(p)).join(", ")) })) : "";
+      log({ dir: "info", text: tr("{name}: its device file is now version {to} (was {from}). Took the manufacturer's new {v}.{kept}", { name: String(m.name), to: String(u.to), from: String(u.from), v: String(u.taken.map((p) => labelOf(p)).join(", ") || "settings"), kept: String(kept) }) });
       said.push(m.name);
     }
     return u.machine;
   });
   const cur = getState().machine;
   setState({ machines, machine: cur ? machines.find((m) => m.id === cur.id) ?? cur : cur });
-  if (said.length) toast(`Updated ${said.join(", ")} from the manufacturer's newer device file. Your own changes were kept (Console has the details).`);
+  if (said.length) toast(tr("Updated {v} from the manufacturer's newer device file. Your own changes were kept (Console has the details).", { v: String(said.join(", ")) }));
 }
 
 /** A device the user installed or made, as the Laser Devices window lists it. */
@@ -244,7 +245,7 @@ export async function installDevice(json: Json, files: Files, opts: { updateLase
   const dev = await readPidev(bytes, file);
   const c = checkDevice(dev);
   if (c.errors.length) throw new Error(c.errors.join("\n"));
-  if (!addDevice(dev)) throw new Error("It couldn't be added to the list.");
+  if (!addDevice(dev)) throw new Error(tr("It couldn't be added to the list."));
   stored = [...stored.filter((s) => s.file !== file && !sameId(s, json.id)), { file, b64: toB64(bytes) }];
   persist();
   if (opts.updateLasers !== false) updateLasersFromDevices();
@@ -277,10 +278,10 @@ export async function installOnlineDevice(e: OnlineEntry): Promise<Device> {
   const b64 = await api.devicePackageFetch(e.file);
   const file = `${e.id}.pidev`;
   const dev = await readPidev(bytesOf(b64), file);
-  if (dev.json.id !== e.id || dev.json.version !== e.version) throw new Error("The package isn't the device the list says.");
+  if (dev.json.id !== e.id || dev.json.version !== e.version) throw new Error(tr("The package isn't the device the list says."));
   const c = checkDevice(dev);
   if (c.errors.length) throw new Error(c.errors.join("\n"));
-  if (!addDevice(dev)) throw new Error("It couldn't be added to the list.");
+  if (!addDevice(dev)) throw new Error(tr("It couldn't be added to the list."));
   stored = [...stored.filter((s) => s.file !== file && !sameId(s, dev.json.id)), { file, b64, from: e.from }];
   persist();
   updateLasersFromDevices();

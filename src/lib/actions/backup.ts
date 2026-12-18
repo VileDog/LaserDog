@@ -1,5 +1,6 @@
 // A laser's backup file: Laser Settings ▸ Back Up This Laser…, and putting one back (dropped on the window, or Add a
 // laser ▸ Restore a laser from a backup…). What's in the file: laserBackup.ts; the window that asks: RestoreLaser.tsx.
+import { t } from "../i18n";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { saveCalibs } from "../cameraRuntime";
@@ -18,11 +19,11 @@ export async function backUpLaser(m: Machine) {
   try {
     const now = new Date();
     const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    const path = await save({ title: "Back up this laser", defaultPath: backupName(m, day), filters: FILTER });
+    const path = await save({ title: t("Back up this laser"), defaultPath: backupName(m, day), filters: FILTER });
     if (!path) return;
     const app = await import("@tauri-apps/api/app").then((a) => a.getVersion()).catch(() => "");
     await api.writeText(path, JSON.stringify(makeBackup(m, getState().cameraCalibs[m.id], libraryEntries(), app, now.toISOString()), null, 1));
-    toast(`Backed up “${m.name}”. To put it back, drop the file on the PiLight window.`);
+    toast(t("Backed up “{name}”. To put it back, drop the file on the PiLight window.", { name: String(m.name) }));
   } catch (e) {
     toast(String(e), "error");
   }
@@ -31,7 +32,7 @@ export async function backUpLaser(m: Machine) {
 /** Opens a backup (asking for it when no path is given) and shows what's in it; nothing changes until the user says. */
 export async function openLaserBackup(given?: string) {
   try {
-    const path = given ?? (await open({ multiple: false, title: "Restore a laser from a backup", filters: FILTER }));
+    const path = given ?? (await open({ multiple: false, title: t("Restore a laser from a backup"), filters: FILTER }));
     if (!path || Array.isArray(path)) return;
     setState({ restoreLaser: readBackup(await api.readText(path)), addLaserOpen: false });
   } catch (e) {
@@ -44,7 +45,7 @@ export function restoreLaser(b: LaserBackup, asCopy: boolean): boolean {
   const s = getState();
   const here = !asCopy && s.machines.some((m) => m.id === b.machine.id);
   if (here && s.tabs.some((id) => { const x = tabState(id); return x?.connected && x.machine?.id === b.machine.id; })) {
-    toast("Disconnect the laser first, then restore it.", "error");
+    toast(t("Disconnect the laser first, then restore it."), "error");
     return false;
   }
   if (!tabForNewLaser()) return false;
@@ -61,6 +62,6 @@ export function restoreLaser(b: LaserBackup, asCopy: boolean): boolean {
   if (r.materials.length) addEntries(r.materials);
   // Laser Settings left open would put the old values back on OK
   setState({ restoreLaser: null, machineDraft: null, connKind: m.connKind ?? "virtual", address: m.address ?? "", connected: false });
-  toast(here ? `Restored “${m.name}” from its backup.` : `Added “${m.name}” from its backup. It's now the selected laser.`);
+  toast(here ? t("Restored “{name}” from its backup.", { name: String(m.name) }) : t("Added “{name}” from its backup. It's now the selected laser.", { name: String(m.name) }));
   return true;
 }

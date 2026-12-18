@@ -1,4 +1,5 @@
 // About PiLight: opened from the menu or by clicking the logo in the toolbar.
+import { t } from "../lib/i18n";
 import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { setState, useStore } from "../lib/store";
@@ -13,17 +14,13 @@ export function AboutDialog() {
   const close = () => setState({ aboutOpen: false });
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
-      <div className="modal about-dialog" role="dialog" aria-label="About PiLight">
+      <div className="modal about-dialog" role="dialog" aria-label={t("About PiLight")}>
         <button className="icon-btn about-x" onClick={close} autoFocus>✕</button>
         <img className="about-logo" src={appIcon} alt="" />
         <div className="about-text">
           <div className="brand about-name"><span className="brand-pi">Pi</span><span className="brand-light">Light</span></div>
-          {version && <div className="about-version">Version {version}</div>}
-          <div className="about-legal">
-            Copyright © 2026 PiLight Developers
-            <br />
-            Licensed under MIT or Apache-2.0.
-          </div>
+          {version && <div className="about-version">{t("Version")}{" "}{version}</div>}
+          <div className="about-legal">{t("Copyright © 2026 PiLight Developers")}<br />{t("Licensed under MIT or Apache-2.0.")}</div>
         </div>
       </div>
     </div>

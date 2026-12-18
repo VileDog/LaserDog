@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { findLayer, isSubKey, patchSub } from "./subLayers";
 import { modePatch } from "./layerMode";
 import { commit, getState, setState, toast } from "./store";
@@ -12,7 +13,7 @@ export async function initLibrary() {
     setState({ library });
   } catch (e) {
     // never overwrite a library we couldn't read
-    toast(`Could not read the material library: ${e}. Changes won't be saved until this is fixed.`, "error");
+    toast(t("Could not read the material library: {e}. Changes won't be saved until this is fixed.", { e: String(e) }), "error");
   }
 }
 
@@ -37,7 +38,7 @@ export function updateEntry(id: string, patch: Partial<MaterialEntry>) {
 /** Star / unstar an entry for the selected machine (doesn't count as an edit). */
 export function toggleFavorite(id: string) {
   const m = getState().machine;
-  if (!m) return toast("Pick a machine first: favorites are kept per laser.", "error");
+  if (!m) return toast(t("Pick a machine first: favorites are kept per laser."), "error");
   setEntries(
     libraryEntries().map((e) => {
       if (e.id !== id) return e;
@@ -76,7 +77,7 @@ export function applyEntry(layerId: string, e: MaterialEntry) {
     layers: isSubKey(layerId) ? patchSub(doc.layers, layerId, patch) : doc.layers.map((l) => (l.id === layerId ? { ...l, ...patch } : l)),
   });
   if (!isStarter && e.machineId && m && e.machineId !== m.id)
-    toast(`Applied “${entryLabel(e)}” — note it was tuned on ${e.machineName}, not this machine.`);
+    toast(t("Applied “{v}” — note it was tuned on {machineName}, not this machine.", { v: String(entryLabel(e)), machineName: String(e.machineName) }));
 }
 
 /** Save a layer's current settings as a new library entry. */
@@ -103,7 +104,7 @@ export function saveLayerAsEntry(layerId: string, meta: { material: string; thic
   addEntries([e]);
   const doc = getState().doc;
   commit({ ...doc, layers: doc.layers.map((x) => (x.id === layerId ? { ...x, material: { entryId: e.id, label: entryLabel(e) } } : x)) });
-  toast(`Saved “${entryLabel(e)}” to the material library.`);
+  toast(t("Saved “{v}” to the material library.", { v: String(entryLabel(e)) }));
 }
 
 /** Overwrite an entry with a layer's (tweaked) settings. */
@@ -111,5 +112,5 @@ export function updateEntryFromLayer(entryId: string, layerId: string) {
   const l = findLayer(getState().doc.layers, layerId);
   if (!l) return;
   updateEntry(entryId, { settings: settingsOf(l), cut: l.mode === "line" ? !!l.cut : undefined });
-  toast("Library entry updated with this layer's settings.");
+  toast(t("Library entry updated with this layer's settings."));
 }

@@ -5,6 +5,7 @@
 // millimeters with a planar homography H (image → bed). H is fitted by least
 // squares to clicked alignment marks, so with 5 marks we can also report how
 // well the model fits (RMS error in mm).
+import { t } from "./i18n";
 import type { Pt } from "./types";
 
 export type Mat3 = [number, number, number, number, number, number, number, number, number];
@@ -59,7 +60,7 @@ function solve(A: number[][], b: number[]): number[] {
   for (let c = 0; c < n; c++) {
     let p = c;
     for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
-    if (Math.abs(M[p][c]) < 1e-12) throw new Error("The marks are too close together or in a line — spread them out.");
+    if (Math.abs(M[p][c]) < 1e-12) throw new Error(t("The marks are too close together or in a line — spread them out."));
     [M[c], M[p]] = [M[p], M[c]];
     for (let r = 0; r < n; r++) {
       if (r === c) continue;
@@ -87,7 +88,7 @@ export function mul(a: Mat3, b: Mat3): Mat3 {
 
 /** Least-squares homography mapping src[i] → dst[i] (≥ 4 pairs). */
 export function fitHomography(src: Pt[], dst: Pt[]): Mat3 {
-  if (src.length < 4 || src.length !== dst.length) throw new Error("Need at least 4 matching points.");
+  if (src.length < 4 || src.length !== dst.length) throw new Error(t("Need at least 4 matching points."));
   const Ts = normalizer(src), Td = normalizer(dst);
   const s = src.map((p) => applyH(Ts, p)), d = dst.map((p) => applyH(Td, p));
   // h33 = 1; normal equations of the 2n×8 linear system

@@ -6,6 +6,7 @@
 // the whole job, faint) is drawn once; a "done" canvas gets segments added as
 // time moves forward (redrawn from the start only when scrubbing back); the
 // visible canvas composites both and adds the head marker.
+import { t as tr } from "../lib/i18n";
 import { findLayer, fullName } from "../lib/subLayers";
 import { PopSelect } from "./fields";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -14,7 +15,7 @@ import { themeColor, useThemeSeq } from "../lib/themes";
 import { fmtTime } from "./LaserPanel";
 import { getPrefs } from "../lib/prefs";
 
-const SPEEDS: [number, string][] = [[0, "Auto"], [1, "1×"], [10, "10×"], [50, "50×"], [200, "200×"]];
+const SPEEDS: [number, string][] = [[0, tr("Auto")], [1, "1×"], [10, "10×"], [50, "50×"], [200, "200×"]];
 
 /** Index of the first segment that ends after time t (binary search on the time column). */
 function segAt(segs: number[][], t: number) {
@@ -278,9 +279,9 @@ export function JobPreview({ out, machine, doc }: { out: Output; machine: Machin
     <div className="job-preview">
       <div className="job-preview-canvas" ref={wrap} onPointerDown={onPointerDown} onPointerMove={onPointerMove}
         onPointerUp={() => (drag.current = null)} onPointerCancel={() => (drag.current = null)} onDoubleClick={fitAll}
-        title="Pinch or ⌘ / Ctrl + scroll to zoom, drag to move around, double-click to see it all">
+        title={tr("Pinch or ⌘ / Ctrl + scroll to zoom, drag to move around, double-click to see it all")}>
         <canvas ref={cv} />
-        {view && <button className="btn small job-preview-fit" onClick={fitAll}>Fit</button>}
+        {view && <button className="btn small job-preview-fit" onClick={fitAll}>{tr("Fit")}</button>}
       </div>
       <div className="timeline">
         <button
@@ -290,7 +291,7 @@ export function JobPreview({ out, machine, doc }: { out: Output; machine: Machin
             if (!playing && t >= total) setT(0);
             setPlaying(!playing);
           }}
-          title={playing ? "Pause" : "Play the job in cut order"}
+          title={playing ? tr("Pause") : tr("Play the job in cut order")}
         >
           {playing ? "❚❚" : "▶"}
         </button>
@@ -306,14 +307,13 @@ export function JobPreview({ out, machine, doc }: { out: Output; machine: Machin
             setT(Number(e.target.value));
           }}
         />
-        <PopSelect className="auto" value={String(speed)} onChange={(v) => setSpeed(Number(v))} hint="Playback speed" options={SPEEDS.map(([v, l]) => ({ value: String(v), label: l }))} />
-        <label className="toggle" title="Show laser-off travel moves">
-          <input type="checkbox" checked={showTravel} onChange={(e) => setShowTravel(e.target.checked)} /> Travel
-        </label>
+        <PopSelect className="auto" value={String(speed)} onChange={(v) => setSpeed(Number(v))} hint={tr("Playback speed")} options={SPEEDS.map(([v, l]) => ({ value: String(v), label: l }))} />
+        <label className="toggle" title={tr("Show laser-off travel moves")}>
+          <input type="checkbox" checked={showTravel} onChange={(e) => setShowTravel(e.target.checked)} />{" "}{tr("Travel")}</label>
       </div>
       <div className="timeline-info">
-        <b>{fmtTime(t)}</b> of {fmtTime(total)} · {pct}% · {fmtTime(Math.max(0, total - t))} left{layerName ? ` · ${layerName}` : ""}
-        {out.previewOf ? <span title={`The job has ${out.previewOf.toLocaleString()} moves. The laser burns every row; the preview shows some of them, from all of the job.`}> · showing about 1 row in {Math.max(2, Math.round(out.previewOf / segs.length))}</span> : null}
+        <b>{fmtTime(t)}</b>{" "}{tr("of")}{" "}{fmtTime(total)} · {pct}% · {fmtTime(Math.max(0, total - t))}{" "}{tr("left")}{layerName ? ` · ${layerName}` : ""}
+        {out.previewOf ? <span title={tr("The job has {v} moves. The laser burns every row; the preview shows some of them, from all of the job.", { v: String(out.previewOf.toLocaleString()) })}>{" "}{tr("· showing about 1 row in")}{" "}{Math.max(2, Math.round(out.previewOf / segs.length))}</span> : null}
       </div>
     </div>
   );

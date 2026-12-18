@@ -1,5 +1,6 @@
 // "Allow PiLight on your laser": shown while an xTool waits for the user to accept the connection (a button on
 // the laser, or a prompt on its screen). People don't watch the Console, and the laser only waits 2 minutes.
+import { t as tr } from "../lib/i18n";
 import { useEffect, useState } from "react";
 import { api, events } from "../lib/api";
 import { connectLaser, disconnectLaser, stopLaser } from "../lib/actions";
@@ -13,7 +14,7 @@ type Ask = { id: string; title: string; text: string };
 function LaserAsk() {
   const [a, setA] = useState<Ask | null>(null);
   useEffect(() => {
-    const un = events.prompt((e) => setA(e.state === "waiting" ? { id: e.id, title: e.title ?? "The laser needs you", text: e.text ?? "" } : null));
+    const un = events.prompt((e) => setA(e.state === "waiting" ? { id: e.id, title: e.title ?? tr("The laser needs you"), text: e.text ?? "" } : null));
     return () => { un.then((f) => f()); };
   }, []);
   if (!a) return null;
@@ -24,8 +25,8 @@ function LaserAsk() {
         <p>{a.text}</p>
         <div className="row">
           <span className="spacer" />
-          <button className="btn" onClick={() => { setA(null); stopLaser(); }}>Cancel</button>
-          {a.id === "lid" && <button className="btn primary" onClick={() => { setA(null); api.laserPromptOk(getState().session); }}>It's already open</button>}
+          <button className="btn" onClick={() => { setA(null); stopLaser(); }}>{tr("Cancel")}</button>
+          {a.id === "lid" && <button className="btn primary" onClick={() => { setA(null); api.laserPromptOk(getState().session); }}>{tr("It's already open")}</button>}
         </div>
       </div>
     </div>
@@ -46,13 +47,11 @@ function UploadNote() {
   if (!up) return null;
   return (
     <div className="modal-back">
-      <div className="modal pairing-dialog" role="dialog" aria-label="Sending the job to the laser" aria-live="polite">
-        <h2><span className="spinner" /> {up.state === "preparing" ? "Preparing the job…" : "Sending the job to the laser…"}</h2>
+      <div className="modal pairing-dialog" role="dialog" aria-label={tr("Sending the job to the laser")} aria-live="polite">
+        <h2><span className="spinner" /> {up.state === "preparing" ? tr("Preparing the job…") : tr("Sending the job to the laser…")}</h2>
         <p>
-          {up.state === "sending" && up.kb != null ? `${up.kb < 1024 ? `${up.kb.toFixed(0)} KB` : `${(up.kb / 1024).toFixed(1)} MB`} to ${name ?? "your laser"}. ` : ""}
-          This usually takes a few seconds.
-        </p>
-        <p className="muted-text">PiLight will say when the laser is ready.</p>
+          {up.state === "sending" && up.kb != null ? (tr("{v} to {v2}.", { v: String(up.kb < 1024 ? tr("{v} KB", { v: String(up.kb.toFixed(0)) }) : tr("{v} MB", { v: String((up.kb / 1024).toFixed(1)) })), v2: String(name ?? tr("your laser")) }) + " ") : ""}{tr("This usually takes a few seconds.")}</p>
+        <p className="muted-text">{tr("PiLight will say when the laser is ready.")}</p>
       </div>
     </div>
   );
@@ -86,27 +85,27 @@ function PairingAsk() {
   const time = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   return (
     <div className="modal-back">
-      <div className="modal pairing-dialog" role="dialog" aria-label="Allow PiLight on your laser">
+      <div className="modal pairing-dialog" role="dialog" aria-label={tr("Allow PiLight on your laser")}>
         {p.state === "waiting" ? (
           <>
             <div className="pairing-icon" aria-hidden>🔗</div>
-            <h2>Allow PiLight on your laser</h2>
+            <h2>{tr("Allow PiLight on your laser")}</h2>
             <p>
-              {machine?.name ?? "Your laser"} is asking whether to let PiLight connect.{" "}
-              {galvo ? "Accept it on the laser's screen, or press its button." : "Press the button on the laser, or accept it on its screen."}
+              {machine?.name ?? tr("Your laser")}{" "}{tr("is asking whether to let PiLight connect.")}{" "}
+              {galvo ? tr("Accept it on the laser's screen, or press its button.") : tr("Press the button on the laser, or accept it on its screen.")}
             </p>
-            <p className="muted-text">This only happens the first time. Waiting {time}…</p>
-            <div className="row"><span className="spacer" /><button className="btn" onClick={cancel}>Cancel</button></div>
+            <p className="muted-text">{tr("This only happens the first time. Waiting")}{" "}{time}…</p>
+            <div className="row"><span className="spacer" /><button className="btn" onClick={cancel}>{tr("Cancel")}</button></div>
           </>
         ) : (
           <>
-            <h2>The laser didn't allow PiLight</h2>
-            <p>{/timed out|timeout|no answer/i.test(p.text) ? "Nobody accepted it on the laser in time." : p.text}</p>
-            <p className="muted-text">Try again, and accept it on the laser when it asks (its button, or its screen).</p>
+            <h2>{tr("The laser didn't allow PiLight")}</h2>
+            <p>{/timed out|timeout|no answer/i.test(p.text) ? tr("Nobody accepted it on the laser in time.") : p.text}</p>
+            <p className="muted-text">{tr("Try again, and accept it on the laser when it asks (its button, or its screen).")}</p>
             <div className="row">
               <span className="spacer" />
-              <button className="btn" onClick={() => setP(null)}>Close</button>
-              <button className="btn primary" autoFocus onClick={retry}>Try again</button>
+              <button className="btn" onClick={() => setP(null)}>{tr("Close")}</button>
+              <button className="btn primary" autoFocus onClick={retry}>{tr("Try again")}</button>
             </div>
           </>
         )}

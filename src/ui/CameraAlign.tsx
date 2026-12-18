@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { autoK1, calibrate, type CameraCalib } from "../lib/camera";
@@ -120,7 +121,7 @@ export function CameraAlign() {
       setErr("");
       setState({});
     } catch (e) {
-      setErr(`${e}`.includes("NotAllowed") ? "Camera access was refused. Allow PiLight in System Settings → Privacy & Security → Camera, then try again." : `Could not open the camera: ${e}`);
+      setErr(`${e}`.includes("NotAllowed") ? t("Camera access was refused. Allow PiLight in System Settings → Privacy & Security → Camera, then try again.") : t("Could not open the camera: {e}", { e: String(e) }));
     }
   };
 
@@ -137,12 +138,12 @@ export function CameraAlign() {
       setSnapping(false);
     }
     const f = grabFrame();
-    if (!f) return setErr("No image yet — pick a camera or a photo first.");
+    if (!f) return setErr(t("No image yet — pick a camera or a photo first."));
     setFrame(f);
     const found = layout ? findSquares(f, layout) : { error: "" };
     if ("error" in found) {
       setClicks([]);
-      setErr(`${found.error} Or click the squares' centres yourself.`);
+      setErr(t("{error} Or click the squares' centres yourself.", { error: String(found.error) }));
       setStep("click");
     } else {
       setErr("");
@@ -179,34 +180,34 @@ export function CameraAlign() {
     setLearning(true);
     try {
       // 1. homed photo → fit the camera to the 8 bed targets
-      setStage("Taking a photo of the bed — the head homes and the lights come on…");
+      setStage(t("Taking a photo of the bed — the head homes and the lights come on…"));
       const img = await snapXtool();
       const W = img.naturalWidth, H = img.naturalHeight;
-      if (!profile) return setErr("PiLight doesn't know this model's bed targets yet, so it can't line the camera up by itself.");
+      if (!profile) return setErr(t("PiLight doesn't know this model's bed targets yet, so it can't line the camera up by itself."));
       const targets = profile.targets;
       const model = x1ModelFromBlobs(lastBlobs, W, H, targets, undefined, profile.priorImg, profile.lens);
       if ("error" in model) return setErr(model.error);
       // 2. red dot at a few spots the head doesn't hide → place it on the laser grid
       const prior = getState().cameraCalibs[machine.id]?.x1?.place ?? profile.priorPlace;
-      setStage(`Finding the red dot at ${profile.survey.length} spots at the back-left — the head moves, nothing is burned…`);
+      setStage(t("Finding the red dot at {length} spots at the back-left — the head moves, nothing is burned…", { length: String(profile.survey.length) }));
       const { dots, bedV } = await surveyXtool(profile.survey.map((laser) => ({ laser, img: x1Predict(model, prior, laser, W, H, X1_SURVEY_V) })));
       const placed = x1Place(model, dots, W, H, bedV, profile.dotCorrection);
       if ("error" in placed) return setErr(placed.error);
       const at = x1CalibAt(model, placed.place, getState().materialHeight);
       const calib: CameraCalib = {
-        machineId: machine.id, source: XTOOL_CAM, label: "xTool X1 camera",
+        machineId: machine.id, source: XTOOL_CAM, label: t("xTool X1 camera"),
         imageW: W, imageH: H, k1: model.k1, k2: model.k2, k3: model.k3, h: at.h, hInv: at.hInv,
         rmsMm: model.rmsMm, maxMm: model.maxMm, created: new Date().toISOString(),
         x1: { targets, model, place: placed.place, placeRmsMm: placed.rmsMm },
       };
       // a fresh snap so the overlay shows the bed without the head in the way
-      setStage("Taking a fresh photo of the bed…");
+      setStage(t("Taking a fresh photo of the bed…"));
       await snapXtool();
       setState((s) => ({ cameraCalibs: { ...s.cameraCalibs, [machine.id]: calib }, cameraOverlay: true, cameraDevice: XTOOL_CAM }));
       saveCalibs();
       updateOverlay();
       const u = getState().units, d = u === "in" ? 4 : 2;
-      toast(`Camera aligned: bed targets fit to ${fmtLenU(model.rmsMm, u, d)}, red dot at ${dots.length} spots agrees to ${fmtLenU(placed.rmsMm, u, d)}.`);
+      toast(t("Camera aligned: bed targets fit to {rmsMm}, red dot at {length} spots agrees to {rmsMm2}.", { rmsMm: String(fmtLenU(model.rmsMm, u, d)), length: String(dots.length), rmsMm2: String(fmtLenU(placed.rmsMm, u, d)) }));
       close();
     } catch (e) {
       setErr(String(e).replace(/^Error: /, ""));
@@ -220,7 +221,7 @@ export function CameraAlign() {
   const alignX1 = async () => {
     setErr("");
     setLearning(true);
-    setStage("Taking a photo and lining it up with the bed targets…");
+    setStage(t("Taking a photo and lining it up with the bed targets…"));
     try {
       toast(await refreshXtool());
       close();
@@ -237,7 +238,7 @@ export function CameraAlign() {
     const calib: CameraCalib = {
       machineId: machine.id,
       source: device || PHOTO,
-      label: device === XTOOL_CAM ? "xTool X1 camera" : cams.find((c) => c.id === device)?.label ?? (device === PHOTO ? "Photo" : "Camera"),
+      label: device === XTOOL_CAM ? t("xTool X1 camera") : cams.find((c) => c.id === device)?.label ?? (device === PHOTO ? t("Photo") : t("Camera")),
       imageW: frame.width,
       imageH: frame.height,
       k1: result.k,
@@ -252,7 +253,7 @@ export function CameraAlign() {
     if (removeMarks) removeAlignSquares();
     updateOverlay();
     const u = getState().units, d = u === "in" ? 4 : 2;
-    toast(`Camera aligned — accuracy ${fmtLenU(result.rmsMm, u, d)} (worst square ${fmtLenU(result.maxMm, u, d)}).`);
+    toast(t("Camera aligned — accuracy {rmsMm} (worst square {maxMm}).", { rmsMm: String(fmtLenU(result.rmsMm, u, d)), maxMm: String(fmtLenU(result.maxMm, u, d)) }));
     close();
   };
 
@@ -263,10 +264,10 @@ export function CameraAlign() {
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal camera-align">
         <header>
-          <h2>Align camera</h2>
+          <h2>{t("Align camera")}</h2>
           {!xtoolCam && <div className="steps">
             {(["source", "marks", "click", "result"] as Step[]).map((s, i) => (
-              <span key={s} className={s === step ? "on" : ""}>{i + 1}. {{ source: "Camera", marks: "Engrave squares", click: "Find squares", result: "Check" }[s]}</span>
+              <span key={s} className={s === step ? "on" : ""}>{i + 1}. {{ source: t("Camera"), marks: t("Engrave squares"), click: t("Find squares"), result: t("Check") }[s]}</span>
             ))}
           </div>}
           <button className="icon-btn" onClick={close}>✕</button>
@@ -275,44 +276,44 @@ export function CameraAlign() {
           {step === "source" && (
             <>
               {xtoolCam ? (
-                <div className="row"><b>Camera:</b>&nbsp;the X1's built-in workspace camera</div>
+                <div className="row"><b>{t("Camera:")}</b>{t("the X1's built-in workspace camera")}</div>
               ) : (
                 <div className="row">
                   <PopSelect
                     className="grow"
                     value={device}
-                    placeholder="Choose a camera…"
+                    placeholder={t("Choose a camera…")}
                     onChange={useCamera}
-                    options={[...cams.map((c) => ({ value: c.id, label: c.label })), { value: PHOTO, label: "Use a photo of the bed…" }]}
+                    options={[...cams.map((c) => ({ value: c.id, label: c.label })), { value: PHOTO, label: t("Use a photo of the bed…") }]}
                   />
                   <button className="btn small" onClick={() => listCameras().then(setCams)}>↻</button>
                 </div>
               )}
-              {snapping && <div className="muted-text busy-line"><span className="spinner" />Taking a photo — the head homes and the lights come on. Keep the lid closed…</div>}
+              {snapping && <div className="muted-text busy-line"><span className="spinner" />{t("Taking a photo — the head homes and the lights come on. Keep the lid closed…")}</div>}
               {device === XTOOL_CAM && !snapping && learning && (
-                <div className="muted-text busy-line"><span className="spinner" />{stage || "Working…"}</div>
+                <div className="muted-text busy-line"><span className="spinner" />{stage || t("Working…")}</div>
               )}
               {device === XTOOL_CAM && !snapping && (
                 <div className="muted-text">
                   {learning
-                    ? "Calibrating takes about 2 minutes (lining up from the targets, about 15 seconds). Keep the lid closed."
+                    ? t("Calibrating takes about 2 minutes (lining up from the targets, about 15 seconds). Keep the lid closed.")
                     : hasMarkers
-                      ? "PiLight knows this X1's bed targets: Align from targets takes a photo and lines it up. Calibrate again if the result looks off."
+                      ? t("PiLight knows this X1's bed targets: Align from targets takes a photo and lines it up. Calibrate again if the result looks off.")
                       : profile
-                        ? "Nothing to engrave: PiLight photographs the X1's own bed targets and places them with its red dot (bare bed, no honeycomb or grid, lid closed). After that, every photo lines itself up."
-                        : "PiLight doesn't know this model's bed targets yet, so it can't line its camera up by itself."}
+                        ? t("Nothing to engrave: PiLight photographs the X1's own bed targets and places them with its red dot (bare bed, no honeycomb or grid, lid closed). After that, every photo lines itself up.")
+                        : t("PiLight doesn't know this model's bed targets yet, so it can't line its camera up by itself.")}
                 </div>
               )}
-              <div className="live" ref={live}>{!sourceElement() && !snapping && !xtoolCam && <div className="muted-text">Pick the camera mounted over your laser — or a photo taken from directly above the bed (a phone photo works).</div>}</div>
-              {!xtoolCam && <div className="muted-text">The camera must not move after alignment. Re-align if you bump it or change the lid height.</div>}
+              <div className="live" ref={live}>{!sourceElement() && !snapping && !xtoolCam && <div className="muted-text">{t("Pick the camera mounted over your laser — or a photo taken from directly above the bed (a phone photo works).")}</div>}</div>
+              {!xtoolCam && <div className="muted-text">{t("The camera must not move after alignment. Re-align if you bump it or change the lid height.")}</div>}
             </>
           )}
           {step === "marks" && (
             <div className="marks-help">
-              <p><b>1.</b> Lay a letter sheet (8.5 × 11 in) of black scratch paper landscape, close to the middle of the bed, and focus the laser on it.</p>
-              <p><b>2.</b> Add the alignment squares and engrave <i>only</i> that layer (switch the other layers' output off). Change its power and speed first if they don't suit your laser.</p>
-              <button className="btn primary" onClick={() => { addAlignSquares(machine); toast("Added 9 alignment squares on their own layer: Start the job to engrave them."); }}>Add alignment squares to the design</button>
-              <p className="muted-text">Already engraved the squares? Skip straight to the next step. PiLight finds them in the picture by itself.</p>
+              <p><b>1.</b>{" "}{t("Lay a letter sheet (8.5 × 11 in) of black scratch paper landscape, close to the middle of the bed, and focus the laser on it.")}</p>
+              <p><b>2.</b>{" "}{t("Add the alignment squares and engrave")}{" "}<i>{t("only")}</i>{" "}{t("that layer (switch the other layers' output off). Change its power and speed first if they don't suit your laser.")}</p>
+              <button className="btn primary" onClick={() => { addAlignSquares(machine); toast(t("Added 9 alignment squares on their own layer: Start the job to engrave them.")); }}>{t("Add alignment squares to the design")}</button>
+              <p className="muted-text">{t("Already engraved the squares? Skip straight to the next step. PiLight finds them in the picture by itself.")}</p>
               <svg viewBox={`0 0 ${machine.bedW} ${machine.bedH}`} className="bed-mini">
                 <rect width={machine.bedW} height={machine.bedH} style={{ fill: "var(--bed)", stroke: "var(--grid-major)" }} />
                 {layout && <rect x={layout.sheet.x} y={layout.sheet.y} width={layout.sheet.w} height={layout.sheet.h} style={{ fill: "#222", stroke: "var(--grid-major)" }} />}
@@ -329,11 +330,11 @@ export function CameraAlign() {
             <div className="click-wrap">
               <div className="click-guide">
                 {nextMark ? (
-                  <>Click the centre of square <b>{clicks.length + 1}</b> <span className="muted-text">({getState().units === "in" ? `${(nextMark.x / 25.4).toFixed(2)}, ${(bedUpY(nextMark.y) / 25.4).toFixed(2)} in` : `${nextMark.x.toFixed(0)}, ${bedUpY(nextMark.y).toFixed(0)} mm`} on the bed)</span></>
+                  <>{t("Click the centre of square")}{" "}<b>{clicks.length + 1}</b> <span className="muted-text">({getState().units === "in" ? t("{v}, {v2} in", { v: String((nextMark.x / 25.4).toFixed(2)), v2: String((bedUpY(nextMark.y) / 25.4).toFixed(2)) }) : t("{v}, {v2} mm", { v: String(nextMark.x.toFixed(0)), v2: String(bedUpY(nextMark.y).toFixed(0)) })}{" "}{t("on the bed)")}</span></>
                 ) : (
-                  <>All {N} squares placed — click near one to move it, or continue.</>
+                  <>{t("All")}{" "}{N}{" "}{t("squares placed — click near one to move it, or continue.")}</>
                 )}
-                <button className="link-btn" disabled={!clicks.length} onClick={() => setClicks(clicks.slice(0, -1))}>Undo last</button>
+                <button className="link-btn" disabled={!clicks.length} onClick={() => setClicks(clicks.slice(0, -1))}>{t("Undo last")}</button>
               </div>
               <div className="pic-holder">
                 <canvas ref={pic} className="pic" onClick={onPicClick} onMouseMove={(e) => setHover(toImage(e))} onMouseLeave={() => setHover(null)} />
@@ -346,42 +347,41 @@ export function CameraAlign() {
               <div className="warning">⚠ {result.error}</div>
             ) : (
               <div className="result">
-                <div className={`quality q-${quality}`}>
-                  Accuracy: <b>{fmtLenU(result.rmsMm, getState().units, getState().units === "in" ? 4 : 2)}</b> average, worst square {fmtLenU(result.maxMm, getState().units, getState().units === "in" ? 4 : 2)} — {quality}
+                <div className={`quality q-${quality}`}>{t("Accuracy:")}{" "}<b>{fmtLenU(result.rmsMm, getState().units, getState().units === "in" ? 4 : 2)}</b>{" "}{t("average, worst square")}{" "}{fmtLenU(result.maxMm, getState().units, getState().units === "in" ? 4 : 2)} — {quality}
                 </div>
-                {quality === "poor" && <div className="warning">The squares don't fit well. Check that each one is on a square's centre, in order (1 → {N}, row by row from the back left), and that the lens correction is on.</div>}
-                <Toggle label="Correct lens distortion automatically" value={autoLens} onChange={setAutoLens} />
+                {quality === "poor" && <div className="warning">{t("The squares don't fit well. Check that each one is on a square's centre, in order (1 →")}{" "}{N}{t(", row by row from the back left), and that the lens correction is on.")}</div>}
+                <Toggle label={t("Correct lens distortion automatically")} value={autoLens} onChange={setAutoLens} />
                 {!autoLens && (
                   <label className="field">
-                    <span className="field-label">Lens correction (barrel −, pincushion +): {k1.toFixed(3)}</span>
+                    <span className="field-label">{t("Lens correction (barrel −, pincushion +):")}{" "}{k1.toFixed(3)}</span>
                     <input type="range" min={-0.4} max={0.3} step={0.005} value={k1} onChange={(e) => setK1(parseFloat(e.target.value))} />
                   </label>
                 )}
-                {autoLens && <div className="muted-text">Lens correction found: {result.k.toFixed(3)}</div>}
-                <Toggle label="Remove the alignment squares from the design" value={removeMarks} onChange={setRemoveMarks} />
+                {autoLens && <div className="muted-text">{t("Lens correction found:")}{" "}{result.k.toFixed(3)}</div>}
+                <Toggle label={t("Remove the alignment squares from the design")} value={removeMarks} onChange={setRemoveMarks} />
               </div>
             )
           )}
           {err && <div className="warning">⚠ {err}</div>}
         </div>
         <footer>
-          {step !== "source" && <button className="btn" onClick={() => setStep(step === "result" ? "click" : step === "click" ? "marks" : "source")}>Back</button>}
+          {step !== "source" && <button className="btn" onClick={() => setStep(step === "result" ? "click" : step === "click" ? "marks" : "source")}>{t("Back")}</button>}
           <span className="spacer" />
           {step === "source" && device === XTOOL_CAM && !!profile && (
             <>
-              {hasMarkers && <button className="btn" disabled={learning || snapping} onClick={alignX1}>Align from targets</button>}
-              <button className={hasMarkers ? "btn" : "btn primary"} disabled={learning || snapping} onClick={learnX1}>{learning ? <><span className="spinner" />Working…</> : hasMarkers ? "Calibrate again" : "Calibrate camera (once, ~2 min)"}</button>
+              {hasMarkers && <button className="btn" disabled={learning || snapping} onClick={alignX1}>{t("Align from targets")}</button>}
+              <button className={hasMarkers ? "btn" : "btn primary"} disabled={learning || snapping} onClick={learnX1}>{learning ? <><span className="spinner" />{t("Working…")}</> : hasMarkers ? t("Calibrate again") : t("Calibrate camera (once, ~2 min)")}</button>
             </>
           )}
-          {step === "source" && device !== XTOOL_CAM && <button className="btn primary" disabled={!sourceElement()} onClick={() => setStep("marks")}>Next</button>}
-          {step === "marks" && <button className="btn primary" disabled={snapping} onClick={capture}>{snapping ? <><span className="spinner" />Taking a photo…</> : "Squares are engraved — take picture"}</button>}
+          {step === "source" && device !== XTOOL_CAM && <button className="btn primary" disabled={!sourceElement()} onClick={() => setStep("marks")}>{t("Next")}</button>}
+          {step === "marks" && <button className="btn primary" disabled={snapping} onClick={capture}>{snapping ? <><span className="spinner" />{t("Taking a photo…")}</> : t("Squares are engraved — take picture")}</button>}
           {step === "click" && (
             <>
-              {device !== PHOTO && <button className="btn" disabled={snapping} onClick={capture}>{snapping ? <><span className="spinner" />Taking a photo…</> : "Retake"}</button>}
-              <button className="btn primary" disabled={clicks.length !== N} onClick={() => setStep("result")}>Check alignment</button>
+              {device !== PHOTO && <button className="btn" disabled={snapping} onClick={capture}>{snapping ? <><span className="spinner" />{t("Taking a photo…")}</> : t("Retake")}</button>}
+              <button className="btn primary" disabled={clicks.length !== N} onClick={() => setStep("result")}>{t("Check alignment")}</button>
             </>
           )}
-          {step === "result" && <button className="btn go" disabled={!result || "error" in result} onClick={saveCalib}>Save alignment</button>}
+          {step === "result" && <button className="btn go" disabled={!result || "error" in result} onClick={saveCalib}>{t("Save alignment")}</button>}
         </footer>
       </div>
     </div>

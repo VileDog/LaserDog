@@ -14,13 +14,13 @@ import { resetLayout } from "../lib/dock";
 import { applyMcpPrefs } from "../lib/mcp";
 import { api, inTauri, type McpInfo } from "../lib/api";
 import { applyIcons, iconSetNames, loadIconSetNames, useIconState } from "../lib/iconSets";
-import { t } from "../lib/i18n";
+import { t, t as tr } from "../lib/i18n";
 
 
 /** The Preferences tabs, in order. */
 const PREF_TABS = [
-  ["general", "General"],
-  ["canvas", "Workspace"],
+  ["general", t("General")],
+  ["canvas", t("Workspace")],
 ] as const;
 type PrefTab = (typeof PREF_TABS)[number][0];
 
@@ -66,8 +66,8 @@ export function PreferencesDialog() {
     setState({ ...now, ...(closeAfter ? { prefsOpen: false } : {}) });
     if (next.mcpEnabled !== old.mcpEnabled || next.mcpAllowMotion !== old.mcpAllowMotion) {
       applyMcpPrefs().then((info) => {
-        if (info?.error && next.mcpEnabled) toast(`Assistant connection: ${info.error}`, "error");
-        else if (next.mcpEnabled !== old.mcpEnabled) toast(next.mcpEnabled ? "Assistants can now work in PiLight." : "Assistants are switched off.");
+        if (info?.error && next.mcpEnabled) toast(t("Assistant connection: {error}", { error: String(info.error) }), "error");
+        else if (next.mcpEnabled !== old.mcpEnabled) toast(next.mcpEnabled ? t("Assistants can now work in PiLight.") : t("Assistants are switched off."));
       });
     }
   };
@@ -81,14 +81,14 @@ export function PreferencesDialog() {
     resetToolbars();
     resetLayout();
     invoke("reset_main_window").catch(() => {});
-    toast("Everything is back to how PiLight came.");
+    toast(t("Everything is back to how PiLight came."));
   };
   return (
     // no dimming behind Preferences: the theme being tried shows its true colors, as it will after OK (#13)
     <div className="modal-back see-through" onMouseDown={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
       <div className="modal prefs-dialog">
         <header>
-          <h2>Preferences</h2>
+          <h2>{t("Preferences")}</h2>
           <button className="icon-btn" onClick={close}>✕</button>
         </header>
         <div className="prefs-panel">
@@ -106,52 +106,49 @@ export function PreferencesDialog() {
                 </div>
                 <div className="prefs-col">
                   <section>
-                    <h3>Units</h3>
-                    <Segmented<Units> value={units} onChange={setU} options={[["mm", "Millimeters"], ["in", "Inches"]]} />
+                    <h3>{t("Units")}</h3>
+                    <Segmented<Units> value={units} onChange={setU} options={[["mm", t("Millimeters")], ["in", t("Inches")]]} />
                     {/* per second or per minute; with inches, in either length unit */}
                     <div className="field">
-                      <span className="field-label">Speed</span>
+                      <span className="field-label">{t("Speed")}</span>
                       <Segmented<SpeedUnit>
                         value={speedUnitFor(units, p)}
                         onChange={(su) => up({ speedTime: su.endsWith("/min") ? "min" : "s", ...(units === "in" ? { speedMm: su.startsWith("mm") } : {}) })}
                         options={[
-                          ...(units === "in" ? ([["in/s", "in/s", "Inches per second"], ["in/min", "in/min", "Inches per minute"]] as [SpeedUnit, string, string][]) : []),
-                          ["mm/s", "mm/s", "Millimeters per second"], ["mm/min", "mm/min", "Millimeters per minute"],
+                          ...(units === "in" ? ([["in/s", "in/s", t("Inches per second")], ["in/min", "in/min", t("Inches per minute")]] as [SpeedUnit, string, string][]) : []),
+                          ["mm/s", "mm/s", t("Millimeters per second")], ["mm/min", "mm/min", t("Millimeters per minute")],
                         ]}
                       />
                     </div>
                   </section>
                   <section>
-                    <h3>Keyboard shortcuts</h3>
+                    <h3>{t("Keyboard shortcuts")}</h3>
                     <Segmented<"pilight" | "lightburn">
                       value={p.lightburnKeys ? "lightburn" : "pilight"}
                       onChange={(v) => up({ lightburnKeys: v === "lightburn" })}
-                      options={[["pilight", "PiLight", "V N B R E… pick the tools"], ["lightburn", "LightBurn", "L R T B C E align; ⌘ / Ctrl + L R E T draw"]]}
+                      options={[["pilight", "PiLight", t("V N B R E… pick the tools")], ["lightburn", "LightBurn", t("L R T B C E align; ⌘ / Ctrl + L R E T draw")]]}
                     />
-                    <div className="muted-text">
-                      LightBurn's keys for the commands PiLight has; the laser keys stay the same. Your own keys:
-                      Tools ▸ Keyboard Shortcuts….
-                    </div>
+                    <div className="muted-text">{t("LightBurn's keys for the commands PiLight has; the laser keys stay the same. Your own keys: Tools ▸ Keyboard Shortcuts….")}</div>
                   </section>
                   <section>
-                    <h3>Mouse wheel</h3>
+                    <h3>{t("Mouse wheel")}</h3>
                     <Segmented<"pan" | "zoom">
                       value={p.wheelZooms ? "zoom" : "pan"}
                       onChange={(v) => up({ wheelZooms: v === "zoom" })}
-                      options={[["pan", "Scroll pans · ⌘ + scroll zooms", "Best for trackpads"], ["zoom", "Scroll zooms · ⌘ + scroll pans", "Best for a mouse wheel"]]}
+                      options={[["pan", t("Scroll pans · ⌘ + scroll zooms"), t("Best for trackpads")], ["zoom", t("Scroll zooms · ⌘ + scroll pans"), t("Best for a mouse wheel")]]}
                     />
-                    <Toggle label="Invert the zoom direction" value={p.invertWheelZoom} onChange={(invertWheelZoom) => up({ invertWheelZoom })} hint="Trackpad pinch-to-zoom isn't affected" />
+                    <Toggle label={t("Invert the zoom direction")} value={p.invertWheelZoom} onChange={(invertWheelZoom) => up({ invertWheelZoom })} hint={t("Trackpad pinch-to-zoom isn't affected")} />
                   </section>
                 </div>
                 <div className="prefs-col">
                   <section>
-                    <h3>Saving</h3>
-                    <Num label="Autosave every" unit="min" value={p.autosaveMinutes} min={0} max={60} step={0.5} onChange={(autosaveMinutes) => up({ autosaveMinutes })} hint="Unsaved work is kept safe this often, and offered back if PiLight closes unexpectedly. 0 turns it off." />
+                    <h3>{t("Saving")}</h3>
+                    <Num label={t("Autosave every")} unit="min" value={p.autosaveMinutes} min={0} max={60} step={0.5} onChange={(autosaveMinutes) => up({ autosaveMinutes })} hint={t("Unsaved work is kept safe this often, and offered back if PiLight closes unexpectedly. 0 turns it off.")} />
                   </section>
                   <section>
-                    <h3>When PiLight opens</h3>
-                    <Toggle label="Check for updates" value={p.checkUpdatesOnStart} onChange={(checkUpdatesOnStart) => up({ checkUpdatesOnStart })} hint="If a newer PiLight is out, it says so and asks before installing. Help ▸ Check for Updates any time." />
-                    <Toggle label="Show Getting Started" value={p.welcomeEveryLaunch} onChange={(welcomeEveryLaunch) => up({ welcomeEveryLaunch })} hint="It's always in Help ▸ Getting Started" />
+                    <h3>{t("When PiLight opens")}</h3>
+                    <Toggle label={t("Check for updates")} value={p.checkUpdatesOnStart} onChange={(checkUpdatesOnStart) => up({ checkUpdatesOnStart })} hint={t("If a newer PiLight is out, it says so and asks before installing. Help ▸ Check for Updates any time.")} />
+                    <Toggle label={t("Show Getting Started")} value={p.welcomeEveryLaunch} onChange={(welcomeEveryLaunch) => up({ welcomeEveryLaunch })} hint={t("It's always in Help ▸ Getting Started")} />
                   </section>
                   <AssistantSection p={p} up={up} />
                 </div>
@@ -161,51 +158,51 @@ export function PreferencesDialog() {
               <>
                 <div className="prefs-col">
                   <section>
-                    <h3>Grid & snapping</h3>
-                    <Toggle label="Show the grid" value={p.showGrid} onChange={(showGrid) => up({ showGrid })} />
-                    <Toggle label="Snap to the grid" value={p.snapGridDefault} onChange={(snapGridDefault) => up({ snapGridDefault })} />
-                    <Num label="Grid snap step (0 = automatic)" unit="mm" value={p.snapStep} min={0} max={100} step={0.5} onChange={(snapStep) => up({ snapStep })} hint="Automatic: 1 mm, or 1/16 in when working in inches" />
-                    <Toggle label="Snap to objects (edges and centers)" value={p.snapObjectsDefault} onChange={(snapObjectsDefault) => up({ snapObjectsDefault })} />
-                    <div className="muted-text">Hold Alt while dragging to skip snapping for that move.</div>
+                    <h3>{t("Grid & snapping")}</h3>
+                    <Toggle label={t("Show the grid")} value={p.showGrid} onChange={(showGrid) => up({ showGrid })} />
+                    <Toggle label={t("Snap to the grid")} value={p.snapGridDefault} onChange={(snapGridDefault) => up({ snapGridDefault })} />
+                    <Num label={t("Grid snap step (0 = automatic)")} unit="mm" value={p.snapStep} min={0} max={100} step={0.5} onChange={(snapStep) => up({ snapStep })} hint={t("Automatic: 1 mm, or 1/16 in when working in inches")} />
+                    <Toggle label={t("Snap to objects (edges and centers)")} value={p.snapObjectsDefault} onChange={(snapObjectsDefault) => up({ snapObjectsDefault })} />
+                    <div className="muted-text">{t("Hold Alt while dragging to skip snapping for that move.")}</div>
                   </section>
                 </div>
                 <div className="prefs-col">
                   <section>
-                    <h3>Drawing</h3>
-                    <Toggle label="Switch to the Select tool after drawing a shape" value={p.selectAfterDraw} onChange={(selectAfterDraw) => up({ selectAfterDraw })} hint="Off: the drawing tool stays on so you can draw several in a row" />
+                    <h3>{t("Drawing")}</h3>
+                    <Toggle label={t("Switch to the Select tool after drawing a shape")} value={p.selectAfterDraw} onChange={(selectAfterDraw) => up({ selectAfterDraw })} hint={t("Off: the drawing tool stays on so you can draw several in a row")} />
                   </section>
                   <section>
-                    <h3>Box selection</h3>
+                    <h3>{t("Box selection")}</h3>
                     <Segmented<"inside" | "touch" | "direction">
                       value={p.boxSelect}
                       onChange={(boxSelect) => up({ boxSelect })}
                       options={[
-                        ["inside", "Fully inside", "Dragging a box selects only what's wholly inside it"],
-                        ["touch", "Touching", "Dragging a box selects everything it touches"],
-                        ["direction", "By direction", "Drag left to right for what's wholly inside, right to left for everything it touches"],
+                        ["inside", t("Fully inside"), t("Dragging a box selects only what's wholly inside it")],
+                        ["touch", t("Touching"), t("Dragging a box selects everything it touches")],
+                        ["direction", t("By direction"), t("Drag left to right for what's wholly inside, right to left for everything it touches")],
                       ]}
                     />
-                    <div className="muted-text">A box that selects what it touches is drawn dashed.</div>
+                    <div className="muted-text">{t("A box that selects what it touches is drawn dashed.")}</div>
                   </section>
                   <section>
-                    <h3>New text</h3>
+                    <h3>{t("New text")}</h3>
                     <div className="field">
-                      <span className="field-label">Default font</span>
+                      <span className="field-label">{t("Default font")}</span>
                       <FontPicker value={p.textFont} onChange={(textFont) => up({ textFont })} />
                     </div>
-                    <Num label="Default height" unit="mm" value={p.textSize} min={0.5} max={500} step={1} onChange={(textSize) => up({ textSize })} />
-                    <Toggle label="Bold" value={p.textBold} onChange={(textBold) => up({ textBold })} />
-                    <Toggle label="Italic" value={p.textItalic} onChange={(textItalic) => up({ textItalic })} />
+                    <Num label={t("Default height")} unit="mm" value={p.textSize} min={0.5} max={500} step={1} onChange={(textSize) => up({ textSize })} />
+                    <Toggle label={t("Bold")} value={p.textBold} onChange={(textBold) => up({ textBold })} />
+                    <Toggle label={t("Italic")} value={p.textItalic} onChange={(textItalic) => up({ textItalic })} />
                   </section>
                 </div>
                 <div className="prefs-col">
                   <section>
-                    <h3>Imported images</h3>
-                    <Num label="Resolution" unit="dpi" value={p.imageDpi} min={10} max={5000} step={10} onChange={(imageDpi) => up({ imageDpi: Math.round(imageDpi) })} hint="Sets their starting size: 254 dpi makes each pixel 0.1 mm" />
-                    <Toggle label="Anchor new images from their center" value={p.centerAnchorOnImport} onChange={(centerAnchorOnImport) => up({ centerAnchorOnImport })} hint="On: an imported image gets its own center anchor (Position & Size). Off: it gets the anchor last picked. Other objects keep theirs." />
-                    <Toggle label="Shrink large imports to fit the work area" value={p.fitImports} onChange={(fitImports) => up({ fitImports })} hint="Pictures bigger than the bed are scaled down to about 60 % of it" />
-                    <Toggle label="Convert color images to grayscale" value={p.grayImports} onChange={(grayImports) => up({ grayImports })} hint="Off: color images keep their colors on screen and in saved projects (from the next import or open). The laser always engraves them in gray." />
-                    <Toggle label="Show images with adjustments" value={p.showImageAdjustments} onChange={(showImageAdjustments) => up({ showImageAdjustments })} hint="On: shown as they'll engrave, with their image settings (brightness, contrast, dithering…) applied. Off: as imported. Only changes the view: the laser always uses the settings." />
+                    <h3>{t("Imported images")}</h3>
+                    <Num label={t("Resolution")} unit="dpi" value={p.imageDpi} min={10} max={5000} step={10} onChange={(imageDpi) => up({ imageDpi: Math.round(imageDpi) })} hint={t("Sets their starting size: 254 dpi makes each pixel 0.1 mm")} />
+                    <Toggle label={t("Anchor new images from their center")} value={p.centerAnchorOnImport} onChange={(centerAnchorOnImport) => up({ centerAnchorOnImport })} hint={t("On: an imported image gets its own center anchor (Position & Size). Off: it gets the anchor last picked. Other objects keep theirs.")} />
+                    <Toggle label={t("Shrink large imports to fit the work area")} value={p.fitImports} onChange={(fitImports) => up({ fitImports })} hint={t("Pictures bigger than the bed are scaled down to about 60 % of it")} />
+                    <Toggle label={t("Convert color images to grayscale")} value={p.grayImports} onChange={(grayImports) => up({ grayImports })} hint={t("Off: color images keep their colors on screen and in saved projects (from the next import or open). The laser always engraves them in gray.")} />
+                    <Toggle label={t("Show images with adjustments")} value={p.showImageAdjustments} onChange={(showImageAdjustments) => up({ showImageAdjustments })} hint={t("On: shown as they'll engrave, with their image settings (brightness, contrast, dithering…) applied. Off: as imported. Only changes the view: the laser always uses the settings.")} />
                   </section>
                 </div>
               </>
@@ -213,10 +210,10 @@ export function PreferencesDialog() {
           </div>
         </div>
         <footer>
-          <button className="btn" onClick={resetAll} title="Every preference, the toolbars, the panels and the window size back to how PiLight came, straight away">Reset to Defaults</button>
+          <button className="btn" onClick={resetAll} title={t("Every preference, the toolbars, the panels and the window size back to how PiLight came, straight away")}>{t("Reset to Defaults")}</button>
           <span className="spacer" />
-          <button className="btn" onClick={close}>Cancel</button>
-          <button className="btn primary" onClick={ok}>OK</button>
+          <button className="btn" onClick={close}>{t("Cancel")}</button>
+          <button className="btn primary" onClick={ok}>{t("OK")}</button>
         </footer>
       </div>
     </div>
@@ -246,10 +243,10 @@ function ThemeSection({ p, onChange, onEdit }: { p: Prefs; onChange: (patch: Par
       const path = await invoke<string>("themes_save", { file: `${base} (my copy).json`, json: themeFileJson(t, `${base} (my copy)`) });
       await loadCustomThemes();
       onChange({ theme: `custom:${path.split(/[\\/]/).pop()}` });
-      toast(`Saved a copy you can edit: ${path}`);
+      toast(tr("Saved a copy you can edit: {path}", { path }));
       invoke("themes_reveal").catch(() => {});
     } catch (e) {
-      toast(`Couldn't save the copy: ${e}`, "error");
+      toast(tr("Couldn't save the copy: {e}", { e: String(e) }), "error");
     }
   };
   // one list in three branches: your own theme files, then the built-in light and dark ones
@@ -266,19 +263,19 @@ function ThemeSection({ p, onChange, onEdit }: { p: Prefs; onChange: (patch: Par
   const [l, d] = themePair(p.theme);
   return (
     <section>
-      <h3>Themes</h3>
-      <PopSelect label="Theme" value={p.theme} onChange={(theme) => onChange({ theme })} options={options} />
+      <h3>{t("Themes")}</h3>
+      <PopSelect label={t("Theme")} value={p.theme} onChange={(theme) => onChange({ theme })} options={options} />
       <Toggle
-        label="Match the system's light or dark mode"
+        label={t("Match the system's light or dark mode")}
         value={p.themeSystem}
         onChange={(themeSystem) => onChange({ themeSystem })}
-        hint={l !== d ? "Uses this theme's light or dark version as your computer does (Moss ↔ Moss Dark)" : "This theme has only one version, so it stays as it is"}
+        hint={l !== d ? t("Uses this theme's light or dark version as your computer does (Moss ↔ Moss Dark)") : t("This theme has only one version, so it stays as it is")}
       />
       <div className="row theme-actions">
-        <button className="btn small" onClick={copy} title="Write the theme in use to a file in your themes folder, ready to edit">Make editable copy</button>
-        <button className="btn small primary" onClick={onEdit} title="Change the colors of the theme in use with color pickers (built-in themes are saved as your own copy). Saves your preferences first.">Edit colors…</button>
-        <button className="btn small" onClick={() => invoke("themes_reveal").catch((e) => toast(String(e), "error"))} title="Your theme files live here. They can be shared and edited by hand: see docs/THEMES.md.">Themes folder</button>
-        <button className="btn small" onClick={() => loadCustomThemes().then(() => applyTheme(value))} title="Read the theme files again after editing them">Reload</button>
+        <button className="btn small" onClick={copy} title={t("Write the theme in use to a file in your themes folder, ready to edit")}>{t("Make editable copy")}</button>
+        <button className="btn small primary" onClick={onEdit} title={t("Change the colors of the theme in use with color pickers (built-in themes are saved as your own copy). Saves your preferences first.")}>{t("Edit colors…")}</button>
+        <button className="btn small" onClick={() => invoke("themes_reveal").catch((e) => toast(String(e), "error"))} title={t("Your theme files live here. They can be shared and edited by hand: see docs/THEMES.md.")}>{t("Themes folder")}</button>
+        <button className="btn small" onClick={() => loadCustomThemes().then(() => applyTheme(value))} title={t("Read the theme files again after editing them")}>{t("Reload")}</button>
       </div>
       {problems.map((m) => <div key={m} className="warning">{m}</div>)}
     </section>
@@ -330,26 +327,26 @@ function AssistantSection({ p, up }: { p: Prefs; up: (patch: Partial<Prefs>) => 
   const saved = getPrefs().mcpEnabled;
   return (
     <section>
-      <h3>AI Assistant</h3>
+      <h3>{t("AI Assistant")}</h3>
       <Toggle
-        label="Let AI assistants work in PiLight"
+        label={t("Let AI assistants work in PiLight")}
         value={p.mcpEnabled}
         onChange={(mcpEnabled) => up({ mcpEnabled })}
-        hint="Claude and other assistants that speak MCP can read and edit the open design, set layers and prepare the job. They can never start the laser: only you can, with Start."
+        hint={t("Claude and other assistants that speak MCP can read and edit the open design, set layers and prepare the job. They can never start the laser: only you can, with Start.")}
       />
       <Toggle
-        label="AI assistants can move laser (laser will not fire)"
+        label={t("AI assistants can move laser (laser will not fire)")}
         value={p.mcpAllowMotion}
         onChange={(mcpAllowMotion) => up({ mcpAllowMotion })}
-        hint="Home, jog, frame and turn the rotary. Leave off if anyone might have their hands in the machine."
+        hint={t("Home, jog, frame and turn the rotary. Leave off if anyone might have their hands in the machine.")}
       />
       {p.mcpEnabled && (
         <div className="muted-text">
-          {!saved ? "Click OK to switch it on." : info?.error ? `Not running: ${info.error}` : info?.running ? `Listening on this computer only (port ${info.port}).` : "Starting…"}
+          {!saved ? t("Click OK to switch it on.") : info?.error ? t("Not running: {error}", { error: String(info.error) }) : info?.running ? t("Listening on this computer only (port {port}).", { port: String(info.port) }) : t("Starting…")}
         </div>
       )}
       {/* the setup text and Copy buttons are in the help, so turning this on doesn't make the tab scroll */}
-      <button className="link-btn" onClick={() => setState({ prefsOpen: false, helpOpen: "assistant" })}>How it works and how to connect…</button>
+      <button className="link-btn" onClick={() => setState({ prefsOpen: false, helpOpen: "assistant" })}>{t("How it works and how to connect…")}</button>
     </section>
   );
 }
