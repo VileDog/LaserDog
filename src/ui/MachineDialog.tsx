@@ -9,7 +9,8 @@ import { unverifiedModel } from "../lib/laserCatalog";
 import { sendWorks } from "../lib/verifyLaser";
 import { simulating } from "../lib/connKinds";
 import { backUpLaser, openLaserTest, readDollars } from "../lib/actions";
-import { FRAME_POWER_MAX, framePowerPct } from "../lib/frame";
+import { FRAME_POWER_MAX, finishOf, framePowerPct } from "../lib/frame";
+import { isGrbl } from "../lib/macros";
 import { capsFor, galvoCard } from "../lib/caps";
 import { driverOf, driverOptions } from "../lib/pidev/drivers";
 import { chooseCor } from "../lib/jczFiles";
@@ -194,6 +195,26 @@ export function openNewMachine() {
   setState({ addLaserOpen: true });
 }
 
+/** Where the head goes after a job or frame, on lasers whose jobs PiLight ends itself (G-code, and Ruida). */
+function FinishPosition({ m, up }: DeviceTabProps) {
+  if (!isGrbl(m) && m.controller !== "ruida") return null;
+  const f = finishOf(m);
+  const set = (p: Partial<typeof f>) => up({ finishAt: { ...f, ...p } });
+  const [x0, y0] = m.origin === "center" ? [-m.bedW / 2, -m.bedH / 2] : [0, 0];
+  return (
+    <>
+      <Toggle label="Return to finish position" value={f.on} onChange={(on) => set({ on })} hint="After a job or a frame with Start from set to Absolute, move the head to this place, measured from the origin. With Current position or User origin this isn't used: the head goes back to where it started" />
+      {f.on && (
+        <div className="grid2">
+          <Num label="Finish X" unit="mm" value={f.x} min={x0} max={x0 + m.bedW} step={1} onChange={(x) => set({ x })} />
+          <Num label="Finish Y" unit="mm" value={f.y} min={y0} max={y0 + m.bedH} step={1} onChange={(y) => set({ y })} />
+        </div>
+      )}
+      {!!m.gcode?.end?.trim() && <div className="muted-text">This laser's own End of job G-code (G-code page) decides where the head goes after a job. Frames use this setting.</div>}
+    </>
+  );
+}
+
 function MachinePage({ m, up }: DeviceTabProps) {
   const su = useSpeedUnit();
   const prefs = usePrefs();
@@ -246,6 +267,7 @@ function MachinePage({ m, up }: DeviceTabProps) {
               <Num label="Offset Y" unit="mm" value={m.offsetY ?? 0} step={0.1} min={-50} max={50} onChange={(offsetY) => up({ offsetY })} hint="The same front to back: + moves the burn towards the front" />
             </div>
           )}
+          <FinishPosition m={m} up={up} />
         </section>
         <section>
           <h3>Z axis</h3>

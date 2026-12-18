@@ -725,7 +725,9 @@ impl<R: Runtime> Session<R> for RuidaSession {
         if pts.is_empty() || pts.iter().any(|&(x, y)| !(x > -0.01 && y > -0.01 && x < m.bed_w + 0.01 && y < m.bed_h + 0.01)) {
             return h.alert("The frame runs off the work area, so the laser didn't move. Move the design in from the edge or, if Start From is Current position, move the head.".into());
         }
-        let to = pts.iter().map(|&(x, y)| ((x * 1000.0).round() as i64, (y * 1000.0).round() as i64)).collect();
+        // then back where the head was, or to the finish position (one past the edge is left out)
+        let back = m.rest_at(pilight_core::model::Pt::new(0.0, 0.0)).filter(|&(x, y)| x > -0.01 && y > -0.01 && x < m.bed_w + 0.01 && y < m.bed_h + 0.01);
+        let to = pts.iter().chain(&back).map(|&(x, y)| ((x * 1000.0).round() as i64, (y * 1000.0).round() as i64)).collect();
         self.frame = Some(Frame { to, speed: FRAME_SPEED.min(m.max_rate / 60.0).max(1.0), sent: None, slanted: false, begun: false, one_axis: false, at: ((i64::MIN, 0), Instant::now()) });
         self.m = m;
         h.console("info", "Framing (laser off)…".into());

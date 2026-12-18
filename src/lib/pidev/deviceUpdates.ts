@@ -11,10 +11,10 @@ import { profileFor } from "./write";
 
 type Flat = Record<string, unknown>;
 
-/** The user's own: who the laser is, how it's connected, where jobs start, its rotary, test presets, the choices on
- *  the manufacturer's Laser Settings pages, what's been reported. */
+/** The user's own: who the laser is, how it's connected, where jobs start and leave the head, its rotary, test
+ *  presets, the choices on the manufacturer's Laser Settings pages, what's been reported. */
 const SKIP = new Set([
-  "id", "name", "watts", "maker", "model", "device", "deviceBase", "connKind", "address", "link", "startFrom", "rotary",
+  "id", "name", "watts", "maker", "model", "device", "deviceBase", "connKind", "address", "link", "startFrom", "finishAt", "rotary",
   "homeChosen", "jobDone", "worksSent", "virtualLaser", "testPresets", "makerSettings",
 ]);
 /** Settings blocks compared value by value (a changed frame speed doesn't make the whole galvo block the user's). */

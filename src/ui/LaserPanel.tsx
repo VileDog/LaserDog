@@ -360,6 +360,8 @@ export function MovePane() {
   const jogFeed = Math.min(machine?.maxRate ?? 3000, 3000);
   const hasPos = connected && status?.hasPos;
   const fmtPos = (v: number) => (units === "in" ? `${(v / 25.4).toFixed(3)} in` : `${v.toFixed(2)} mm`);
+  // up from the front edge, as the rulers and a shape's Y have it (a rotary's surface has no front edge)
+  const posY = (y: number) => (machine && !machine.rotary?.enabled ? machine.bedH - y : y);
   // a galvo steers the beam with mirrors: there's no head to jog or home
   const galvo = machine?.motion === "galvo";
   const rotary = !galvo && !!machine?.rotary?.enabled;
@@ -372,7 +374,7 @@ export function MovePane() {
         <div className="pos-current">
           <div className="pos-xy">
             <span title={t("The head's current position on the bed")}><em>X</em>{hasPos ? fmtPos(status!.x) : "—"}</span>
-            <span title={t("The head's current position on the bed")}><em>Y</em>{hasPos ? fmtPos(status!.y) : "—"}</span>
+            <span title={t("The head's current position on the bed")}><em>Y</em>{hasPos ? fmtPos(posY(status!.y)) : "—"}</span>
           </div>
           <button
             className="btn small"

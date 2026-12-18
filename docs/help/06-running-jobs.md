@@ -67,6 +67,11 @@ from.
   and pick the point of the design that lands on it with the nine-point grid. The origin stays until you set it
   again, which makes it handy for a jig you use over and over.
 
+With **Current position** or **User origin**, the head goes back to where it was before the job or frame when it's done,
+so you can frame, start and repeat without moving it again. With **Absolute** it goes to the laser's
+[finish position](03-lasers.md#work-area). This works on GRBL and Ruida lasers. Other lasers finish where their own
+software puts them, and so does a job on a laser whose **Laser Settings ▸ G-code ▸ End of job** isn't empty.
+
 ### Height and Measure
 
 Lasers that focus themselves (some xTool models, for example) show **Height**: how thick the material is, in mm.
@@ -160,7 +165,7 @@ is waiting for you.
 
 The **Move** pane moves the head by hand. Moving the head in small steps is called jogging.
 
-- **Laser Position** shows where the head is (X and Y). **Load from laser** asks the laser again.
+- **Laser Position** shows where the head is, measured like the rulers: X from the left, Y up from the front edge. **Load from laser** asks the laser again.
 - The arrows jog the head one step in that direction.
 - **⌂** homes the head: it moves to its home switches so PiLight and the laser agree where it is. Your laser needs
   home (limit) switches for this.

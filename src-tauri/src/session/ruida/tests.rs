@@ -353,6 +353,18 @@ fn an_outline_frame_goes_one_axis_at_a_time_when_the_laser_wants_that() {
 }
 
 #[test]
+fn a_frame_from_the_head_goes_back_there() {
+    let r = rig(0x88);
+    let mut m = laser(false);
+    m.start_from = pilight_core::machine::StartFrom { mode: pilight_core::machine::StartMode::Current, anchor: 4, head_x: 865.0, head_y: 20.0, ..Default::default() };
+    r.send(Cmd::FrameV2(vec![(850.0, 10.0), (880.0, 10.0), (880.0, 30.0), (850.0, 30.0), (850.0, 10.0)], Box::new(m), 0.0));
+    r.wait("laser-console", "Framing done.");
+    let at = r.sim.state.lock().unwrap().at();
+    assert!((at.0 - 35_000.0).abs() <= 100.0 && (at.1 - 20_000.0).abs() <= 100.0, "back at the middle: {at:?}");
+    r.end();
+}
+
+#[test]
 fn a_frame_that_does_not_move_says_so() {
     let r = rig(0x88);
     r.sim.state.lock().unwrap().stuck = true;

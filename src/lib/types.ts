@@ -372,6 +372,8 @@ export interface Machine {
   homeFirst: boolean;
   rotary: Rotary;
   startFrom: StartFrom;
+  /** where the head goes after a job or frame placed as on the design (unset: `finishOf` in frame.ts) */
+  finishAt?: FinishAt;
   /** motorized Z (head or bed) */
   zAxis: boolean;
   /** deeper focus is +Z on this machine (bed moves up) */
@@ -455,6 +457,15 @@ export interface StartFrom {
   /** filled in when the job is generated (Current position mode) */
   headX: number;
   headY: number;
+  /** the laser had said where its head is */
+  headKnown?: boolean;
+}
+
+/** "Return to finish position": in the laser's own coordinates, mm. */
+export interface FinishAt {
+  on: boolean;
+  x: number;
+  y: number;
 }
 
 export interface Rotary {

@@ -262,7 +262,7 @@ impl Out {
 
 /// The job's commands, not scrambled.
 pub fn commands(job: &Job, m: &Machine) -> Result<Vec<u8>, String> {
-    let parts = parts(job, m)?;
+    let mut parts = parts(job, m)?;
     let boxes: Vec<Box_> = parts.iter().map(|p| Box_::of(&p.moves)).collect();
     let all = boxes.iter().fold(Box_::EMPTY, |mut a, b| {
         a.add(b.x0, b.y0);
@@ -273,6 +273,13 @@ pub fn commands(job: &Job, m: &Machine) -> Result<Vec<u8>, String> {
     let slack = 10;
     if all.x0 < -slack || all.y0 < -slack || all.x1 > um(m.bed_w) as i64 + slack || all.y1 > um(m.bed_h) as i64 + slack {
         return Err("The job runs outside the laser's work area, which a Ruida refuses. Move the design in from the edge.".into());
+    }
+    // laser off to where the head goes when it's done: the last part's last move, as between its shapes
+    if let (Some((x, y)), Some(p)) = (m.rest_at(job.start), parts.last_mut()) {
+        let (x, y) = (um(x).round() as i64, um(y).round() as i64);
+        if x >= 0 && y >= 0 && x <= um(m.bed_w) as i64 && y <= um(m.bed_h) as i64 {
+            p.moves.push((x, y, false));
+        }
     }
     let mut o = Out(Vec::with_capacity(parts.iter().map(|p| p.moves.len() * 5).sum::<usize>() + 2048));
     // absolute positions, from the controller's own zero
@@ -462,6 +469,24 @@ mod tests {
     }
     fn line() -> Layer {
         Layer { mode: LayerMode::Line, ..Default::default() }
+    }
+
+    #[test]
+    fn goes_back_when_its_done() {
+        use crate::machine::{FinishAt, StartFrom, StartMode};
+        let j = job(vec![(line(), vec![rapid(700.0, 100.0), mv(750.0, 100.0, 0.5, 20.0)])]);
+        let last = |m: &Machine| *read(&commands(&j, m).unwrap()).unwrap().parts.last().unwrap().moves.last().unwrap();
+        let m = laser();
+        assert_eq!(last(&m), (150.0, 100.0, true), "placed as on the design: as the laser's own settings say");
+        let at = |on| Machine { finish_at: Some(FinishAt { on, x: 20.0, y: 30.0 }), ..m.clone() };
+        assert_eq!(last(&at(true)), (20.0, 30.0, false));
+        assert_eq!(last(&at(false)), (150.0, 100.0, true));
+        let here = StartFrom { mode: StartMode::Current, head_x: 600.0, head_y: 200.0, ..Default::default() };
+        let back = Machine { start_from: here, ..at(true) };
+        assert_eq!(last(&back), (300.0, 200.0, false), "where the head was, not the finish position");
+        // the box the controller checks and frames is still the design's
+        let boxed = |m: &Machine| split(&commands(&j, m).unwrap()).into_iter().filter(|c| c[0] == 0xE7).map(<[u8]>::to_vec).collect::<Vec<_>>();
+        assert_eq!(boxed(&back), boxed(&m));
     }
 
     #[test]

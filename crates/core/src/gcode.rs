@@ -39,13 +39,13 @@ pub struct Dialect {
 
 impl Dialect {
     pub fn grbl(job: &Job, m: &Machine) -> Self {
-        let (hx, hy) = m.to_machine(job.start.x, job.start.y);
         let end = crate::machine::GcodeBlocks::lines(&m.gcode.end);
         if !end.is_empty() {
             // the manufacturer's end block parks and finishes the machine itself
             return Dialect { header: vec![], footer: end };
         }
-        Dialect { header: vec![], footer: vec![format!("G0 X{} Y{}", num(hx), num(hy)), "M2".into()] }
+        let back = m.rest_at(job.start).map(|(x, y)| format!("G0 X{} Y{}", num(x), num(y)));
+        Dialect { header: vec![], footer: back.into_iter().chain(["M2".into()]).collect() }
     }
 }
 

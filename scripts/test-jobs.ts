@@ -290,6 +290,24 @@ const order = () => calls.map((x) => x[0]).filter((x) => /^(start_job|stop_job|f
   await L.generateNow();
   check(sent("generate").at(-1)![1].machine.startFrom?.mode !== "current", "and counts again afterwards");
 
+  // where a frame leaves the head
+  const frameTail = async (startFrom: object, more: object = {}) => {
+    reset({ machine: { ...m, controller: "grbl", family: "", origin: "frontLeft", bedW: 400, bedH: 400, startFrom: { ...m.startFrom, ...startFrom }, ...more } as never });
+    setState({ connKind: "serial", status: { state: "Idle", hasPos: true, x: 31, y: 310, mx: 31, my: 90 } as never });
+    calls.length = 0;
+    await L.frameJob();
+    return (sent("frame_job").at(-1)?.[1].gcode as string ?? "").split("\n");
+  };
+  check((await frameTail({ mode: "current", anchor: 4 })).at(-1) === "G0 X31.000 Y90.000", "a frame from the head goes back there");
+  check((await frameTail({ mode: "user", userX: 5, userY: 5 })).at(-1) === "G0 X31.000 Y90.000", "and one from a user origin, to where the head was");
+  const gen = sent("generate").at(-1)![1].machine.startFrom;
+  check(gen.headKnown && gen.headX === 31 && gen.headY === 310 && gen.userX === 5, "its job is told where the head was");
+  check((await frameTail({ mode: "absolute" })).at(-1) === "G0 X0.000 Y0.000", "one placed as on the design goes to the laser's zero");
+  check((await frameTail({ mode: "absolute" }, { finishAt: { on: true, x: 20, y: 900 } })).at(-1) === "G0 X20.000 Y400.000", "or the finish position, on the work area");
+  check((await frameTail({ mode: "absolute" }, { finishAt: { on: false, x: 20, y: 30 } })).at(-1)!.startsWith("G1 "), "or stays where it ended");
+  const low = await frameTail({ mode: "current" }, { frameLowPower: true });
+  check(low.at(-2) === "M5" && low.at(-1)!.startsWith("G0 "), "a frame with the laser on low goes back with it off");
+
   if (failed) {
     console.error(`${failed} of ${checks} job checks failed.`);
     process.exit(1);

@@ -63,8 +63,36 @@ fn current_position_parks_back_at_the_head() {
 }
 
 #[test]
+fn the_head_goes_back_after_a_job() {
+    use pilight_core::machine::FinishAt;
+    let park = |m: &Machine| {
+        let g = generate(&doc(), m, &ImageStore::new()).unwrap().gcode;
+        let tail = g.rsplit("M5\n").next().unwrap().to_string();
+        assert!(tail.ends_with("M2\n"), "{tail}");
+        tail.lines().find(|l| l.starts_with("G0")).map(str::to_string)
+    };
+    let to = |m: &Machine, x: f64, y: f64| { let (x, y) = m.to_machine(x, y); Some(format!("G0 X{x} Y{y}")) };
+    // User origin: where the head was before the job, or the origin when that isn't known
+    let user = StartFrom { mode: StartMode::User, anchor: 4, user_x: 100.0, user_y: 100.0, head_x: 60.0, head_y: 70.0, head_known: true };
+    let m = machine(user);
+    assert_eq!(park(&m), to(&m, 60.0, 70.0));
+    let m = machine(StartFrom { head_known: false, ..user });
+    assert_eq!(park(&m), to(&m, 100.0, 100.0));
+    // Absolute: the laser's zero, its finish position, or where the job ended
+    let m = machine(StartFrom::default());
+    assert_eq!(park(&m).as_deref(), Some("G0 X0 Y0"));
+    let at = |on, x| Machine { finish_at: Some(FinishAt { on, x, y: 25.0 }), ..m.clone() };
+    assert_eq!(park(&at(true, 12.5)).as_deref(), Some("G0 X12.5 Y25"));
+    assert_eq!(park(&at(true, 9999.0)), Some(format!("G0 X{} Y25", m.bed_w)), "never past the edge");
+    assert_eq!(park(&at(false, 12.5)), None);
+    // a finish position is for jobs placed as on the design only
+    let cur = Machine { start_from: StartFrom { mode: StartMode::Current, ..user }, ..at(true, 12.5) };
+    assert_eq!(park(&cur), to(&cur, 60.0, 70.0));
+}
+
+#[test]
 fn user_origin_ignores_the_head() {
-    let sf = StartFrom { mode: StartMode::User, anchor: 6, user_x: 10.0, user_y: 300.0, head_x: 999.0, head_y: 999.0 };
+    let sf = StartFrom { mode: StartMode::User, anchor: 6, user_x: 10.0, user_y: 300.0, head_x: 999.0, head_y: 999.0, ..Default::default() };
     let b = bbox(&machine(sf));
     assert!(close(b, (10.0, 280.0, 50.0, 300.0)), "{b:?}");
 }

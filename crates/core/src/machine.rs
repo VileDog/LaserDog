@@ -104,6 +104,8 @@ pub struct Machine {
     pub rotary: Rotary,
     /// where the job is placed when it runs
     pub start_from: StartFrom,
+    /// where the head goes after a job or a frame placed as on the design (Start From: Absolute); unset: `rest_at`
+    pub finish_at: Option<FinishAt>,
     /// motorized Z (head or bed): layers may set a focus offset / step per pass
     pub z_axis: bool,
     /// deeper focus is +Z on this machine (bed moves up) rather than −Z (head moves down)
@@ -330,11 +332,28 @@ pub struct StartFrom {
     /// head position when the job was generated, design mm (Current mode)
     pub head_x: f64,
     pub head_y: f64,
+    /// the laser had said where its head was (Current mode always has it)
+    pub head_known: bool,
+}
+
+/// "Return to finish position" (issue 39): a place on the work area in the laser's own coordinates, mm.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FinishAt {
+    pub on: bool,
+    pub x: f64,
+    pub y: f64,
+}
+
+impl Default for FinishAt {
+    fn default() -> Self {
+        Self { on: true, x: 0.0, y: 0.0 }
+    }
 }
 
 impl Default for StartFrom {
     fn default() -> Self {
-        Self { mode: StartMode::Absolute, anchor: 6, user_x: 0.0, user_y: 0.0, head_x: 0.0, head_y: 0.0 }
+        Self { mode: StartMode::Absolute, anchor: 6, user_x: 0.0, user_y: 0.0, head_x: 0.0, head_y: 0.0, head_known: false }
     }
 }
 
@@ -495,6 +514,7 @@ pub fn presets() -> Vec<Machine> {
             home_first: false,
             rotary: Rotary::default(),
             start_from: StartFrom::default(),
+            finish_at: None,
             z_axis: false,
             z_reverse: false,
             gcode: GcodeBlocks::default(),
@@ -530,6 +550,7 @@ pub fn presets() -> Vec<Machine> {
             home_first: false,
             rotary: Rotary::default(),
             start_from: StartFrom::default(),
+            finish_at: None,
             z_axis: false,
             z_reverse: false,
             gcode: GcodeBlocks::default(),
@@ -565,6 +586,7 @@ pub fn presets() -> Vec<Machine> {
             home_first: false,
             rotary: Rotary::default(),
             start_from: StartFrom::default(),
+            finish_at: None,
             z_axis: false,
             z_reverse: false,
             gcode: GcodeBlocks::default(),
@@ -610,6 +632,7 @@ pub fn presets() -> Vec<Machine> {
             home_first: false,
             rotary: Rotary::default(),
             start_from: StartFrom::default(),
+            finish_at: None,
             z_axis: false,
             z_reverse: false,
             gcode: GcodeBlocks::default(),
@@ -645,6 +668,7 @@ pub fn presets() -> Vec<Machine> {
             home_first: false,
             rotary: Rotary::default(),
             start_from: StartFrom::default(),
+            finish_at: None,
             z_axis: false,
             z_reverse: false,
             gcode: GcodeBlocks::default(),
@@ -680,6 +704,7 @@ pub fn presets() -> Vec<Machine> {
             home_first: false,
             rotary: Rotary::default(),
             start_from: StartFrom::default(),
+            finish_at: None,
             z_axis: false,
             z_reverse: false,
             gcode: GcodeBlocks::default(),
@@ -717,6 +742,7 @@ pub fn presets() -> Vec<Machine> {
             home_first: false,
             rotary: Rotary::default(),
             start_from: StartFrom::default(),
+            finish_at: None,
             z_axis: false,
             z_reverse: false,
             gcode: GcodeBlocks::default(),
@@ -777,6 +803,7 @@ pub fn presets() -> Vec<Machine> {
             home_first: false,
             rotary: Rotary::default(),
             start_from: StartFrom::default(),
+            finish_at: None,
             z_axis: false,
             z_reverse: false,
             gcode: GcodeBlocks::default(),
@@ -819,6 +846,7 @@ fn xtool(id: &str, name: &str, family: &str, kind: LaserKind, motion: Motion, w:
         home_first: false,
         rotary: Rotary::default(),
             start_from: StartFrom::default(),
+            finish_at: None,
             z_axis: false,
             z_reverse: false,
             gcode: GcodeBlocks::default(),
@@ -861,6 +889,26 @@ impl Machine {
             Origin::RearLeft => (x, y),
             Origin::RearRight => (self.bed_w - x, y),
             Origin::Center => (x - self.bed_w / 2.0, self.bed_h / 2.0 - y),
+        }
+    }
+    /// Where the head goes when a job or frame is done (machine coordinates), or None to stay where it ended. Started from
+    /// the head or a user origin: back where it was before. Placed as on the design: the laser's finish position; with
+    /// none set, its zero (`start`, the planner's), but a Ruida is left to do as its own settings say.
+    pub fn rest_at(&self, start: crate::model::Pt) -> Option<(f64, f64)> {
+        let sf = &self.start_from;
+        match sf.mode {
+            StartMode::Current => Some(self.to_machine(sf.head_x, sf.head_y)),
+            StartMode::User if sf.head_known => Some(self.to_machine(sf.head_x, sf.head_y)),
+            StartMode::User => Some(self.to_machine(sf.user_x, sf.user_y)),
+            StartMode::Absolute => match self.finish_at {
+                Some(f) => f.on.then(|| {
+                    // on the work area, whatever was typed
+                    let (x0, y0) = if self.origin == Origin::Center { (-self.bed_w / 2.0, -self.bed_h / 2.0) } else { (0.0, 0.0) };
+                    (f.x.clamp(x0, x0 + self.bed_w), f.y.clamp(y0, y0 + self.bed_h))
+                }),
+                None if self.controller == Controller::Ruida => None,
+                None => Some(self.to_machine(start.x, start.y)),
+            },
         }
     }
     /// A design point with the laser's Offset X / Y and Scale X / Y in it, still in design coordinates: for job files

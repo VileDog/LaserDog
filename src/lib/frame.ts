@@ -1,4 +1,4 @@
-import type { Machine } from "./types";
+import type { FinishAt, Machine } from "./types";
 
 /** GRBL lasers can frame with a faint beam (Laser Settings ▸ "Frame with the laser on low"): the user asked for 1–2 %;
  *  more than this would burn, so the field stops here. */
@@ -41,4 +41,22 @@ export function galvoRotaryLoop(loop: [number, number][], m: Machine): [number, 
     q[i] = Math.min(edge, Math.max(0, p[i] - start + line));
     return q;
   });
+}
+
+/** A laser's finish position (Laser Settings ▸ "Return to finish position"). Unset: its zero, as PiLight's jobs have
+ *  always ended; a Ruida is left to do as its own settings say. The Rust side: `Machine::rest_at`. */
+export const finishOf = (m: Pick<Machine, "finishAt" | "controller">): FinishAt => m.finishAt ?? { on: m.controller !== "ruida", x: 0, y: 0 };
+
+/** Where the head goes after a G-code frame (machine coordinates), or null to stay where it ended. Started from the
+ *  head or a user origin: back where it was; placed as on the design: the finish position. `mode` is the frame's Start
+ *  From, `head` where the head is now (null: not known), `user` the user origin. */
+export function frameEnd(m: Machine, mode: string | undefined, head: [number, number] | null, user: [number, number]): [number, number] | null {
+  if (mode === "current") return head;
+  if (mode === "user") return head ?? user;
+  const f = finishOf(m);
+  // on a rotary the Y (or A) turns the object: it stays as the frame left it
+  if (!f.on || m.rotary?.enabled) return null;
+  const [x0, y0] = m.origin === "center" ? [-m.bedW / 2, -m.bedH / 2] : [0, 0];
+  const held = (v: number, lo: number, len: number) => Math.min(lo + len, Math.max(lo, v));
+  return [held(f.x, x0, m.bedW), held(f.y, y0, m.bedH)];
 }

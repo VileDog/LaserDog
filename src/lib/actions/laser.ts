@@ -18,7 +18,7 @@ import { jobLost, jobStarted, jobStopping } from "../jobLog";
 import { onStart } from "../series";
 import type { Machine } from "../types";
 import { controllerChanges, parseDollars } from "../grblSettings";
-import { frameMoves, galvoRotaryLoop } from "../frame";
+import { frameEnd, frameMoves, galvoRotaryLoop } from "../frame";
 import { isGrbl } from "../macros";
 import { advanceVars, hasVariableText, refreshVariableText } from "./production";
 import { heldToRanges } from "../pidev/layerFields";
@@ -58,10 +58,12 @@ function placedMachine(given0: Machine): Machine {
   const sends = pageSendsFor(given);
   const m = sends.length ? { ...given, pageSends: sends } : given;
   const sf: Machine["startFrom"] = jobsHere ? { ...m.startFrom, mode: "current", anchor: 6 } : m.startFrom;
-  if (sf?.mode !== "current") return m;
   const st = getState().status;
+  // a user origin doesn't move the job with the head, but the head goes back where it was afterwards
+  if (sf?.mode === "user" && getState().connected && st?.hasPos) return { ...m, startFrom: { ...sf, headX: st.x, headY: st.y, headKnown: true } };
+  if (sf?.mode !== "current") return m;
   if (!getState().connected || !st?.hasPos) return { ...m, startFrom: { ...sf, mode: "absolute" } };
-  return { ...m, startFrom: { ...sf, headX: st.x, headY: st.y } };
+  return { ...m, startFrom: { ...sf, headX: st.x, headY: st.y, headKnown: true } };
 }
 /** The document as it goes to the laser: sub-layers as layers of their own (src/lib/subLayers.ts), and every layer
  *  value held to its field's range on this laser (docs/PIDEV.md §5). PiLight changes values for no other reason. */
@@ -71,7 +73,7 @@ function withinRanges<D extends Pick<import("../types").Doc, "layers" | "items">
   return layers === doc.layers || layers.every((l, i) => l === doc.layers[i]) ? doc : { ...doc, layers };
 }
 
-const headKey = (m: Machine) => (m.startFrom?.mode === "current" ? `${m.startFrom.mode}:${m.startFrom.headX.toFixed(2)},${m.startFrom.headY.toFixed(2)}` : "") + (flatJobs ? ":flat" : "");
+const headKey = (m: Machine) => (m.startFrom?.headKnown ? `${m.startFrom.mode}:${m.startFrom.headX.toFixed(2)},${m.startFrom.headY.toFixed(2)}` : "") + (flatJobs ? ":flat" : "");
 
 export async function generateNow() {
   const s = getState();
@@ -574,12 +576,15 @@ async function frameJobNow(opts: { laserOff?: boolean }) {
   // xTool jobs start with G92 X0 Y0 at the head's position, so a frame must
   // use the same origin and return there, or the next job would shift.
   // GRBL lasers (and the virtual laser, a GRBL simulation) may frame with a faint beam (Laser Settings ▸ "Frame with the laser on low")
+  const end = frameEnd(m, startMode(m), st?.hasPos ? [st.mx, st.my] : null, tm(m.startFrom?.userX ?? 0, m.startFrom?.userY ?? 0) as [number, number]);
+  // a frame on the A axis has already turned the object back to where it began
+  const back = end ? [`G0 X${end[0].toFixed(3)}${r?.enabled && r.axis === "a" ? "" : ` Y${end[1].toFixed(3)}`}`] : [];
   const sim = simulating(s); // plain GRBL, whatever the laser is
   const laserOn = opts?.laserOff !== true && !!m.frameLowPower && isGrbl(m);
   const lines =
     capsFor(m).headOrigin && !sim
       ? [...(m.homeFirst ? ["M28"] : []), "G92 X0 Y0", "G90", "M5", ...moves, `G0 X0 Y0 F${f}`]
-      : ["G90", ...frameMoves(moves, sim ? { ...m, sMax: 1000 } : m, laserOn)];
+      : ["G90", ...frameMoves(moves, sim ? { ...m, sMax: 1000 } : m, laserOn), ...back];
   await api.frameJob(s.session, lines.join("\n"));
 }
 
