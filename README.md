@@ -57,6 +57,12 @@ core in a native desktop app (Tauri 2).
 
 ## What's new
 
+### 0.29.1
+
+- **Preferences shows a theme's true colors while you try it.** The window behind it was dimmed, so a light theme such as
+  Amethyst looked tinted and then seemed to turn white after OK.
+- **Arrange ▸ Nest Parts…** now opens the nest panel with the first layout showing, so **Keep Improving** is one click away.
+
 ### 0.29.0
 
 - **Fiber and MOPA lasers on BSL cards fire again** (Gweike G2 / G2 Pro, AtomStack M4, Monport GA and GM Pro MOPA). 0.28.1
