@@ -97,6 +97,7 @@ const TOOLS: { id: Tool; icon: ReactNode; label: string }[] = [
   { id: "pen", icon: CURVES_ICON, label: t("Curves — click for corners, drag for curves") },
   { id: "line", icon: LINE_ICON, label: t("Line / polyline") },
   { id: "measure", icon: MEASURE_ICON, label: t("Measure — drag between two points") },
+  { id: "nodeCut", icon: <MenuIcon id="tools.nodeCut" size={20} />, label: t("Scissors: click a line between two nodes to cut it out") },
   { id: "pan", icon: PAN_ICON, label: t("Pan") },
 ];
 
@@ -380,6 +381,7 @@ export default function App() {
             {(["text", "freehand", "node", "measure"] as Tool[]).map((id) => {
               if (id === "freehand") return <ToolGroupButton key={id} ids={LINE_TOOLS} />;
               if (id === "node") return <NodeToolsButton key={id} />;
+              if (id === "measure") return <ToolGroupButton key={id} ids={MEASURE_TOOLS} />;
               const x = TOOLS.find((o) => o.id === id)!;
               return (
                 <button key={id} className={tool === id ? "on" : ""} title={tipKey(x.label, toolKeyLabel(id, keyMap))} onClick={() => setState({ tool: id })}>
@@ -525,11 +527,13 @@ function ShapesButton() {
   );
 }
 
-// Tools that share a rail button, a flyout like Shapes (the user, 2026-12-10): Select / Eraser / Pan at the top, then Shapes,
-// Text, then Freehand / Line / Curves. Node editing has its own (ui/NodeTools.tsx). The button shows whichever of its tools was picked last; click it again (or its
+// Tools that share a rail button, a flyout like Shapes (the user, 2026-12-10): Select / Pan at the top, then Shapes,
+// Text, then Freehand / Line / Curves. Node editing has its own (ui/NodeTools.tsx); after it Measure / Scissors / Eraser
+// (the user, 2026-12-18). The button shows whichever of its tools was picked last; click it again (or its
 // corner) for the others.
-const SELECT_TOOLS: Tool[] = ["select", "eraser", "pan"];
+const SELECT_TOOLS: Tool[] = ["select", "pan"];
 const LINE_TOOLS: Tool[] = ["freehand", "line", "pen"];
+const MEASURE_TOOLS: Tool[] = ["measure", "nodeCut", "eraser"];
 function ToolGroupButton({ ids }: { ids: Tool[] }) {
   const tool = useStore((s) => s.tool);
   const toolKeys = useStore((s) => s.keyMap);
