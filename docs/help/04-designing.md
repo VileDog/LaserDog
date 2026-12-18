@@ -572,7 +572,8 @@ Parts that don't fit are lined up to the right of the work area, and the view zo
 there, so you can run the job, put in a new sheet, delete the parts that are done and nest the rest. On a rotary
 that's past the object's end. If no part fits at all, nothing moves.
 
-**Arrange ▸ Nest Parts** (**⌥⌘N**, Ctrl+Alt+N) nests straight away with the settings you used last; it gives the first result, without improving it.
+**Arrange ▸ Nest Parts…** (**⌥⌘N**, Ctrl+Alt+N), also on an object's right-click menu, opens the same panel with the settings
+you used last and the first result already showing.
 
 ## Importing artwork
 
@@ -729,7 +730,7 @@ On an object (right-clicking something that isn't selected selects it first):
 - **Cut**, **Copy**, **Paste**, **Duplicate**, **Delete**.
 - **Group** / **Ungroup**.
 - **Arrange**: the align commands, **Center on Work Area**, **Flip Horizontal**, **Flip Vertical**, **Rotate 90°**
-  and **Nest Parts**.
+  and **Nest Parts…**.
 - **Move to Layer**.
 - Depending on what's selected: **Edit Nodes**, **Edit Text on Path…**, **Edit Barcode…**, **Put Text on Path**,
   **Mask Image to Shape**, the three **Trace** commands and **Remove Mask**.
@@ -782,7 +783,7 @@ your own.
 | **⇧⌘P** (Ctrl+Shift+P) | Convert to Path |
 | **⇧⌘O** (Ctrl+Shift+O) | Offset Shapes… |
 | **⌥T** (Alt+T) | Trace Image Simple |
-| **⌥⌘N** (Ctrl+Alt+N) | Nest Parts |
+| **⌥⌘N** (Ctrl+Alt+N) | Nest Parts… |
 | **⇧⌘A** (Ctrl+Shift+A) | Art Library… |
 | **⌘I** (Ctrl+I) | Import Artwork… |
 | **⌘=** / **⌘-** / **⌘0** (Ctrl+= / Ctrl+- / Ctrl+0) | Zoom in / out / to the work area |

@@ -24,12 +24,16 @@ export function ArrayButton() {
   const sel = useStore((s) => s.selection);
   const doc = useStore((s) => s.doc);
   const [open, setOpen] = useState(false);
-  // Tools ▸ Grid / Circular Array… opens it too
+  const [kind, setKind] = useState<Kind>("grid");
+  // Tools ▸ Grid / Circular Array… and Arrange ▸ Nest Parts… open it too
   const ask = useStore((s) => s.arrayAsk);
   useEffect(() => {
-    if (ask) setOpen(true);
+    if (!ask) return;
+    setKind((k) => (ask === "nest" ? "nest" : k === "nest" ? "grid" : k));
+    setOpen(true);
+    // answered: coming back to the design view later doesn't open it again
+    setState({ arrayAsk: null });
   }, [ask]);
-  const [kind, setKind] = useState<Kind>("grid");
   const [pathCount, setPathCount] = useState(8);
   const [follow, setFollow] = useState(true);
   const [slide, setSlide] = useState(0);

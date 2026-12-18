@@ -97,7 +97,7 @@ On Windows and Linux, **Preferences…** and **Laser Settings…** are in the **
 | {{arrange.breakApart}} Break Apart | ⌥⌘B | Ctrl+Alt+B |
 | {{arrange.combine}} Combine | ⌥⌘C | Ctrl+Alt+C |
 | Convert to Path | ⇧⌘P | Ctrl+Shift+P |
-| {{arrange.nest}} Nest Parts | ⌥⌘N | Ctrl+Alt+N |
+| {{arrange.nest}} Nest Parts… | ⌥⌘N | Ctrl+Alt+N |
 
 ## Tools menu
 

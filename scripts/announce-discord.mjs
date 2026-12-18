@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Announce a release in the #announcements channel of PiLight's Discord.
 //
-//   npm run announce -- --dry-run     make the picture and show the message, post nothing
-//   npm run announce                  post it (run after `npm run release`)
+//   npm run announce                  make the picture and show the message, post nothing
+//   npm run announce -- --post        post it (run after `npm run release-vms`)
 //
 // Options: --version X.Y.Z (default: tauri.conf.json), --headline "…" (default: the first item's title),
 //          --shot file.png (a screenshot of the headline feature in PiLight's window; without it the card shows the
@@ -19,7 +19,11 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
-const dry = args.includes("--dry-run");
+// it notifies everyone, so it posts only when told to, and an option it doesn't know stops it
+const KNOWN = ["--post", "--dry-run", "--no-everyone", "--version", "--headline", "--shot", "--crop"];
+const unknown = args.find((a) => a.startsWith("--") && !KNOWN.includes(a));
+if (unknown) { console.error(`Unknown option ${unknown}. Options: ${KNOWN.join(" ")}. Nothing was posted.`); process.exit(1); }
+const dry = !args.includes("--post") || args.includes("--dry-run");
 const everyone = !args.includes("--no-everyone");
 const version = opt("--version") ?? JSON.parse(readFileSync(join(root, "src-tauri/tauri.conf.json"), "utf8")).version;
 const SITE = "https://pilight.app/";
@@ -133,7 +137,7 @@ if (!existsSync(png)) { console.error("Chrome didn't make the picture."); proces
 
 console.log(message);
 console.log(`\nPicture: ${png}`);
-if (dry) process.exit(0);
+if (dry) { console.log("Nothing posted: add --post to post it."); process.exit(0); }
 
 // ---- post
 const file = join(homedir(), ".config/pilight/discord-webhook");

@@ -148,8 +148,8 @@ export interface AppState {
   offsetOpen: boolean;
   /** Tools ▸ Tangent Circles: the circles on offer, drawn in red until one is clicked (null = not picking) */
   tangentPick: import("./tangent").Circle[] | null;
-  /** bumped by Tools ▸ Grid / Circular Array… to open the Array pop-up */
-  arrayAsk: number;
+  /** which page of the Arrays & nesting panel a menu asked to open (null = none) */
+  arrayAsk: "array" | "nest" | null;
   /** the machine being edited in Machine Settings (null = closed) */
   machineDraft: Machine | null;
   /** the Laser Device Editor on its own (Laser Settings ▸ Edit Device…): what it starts from */
@@ -367,7 +367,7 @@ let state: AppState = {
   setupOpen: false,
   offsetOpen: false,
   tangentPick: null,
-  arrayAsk: 0,
+  arrayAsk: null,
   machineDraft: null,
   deviceEditor: null,
   deviceList: false,

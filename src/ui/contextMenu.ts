@@ -132,7 +132,7 @@ export async function showCanvasMenu(hit: Item | null) {
         { text: t("Flip Vertical"), action: run("arrange.flipV"), ...key("arrange.flipV"), ...ic("arrange.flipV") },
         { text: t("Rotate 90°"), action: run("arrange.rotate90"), ...key("arrange.rotate90"), ...ic("arrange.rotate90") },
         SEP,
-        { text: t("Nest Parts"), action: run("arrange.nest"), ...key("arrange.nest"), ...ic("arrange.nest") },
+        { text: t("Nest Parts…"), action: run("arrange.nest"), ...key("arrange.nest"), ...ic("arrange.nest") },
       ],
     });
     // move to a layer (checked = already all on it)

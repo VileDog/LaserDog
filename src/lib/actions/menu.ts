@@ -14,7 +14,7 @@ import { connectOrOffer, simulateLaser, disconnectLaser, exportMachineFile, fram
 import { exportArtworkSvg } from "./printAndCut";
 import { chooseLanguage, newProject, openProject, requestClose, saveProject } from "./project";
 import { startTangentCircles } from "./tangent";
-import { breakApart, cleanUp, combineSelection, convertToPath, maskImage, nestSelection } from "./shapes";
+import { breakApart, cleanUp, combineSelection, convertToPath, maskImage } from "./shapes";
 
 // ---------------------------------------------------------------- units
 
@@ -100,9 +100,9 @@ export function handleMenu(id: string) {
         : toast("Select the shapes to offset first."),
     "tools.shortcuts": () => setState({ shortcutsOpen: true }),
     "tools.tangent": startTangentCircles,
-    "tools.array": () => (getState().selection.length ? setState({ view: "design", arrayAsk: getState().arrayAsk + 1 }) : toast("Select the objects to copy first.")),
+    "tools.array": () => (getState().selection.length ? setState({ view: "design", arrayAsk: "array" }) : toast("Select the objects to copy first.")),
     "arrange.group": groupSelection,
-    "arrange.nest": () => nestSelection(),
+    "arrange.nest": () => (getState().doc.items.length ? setState({ view: "design", arrayAsk: "nest" }) : toast("Nothing to nest — add some parts first.")),
     "arrange.ungroup": ungroupSelection,
     "arrange.distH": () => distribute(true),
     "arrange.distV": () => distribute(false),

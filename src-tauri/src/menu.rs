@@ -240,7 +240,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&item(app, "arrange.flipV", &tr("Flip Vertical"), None)?)
         .item(&item(app, "arrange.rotate90", &tr("Rotate 90°"), None)?)
         .separator()
-        .item(&item(app, "arrange.nest", &tr("Nest Parts"), Some("CmdOrCtrl+Alt+N"))?)
+        .item(&item(app, "arrange.nest", &tr("Nest Parts…"), Some("CmdOrCtrl+Alt+N"))?)
         .build()?;
 
     let tools = SubmenuBuilder::new(app, tr("Tools"))
