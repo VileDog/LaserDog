@@ -188,6 +188,17 @@ pub struct GalvoSettings {
     pub fpk_increment: f64,
     /// the powered Z's motor steps per mm (0 = not known: PiLight then won't move Z in a job). 800 on the COX
     pub z_steps_per_mm: f64,
+    /// BSL cards in lasers with two sources (blue and infrared): the card output, counted from 0, that picks the
+    /// source, set at the start of each job. Below 0: none, and nothing is sent
+    pub source_output: i32,
+    /// the level that picks the main source (blue); the infrared one is picked by the other
+    pub source_high: bool,
+    /// the mirrors' scales (%) with the infrared source, whose lens field differs a little; 0 = as the blue one
+    pub ir_scale1: f64,
+    pub ir_scale2: f64,
+    /// BSL cards: an output, counted from 0, held high while a job burns and set low at its end or a Stop (the
+    /// Mecpow X1's software does so with output 3). Below 0: none
+    pub job_output: i32,
     /// red dot pointer: offset and scale against the beam
     pub red_dot_offset_x: f64,
     pub red_dot_offset_y: f64,
@@ -265,6 +276,11 @@ impl Default for GalvoSettings {
             fpk_start_power: 10.0,
             fpk_increment: 10.0,
             z_steps_per_mm: 0.0,
+            source_output: -1,
+            source_high: false,
+            ir_scale1: 0.0,
+            ir_scale2: 0.0,
+            job_output: -1,
             red_dot_offset_x: 0.0,
             red_dot_offset_y: 0.0,
             red_dot_scale_x: 1.0,

@@ -187,7 +187,8 @@ pub struct Layer {
     // ---- galvo / fiber / MOPA ----
     pub frequency_khz: f64,
     pub pulse_ns: f64,
-    /// which source burns this layer on lasers with two (xTool F2 Ultra: "" or "mopa" = MOPA, "diode")
+    /// which source burns this layer on lasers with two (xTool F2 Ultra: "" or "mopa" = MOPA, "diode"; BSL cards with
+    /// a source output: "ir" = infrared, else blue)
     pub laser_source: String,
     pub wobble: bool,
     pub wobble_size: f64,

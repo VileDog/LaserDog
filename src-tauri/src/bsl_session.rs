@@ -273,7 +273,7 @@ impl<R: Runtime> Session<R> for Bsl {
             if !r.stopping {
                 r.stopping = true;
                 r.queue.clear();
-                let end = if r.frame.is_some() { std::mem::take(&mut r.end) } else { bsl::after_moves() };
+                let end = if r.frame.is_some() { std::mem::take(&mut r.end) } else { bsl::after_moves(&r.machine) };
                 queue_records(&end, None, &mut r.queue);
                 r.frame = None;
                 h.console("info", "Stopping… the laser finishes what it already has (under 2 s).".into());

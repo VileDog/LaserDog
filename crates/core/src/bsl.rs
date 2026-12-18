@@ -257,14 +257,50 @@ fn on_delay_rec(us: f64) -> Vec<u8> {
     record(2, 0x08, &[0, 0, hi, lo])
 }
 
-/// The records before a job's settings, or (no machine) a frame's.
-fn job_start(job: Option<&Machine>) -> Vec<Vec<u8>> {
+/// Sets one of the card's outputs (0…31) and leaves the others alone: a mask, then the levels, both little-endian.
+/// In lasers with two sources one output picks the source. The layout is from the Mecpow X1's own software, read
+/// 2026-12-18; its status-channel twin (`aa 22`) has the same mask and levels, as recorded on a Gweike G3 by
+/// schmnr/beambench. Tried with PiLight on an X1: blue, and its fan on output 3.
+fn output_rec(output: i32, high: bool) -> Option<Vec<u8>> {
+    let mask = 1u32.checked_shl(u32::try_from(output).ok()?)?;
+    let level = if high { mask } else { 0 };
+    Some(record(2, 0x28, &[mask.to_le_bytes(), level.to_le_bytes()].concat()))
+}
+
+/// Whether a layer burns with the infrared source, on a laser whose card picks between two.
+fn infrared(l: &crate::model::Layer, m: &Machine) -> bool {
+    (0..32).contains(&m.galvo.source_output) && l.laser_source.eq_ignore_ascii_case("ir")
+}
+
+/// The field for one of the two sources: the infrared one has its own scales.
+fn source_field(m: &Machine, ir: bool) -> Field {
+    let mut f = Field::new(m);
+    if ir {
+        for (axis, scale) in [(&mut f.g.galvo1, m.galvo.ir_scale1), (&mut f.g.galvo2, m.galvo.ir_scale2)] {
+            if scale > 0.0 {
+                axis.scale = scale;
+            }
+        }
+    }
+    f
+}
+
+/// A list's pause, in half µs: 100 ms for a fiber source to come on, as recorded on the G2.
+fn warm_up() -> Vec<u8> {
+    record(0x0a, 0, &200_000u32.to_be_bytes())
+}
+
+/// The records before a job's settings, or (no machine) a frame's. `ir`: the first layer's source is the infrared one.
+fn job_start(job: Option<&Machine>, ir: bool) -> Vec<Vec<u8>> {
     let mut v = vec![
         record(2, 0x12, &[job.is_none() as u8, 0]),
         record(2, 0x21, &[0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0]),
         record(2, 0x1b, &[0; 8]),
     ];
     if let Some(m) = job {
+        // which source fires, picked before it's switched on
+        v.extend(output_rec(m.galvo.source_output, m.galvo.source_high != ir));
+        v.extend(output_rec(m.galvo.job_output, true));
         v.push(source_on(is_fiber(m)));
         v.push(move_rec(false, 1, 100, CENTRE, CENTRE));
     }
@@ -283,7 +319,7 @@ pub fn encode_job(job: &Job, m: &Machine) -> JobRecords {
         times.push(us);
         true
     });
-    JobRecords { start: before_moves(job, m), moves, moves_us: times, end: after_moves() }
+    JobRecords { start: before_moves(job, m), moves, moves_us: times, end: after_moves(m) }
 }
 
 /// The same job in packet bodies of at most `max_body` bytes, each with the µs of moves it carries, made as they're
@@ -307,7 +343,7 @@ pub fn job_bodies(job: &Job, m: &Machine, max_body: usize, out: &mut dyn FnMut(V
         go
     });
     take(&[], 0, &mut go);
-    after_moves().iter().for_each(|r| take(r, 0, &mut go));
+    after_moves(m).iter().for_each(|r| take(r, 0, &mut go));
     take(&[], 0, &mut go);
 }
 
@@ -333,12 +369,12 @@ fn section_set(s: &crate::plan::Section, m: &Machine, width: &mut Option<u16>) -
 }
 
 fn before_moves(job: &Job, m: &Machine) -> Vec<Vec<u8>> {
-    let mut start = job_start(Some(m));
+    let ir = job.sections.iter().find(|s| section_laser(s, m).is_some()).is_some_and(|s| infrared(&s.layer, m));
+    let mut start = job_start(Some(m), ir);
     let first = job.sections.iter().find_map(|s| section_set(s, m, &mut None));
     if is_fiber(m) {
         start.extend(first.unwrap_or_else(|| FiberSet::new(20.0, 0.0, None).records(&mut None)));
-        // 100 ms (in half µs) for the source to come on, as recorded on the G2
-        start.push(record(0x0a, 0, &200_000u32.to_be_bytes()));
+        start.push(warm_up());
     } else {
         start.extend(first.unwrap_or_else(|| vec![laser_rec(pulse(20.0, 0.0).0, 0)]));
         start.push(record(2, 0x1a, &[0; 16]));
@@ -347,19 +383,22 @@ fn before_moves(job: &Job, m: &Machine) -> Vec<Vec<u8>> {
 }
 
 /// What ends a job, and a Stop: the end of its moves, back to the center, the source off.
-pub fn after_moves() -> Vec<Vec<u8>> {
-    vec![
+pub fn after_moves(m: &Machine) -> Vec<Vec<u8>> {
+    let mut v = vec![
         record(0x0a, 0, &[0, 0, 0, 0x64]),
         record(2, 0x05, &[]),
         move_rec(false, 5000, 200, CENTRE, CENTRE),
         source_off(),
-        record(0x0a, 0, &[0, 0, 0, 2]),
-    ]
+    ];
+    v.extend(output_rec(m.galvo.job_output, false));
+    v.push(record(0x0a, 0, &[0, 0, 0, 2]));
+    v
 }
 
 /// Each record of the job's moves with its µs; `out` says whether to go on.
 fn job_moves(job: &Job, m: &Machine, out: &mut dyn FnMut(Vec<u8>, u32) -> bool) {
-    let f = Field::new(m);
+    let mut f = Field::new(m);
+    let mut ir = false;
     let g = &m.galvo;
     let mut at = (job.start.x, job.start.y);
     // the header parks the beam at the card's own center, which isn't the design's where the field has an offset (or
@@ -369,16 +408,34 @@ fn job_moves(job: &Job, m: &Machine, out: &mut dyn FnMut(Vec<u8>, u32) -> bool) 
     let mut width = None;
     // the laser-on delay set so far (fiber and MOPA)
     let mut on_delay = m.galvo.laser_on_delay;
-    let push = |mark: bool, t: f64, delay: f64, p: (f64, f64), out: &mut dyn FnMut(Vec<u8>, u32) -> bool| {
+    let push = |f: &Field, mark: bool, t: f64, delay: f64, p: (f64, f64), out: &mut dyn FnMut(Vec<u8>, u32) -> bool| {
         let (x, y) = f.units(p.0, p.1);
         let t = t.round().clamp(1.0, 65535.0) as u32;
         out(move_rec(mark, t, delay.round().max(0.0) as u32, x, y), t + delay.round().max(0.0) as u32)
     };
     for s in &job.sections {
         let Some(set) = section_set(s, m, &mut width) else { continue };
+        // the other source: off, switch, on, its settings, its warm-up, then back to the same point in its own field
+        let switch = infrared(&s.layer, m) != ir;
+        if switch {
+            ir = !ir;
+            f = source_field(m, ir);
+        }
         // the first section's goes before the moves (`before_moves`)
-        if !std::mem::take(&mut first) && !set.into_iter().all(|r| out(r, 0)) {
-            return;
+        if !std::mem::take(&mut first) {
+            let mut all = Vec::new();
+            if switch {
+                all.push(source_off());
+                all.extend(output_rec(m.galvo.source_output, m.galvo.source_high != ir));
+                all.push(source_on(is_fiber(m)));
+            }
+            all.extend(set);
+            if !all.into_iter().all(|r| out(r, 0)) {
+                return;
+            }
+            if switch && !(out(warm_up(), 100_000) && push(&f, false, 1000.0, g.max_jump_delay, at, out)) {
+                return;
+            }
         }
         // a layer with its own delays (the delay test)
         let g = &g.for_layer(&s.layer);
@@ -403,7 +460,7 @@ fn job_moves(job: &Job, m: &Machine, out: &mut dyn FnMut(Vec<u8>, u32) -> bool) 
             if !burning {
                 let t = d / g.jump_speed.max(1.0) * 1e6;
                 let delay = if d > g.jump_distance_limit { g.max_jump_delay } else { g.min_jump_delay };
-                if !push(false, t, delay, to, out) {
+                if !push(&f, false, t, delay, to, out) {
                     return;
                 }
             } else {
@@ -416,7 +473,7 @@ fn job_moves(job: &Job, m: &Machine, out: &mut dyn FnMut(Vec<u8>, u32) -> bool) 
                 for k in 1..=pieces {
                     let r = k as f64 / pieces as f64;
                     let p = (at.0 + (to.0 - at.0) * r, at.1 + (to.1 - at.1) * r);
-                    if !push(true, total / pieces as f64, if k == pieces { end_delay } else { 0.0 }, p, out) {
+                    if !push(&f, true, total / pieces as f64, if k == pieces { end_delay } else { 0.0 }, p, out) {
                         return;
                     }
                 }
@@ -454,7 +511,7 @@ pub fn encode_frame(path: &[(f64, f64)], m: &Machine, loops: usize) -> JobRecord
             }
         }
     }
-    let mut start = job_start(None);
+    let mut start = job_start(None, false);
     // the frame's laser setting as Studio sent it (the laser stays off: jumps only)
     start.push(laser_rec(4800, 2880));
     start.push(record(2, 0x1a, &[0; 16]));
@@ -800,6 +857,84 @@ mod tests {
     fn laser(kind: LaserKind) -> Machine {
         let galvo = GalvoSettings { min_freq_khz: 1.0, max_freq_khz: 4000.0, ..Default::default() };
         Machine { kind, bed_w: 140.0, bed_h: 140.0, galvo, ..Default::default() }
+    }
+
+    #[test]
+    fn a_job_picks_its_source_before_switching_it_on() {
+        let job = lines(&[(at(30.0, 200.0), 0.2)]);
+        let mut m = laser(LaserKind::Fiber);
+        let plain = encode_job(&job, &m);
+        assert!(![plain.start.clone(), plain.moves.clone(), plain.end.clone()].concat().iter().any(|r| r[..2] == [2, 0x28]));
+        m.galvo.source_output = 2;
+        for (high, want) in [(true, "02 28 0c 00 04 00 00 00 04 00 00 00"), (false, "02 28 0c 00 04 00 00 00 00 00 00 00")] {
+            m.galvo.source_high = high;
+            let mut r = encode_job(&job, &m);
+            let at = r.start.iter().position(|r| *r == hex(want)).unwrap();
+            assert!(at < r.start.iter().position(|r| r[..2] == [2, 0x10]).unwrap());
+            // nothing else in the job changes
+            r.start.remove(at);
+            assert_eq!((&r.start, &r.moves, &r.end), (&plain.start, &plain.moves, &plain.end));
+        }
+        // not an output of the card: nothing is sent
+        for output in [-1, 32, 1000] {
+            m.galvo.source_output = output;
+            assert_eq!(encode_job(&job, &m).start, plain.start);
+        }
+        // a frame never touches it: it runs with the source off
+        assert!(!job_start(None, false).iter().any(|r| r[..2] == [2, 0x28]));
+    }
+
+    #[test]
+    fn a_layer_can_burn_with_the_infrared_source() {
+        let ir = |p: f64| (crate::model::Layer { laser_source: "ir".into(), ..at(30.0, 200.0) }, p);
+        let blue = |p: f64| (at(30.0, 200.0), p);
+        let mut m = laser(LaserKind::Fiber);
+        let plain = encode_job(&lines(&[blue(0.2), ir(0.4)]), &m);
+        // no source output: the layer's choice does nothing
+        assert!(!plain.moves.iter().any(|r| r[..2] == [2, 0x28] || r[..2] == [2, 0x10]));
+        (m.galvo.source_output, m.galvo.source_high) = (2, true);
+        (m.galvo.galvo1.scale, m.galvo.ir_scale1) = (94.0, 89.0);
+        let [high, low] = ["02 28 0c 00 04 00 00 00 04 00 00 00", "02 28 0c 00 04 00 00 00 00 00 00 00"].map(hex);
+        // blue, infrared, blue: each switch with the source off, then its power and 100 ms before anything burns
+        let r = encode_job(&lines(&[blue(0.2), ir(0.4), blue(0.2)]), &m);
+        assert!(r.start.contains(&high) && !r.start.contains(&low));
+        for (level, power) in [(&low, "02 14 0a 00 66 66 01 00 00 14"), (&high, "02 14 0a 00 33 33 01 00 00 14")] {
+            let i = r.moves.iter().position(|r| r == level).unwrap();
+            assert_eq!((&r.moves[i - 1], &r.moves[i + 1]), (&hex("02 10 08 00 00 00 00 00"), &hex("02 10 08 00 01 00 1f 40")));
+            let next = |want: &[u8]| i + r.moves[i..].iter().position(|r| r == want).unwrap();
+            let burn = i + r.moves[i..].iter().position(|r| r[1] == 0x45).unwrap();
+            assert!(next(&hex(power)) < next(&hex("0a 00 08 00 00 03 0d 40")) && next(&hex("0a 00 08 00 00 03 0d 40")) < burn);
+            // a jump first: the beam is at the old field's point
+            assert!(r.moves[next(&hex("0a 00 08 00 00 03 0d 40")) + 1][1] == 0x41);
+        }
+        assert_eq!(r.moves.iter().filter(|r| r[..2] == [2, 0x28]).count(), 2);
+        // the same point, 10 mm right of the middle, in each field
+        let x = |ir: bool| source_field(&m, ir).units(80.0, 70.0).0 as f64 - CENTRE as f64;
+        assert!((x(true) / x(false) - 89.0 / 94.0).abs() < 1e-3);
+        // an infrared job starts on that source, with nothing to switch later
+        let only = encode_job(&lines(&[ir(0.4), ir(0.2)]), &m);
+        assert!(only.start.contains(&low) && !only.start.contains(&high));
+        assert!(!only.moves.iter().any(|r| r[..2] == [2, 0x28]));
+        // times and records still match
+        assert_eq!(r.moves.len(), r.moves_us.len());
+    }
+
+    #[test]
+    fn an_output_is_on_while_a_job_burns() {
+        let job = lines(&[(at(30.0, 200.0), 0.2)]);
+        let mut m = laser(LaserKind::Fiber);
+        let plain = encode_job(&job, &m);
+        m.galvo.job_output = 3;
+        let mut r = encode_job(&job, &m);
+        let on = r.start.iter().position(|r| *r == hex("02 28 0c 00 08 00 00 00 08 00 00 00")).unwrap();
+        let off = r.end.iter().position(|r| *r == hex("02 28 0c 00 08 00 00 00 00 00 00 00")).unwrap();
+        // on before the source, off after it; a Stop sends the same end
+        assert!(on < r.start.iter().position(|r| r[..2] == [2, 0x10]).unwrap());
+        assert!(off > r.end.iter().position(|r| r[..2] == [2, 0x10]).unwrap());
+        assert_eq!(r.end, after_moves(&m));
+        r.start.remove(on);
+        r.end.remove(off);
+        assert_eq!((&r.start, &r.moves, &r.end), (&plain.start, &plain.moves, &plain.end));
     }
 
     #[test]

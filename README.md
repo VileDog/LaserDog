@@ -1,3 +1,58 @@
+# PiLight for the Mecpow X1 dual laser (blue + infrared)
+
+> **Unofficial fork** of [PiLight](https://github.com/stevemakeseverything/PiLight) by stevemakeseverything, based on
+> 0.29.1. It isn't made or endorsed by Mecpow. For any other laser, use the [official PiLight](https://pilight.app).
+
+It adds what the **Mecpow X1** needs: a desktop galvo engraver with two lasers in one head, a **10 W blue diode** and a
+**2 W infrared (1064 nm)**, on a **BSL / SeaThinking galvo card** (USB `04b4:1004`).
+
+- **Laser source per layer:** each layer burns with *Blue* or *Infrared*, so one job can use both, one after the other.
+- **Separate mirror scales** for the infrared source.
+- **Exhaust fan:** a card output that is on while a job burns and off at its end or on Stop.
+
+Other lasers behave as in the official version: the new settings are off unless you set them.
+
+## Settings for the X1
+
+Add the laser by hand with these values (Laser Settings):
+
+| Setting | Value |
+|---|---|
+| Laser / Motion / Controller | Fiber / Galvo / BSL galvo card |
+| Work area, origin | 105 x 105 mm, Center |
+| Source output, Level for blue | 2, High |
+| Output on during jobs (fan) | 3 |
+| Galvo 1 | Reverse on, scale 93.97 % |
+| Galvo 2 | Reverse off, scale 92.55 % |
+| Infrared scale, galvo 1 / galvo 2 | 89.58 % / 89.87 % |
+| Frequency | 30 kHz |
+
+*Fiber* is right for the blue diode too: it's how the card takes its power. The scales come from one machine's factory
+settings, so burn a square, measure it and correct them for yours.
+
+## What has been tried
+
+| | |
+|---|---|
+| Blue laser, orientation, fan | Work on a real X1, with a build based on 0.28.1 |
+| Infrared, and both sources in one job | Not yet properly checked |
+| This 0.29.1 version | Passes the automatic tests, not yet run on the laser |
+
+## Safety
+
+- The infrared beam is **invisible**. Wear glasses for both 455 nm and 1064 nm and keep the lid closed.
+- PiLight **doesn't watch the X1's lid sensor**: don't count on it to stop the laser.
+- Start at 5 % power on scrap, and never leave the laser alone.
+
+## Where the values come from
+
+The output numbers and the command that sets them were found by examining the Mecpow software and its settings files,
+with Claude's help. No Mecpow code is included. The changes are under the same licenses as PiLight (MIT or Apache-2.0).
+
+There is no ready-made download here: build it as described below.
+
+---
+
 # PiLight
 
 Laser design and control for diode, CO2, fiber, MOPA and UV lasers, on Mac, Windows and Linux. Free and open source.

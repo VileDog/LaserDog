@@ -267,7 +267,10 @@ export const DRIVERS: DriverDescriptor[] = [
       when: [{ kind: ["mopa", "uv"], show: ["qPulse"] }],
       limits: { power: { min: 0, max: 100 }, frequency: { min: 1, max: 4000 }, speed: { min: 1, max: 20000 } },
     },
-    settings: { ...GALVO_SETTINGS, zStepsPerMm: n(0, undefined, "Powered Z: motor steps per mm (0: not known, so jobs don't move Z)") },
+    settings: { ...GALVO_SETTINGS, zStepsPerMm: n(0, undefined, "Powered Z: motor steps per mm (0: not known, so jobs don't move Z)"),
+      sourceOutput: n(-1, 31, "Two sources: the card output, from 0, that picks one (-1: none)"), sourceHigh: b("Level of that output for the blue source: on = high"),
+      irScale1: n(0, undefined, "Galvo 1 scale with the infrared source, % (0: as the blue one)"), irScale2: n(0, undefined, "Galvo 2 scale with the infrared source, %"),
+      jobOutput: n(-1, 31, "A card output, from 0, held on while a job burns, such as a fan's (-1: none)") },
   },
   {
     id: "xtool-v2", version: 1, name: "xTool (V2: X1, P2, P3, F-series, M-series)", controller: "xtool", label: "xTool", makerApp: "xTool Studio",

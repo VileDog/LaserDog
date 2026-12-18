@@ -540,6 +540,7 @@ const SETTING_LABEL: Record<string, string> = {
   laserOnDelay: "Laser on delay (µs)", laserOffDelay: "Laser off delay (µs)", endDelay: "End delay (µs)", polygonDelay: "Polygon delay (µs)",
   ticklePulseUs: "Tickle pulse (µs)", tickleKhz: "Tickle frequency (kHz)", fpkStartPower: "FPK start power (%)", fpkIncrement: "FPK increment", zStepsPerMm: "Powered Z (steps per mm, 0 = not known)",
   fiberType: "Fiber type", qPulse: "Q-pulse control", pwm: "PWM power control", tickle: "Tickle",
+  sourceOutput: "Source output (from 0, -1 = none)", sourceHigh: "Source output high for blue", irScale1: "Infrared scale, galvo 1 (%)", irScale2: "Infrared scale, galvo 2 (%)", jobOutput: "Output on during jobs (from 0, -1 = none)",
 };
 const labelFor = (k: string) => {
   if (SETTING_LABEL[k]) return SETTING_LABEL[k];
