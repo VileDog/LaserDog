@@ -58,7 +58,8 @@ The Windows version is new: it runs, but it hasn't been tried with many lasers y
 
 ### Linux
 
-The Linux version is new too: it runs on Ubuntu, but it hasn't been tried with many lasers yet.
+The Linux version is new too, and hasn't been tried with many lasers yet. It's for Ubuntu 22.04, Linux Mint 21, Debian 12
+and anything newer, on a 64-bit Intel or AMD computer.
 
 - **Ubuntu, Debian, Mint:** download `PiLight_<version>_amd64.deb` and install it in a terminal with
   `sudo apt install ./PiLight_<version>_amd64.deb`

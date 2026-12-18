@@ -1,0 +1,10 @@
+# What the Linux packages are built on (build-release.sh). A program built on Linux needs the C library (glibc) it was
+# built with, or a newer one, so this is the oldest Ubuntu that has what PiLight needs: 22.04 (glibc 2.35). The
+# packages then run on Ubuntu 22.04 and later, Mint 21 and later, and Debian 12 and later.
+# Node and Rust come from the VM (linux-setup.sh); both run on older systems than this.
+FROM docker.io/library/ubuntu:22.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential ca-certificates curl file git pkg-config wget xdg-utils desktop-file-utils python3 \
+    libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libudev-dev libxdo-dev \
+ && rm -rf /var/lib/apt/lists/*

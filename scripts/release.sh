@@ -87,8 +87,8 @@ It's added to this page a little after the release appears.
 
 ## Installing on Linux (preview)
 
-The Linux packages are a preview: they build and run on Ubuntu 26.04, but haven't been tried with a laser on Linux
-yet. They're added to this page a little after the release appears. If you try one, **Help ▸ Send Feedback…** and
+The Linux packages are a preview, for Ubuntu 22.04, Linux Mint 21, Debian 12 and anything newer (64-bit Intel / AMD).
+They start on Ubuntu 22.04, 24.04 and 26.04, but haven't been tried with a laser on Linux yet. They're added to this page a little after the release appears. If you try one, **Help ▸ Send Feedback…** and
 tell us how it went.
 
 - **Ubuntu, Debian, Mint:** download **PiLight_${version}_amd64.deb** and install it with

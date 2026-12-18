@@ -49,7 +49,7 @@ core in a native desktop app (Tauri 2).
   LightBurn first, so the two don't fight over the laser). If something goes wrong, use **Help ▸ Report a Problem…**; for anything else, **Help ▸ Send Feedback…**.
 - **Try it on Linux.** We're looking for volunteers to run the Linux version and tell us how it goes: installing,
   connecting a laser, and anything that feels rough. [Releases](https://github.com/stevemakeseverything/PiLight-site/releases)
-  has a `.deb` (Ubuntu, Debian, Mint) and an AppImage (other distributions); use **Help ▸ Send Feedback…** to tell us.
+  has a `.deb` (Ubuntu 22.04, Debian 12, Mint 21 and newer) and an AppImage (other distributions); use **Help ▸ Send Feedback…** to tell us.
 - **Confirm your laser.** If your laser is marked **unverified**, try a few jobs with it. If it works, open
   **Laser Settings** and click **Test OK…** in the *Unverified laser* note at the top. You can add comments too.
 - **Make lasers?** [Add yours to PiLight](docs/DRIVER-TUTORIAL.md), step by step.
