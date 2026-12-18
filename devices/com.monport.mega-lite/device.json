@@ -1,0 +1,71 @@
+{
+  "pidev": 1,
+  "id": "com.monport.mega-lite",
+  "version": "1.0.0",
+  "manufacturer": "Monport",
+  "model": "Mega Lite",
+  "author": "PiLight",
+  "app": "M-Design Hub",
+  "about": "70 W CO2 laser. On GRBL firmware (grblHAL), over USB or Wi-Fi. Put the material under the ranging red light and press the Measure thickness macro first: each job then starts with Monport's auto focus (MEGAAUTOFOCUS), which lowers the head to the thickness it measured. Not measured, or a different thickness: measure again, or the head can be at the wrong height. Auto focus needs firmware 1.0.4.0 or newer; older firmware connects at 1000000 baud instead of 230400; Test link finds it. The work area is set to 690 × 350 mm, like the Mega S (Monport advertises 700 × 350). Its camera and rotary aren't used by PiLight yet. Not tried with PiLight yet: start at low power on scrap. Set up from Monport's Mega S file and Mega wiki; Monport gives both the same commands.",
+  "laser": {
+    "kind": "co2",
+    "motion": "gantry",
+    "watts": [
+      70
+    ],
+    "workArea": {
+      "x": 690,
+      "y": 350,
+      "origin": "rearLeft"
+    }
+  },
+  "driver": {
+    "id": "grbl",
+    "settings": {
+      "baud": 230400,
+      "sMax": 1000,
+      "maxRate": 30000,
+      "accel": 3000,
+      "gcode": {
+        "header": "",
+        "start": "MEGAAUTOFOCUS",
+        "end": "G0 X0Y0Z0\nM2",
+        "fireCodes": true,
+        "airOn": "",
+        "airOff": "",
+        "afterRapid": ""
+      }
+    }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "wifi": {
+      "port": 5000,
+      "setupVia": "usb",
+      "note": "Join the laser to your Wi-Fi first: in M-Design Hub, or over USB by typing BBB,WIFI,SET,name,password in PiLight's Console. BBB,WIFI,GET,IP then shows its address."
+    }
+  },
+  "macros": [
+    {
+      "id": "monport-measure",
+      "name": "Measure thickness",
+      "gcode": "BBB,FOCUS,SET,AUTO"
+    },
+    {
+      "id": "monport-focus-get",
+      "name": "Show focus settings",
+      "gcode": "BBB,FOCUS,GET,PARAM"
+    },
+    {
+      "id": "monport-led-on",
+      "name": "Red light on",
+      "gcode": "BBB,DEV,SET,LED,ON"
+    },
+    {
+      "id": "monport-led-off",
+      "name": "Red light off",
+      "gcode": "BBB,DEV,SET,LED,OFF"
+    }
+  ]
+}
