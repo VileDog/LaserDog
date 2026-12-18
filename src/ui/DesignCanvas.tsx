@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtLenU, fmtSizeU, rulerSteps, snapPitch, type Units } from "../lib/units";
 import { isMac, LB_ALT_ARROWS, accelFromEvent, commandForKey } from "../lib/shortcuts";
 import { upY } from "../lib/coords";
@@ -26,6 +26,7 @@ export function measureText(a: Pt, b: Pt, u: Units) {
   return `${f(Math.hypot(dx, dy))} ${u} · Δx ${f(Math.abs(dx))} Δy ${f(Math.abs(dy))} · ${deg.toFixed(1)}°`;
 }
 import { addItems, commit, getState, inBurnOrder, packedPiece, packedPreview, pickable, shown, isNodeTool, layerFor, newId, preview, pushHistory, setState, toast as toastMsg, useStore } from "../lib/store";
+import { jobOrigin } from "../lib/frame";
 import { closestOnSeg, distSeg, hitDist, imageCorners, itemBox, touchesBox, pathSpec, rotateAbout, scaleAbout, shapePath, shapePaths, translate, unionBox } from "../lib/geom";
 import { addTangentCircle, canMeasureHeight, measureMaterial, stopTangentCircles, tangentAt } from "../lib/actions";
 import { imageLook, pruneLooks, seeThrough } from "../lib/imageLook";
@@ -84,8 +85,10 @@ export function DesignCanvas() {
   const machine = useStore((s) => s.machine);
   const status = useStore((s) => s.status);
   const connected = useStore((s) => s.connected);
-  // the head marker shows only while a job started from this page runs (the user, 2026-12-08)
-  const jobHere = useStore((s) => !!s.progress?.running && s.jobPageId === s.pageId);
+  // the head marker shows whenever the laser says where its head is (the user, 2026-12-17; only during a job before
+  // that), but while a job runs only on the page it was started from
+  const headHere = useStore((s) => !s.progress?.running || s.jobPageId === s.pageId);
+  const origin = useMemo(() => (machine ? jobOrigin(doc, machine) : null), [doc, machine]);
   const ownFocus = useStore((s) => canMeasureHeight(s));
   const heightTarget = useStore((s) => s.heightTarget);
   const measuring = useStore((s) => s.measuring);
@@ -892,8 +895,16 @@ export function DesignCanvas() {
       ctx.fillText(t("Click to look here"), tp.x + 14, tp.y - 12);
     }
 
+    // job origin: the point of the design that lands on the head or the user origin (Start From)
+    if (origin) {
+      const p = toPx(origin);
+      ctx.fillStyle = "#1fa34a"; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5;
+      ctx.fillRect(p.x - 5, p.y - 5, 10, 10);
+      ctx.strokeRect(p.x - 5, p.y - 5, 10, 10);
+    }
+
     // laser head (bed positions: not on a rotary's surface)
-    if (connected && jobHere && !onRotary && status?.hasPos) {
+    if (connected && headHere && !onRotary && status?.hasPos) {
       const p = toPx({ x: status.x, y: status.y });
       ctx.strokeStyle = "#ff3d1a"; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, Math.PI * 2); ctx.stroke();

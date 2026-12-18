@@ -67,6 +67,10 @@ from.
   and pick the point of the design that lands on it with the nine-point grid. The origin stays until you set it
   again, which makes it handy for a jig you use over and over.
 
+With **Current position** or **User origin**, a green square on the design marks the point that lands on the head or
+the origin, so you can see what the nine-point grid is set to. For a picture with white edges it's the point on the
+whole picture, while the job goes by the part that burns.
+
 With **Current position** or **User origin**, the head goes back to where it was before the job or frame when it's done,
 so you can frame, start and repeat without moving it again. With **Absolute** it goes to the laser's
 [finish position](03-lasers.md#work-area). This works on GRBL and Ruida lasers. Other lasers finish where their own
@@ -139,8 +143,10 @@ button; the Console tells you when.
 While a job runs, **Start** and **Frame** do nothing, from the keyboard either.
 
 Under the buttons a bar shows progress, how long it's been running, about how long is left, and the estimate. When
-it ends it says **Finished** or **Stopped**. While a job runs, a red circle and cross on the design shows where the
-head is.
+it ends it says **Finished** or **Stopped**.
+
+A red circle and cross on the work area shows where the head is, on lasers that report it (not with a rotary on).
+While a job runs, it shows only on the page the job was started from.
 
 Lasers with a camera or auto focus have a second row of buttons under **Start**: **Focus**, **Take photo**,
 **Show photo** and **Head camera…**. See [Using a camera](07-camera.md).

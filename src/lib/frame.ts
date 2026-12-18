@@ -1,4 +1,6 @@
-import type { FinishAt, Machine } from "./types";
+import { itemBox, unionBox } from "./geom";
+import type { Doc, FinishAt, Machine, Pt } from "./types";
+import { workArea } from "./workArea";
 
 /** GRBL lasers can frame with a faint beam (Laser Settings ▸ "Frame with the laser on low"): the user asked for 1–2 %;
  *  more than this would burn, so the field stops here. */
@@ -59,4 +61,23 @@ export function frameEnd(m: Machine, mode: string | undefined, head: [number, nu
   const [x0, y0] = m.origin === "center" ? [-m.bedW / 2, -m.bedH / 2] : [0, 0];
   const held = (v: number, lo: number, len: number) => Math.min(lo + len, Math.max(lo, v));
   return [held(f.x, x0, m.bedW), held(f.y, y0, m.bedH)];
+}
+
+/** The point of the design that lands on the head (Start From: Current position) or the user origin, or null when jobs
+ *  go where they're drawn. From the shapes' boxes, as `plan::place` does from the burns: a picture's white edges count
+ *  here and not there. */
+export function jobOrigin(doc: Doc, m: Machine): Pt | null {
+  const sf = m.startFrom;
+  if (!sf || sf.mode === "absolute") return null;
+  const burning = new Set(doc.layers.filter((l) => l.enabled && [l, ...(l.subs ?? [])].some((x) => x.enabled && x.mode !== "tool")).map((l) => l.id));
+  const { w, h } = workArea(m);
+  // what lies wholly off the work area isn't burned
+  const b = unionBox(doc.items.filter((i) => {
+    if (!burning.has(i.layerId)) return false;
+    const x = itemBox(i);
+    return x.maxX >= 0 && x.minX <= w && x.maxY >= 0 && x.minY <= h;
+  }));
+  if (!b) return null;
+  const a = Math.min(8, sf.anchor);
+  return { x: b.minX + ((b.maxX - b.minX) * (a % 3)) / 2, y: b.minY + ((b.maxY - b.minY) * Math.floor(a / 3)) / 2 };
 }

@@ -308,6 +308,17 @@ const order = () => calls.map((x) => x[0]).filter((x) => /^(start_job|stop_job|f
   const low = await frameTail({ mode: "current" }, { frameLowPower: true });
   check(low.at(-2) === "M5" && low.at(-1)!.startsWith("G0 "), "a frame with the laser on low goes back with it off");
 
+  // the green square: the point of the design that lands on the head
+  const { jobOrigin } = await import("../src/lib/frame");
+  const box = (layerId: string, x: number, y: number, w: number, h: number) =>
+    ({ kind: "image", id: `${layerId}${x}`, layerId, x, y, w, h }) as never;
+  const layers = [{ id: "cut", mode: "cut", enabled: true }, { id: "jig", mode: "tool", enabled: true }, { id: "off", mode: "line", enabled: false, subs: [{ id: "s", mode: "line", enabled: true }] }];
+  const design = { layers, items: [box("cut", 100, 50, 40, 20), box("jig", 0, 0, 300, 300), box("off", 0, 0, 10, 10), box("cut", 900, 0, 10, 10)] } as never;
+  const from = (startFrom: object) => JSON.stringify(jobOrigin(design, { ...m, bedW: 400, bedH: 400, rotary: undefined, startFrom: { ...m.startFrom, ...startFrom } } as never));
+  check(from({ mode: "current", anchor: 4 }) === '{"x":120,"y":60}', "its middle: only what burns counts, on the work area");
+  check(from({ mode: "user", anchor: 6 }) === '{"x":100,"y":70}', "or the corner picked");
+  check(from({ mode: "absolute", anchor: 4 }) === "null", "none when jobs go where they're drawn");
+
   if (failed) {
     console.error(`${failed} of ${checks} job checks failed.`);
     process.exit(1);
