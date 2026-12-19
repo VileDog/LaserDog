@@ -1679,7 +1679,7 @@ export function DesignCanvas() {
       <div className="canvas-foot">
       <PagesBar />
       <div className="canvas-hud">
-        {cursor ? (units === "in" ? `X ${(cursor.x / 25.4).toFixed(3)}  Y ${(upY(cursor.y) / 25.4).toFixed(3)} in` : `X ${cursor.x.toFixed(1)}  Y ${upY(cursor.y).toFixed(1)} mm`) : "—"}
+        {cursor ? (units === "in" ? t("X {v}  Y {v2} in", { v: String((cursor.x / 25.4).toFixed(3)), v2: String((upY(cursor.y) / 25.4).toFixed(3)) }) : t("X {v}  Y {v2} mm", { v: String(cursor.x.toFixed(1)), v2: String(upY(cursor.y).toFixed(1)) })) : "—"}
 
         {tool === "eraser" && <span> · {t("swipe over shapes to erase them · {size} wide · {key} + scroll = bigger or smaller · Shift = straight · Esc to finish", { size: fmtLenU(eraserPx / view.scale, units), key: isMac ? "⌘" : "Ctrl" })}</span>}
         {inGroup && tool === "select" && !onCorner && <span> · {t("editing a group · Esc to leave")}</span>}

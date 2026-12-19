@@ -1,5 +1,6 @@
 // Read a LightBurn device file (.lbdev, JSON with a "DeviceList") into PiLight
 // laser settings. Pure functions, so they can be tested in node.
+import { t } from "./i18n";
 import type { Controller, GcodeBlocks, Machine } from "./types";
 
 export interface LbDevice {
@@ -21,10 +22,10 @@ export function parseLbdev(text: string): LbDevice[] {
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new Error("That file isn't a LightBurn device file (.lbdev).");
+    throw new Error(t("That file isn't a LightBurn device file (.lbdev)."));
   }
   const list = Array.isArray(raw?.DeviceList) ? raw.DeviceList : [];
-  if (!list.length) throw new Error("No devices were found in that LightBurn file.");
+  if (!list.length) throw new Error(t("No devices were found in that LightBurn file."));
   return list.map(readDevice);
 }
 
@@ -33,7 +34,7 @@ function readDevice(d: Record<string, unknown>): LbDevice {
   const patch: Partial<Machine> = {};
   const found: string[] = [];
   const notes: string[] = [];
-  const name = String(d.DisplayName || d.Name || "LightBurn laser").trim();
+  const name = String(d.DisplayName || d.Name || t("LightBurn laser")).trim();
 
   // controller: LightBurn's device type ("GRBL", "GRBL-M3", "Ruida", "EZCAD2"…)
   const kind = `${d.Name ?? ""} ${d.ProfilePath ?? ""}`.toLowerCase();
@@ -44,16 +45,16 @@ function readDevice(d: Record<string, unknown>): LbDevice {
   else if (kind.includes("bsl")) controller = "bsl";
   else if (kind.includes("ezcad") || kind.includes("jcz") || kind.includes("galvo")) controller = "bjjcz";
   else if (!kind.includes("grbl") && !kind.includes("gcode") && !kind.includes("marlin") && !kind.includes("smoothie"))
-    notes.push(`LightBurn's “${String(d.Name)}” controller is treated as GRBL G-code.`);
+    notes.push(t("LightBurn's “{Name}” controller is treated as GRBL G-code.", { Name: String(String(d.Name)) }));
   patch.controller = controller;
-  found.push(`controller: ${controller === "grbl" ? (kind.includes("custom gcode") ? "custom G-code" : "GRBL") : controller === "ruida" ? "Ruida" : controller === "topwisdom" ? "TopWisdom" : controller === "trocen" ? "Trocen" : controller === "bsl" ? "BSL galvo" : "EZCAD galvo"}`);
+  found.push(`controller: ${controller === "grbl" ? (kind.includes("custom gcode") ? "custom G-code" : "GRBL") : controller === "ruida" ? "Ruida" : controller === "topwisdom" ? "TopWisdom" : controller === "trocen" ? "Trocen" : controller === "bsl" ? t("BSL galvo") : t("EZCAD galvo")}`);
   if (controller === "bjjcz" || controller === "bsl") Object.assign(patch, { motion: "galvo", origin: "center", kind: "fiber" } satisfies Partial<Machine>);
 
   const w = num(d.Width), h = num(d.Height);
   if (w && h) {
     patch.bedW = w;
     patch.bedH = h;
-    found.push(`work area ${w} × ${h} mm`);
+    found.push(t("work area {w} × {h} mm", { w: String(w), h: String(h) }));
   }
   // LightBurn mirrors X / Y for machines whose origin is on the right / at the back (Ruida CO2 lasers: both)
   if (patch.motion !== "galvo") {
@@ -66,7 +67,7 @@ function readDevice(d: Record<string, unknown>): LbDevice {
   const baud = num(s.BaudRate);
   if (baud && s.AllowComms !== false) {
     patch.baud = baud;
-    found.push(`baud rate ${baud.toLocaleString()}`);
+    found.push(t("baud rate {v}", { v: String(baud.toLocaleString()) }));
   }
   // the manufacturer's macros (LightBurn's Macro0…Macro9); ones that set up Wi-Fi carry a network name and password
   // from the manufacturer's own computer, so they're left out
@@ -89,27 +90,27 @@ function readDevice(d: Record<string, unknown>): LbDevice {
     patch.macros = macros;
     found.push(`${macros.length} macro${macros.length > 1 ? "s" : ""} (${macros.map((m) => m.name).join(", ")})`);
   }
-  if (privateMacros) notes.push(`Left out ${privateMacros === 1 ? "a macro" : `${privateMacros} macros`} with Wi-Fi network details.`);
+  if (privateMacros) notes.push(t("Left out {v} with Wi-Fi network details.", { v: String(privateMacros === 1 ? "a macro" : `${privateMacros} macros`) }));
   // the manufacturer's own G-code (LightBurn "Custom GCode" devices such as the Bambu Lab R1)
   const blocks = readBlocks(s.GCodeBlocks);
   if (blocks) {
     patch.gcode = blocks;
-    const parts = [blocks.header && "file header", blocks.start && "start", blocks.end && "end", blocks.afterRapid && "after each rapid move"].filter(Boolean);
-    if (parts.length) found.push(`its own G-code (${parts.join(", ")})`);
-    if (!blocks.fireCodes) found.push("power set on each move (no M3/M5)");
+    const parts = [blocks.header && "file header", blocks.start && "start", blocks.end && "end", blocks.afterRapid && t("after each rapid move")].filter(Boolean);
+    if (parts.length) found.push(t("its own G-code ({v})", { v: String(parts.join(", ")) }));
+    if (!blocks.fireCodes) found.push(t("power set on each move (no M3/M5)"));
     const g = s.GCodeBlocks as Record<string, unknown>;
-    if (String(g.print_progress ?? "").trim()) notes.push("Progress reports in the file (M73) aren't written yet.");
+    if (String(g.print_progress ?? "").trim()) notes.push(t("Progress reports in the file (M73) aren't written yet."));
   }
   // devices LightBurn doesn't talk to: it only saves files for them
   if (s.AllowComms === false) {
     patch.fileOnly = true;
     patch.connKind = "file";
     patch.address = "";
-    found.push("jobs saved as G-code files");
+    found.push(t("jobs saved as G-code files"));
   } else if (controller === "topwisdom" || controller === "trocen") {
     patch.connKind = "file";
     patch.address = "";
-    found.push("jobs saved as files for a USB stick");
+    found.push(t("jobs saved as files for a USB stick"));
   } else if (controller === "ruida") {
     patch.connKind = "ruida";
     patch.address = "";
@@ -124,7 +125,7 @@ function readDevice(d: Record<string, unknown>): LbDevice {
   const sMax = num(s.S_Scale);
   if (sMax) {
     patch.sMax = sMax;
-    found.push(`max power S${sMax}`);
+    found.push(t("max power S{sMax}", { sMax: String(sMax) }));
   }
   // LightBurn's preview settings (Sim_…), only for its time estimates: not the laser's real limits. Used until a GRBL
   // laser connects and reports its own ($110 / $120, `syncFromController` in actions/laser.ts)
@@ -132,7 +133,7 @@ function readDevice(d: Record<string, unknown>): LbDevice {
   const acc = num(s.Sim_MaxAccelX);
   if (speed) patch.maxRate = Math.round(speed * 60); // LightBurn: mm/s; PiLight: mm/min
   if (acc) patch.accel = acc;
-  if (speed || acc) notes.push(`Speed and acceleration (${[speed && `${speed} mm/s`, acc && `${acc} mm/s²`].filter(Boolean).join(", ")}) are LightBurn's time-estimate settings, used until the laser reports its own when it connects.`);
+  if (speed || acc) notes.push(t("Speed and acceleration ({v}) are LightBurn's time-estimate settings, used until the laser reports its own when it connects.", { v: String([speed && `${speed} mm/s`, acc && `${acc} mm/s²`].filter(Boolean).join(", ")) }));
   if (s.EnableZ === true) {
     patch.zAxis = true;
     // LightBurn's "negative Z" = deeper is −Z (PiLight's normal direction)
@@ -141,14 +142,14 @@ function readDevice(d: Record<string, unknown>): LbDevice {
   }
   if (d.HomeOnStartup === true) {
     patch.homeOnConnect = true;
-    found.push("homes when connected");
+    found.push(t("homes when connected"));
   }
   // power, when the name says (e.g. "Aliencell X1 20W")
   const watts = /(\d+(?:\.\d+)?)\s*w(?:att)?s?\b/i.exec(name);
   if (watts) patch.watts = +watts[1];
-  if (d.EnableProcessOffset === true) notes.push("Its laser / pointer offset isn't carried over.");
+  if (d.EnableProcessOffset === true) notes.push(t("Its laser / pointer offset isn't carried over."));
   if (d.ReverseIntervalCompensation === true && Array.isArray(d.ReverseIntervals) && d.ReverseIntervals.length)
-    notes.push("Its scan offset table (lining up back-and-forth engraving) isn't used yet.");
+    notes.push(t("Its scan offset table (lining up back-and-forth engraving) isn't used yet."));
   return { name, patch, found, notes };
 }
 

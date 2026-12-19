@@ -7,6 +7,7 @@
 // calibration made over it, so a model added from a share comes ready to burn (the user, 2026-12-04: whoever
 // picks it from the list shouldn't need the manufacturer's files; the calibration is from one unit, a close start).
 // What isn't sent: this computer's connection (address / port), the laser's id and name.
+import { t } from "./i18n";
 import type { Machine } from "./types";
 import type { CatalogModel } from "./laserCatalog";
 import type { MaterialEntry } from "./library";
@@ -69,7 +70,7 @@ export function sharedModel(s: SharedLaser): CatalogModel {
     powers: s.powers,
     patch: s.machine,
     ...(s.materials?.length ? { materials: s.materials } : {}),
-    note: `Shared by a PiLight user.${s.machine.galvo?.cor ? " Comes with its lens corrections" + (s.machine.galvo?.correction ? " and a calibration from the sender's laser" : "") + ": run Field calibration in Laser Settings ▸ Advanced to make it exact for yours." : ""}${s.materials?.length ? ` Comes with ${s.materials.length} material setting${s.materials.length === 1 ? "" : "s"} from the sender.` : ""}`,
+    note: t("Shared by a PiLight user.{v}{v2}", { v: String(s.machine.galvo?.cor ? (" " + t("Comes with its lens corrections")) + (s.machine.galvo?.correction ? (" " + t("and a calibration from the sender's laser")) : "") + t(": run Field calibration in Laser Settings ▸ Advanced to make it exact for yours.") : ""), v2: String(s.materials?.length ? (" " + t("Comes with {length} material setting{s} from the sender.", { length: String(s.materials.length), s: String(s.materials.length === 1 ? "" : "s") })) : "") }),
   };
 }
 

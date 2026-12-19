@@ -73,7 +73,7 @@ export function MachineDialog() {
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal machine-dialog">
         <header>
-          <h2>{isNew ? "New laser" : "Laser Settings"}</h2>
+          <h2>{isNew ? t("New laser") : t("Laser Settings")}</h2>
           <button className="icon-btn" onClick={close}>✕</button>
         </header>
         {!isNew && unverifiedModel(m) && !m.worksSent && <VerifyBanner m={m} set={setM} close={close} />}
@@ -95,43 +95,33 @@ export function MachineDialog() {
         </div>
         <footer>
           {!isNew && !custom && (
-            <button className="btn" title="Undo your changes and go back to the built-in settings for this model" onClick={() => { const p = resetMachine(m.id); if (p) setM(p); toast("Back to the built-in settings."); }}>
-              Reset to defaults
-            </button>
+            <button className="btn" title={t("Undo your changes and go back to the built-in settings for this model")} onClick={() => { const p = resetMachine(m.id); if (p) setM(p); toast(t("Back to the built-in settings.")); }}>{t("Reset to defaults")}</button>
           )}
           {!isNew && (
-            <button className="btn" onClick={() => setM({ ...m, id: newMachineId(), name: `${m.name} (copy)` })} title="Start a new machine from these settings">
-              Duplicate
-            </button>
+            <button className="btn" onClick={() => setM({ ...m, id: newMachineId(), name: `${m.name} (copy)` })} title={t("Start a new machine from these settings")}>{t("Duplicate")}</button>
           )}
           {!isNew && !m.virtualLaser && (
-            <button className="btn" title="Open the laser device file it was set up from in the Laser Device Editor (or make one from these settings)" onClick={() => void editDeviceOf(m)}>
-              Edit Device…
-            </button>
+            <button className="btn" title={t("Open the laser device file it was set up from in the Laser Device Editor (or make one from these settings)")} onClick={() => void editDeviceOf(m)}>{t("Edit Device…")}</button>
           )}
           {!isNew && !m.virtualLaser && (
-            <button className="btn" onClick={() => void backUpLaser(m)} title="Save everything about this laser to a file: its settings, calibration, rotary, macros, name and connection, camera alignment and material settings. Keep it safe, or use it on another computer">
-              Back Up This Laser…
-            </button>
+            <button className="btn" onClick={() => void backUpLaser(m)} title={t("Save everything about this laser to a file: its settings, calibration, rotary, macros, name and connection, camera alignment and material settings. Keep it safe, or use it on another computer")}>{t("Back Up This Laser…")}</button>
           )}
           {!m.virtualLaser && (
-            <button className="btn" onClick={() => setSharing(true)} title="Send these settings to PiLight, so this laser can be added to the Manufacturer / Model list for everyone">
-              Share This Laser…
-            </button>
+            <button className="btn" onClick={() => setSharing(true)} title={t("Send these settings to PiLight, so this laser can be added to the Manufacturer / Model list for everyone")}>{t("Share This Laser…")}</button>
           )}
           {sharing && <ShareLaserDialog m={m} close={() => setSharing(false)} />}
           <span className="spacer" />
-          <button className="btn" onClick={close}>Cancel</button>
+          <button className="btn" onClick={close}>{t("Cancel")}</button>
           <button
             className="btn primary"
             disabled={!m.name.trim()}
             onClick={() => {
               saveMachine({ ...m, name: m.name.trim() });
-              toast(isNew ? `Added “${m.name.trim()}”.` : "Laser settings saved.");
+              toast(isNew ? t("Added “{v}”.", { v: String(m.name.trim()) }) : t("Laser settings saved."));
               close();
             }}
           >
-            {isNew ? "Add machine" : "Save"}
+            {isNew ? t("Add machine") : t("Save")}
           </button>
         </footer>
       </div>
@@ -149,7 +139,7 @@ function VerifyBanner({ m, set, close }: { m: Machine; set: (m: Machine) => void
     setBusy(true);
     try {
       set(await sendWorks(m, { comment, contact }));
-      toast("Thanks! PiLight's developer has been told this laser works.");
+      toast(t("Thanks! PiLight's developer has been told this laser works."));
     } catch (e) {
       toast(String(e), "error");
     } finally {
@@ -159,24 +149,24 @@ function VerifyBanner({ m, set, close }: { m: Machine; set: (m: Machine) => void
   return (
     <div className="verify-banner">
       <div>
-        <b>Unverified laser.</b>{" "}
+        <b>{t("Unverified laser.")}</b>{" "}
         {m.jobDone
-          ? `Nobody has told PiLight yet that the ${m.maker} ${m.model} works with it. Did your jobs go well?`
-          : `Nobody has told PiLight yet that the ${m.maker} ${m.model} works with it. Once you've tried it, say how it went here.`}
+          ? t("Nobody has told PiLight yet that the {maker} {model} works with it. Did your jobs go well?", { maker: String(m.maker), model: String(m.model) })
+          : t("Nobody has told PiLight yet that the {maker} {model} works with it. Once you've tried it, say how it went here.", { maker: String(m.maker), model: String(m.model) })}
       </div>
       <div className="row">
-        <button className="btn primary" disabled={busy || open} onClick={() => setOpen(true)} title="Tell PiLight's developer this laser works, with any comments">Test OK…</button>
-        <button className="btn" onClick={() => { close(); openLaserTest(m); }} title="A step-by-step test that sends PiLight a report of what happened">Something's wrong…</button>
+        <button className="btn primary" disabled={busy || open} onClick={() => setOpen(true)} title={t("Tell PiLight's developer this laser works, with any comments")}>{t("Test OK…")}</button>
+        <button className="btn" onClick={() => { close(); openLaserTest(m); }} title={t("A step-by-step test that sends PiLight a report of what happened")}>{t("Something's wrong…")}</button>
       </div>
       {open && (
         <div className="verify-form">
-          <textarea rows={3} autoFocus value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Anything to add? What you made, settings that worked, anything odd (optional)" />
-          <input type="email" value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Your email, if you'd like a reply (optional)" />
+          <textarea rows={3} autoFocus value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t("Anything to add? What you made, settings that worked, anything odd (optional)")} />
+          <input type="email" value={contact} onChange={(e) => setContact(e.target.value)} placeholder={t("Your email, if you'd like a reply (optional)")} />
           <div className="row">
-            <span className="muted-text">The manufacturer and model are listed publicly as working. Your comments and email stay private.</span>
+            <span className="muted-text">{t("The manufacturer and model are listed publicly as working. Your comments and email stay private.")}</span>
             <span className="spacer" />
-            <button className="btn small" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
-            <button className="btn small primary" disabled={busy} onClick={works}>{busy ? "Sending…" : "Send"}</button>
+            <button className="btn small" disabled={busy} onClick={() => setOpen(false)}>{t("Cancel")}</button>
+            <button className="btn small primary" disabled={busy} onClick={works}>{busy ? t("Sending…") : t("Send")}</button>
           </div>
         </div>
       )}
@@ -203,14 +193,14 @@ function FinishPosition({ m, up }: DeviceTabProps) {
   const [x0, y0] = m.origin === "center" ? [-m.bedW / 2, -m.bedH / 2] : [0, 0];
   return (
     <>
-      <Toggle label="Return to finish position" value={f.on} onChange={(on) => set({ on })} hint="After a job or a frame with Start from set to Absolute, move the head to this place, measured from the origin. With Current position or User origin this isn't used: the head goes back to where it started" />
+      <Toggle label={t("Return to finish position")} value={f.on} onChange={(on) => set({ on })} hint={t("After a job or a frame with Start from set to Absolute, move the head to this place, measured from the origin. With Current position or User origin this isn't used: the head goes back to where it started")} />
       {f.on && (
         <div className="grid2">
-          <Num label="Finish X" unit="mm" value={f.x} min={x0} max={x0 + m.bedW} step={1} onChange={(x) => set({ x })} />
-          <Num label="Finish Y" unit="mm" value={f.y} min={y0} max={y0 + m.bedH} step={1} onChange={(y) => set({ y })} />
+          <Num label={t("Finish X")} unit="mm" value={f.x} min={x0} max={x0 + m.bedW} step={1} onChange={(x) => set({ x })} />
+          <Num label={t("Finish Y")} unit="mm" value={f.y} min={y0} max={y0 + m.bedH} step={1} onChange={(y) => set({ y })} />
         </div>
       )}
-      {!!m.gcode?.end?.trim() && <div className="muted-text">This laser's own End of job G-code (G-code page) decides where the head goes after a job. Frames use this setting.</div>}
+      {!!m.gcode?.end?.trim() && <div className="muted-text">{t("This laser's own End of job G-code (G-code page) decides where the head goes after a job. Frames use this setting.")}</div>}
     </>
   );
 }
@@ -222,80 +212,80 @@ function MachinePage({ m, up }: DeviceTabProps) {
     <>
       <div className="prefs-col">
         <section>
-          <h3>Machine</h3>
+          <h3>{t("Machine")}</h3>
           <label className="field">
-            <span className="field-label">Name</span>
+            <span className="field-label">{t("Name")}</span>
             <input value={m.name} onChange={(e) => up({ name: e.target.value })} />
           </label>
           <div className="grid2">
-            <Select<LaserKind> label="Laser" value={m.kind} onChange={(kind) => up({ kind })} options={[["diode", "Diode"], ["co2", "CO2"], ["fiber", "Fiber"], ["mopa", "MOPA fiber"], ["uv", "UV"]]} />
-            <Select<Machine["motion"]> label="Motion" value={m.motion} onChange={(motion) => up({ motion })} options={[["gantry", "Gantry (XY)"], ["galvo", "Galvo (scan head)"]]} />
-            <Select<Controller> label="Controller" value={m.controller} onChange={(controller) => up({ controller })} options={[["grbl", "GRBL / grblHAL"], ["xtool", "xTool"], ["ruida", "Ruida"], ["topwisdom", "TopWisdom"], ["trocen", "Trocen"], ["bjjcz", "BJJCZ / EZCAD"], ["bsl", "BSL galvo"]]} />
-            <Num label="Laser power" unit="W" value={m.watts} min={0.1} step={1} onChange={(watts) => up({ watts })} hint="Optical output — used when simulating and for reference" />
+            <Select<LaserKind> label={t(t("Laser"))} value={m.kind} onChange={(kind) => up({ kind })} options={[["diode", t("Diode")], ["co2", t("CO2")], ["fiber", t("Fiber")], ["mopa", t("MOPA fiber")], ["uv", t("UV")]]} />
+            <Select<Machine["motion"]> label={t(t("Motion"))} value={m.motion} onChange={(motion) => up({ motion })} options={[["gantry", t("Gantry (XY)")], ["galvo", t("Galvo (scan head)")]]} />
+            <Select<Controller> label={t(t("Controller"))} value={m.controller} onChange={(controller) => up({ controller })} options={[["grbl", t("GRBL / grblHAL")], ["xtool", "xTool"], ["ruida", t("Ruida")], ["topwisdom", "TopWisdom"], ["trocen", "Trocen"], ["bjjcz", t("BJJCZ / EZCAD")], ["bsl", t("BSL galvo")]]} />
+            <Num label={t(t("Laser power"))} unit="W" value={m.watts} min={0.1} step={1} onChange={(watts) => up({ watts })} hint={t(t("Optical output — used when simulating and for reference"))} />
           </div>
         </section>
         <section>
-          <h3>Motion &amp; power</h3>
+          <h3>{t("Motion & power")}</h3>
           <div className="grid2">
-            <Num label="Max power value" value={m.sMax} min={1} step={1} onChange={(sMax) => up({ sMax: Math.round(sMax) })} hint="The S value that means 100 % — GRBL's $30 (often 1000, or 255)" />
-            <Num label="Max speed" unit="mm/s" speedUnit={su} value={m.maxRate / 60} min={0.1} step={1} onChange={(v) => up({ maxRate: v * 60 })} hint="Used for travel moves and time estimates (GRBL's $110/$111)" />
-            <Num label="Acceleration" value={m.accel} min={1} step={100} onChange={(accel) => up({ accel })} hint="mm/s² — for time estimates ($120/$121)" />
-            <Num label="Beam spot" unit="mm" value={m.spot} min={0.01} step={0.01} onChange={(spot) => up({ spot })} hint="Burned line width, for simulating and default line intervals" />
+            <Num label={t("Max power value")} value={m.sMax} min={1} step={1} onChange={(sMax) => up({ sMax: Math.round(sMax) })} hint={t("The S value that means 100 % — GRBL's $30 (often 1000, or 255)")} />
+            <Num label={t("Max speed")} unit="mm/s" speedUnit={su} value={m.maxRate / 60} min={0.1} step={1} onChange={(v) => up({ maxRate: v * 60 })} hint={t("Used for travel moves and time estimates (GRBL's $110/$111)")} />
+            <Num label={t("Acceleration")} value={m.accel} min={1} step={100} onChange={(accel) => up({ accel })} hint={t("mm/s² — for time estimates ($120/$121)")} />
+            <Num label={t("Beam spot")} unit="mm" value={m.spot} min={0.01} step={0.01} onChange={(spot) => up({ spot })} hint={t("Burned line width, for simulating and default line intervals")} />
           </div>
         </section>
       </div>
       <div className="prefs-col">
         <section>
-          <h3>Work area</h3>
+          <h3>{t("Work area")}</h3>
           <div className="grid2">
-            <Num label="Width" unit="mm" value={m.bedW} min={1} step={10} onChange={(bedW) => up({ bedW })} />
-            <Num label="Height" unit="mm" value={m.bedH} min={1} step={10} onChange={(bedH) => up({ bedH })} />
+            <Num label={t("Width")} unit="mm" value={m.bedW} min={1} step={10} onChange={(bedW) => up({ bedW })} />
+            <Num label={t("Height")} unit="mm" value={m.bedH} min={1} step={10} onChange={(bedH) => up({ bedH })} />
           </div>
           <div className="field">
-            <span className="field-label">Origin (where X0 Y0 is)</span>
-            <Segmented<Machine["origin"]> value={m.origin} onChange={(origin) => up({ origin })} options={[["rearLeft", "Rear left"], ["rearRight", "Rear right"], ["frontLeft", "Front left"], ["center", "Center"]]} />
+            <span className="field-label">{t("Origin (where X0 Y0 is)")}</span>
+            <Segmented<Machine["origin"]> value={m.origin} onChange={(origin) => up({ origin })} options={[["rearLeft", t("Rear left")], ["rearRight", t("Rear right")], ["frontLeft", t("Front left")], ["center", t("Center")]]} />
           </div>
           {m.motion === "gantry" && (
             <div className="grid2">
-              <Num label="Scale X" unit="%" value={m.scaleXPct ?? 0} step={0.1} min={-50} max={50} onChange={(scaleXPct) => up({ scaleXPct })} hint="If the laser burns sizes wrong, stretch everything it does: a 100 mm line that burns 98 mm long needs +2.04 %. 0 = as drawn" />
-              <Num label="Scale Y" unit="%" value={m.scaleYPct ?? 0} step={0.1} min={-50} max={50} onChange={(scaleYPct) => up({ scaleYPct })} hint="The same front to back: drawn ÷ burned − 1, in %. Measured from the origin corner" />
+              <Num label={t("Scale X")} unit="%" value={m.scaleXPct ?? 0} step={0.1} min={-50} max={50} onChange={(scaleXPct) => up({ scaleXPct })} hint={t("If the laser burns sizes wrong, stretch everything it does: a 100 mm line that burns 98 mm long needs +2.04 %. 0 = as drawn")} />
+              <Num label={t("Scale Y")} unit="%" value={m.scaleYPct ?? 0} step={0.1} min={-50} max={50} onChange={(scaleYPct) => up({ scaleYPct })} hint={t("The same front to back: drawn ÷ burned − 1, in %. Measured from the origin corner")} />
             </div>
           )}
           {m.motion === "gantry" && (
             <div className="grid2">
-              <Num label="Offset X" unit="mm" value={m.offsetX ?? 0} step={0.1} min={-50} max={50} onChange={(offsetX) => up({ offsetX })} hint="If the laser burns to one side of where you placed the design, move everything it does: a burn 1 mm too far right needs −1. Tools ▸ Calibrate Laser… measures it" />
-              <Num label="Offset Y" unit="mm" value={m.offsetY ?? 0} step={0.1} min={-50} max={50} onChange={(offsetY) => up({ offsetY })} hint="The same front to back: + moves the burn towards the front" />
+              <Num label={t("Offset X")} unit="mm" value={m.offsetX ?? 0} step={0.1} min={-50} max={50} onChange={(offsetX) => up({ offsetX })} hint={t("If the laser burns to one side of where you placed the design, move everything it does: a burn 1 mm too far right needs −1. Tools ▸ Calibrate Laser… measures it")} />
+              <Num label={t("Offset Y")} unit="mm" value={m.offsetY ?? 0} step={0.1} min={-50} max={50} onChange={(offsetY) => up({ offsetY })} hint={t("The same front to back: + moves the burn towards the front")} />
             </div>
           )}
           <FinishPosition m={m} up={up} />
         </section>
         <section>
-          <h3>Z axis</h3>
+          <h3>{t("Z axis")}</h3>
           <div className="row">
             {capsFor(m).jobZ
-              ? <Toggle label="Motorized Z (head or bed)" value={m.zAxis} onChange={(zAxis) => up({ zAxis })} hint={`Lets layers set a focus offset and step down each pass. Moves are relative to ${m.options?.jobZ === "focus" ? "where the laser focused when you last pressed Measure" : "wherever focus is when the job starts"}`} />
-              : <div className="muted-text">PiLight can't move this laser's Z during a job yet.</div>}
-            {m.zAxis && capsFor(m).jobZ && !capsFor(m).galvoCard && m.options?.jobZ !== "focus" && <Toggle label="Reverse Z" value={m.zReverse} onChange={(zReverse) => up({ zReverse })} hint="Turn on if going deeper into the material is +Z on this machine (the bed moves up), rather than −Z (the head moves down)" />}
+              ? <Toggle label={t("Motorized Z (head or bed)")} value={m.zAxis} onChange={(zAxis) => up({ zAxis })} hint={t("Lets layers set a focus offset and step down each pass. Moves are relative to {v}", { v: String(m.options?.jobZ === "focus" ? t("where the laser focused when you last pressed Measure") : t("wherever focus is when the job starts")) })} />
+              : <div className="muted-text">{t("PiLight can't move this laser's Z during a job yet.")}</div>}
+            {m.zAxis && capsFor(m).jobZ && !capsFor(m).galvoCard && m.options?.jobZ !== "focus" && <Toggle label={t("Reverse Z")} value={m.zReverse} onChange={(zReverse) => up({ zReverse })} hint={t("Turn on if going deeper into the material is +Z on this machine (the bed moves up), rather than −Z (the head moves down)")} />}
           </div>
           {m.zAxis && m.galvo && capsFor(m).jobZ && capsFor(m).galvoCard && (
-            <Num label="Z steps per mm" value={m.galvo.zStepsPerMm ?? 0} min={0} step={10} onChange={(zStepsPerMm) => up({ galvo: { ...m.galvo!, zStepsPerMm } })} hint="How many motor steps move the head 1 mm. 0 = not known: PiLight then won't run a job that steps Z. A wrong value moves the head the wrong distance, so try it with a small step, high above the material" />
+            <Num label={t("Z steps per mm")} value={m.galvo.zStepsPerMm ?? 0} min={0} step={10} onChange={(zStepsPerMm) => up({ galvo: { ...m.galvo!, zStepsPerMm } })} hint={t("How many motor steps move the head 1 mm. 0 = not known: PiLight then won't run a job that steps Z. A wrong value moves the head the wrong distance, so try it with a small step, high above the material")} />
           )}
-          <Num label="Max height (optional)" unit="mm" value={m.maxHeight ?? 0} min={0} step={5} onChange={(maxHeight) => up({ maxHeight })} hint="Tallest object that fits under the head; 0 if it doesn't matter" />
+          <Num label={t("Max height (optional)")} unit="mm" value={m.maxHeight ?? 0} min={0} step={5} onChange={(maxHeight) => up({ maxHeight })} hint={t("Tallest object that fits under the head; 0 if it doesn't matter")} />
         </section>
         {m.galvo && m.controller === "bsl" && (
           <section>
-            <h3>Laser source</h3>
-            <Num label="Source output" value={m.galvo.sourceOutput ?? -1} min={-1} max={31} step={1} onChange={(v) => up({ galvo: { ...m.galvo!, sourceOutput: Math.round(v) } })} hint="For lasers with two sources, such as blue and infrared: the card output, counted from 0, that picks which one fires. −1 = not used. A wrong number switches something else in the laser" />
+            <h3>{t("Laser source")}</h3>
+            <Num label={t("Source output")} value={m.galvo.sourceOutput ?? -1} min={-1} max={31} step={1} onChange={(v) => up({ galvo: { ...m.galvo!, sourceOutput: Math.round(v) } })} hint={t("For lasers with two sources, such as blue and infrared: the card output, counted from 0, that picks which one fires. −1 = not used. A wrong number switches something else in the laser")} />
             {(m.galvo.sourceOutput ?? -1) >= 0 && (
-              <Select<string> label="Level for blue" value={m.galvo.sourceHigh ?? true ? "high" : "low"} onChange={(v) => up({ galvo: { ...m.galvo!, sourceHigh: v === "high" } })} options={[["high", "High"], ["low", "Low"]]} hint="The level that picks the blue source; infrared layers use the other one. On the Mecpow X1: High" />
+              <Select<string> label={t(t("Level for blue"))} value={m.galvo.sourceHigh ?? true ? "high" : "low"} onChange={(v) => up({ galvo: { ...m.galvo!, sourceHigh: v === "high" } })} options={[["high", t("High")], ["low", t("Low")]]} hint={t(t("The level that picks the blue source; infrared layers use the other one. On the Mecpow X1: High"))} />
             )}
             {(m.galvo.sourceOutput ?? -1) >= 0 && (
               <div className="grid2">
-                <Num label="Infrared scale, galvo 1" unit="%" value={m.galvo.irScale1 ?? 0} min={0} step={0.01} onChange={(irScale1) => up({ galvo: { ...m.galvo!, irScale1 } })} hint="The infrared source's field differs a little from the blue one's. 0 = the same scale" />
-                <Num label="Infrared scale, galvo 2" unit="%" value={m.galvo.irScale2 ?? 0} min={0} step={0.01} onChange={(irScale2) => up({ galvo: { ...m.galvo!, irScale2 } })} hint="The same for the other mirror" />
+                <Num label={t("Infrared scale, galvo 1")} unit="%" value={m.galvo.irScale1 ?? 0} min={0} step={0.01} onChange={(irScale1) => up({ galvo: { ...m.galvo!, irScale1 } })} hint={t("The infrared source's field differs a little from the blue one's. 0 = the same scale")} />
+                <Num label={t("Infrared scale, galvo 2")} unit="%" value={m.galvo.irScale2 ?? 0} min={0} step={0.01} onChange={(irScale2) => up({ galvo: { ...m.galvo!, irScale2 } })} hint={t("The same for the other mirror")} />
               </div>
             )}
-            <Num label="Output on during jobs" value={m.galvo.jobOutput ?? -1} min={-1} max={31} step={1} onChange={(v) => up({ galvo: { ...m.galvo!, jobOutput: Math.round(v) } })} hint="A card output, counted from 0, switched on when a job starts and off when it ends or stops, such as the exhaust fan's. −1 = not used. On the Mecpow X1: 3" />
+            <Num label={t("Output on during jobs")} value={m.galvo.jobOutput ?? -1} min={-1} max={31} step={1} onChange={(v) => up({ galvo: { ...m.galvo!, jobOutput: Math.round(v) } })} hint={t("A card output, counted from 0, switched on when a job starts and off when it ends or stops, such as the exhaust fan's. −1 = not used. On the Mecpow X1: 3")} />
           </section>
         )}
         <ControllerSection m={m} up={up} />
@@ -303,20 +293,20 @@ function MachinePage({ m, up }: DeviceTabProps) {
       </div>
       <div className="prefs-col">
         <section>
-          <h3>Features</h3>
+          <h3>{t("Features")}</h3>
           {/* only switches that change something on this laser */}
           {capsFor(m).autoFocusSetting ? (
-            <Toggle label="Auto focus" value={!!m.autoFocus} onChange={(autoFocus) => up({ autoFocus })} hint="The laser can find its own focus: a Focus button appears next to Frame when it's connected over USB" />
+            <Toggle label={t("Auto focus")} value={!!m.autoFocus} onChange={(autoFocus) => up({ autoFocus })} hint={t("The laser can find its own focus: a Focus button appears next to Frame when it's connected over USB")} />
           ) : capsFor(m).measure !== "none" ? (
-            <div className="feature-note muted-text">Measures the material and focuses itself (Measure, in the Laser pane)</div>
+            <div className="feature-note muted-text">{t("Measures the material and focuses itself (Measure, in the Laser pane)")}</div>
           ) : null}
           {capsFor(m).camera !== "none" ? (
-            <div className="feature-note muted-text">Camera: Internal</div>
+            <div className="feature-note muted-text">{t("Camera: Internal")}</div>
           ) : (
-            <Toggle label="Camera" value={!!m.camera} onChange={(camera) => up({ camera })} hint="It has a built-in or add-on camera (a webcam) for placing designs: turns on the camera buttons in the Job pane" />
+            <Toggle label={t("Camera")} value={!!m.camera} onChange={(camera) => up({ camera })} hint={t("It has a built-in or add-on camera (a webcam) for placing designs: turns on the camera buttons in the Job pane")} />
           )}
-          <Toggle label="Home when connected" value={!!m.homeOnConnect} onChange={(homeOnConnect) => up({ homeOnConnect, homeChosen: true })} hint="PiLight homes the head as soon as it connects (needs limit switches)" />
-          <Toggle label="Laser automatically connects" value={prefs.autoConnect} onChange={(autoConnect) => setPrefs({ ...getPrefs(), autoConnect })} hint="When PiLight opens and when you switch lasers in the Laser pane. One setting for all your lasers" />
+          <Toggle label={t("Home when connected")} value={!!m.homeOnConnect} onChange={(homeOnConnect) => up({ homeOnConnect, homeChosen: true })} hint={t("PiLight homes the head as soon as it connects (needs limit switches)")} />
+          <Toggle label={t("Laser automatically connects")} value={prefs.autoConnect} onChange={(autoConnect) => setPrefs({ ...getPrefs(), autoConnect })} hint={t("When PiLight opens and when you switch lasers in the Laser pane. One setting for all your lasers")} />
           {m.maker && !m.device && <div className="muted-text">{m.maker} {m.model}</div>}
         </section>
         <MakerValues m={m} up={up} />
@@ -358,30 +348,30 @@ function MakerValues({ m, up }: DeviceTabProps) {
   if (!m.device || !m.deviceBase) return null;
   return (
     <section>
-      <h3>Manufacturer's settings</h3>
+      <h3>{t("Manufacturer's settings")}</h3>
       <div className="muted-text">
-        {m.maker} {m.model}, from its device file (version {m.device.version}).
-        {changes.length ? " You've changed these; a newer device file leaves them as you set them:" : " Everything is as the manufacturer gives it; a newer device file brings its new values."}
+        {m.maker} {m.model}{t(", from its device file (version")}{" "}{m.device.version}).
+        {changes.length ? (" " + t("You've changed these; a newer device file leaves them as you set them:")) : (" " + t("Everything is as the manufacturer gives it; a newer device file brings its new values."))}
       </div>
       {changes.map((c) => (
         <div key={c.path} className="row maker-value">
-          <span title={`Yours: ${valueText(c.path, c.mine)}`}>
-            <b>{c.label}</b>: {valueText(c.path, c.mine)} <span className="muted-text">(manufacturer's: {valueText(c.path, c.maker)})</span>
+          <span title={t("Yours: {v}", { v: String(valueText(c.path, c.mine)) })}>
+            <b>{c.label}</b>: {valueText(c.path, c.mine)} <span className="muted-text">{t("(manufacturer's:")}{" "}{valueText(c.path, c.maker)})</span>
           </span>
           <span className="spacer" />
-          <button className="btn small" onClick={() => up(withMakerValue(catalog(), m, c.path))}>Use manufacturer's</button>
+          <button className="btn small" onClick={() => up(withMakerValue(catalog(), m, c.path))}>{t("Use manufacturer's")}</button>
         </div>
       ))}
       {changes.length > 1 && (
-        <button className="btn" onClick={() => up(withMakerValue(catalog(), m))}>Use all the manufacturer's settings</button>
+        <button className="btn" onClick={() => up(withMakerValue(catalog(), m))}>{t("Use all the manufacturer's settings")}</button>
       )}
       {own && changes.length > 0 && (
         <div className="row">
-          <span className="muted-text" style={{ flex: 1 }}>It's your own device: your settings can become its values, as its next version.</span>
+          <span className="muted-text" style={{ flex: 1 }}>{t("It's your own device: your settings can become its values, as its next version.")}</span>
           <button className="btn" onClick={async () => {
             const next = await saveToDevice(m).catch((e) => { toast(String(e instanceof Error ? e.message : e), "error"); return undefined; });
-            if (next) { up(next); toast(`Saved to your ${m.maker} ${m.model} device (version ${next.device?.version}).`); }
-          }}>Save to the Device</button>
+            if (next) { up(next); toast(t("Saved to your {maker} {model} device (version {version}).", { maker: String(m.maker), model: String(m.model), version: String(next.device?.version) })); }
+          }}>{t("Save to the Device")}</button>
         </div>
       )}
     </section>
@@ -395,7 +385,7 @@ function DriverChoices({ m, up }: DeviceTabProps) {
   if (!d || !shown.length) return null;
   return (
     <section>
-      <h3>{d.label} controller</h3>
+      <h3>{d.label}{" "}{t("controller")}</h3>
       {shown.map(([k, o]) => (
         <Select<string> key={k} label={o.user!.label} hint={o.hint} value={m.options?.[k] ?? o.default} onChange={(v) => up({ options: { ...driverOptions(d, m.profile), ...m.options, [k]: v } })}
           options={o.values.map((v) => [v, o.user!.values[v] ?? v])} />
@@ -416,13 +406,13 @@ function ControllerSection({ m, up }: DeviceTabProps) {
     try {
       const r = machineFromDollars(await readDollars());
       if (!r.found.length) {
-        setNotes(["The controller didn't report any settings. Is it a GRBL controller, and idle?"]);
+        setNotes([t("The controller didn't report any settings. Is it a GRBL controller, and idle?")]);
       } else {
         up(r.patch);
         setNotes([`Read ${r.found.join(", ")}.`, ...r.warnings]);
       }
     } catch (e) {
-      setNotes([`Couldn't read the settings: ${e}`]);
+      setNotes([t("Couldn't read the settings: {e}", { e: String(e) })]);
     } finally {
       setReading(false);
     }
@@ -431,28 +421,28 @@ function ControllerSection({ m, up }: DeviceTabProps) {
       <>
         {/* how the laser connects: set when it was added, changed here (the Laser pane only says which) */}
         <section>
-          <h3>Connection</h3>
+          <h3>{t("Connection")}</h3>
           {connected
-            ? <div className="muted-text">Disconnect the laser to change how it connects.</div>
+            ? <div className="muted-text">{t("Disconnect the laser to change how it connects.")}</div>
             : <ConnectStep m={m} up={up} onTested={() => {}} auto={false} />}
         </section>
         <section>
-          <h3>Controller</h3>
-          {!grbl && <div className="muted-text">This machine's driver handles its own connection settings.</div>}
+          <h3>{t("Controller")}</h3>
+          {!grbl && <div className="muted-text">{t("This machine's driver handles its own connection settings.")}</div>}
           {grbl && (
             <>
               <div className="grid2">
-                <Select<string> label="Baud rate" value={String(m.baud)} onChange={(b) => up({ baud: Number(b) })} options={[["115200", "115200"], ["250000", "250000"], ["57600", "57600"], ["9600", "9600"]]} />
+                <Select<string> label={t("Baud rate")} value={String(m.baud)} onChange={(b) => up({ baud: Number(b) })} options={[["115200", "115200"], ["250000", "250000"], ["57600", "57600"], ["9600", "9600"]]} />
                 <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingTop: 14 }}>
-                  <Toggle label="Dynamic power (M4)" value={m.dynamicPower} onChange={(dynamicPower) => up({ dynamicPower })} hint="Power follows speed through corners — best for engraving. Off = constant power (M3)" />
-                  <Toggle label="Arcs as G2/G3" value={m.arcFitting} onChange={(arcFitting) => up({ arcFitting })} hint="Smaller files and smoother curves on controllers that handle arcs well" />
+                  <Toggle label={t("Dynamic power (M4)")} value={m.dynamicPower} onChange={(dynamicPower) => up({ dynamicPower })} hint={t("Power follows speed through corners — best for engraving. Off = constant power (M3)")} />
+                  <Toggle label={t("Arcs as G2/G3")} value={m.arcFitting} onChange={(arcFitting) => up({ arcFitting })} hint={t("Smaller files and smoother curves on controllers that handle arcs well")} />
                 </div>
               </div>
               <div className="row">
-                <button className="btn small" disabled={!connected || sim || reading} onClick={readController} title="Send $$ and fill in the work area, max power, speed and acceleration">
-                  {reading ? "Reading…" : "Read from controller ($$)"}
+                <button className="btn small" disabled={!connected || sim || reading} onClick={readController} title={t("Send $$ and fill in the work area, max power, speed and acceleration")}>
+                  {reading ? t("Reading…") : t("Read from controller ($$)")}
                 </button>
-                {(!connected || sim) && <span className="muted-text">Connect to the laser first.</span>}
+                {(!connected || sim) && <span className="muted-text">{t("Connect to the laser first.")}</span>}
               </div>
             </>
           )}
@@ -460,8 +450,8 @@ function ControllerSection({ m, up }: DeviceTabProps) {
           {(grbl || m.virtualLaser) && (
             // the checkbox with its power (% of full) right beside it, no label, greyed while off: it's never more than 5 (the user)
             <div className="frame-low">
-              <Toggle label="Frame with the laser" value={!!m.frameLowPower} onChange={(frameLowPower) => up({ frameLowPower })} hint="Frame traces the outline with a faint beam you can see on the material, rather than with the laser off. It can mark some materials: keep the power as low as still shows" />
-              <Num label="" unit="%" disabled={!m.frameLowPower} value={framePowerPct(m)} min={0.1} max={FRAME_POWER_MAX} step={0.1} onChange={(framePower) => up({ framePower })} hint={`Power while framing, ${FRAME_POWER_MAX} % at most. 1–2 % is usually enough to see`} />
+              <Toggle label={t("Frame with the laser")} value={!!m.frameLowPower} onChange={(frameLowPower) => up({ frameLowPower })} hint={t("Frame traces the outline with a faint beam you can see on the material, rather than with the laser off. It can mark some materials: keep the power as low as still shows")} />
+              <Num label="" unit="%" disabled={!m.frameLowPower} value={framePowerPct(m)} min={0.1} max={FRAME_POWER_MAX} step={0.1} onChange={(framePower) => up({ framePower })} hint={t("Power while framing, {FRAME_POWER_MAX} % at most. 1–2 % is usually enough to see", { FRAME_POWER_MAX: String(FRAME_POWER_MAX) })} />
             </div>
           )}
           {notes.map((n, i) => (
@@ -476,7 +466,7 @@ function ControllerSection({ m, up }: DeviceTabProps) {
 function MakerPageView({ m, up, page }: DeviceTabProps & { page: MakerPage }) {
   const field = (given: MakerField) => {
     // a field that sends G-code says so in its tooltip
-    const sends = given.send && (given.send.at === "start" || given.send.at === "end") ? `Sent to the laser at the ${given.send.at} of each job.` : "";
+    const sends = given.send && (given.send.at === "start" || given.send.at === "end") ? t("Sent to the laser at the {at} of each job.", { at: String(given.send.at) }) : "";
     const f = sends ? { ...given, hint: given.hint ? `${given.hint} ${sends}` : sends } : given;
     const v = makerValue(m, page.id, f);
     const set = (x: number | string | boolean) => up(setMakerValue(m, page.id, f.key, x));
@@ -492,7 +482,7 @@ function MakerPageView({ m, up, page }: DeviceTabProps & { page: MakerPage }) {
           <label key={f.key} className="field" title={f.hint}>
             <span className="field-label">{f.label}</span>
             {f.kind === "gcode" ? (
-              <textarea className="mono gcode-block" rows={4} spellCheck={false} value={String(v)} placeholder="(none)" onChange={(e) => set(e.target.value)} />
+              <textarea className="mono gcode-block" rows={4} spellCheck={false} value={String(v)} placeholder={t("(none)")} onChange={(e) => set(e.target.value)} />
             ) : (
               <input value={String(v)} onChange={(e) => set(e.target.value)} />
             )}
@@ -523,9 +513,9 @@ const makerTab = (page: MakerPage, order: number): DeviceTab => ({
 });
 
 // PiLight's own tabs
-registerDeviceTab({ id: "machine", label: "Machine & Work Area", order: 10, showFor: () => true, Page: MachinePage });
-registerDeviceTab({ id: "gcode", label: "G-code", order: 30, showFor: (m) => capsFor(m).gcodeJobs, Page: GcodeTab });
-registerDeviceTab({ id: "advanced", label: "Advanced", order: 40, showFor: galvoCard, Page: GalvoTab });
+registerDeviceTab({ id: "machine", label: t("Machine & Work Area"), order: 10, showFor: () => true, Page: MachinePage });
+registerDeviceTab({ id: "gcode", label: t("G-code"), order: 30, showFor: (m) => capsFor(m).gcodeJobs, Page: GcodeTab });
+registerDeviceTab({ id: "advanced", label: t("Advanced"), order: 40, showFor: galvoCard, Page: GalvoTab });
 
 const NO_BLOCKS: GcodeBlocks = { header: "", start: "", end: "", fireCodes: true, airOn: "", airOff: "", afterRapid: "" };
 
@@ -537,43 +527,43 @@ function GcodeTab({ m, up }: DeviceTabProps) {
   const area = (label: string, k: "header" | "start" | "end" | "afterRapid", hint: string, rows: number) => (
     <label className="field" title={hint}>
       <span className="field-label">{label}</span>
-      <textarea className="mono gcode-block" rows={rows} spellCheck={false} value={g[k]} onChange={(e) => set({ [k]: e.target.value })} placeholder="(none)" />
+      <textarea className="mono gcode-block" rows={rows} spellCheck={false} value={g[k]} onChange={(e) => set({ [k]: e.target.value })} placeholder={t("(none)")} />
     </label>
   );
   return (
     <>
       <div className="prefs-col">
         <section>
-          <h3>Start and end of each job</h3>
-          <div className="muted-text">Goes into every job as written: the manufacturer's setup, or your own G-code. Leave empty for PiLight's usual output.</div>
-          {area("File header", "header", "Written at the very top of the file (some firmware reads its comments)", 2)}
-          {area("Start of job", "start", "Machine setup, written before the job", 6)}
-          {area("End of job", "end", "Written after the job, in place of PiLight's park and M2", 6)}
-          {area("After each rapid move", "afterRapid", "Written after every rapid (G0) move, as some manufacturers' files do (WeCreat: M16)", 2)}
+          <h3>{t("Start and end of each job")}</h3>
+          <div className="muted-text">{t("Goes into every job as written: the manufacturer's setup, or your own G-code. Leave empty for PiLight's usual output.")}</div>
+          {area(t("File header"), "header", t("Written at the very top of the file (some firmware reads its comments)"), 2)}
+          {area(t("Start of job"), "start", t("Machine setup, written before the job"), 6)}
+          {area(t("End of job"), "end", t("Written after the job, in place of PiLight's park and M2"), 6)}
+          {area(t("After each rapid move"), "afterRapid", t("Written after every rapid (G0) move, as some manufacturers' files do (WeCreat: M16)"), 2)}
         </section>
       </div>
       <div className="prefs-col">
         <section>
-          <h3>Air assist</h3>
+          <h3>{t("Air assist")}</h3>
           <div className="grid2">
-            <label className="field" title="Air assist on (empty: M8)">
-              <span className="field-label">Air on</span>
+            <label className="field" title={t("Air assist on (empty: M8)")}>
+              <span className="field-label">{t("Air on")}</span>
               <input className="mono" value={g.airOn} placeholder="M8" onChange={(e) => set({ airOn: e.target.value })} />
             </label>
-            <label className="field" title="Air assist off (empty: M9)">
-              <span className="field-label">Air off</span>
+            <label className="field" title={t("Air assist off (empty: M9)")}>
+              <span className="field-label">{t("Air off")}</span>
               <input className="mono" value={g.airOff} placeholder="M9" onChange={(e) => set({ airOff: e.target.value })} />
             </label>
           </div>
         </section>
         <section>
-          <h3>Output</h3>
-          <Toggle label="Laser on/off with M3/M4 and M5" value={g.fireCodes} onChange={(fireCodes) => set({ fireCodes })} hint="Off: the power is only the S value on each move, as some firmware expects" />
+          <h3>{t("Output")}</h3>
+          <Toggle label={t("Laser on/off with M3/M4 and M5")} value={g.fireCodes} onChange={(fireCodes) => set({ fireCodes })} hint={t("Off: the power is only the S value on each move, as some firmware expects")} />
           <Toggle
-            label="Jobs are saved as files"
+            label={t("Jobs are saved as files")}
             value={!!m.fileOnly}
             onChange={(fileOnly) => up({ fileOnly, connKind: fileOnly ? "file" : m.connKind === "file" ? undefined : m.connKind })}
-            hint="For lasers that take a G-code file sent with the manufacturer's app or a card, rather than a live connection"
+            hint={t("For lasers that take a G-code file sent with the manufacturer's app or a card, rather than a live connection")}
           />
         </section>
       </div>
@@ -629,7 +619,7 @@ function FieldCalibration({ m, up }: DeviceTabProps) {
     if (!path) return;
     try {
       await api.jczSaveCor({ ...m, galvo: g }, path);
-      toast(`Saved ${path.split(/[\\/]/).pop()}. In EZCAD or LightBurn, choose it as the lens correction file, with the same field settings as here, Scale included.`);
+      toast(t("Saved {v}. In EZCAD or LightBurn, choose it as the lens correction file, with the same field settings as here, Scale included.", { v: String(path.split(/[\\/]/).pop()) }));
     } catch (e) {
       toast(String(e), "error");
     }
@@ -638,19 +628,16 @@ function FieldCalibration({ m, up }: DeviceTabProps) {
   if (!c) return null;
   return (
     <section>
-      <h3>Field calibration</h3>
+      <h3>{t("Field calibration")}</h3>
       <>
-          <Toggle label="Use the field calibration" value={c.on} onChange={(on) => setC({ ...c, on })} />
-          <div className="muted-text">
-            Calibrated {c.date}: the dots were up to {fmtLen(c.beforeMaxMm, units)} off; now within {fmtLen(Math.max(c.afterMaxMm, 0.05), units)}.
+          <Toggle label={t("Use the field calibration")} value={c.on} onChange={(on) => setC({ ...c, on })} />
+          <div className="muted-text">{t("Calibrated")}{" "}{c.date}{t(": the dots were up to")}{" "}{fmtLen(c.beforeMaxMm, units)}{" "}{t("off; now within")}{" "}{fmtLen(Math.max(c.afterMaxMm, 0.05), units)}.
           </div>
-          {calStale(m) && <div className="galvo-cal-warn">Settings on this page have changed since: calibrate again (Tools ▸ Calibrate Laser…).</div>}
+          {calStale(m) && <div className="galvo-cal-warn">{t("Settings on this page have changed since: calibrate again (Tools ▸ Calibrate Laser…).")}</div>}
           <div className="row">
-            <button className="btn small" onClick={() => setC(null)}>Remove</button>
+            <button className="btn small" onClick={() => setC(null)}>{t("Remove")}</button>
             {capsFor(m).corFile && c.on && (
-              <button className="btn small" onClick={saveCor} title="For EZCAD or LightBurn on this laser: the calibration (and the lens corrections loaded here, if any) as one lens correction file">
-                Save as .cor…
-              </button>
+              <button className="btn small" onClick={saveCor} title={t("For EZCAD or LightBurn on this laser: the calibration (and the lens corrections loaded here, if any) as one lens correction file")}>{t("Save as .cor…")}</button>
             )}
           </div>
       </>
@@ -673,13 +660,13 @@ function GalvoTab({ m, up }: DeviceTabProps) {
     const isX = (k === "galvo2") === g.galvo2IsX;
     return (
       <section>
-        <h3>{label} · moves {isX ? "X" : "Y"}</h3>
-        <Toggle label="Reverse direction" value={a.reverse} onChange={(reverse) => setA({ reverse })} />
+        <h3>{label}{" "}{t("· moves")}{" "}{isX ? "X" : "Y"}</h3>
+        <Toggle label={t("Reverse direction")} value={a.reverse} onChange={(reverse) => setA({ reverse })} />
         <div className="grid2">
-          <Num label="Scale" unit="%" value={a.scale} min={1} step={0.1} digits={3} onChange={(scale) => setA({ scale })} hint="Burns too big: lower it. Tools ▸ Calibrate Laser… sets it, from the Scale or the Galvo lens test" />
-          <Num label="Bulge" value={a.bulge} min={0.5} max={1.5} step={0.001} digits={4} onChange={(bulge) => setA({ bulge })} hint="Barrel / pincushion correction (1 = none). Kept, not used: see below Galvo 2" />
-          <Num label="Skew" value={a.skew} min={0.5} max={1.5} step={0.001} digits={4} onChange={(skew) => setA({ skew })} hint="1 = none. Kept, not used: see below Galvo 2" />
-          <Num label="Trapezoid" value={a.trapezoid} min={0.5} max={1.5} step={0.001} digits={4} onChange={(trapezoid) => setA({ trapezoid })} hint="1 = none. Kept, not used: see below Galvo 2" />
+          <Num label={t(t("Scale"))} unit="%" value={a.scale} min={1} step={0.1} digits={3} onChange={(scale) => setA({ scale })} hint={t("Burns too big: lower it. Tools ▸ Calibrate Laser… sets it, from the Scale or the Galvo lens test")} />
+          <Num label={t(t("Bulge"))} value={a.bulge} min={0.5} max={1.5} step={0.001} digits={4} onChange={(bulge) => setA({ bulge })} hint={t(t("Barrel / pincushion correction (1 = none). Kept, not used: see below Galvo 2"))} />
+          <Num label={t(t("Skew"))} value={a.skew} min={0.5} max={1.5} step={0.001} digits={4} onChange={(skew) => setA({ skew })} hint={t("1 = none. Kept, not used: see below Galvo 2")} />
+          <Num label={t(t("Trapezoid"))} value={a.trapezoid} min={0.5} max={1.5} step={0.001} digits={4} onChange={(trapezoid) => setA({ trapezoid })} hint={t("1 = none. Kept, not used: see below Galvo 2")} />
         </div>
       </section>
     );
@@ -694,43 +681,40 @@ function GalvoTab({ m, up }: DeviceTabProps) {
   return (
     <>
       <div className="prefs-col">
-        <div className="muted-text">
-          Advanced settings for the scan head and laser source. PiLight fills them in when you add a known laser or import
-          a LightBurn device file: most people never need to look here.
-        </div>
+        <div className="muted-text">{t("Advanced settings for the scan head and laser source. PiLight fills them in when you add a known laser or import a LightBurn device file: most people never need to look here.")}</div>
         <div className="row">
-          <span className="muted-text" style={{ flex: 1 }}>New laser? Set the scale, calibrate the field, align the red dot and test the timing, in that order (Tools ▸ Calibrate Laser…).</span>
-          <button className="btn small" onClick={() => setChecks(true)}>Setup checklist…</button>
+          <span className="muted-text" style={{ flex: 1 }}>{t("New laser? Set the scale, calibrate the field, align the red dot and test the timing, in that order (Tools ▸ Calibrate Laser…).")}</span>
+          <button className="btn small" onClick={() => setChecks(true)}>{t("Setup checklist…")}</button>
         </div>
         {checks && <ChecklistDialog m={m} open={openTool} onClose={() => setChecks(false)} />}
         <section>
-          <h3>Field</h3>
+          <h3>{t("Field")}</h3>
           <div className="grid2">
-            <Num label="Offset X" unit="mm" value={g.offsetX} step={0.1} onChange={(offsetX) => set({ offsetX })} />
-            <Num label="Offset Y" unit="mm" value={g.offsetY} step={0.1} onChange={(offsetY) => set({ offsetY })} />
-            <Num label="Rotation" unit="°" value={g.angle} step={0.1} onChange={(angle) => set({ angle })} />
+            <Num label={t("Offset X")} unit="mm" value={g.offsetX} step={0.1} onChange={(offsetX) => set({ offsetX })} />
+            <Num label={t("Offset Y")} unit="mm" value={g.offsetY} step={0.1} onChange={(offsetY) => set({ offsetY })} />
+            <Num label={t("Rotation")} unit="°" value={g.angle} step={0.1} onChange={(angle) => set({ angle })} />
           </div>
           <div className="field">
-            <span className="field-label">Mirror that moves X</span>
-            <Segmented<"1" | "2"> value={g.galvo2IsX ? "2" : "1"} onChange={(v) => set({ galvo2IsX: v === "2" })} options={[["1", "Galvo 1"], ["2", "Galvo 2"]]} />
+            <span className="field-label">{t("Mirror that moves X")}</span>
+            <Segmented<"1" | "2"> value={g.galvo2IsX ? "2" : "1"} onChange={(v) => set({ galvo2IsX: v === "2" })} options={[["1", t("Galvo 1")], ["2", t("Galvo 2")]]} />
           </div>
           {jcz && (
             <>
               <div className="field">
-                <span className="field-label">Lens corrections</span>
+                <span className="field-label">{t("Lens corrections")}</span>
                 <div className="row">
-                  <span className="muted-text" style={{ flex: 1 }}>{g.cor ? `Loaded (for a ${Math.round(65536 / g.cor.unitsPerMm)} mm field)` : "None"}</span>
-                  <button className="btn small" onClick={loadCor} title="The .cor file from the laser's USB stick or the manufacturer's download">Choose…</button>
-                  {g.cor && <button className="btn small" onClick={() => set({ cor: null })}>Remove</button>}
+                  <span className="muted-text" style={{ flex: 1 }}>{g.cor ? t("Loaded (for a {v} mm field)", { v: String(Math.round(65536 / g.cor.unitsPerMm)) }) : t("None")}</span>
+                  <button className="btn small" onClick={loadCor} title={t("The .cor file from the laser's USB stick or the manufacturer's download")}>{t("Choose…")}</button>
+                  {g.cor && <button className="btn small" onClick={() => set({ cor: null })}>{t("Remove")}</button>}
                 </div>
               </div>
               {g.cor ? (
                 <div className="field">
-                  <span className="field-label">Lens field</span>
-                  <span className="muted-text">{Math.round((65536 / g.cor.unitsPerMm) * 100) / 100} mm, set by the lens corrections file (as in LightBurn)</span>
+                  <span className="field-label">{t("Lens field")}</span>
+                  <span className="muted-text">{Math.round((65536 / g.cor.unitsPerMm) * 100) / 100}{" "}{t("mm, set by the lens corrections file (as in LightBurn)")}</span>
                 </div>
               ) : (
-                <Num label="Lens field" unit="mm" value={g.fieldSize ?? 0} min={0} step={1} onChange={(fieldSize) => set({ fieldSize })} hint="The lens's full reach, which can be bigger than the work area (the Omni 1's 150 mm lens: 165). 0 = the work area's width" />
+                <Num label={t("Lens field")} unit="mm" value={g.fieldSize ?? 0} min={0} step={1} onChange={(fieldSize) => set({ fieldSize })} hint={t("The lens's full reach, which can be bigger than the work area (the Omni 1's 150 mm lens: 165). 0 = the work area's width")} />
               )}
             </>
           )}
@@ -745,65 +729,65 @@ function GalvoTab({ m, up }: DeviceTabProps) {
       </div>
       <div className="prefs-col">
         <section>
-          <h3>Speeds and jumps</h3>
+          <h3>{t("Speeds and jumps")}</h3>
           <div className="grid2">
-            <Num label="Frame speed" unit="mm/s" speedUnit={su} value={g.frameSpeed} min={1} step={100} onChange={(frameSpeed) => set({ frameSpeed })} />
-            <Num label="Max speed" unit="mm/s" speedUnit={su} value={g.maxSpeed} min={1} step={100} onChange={(maxSpeed) => set({ maxSpeed })} />
-            <Num label="Jump speed" unit="mm/s" speedUnit={su} value={g.jumpSpeed} min={1} step={100} onChange={(jumpSpeed) => set({ jumpSpeed })} hint="Laser-off moves between shapes" />
-            <Num label="Jump distance limit" unit="mm" value={g.jumpDistanceLimit} min={0} step={1} onChange={(jumpDistanceLimit) => set({ jumpDistanceLimit })} hint="Jumps shorter than this get the short delay, longer ones the long delay" />
-            <Num label="Short jump delay" unit="µs" value={g.minJumpDelay} min={0} step={10} onChange={(minJumpDelay) => set({ minJumpDelay })} />
-            <Num label="Long jump delay" unit="µs" value={g.maxJumpDelay} min={0} step={10} onChange={(maxJumpDelay) => set({ maxJumpDelay })} />
+            <Num label={t("Frame speed")} unit="mm/s" speedUnit={su} value={g.frameSpeed} min={1} step={100} onChange={(frameSpeed) => set({ frameSpeed })} />
+            <Num label={t("Max speed")} unit="mm/s" speedUnit={su} value={g.maxSpeed} min={1} step={100} onChange={(maxSpeed) => set({ maxSpeed })} />
+            <Num label={t("Jump speed")} unit="mm/s" speedUnit={su} value={g.jumpSpeed} min={1} step={100} onChange={(jumpSpeed) => set({ jumpSpeed })} hint={t("Laser-off moves between shapes")} />
+            <Num label={t("Jump distance limit")} unit="mm" value={g.jumpDistanceLimit} min={0} step={1} onChange={(jumpDistanceLimit) => set({ jumpDistanceLimit })} hint={t("Jumps shorter than this get the short delay, longer ones the long delay")} />
+            <Num label={t("Short jump delay")} unit="µs" value={g.minJumpDelay} min={0} step={10} onChange={(minJumpDelay) => set({ minJumpDelay })} />
+            <Num label={t("Long jump delay")} unit="µs" value={g.maxJumpDelay} min={0} step={10} onChange={(maxJumpDelay) => set({ maxJumpDelay })} />
           </div>
         </section>
         <section>
-          <h3>Laser timing</h3>
+          <h3>{t("Laser timing")}</h3>
           <div className="grid2">
-            <Num label="Laser on delay" unit="µs" value={g.laserOnDelay} step={10} onChange={(laserOnDelay) => set({ laserOnDelay })} hint="Waits for the mirrors before firing" />
-            <Num label="Laser off delay" unit="µs" value={g.laserOffDelay} step={10} onChange={(laserOffDelay) => set({ laserOffDelay })} />
-            <Num label="End delay" unit="µs" value={g.endDelay} min={0} step={10} onChange={(endDelay) => set({ endDelay })} />
-            <Num label="Corner delay" unit="µs" value={g.polygonDelay} min={0} step={10} onChange={(polygonDelay) => set({ polygonDelay })} hint="LightBurn's “Polygon TC”: a pause at sharp corners" />
+            <Num label={t("Laser on delay")} unit="µs" value={g.laserOnDelay} step={10} onChange={(laserOnDelay) => set({ laserOnDelay })} hint={t("Waits for the mirrors before firing")} />
+            <Num label={t("Laser off delay")} unit="µs" value={g.laserOffDelay} step={10} onChange={(laserOffDelay) => set({ laserOffDelay })} />
+            <Num label={t("End delay")} unit="µs" value={g.endDelay} min={0} step={10} onChange={(endDelay) => set({ endDelay })} />
+            <Num label={t("Corner delay")} unit="µs" value={g.polygonDelay} min={0} step={10} onChange={(polygonDelay) => set({ polygonDelay })} hint={t("LightBurn's “Polygon TC”: a pause at sharp corners")} />
           </div>
         </section>
         <section>
-          <h3>Laser source</h3>
-          <Toggle label="PWM frequency control" value={g.pwm} onChange={(pwm) => set({ pwm })} hint="CO2 RF tubes: layers set a frequency within this range" />
+          <h3>{t("Laser source")}</h3>
+          <Toggle label={t("PWM frequency control")} value={g.pwm} onChange={(pwm) => set({ pwm })} hint={t("CO2 RF tubes: layers set a frequency within this range")} />
           {g.pwm && (
             <div className="grid2">
-              <Num label="Lowest frequency" unit="kHz" value={g.minFreqKhz} min={0.1} step={1} onChange={(minFreqKhz) => set({ minFreqKhz })} />
-              <Num label="Highest frequency" unit="kHz" value={g.maxFreqKhz} min={0.1} step={1} onChange={(maxFreqKhz) => set({ maxFreqKhz })} />
+              <Num label={t("Lowest frequency")} unit="kHz" value={g.minFreqKhz} min={0.1} step={1} onChange={(minFreqKhz) => set({ minFreqKhz })} />
+              <Num label={t("Highest frequency")} unit="kHz" value={g.maxFreqKhz} min={0.1} step={1} onChange={(maxFreqKhz) => set({ maxFreqKhz })} />
             </div>
           )}
           {fiber && (
             <>
               <label className="field">
-                <span className="field-label">Fiber source make</span>
-                <input value={g.fiberType} placeholder="e.g. Raycus, JPT, Max" onChange={(e) => set({ fiberType: e.target.value })} />
+                <span className="field-label">{t("Fiber source make")}</span>
+                <input value={g.fiberType} placeholder={t("e.g. Raycus, JPT, Max")} onChange={(e) => set({ fiberType: e.target.value })} />
               </label>
-              <Toggle label="Q-pulse width per layer" value={g.qPulse} onChange={(qPulse) => set({ qPulse })} hint="MOPA sources: layers set a pulse width" />
-              <Toggle label="Tickle (standby pulses)" value={g.tickle} onChange={(tickle) => set({ tickle })} />
+              <Toggle label={t("Q-pulse width per layer")} value={g.qPulse} onChange={(qPulse) => set({ qPulse })} hint={t("MOPA sources: layers set a pulse width")} />
+              <Toggle label={t("Tickle (standby pulses)")} value={g.tickle} onChange={(tickle) => set({ tickle })} />
               {g.tickle && (
                 <div className="grid2">
-                  <Num label="Tickle pulse" unit="µs" value={g.ticklePulseUs} min={0} step={0.1} onChange={(ticklePulseUs) => set({ ticklePulseUs })} />
-                  <Num label="Tickle frequency" unit="kHz" value={g.tickleKhz} min={0.1} step={1} onChange={(tickleKhz) => set({ tickleKhz })} />
+                  <Num label={t("Tickle pulse")} unit="µs" value={g.ticklePulseUs} min={0} step={0.1} onChange={(ticklePulseUs) => set({ ticklePulseUs })} />
+                  <Num label={t("Tickle frequency")} unit="kHz" value={g.tickleKhz} min={0.1} step={1} onChange={(tickleKhz) => set({ tickleKhz })} />
                 </div>
               )}
-              <Toggle label="First pulse killer" value={g.fpk} onChange={(fpk) => set({ fpk })} hint="Softens the first, strongest pulse after the laser has been off" />
+              <Toggle label={t("First pulse killer")} value={g.fpk} onChange={(fpk) => set({ fpk })} hint={t("Softens the first, strongest pulse after the laser has been off")} />
               {g.fpk && (
                 <div className="grid2">
-                  <Num label="Start power" unit="%" value={g.fpkStartPower} min={0} max={100} step={1} onChange={(fpkStartPower) => set({ fpkStartPower })} />
-                  <Num label="Increase" unit="%" value={g.fpkIncrement} min={0} step={1} onChange={(fpkIncrement) => set({ fpkIncrement })} />
+                  <Num label={t("Start power")} unit="%" value={g.fpkStartPower} min={0} max={100} step={1} onChange={(fpkStartPower) => set({ fpkStartPower })} />
+                  <Num label={t("Increase")} unit="%" value={g.fpkIncrement} min={0} step={1} onChange={(fpkIncrement) => set({ fpkIncrement })} />
                 </div>
               )}
             </>
           )}
         </section>
         <section>
-          <h3>Red dot</h3>
+          <h3>{t("Red dot")}</h3>
           <div className="grid2">
-            <Num label="Offset X" unit="mm" value={g.redDotOffsetX} step={0.1} onChange={(redDotOffsetX) => set({ redDotOffsetX })} />
-            <Num label="Offset Y" unit="mm" value={g.redDotOffsetY} step={0.1} onChange={(redDotOffsetY) => set({ redDotOffsetY })} />
-            <Num label="Scale X" value={g.redDotScaleX} min={0.5} max={1.5} step={0.001} digits={4} onChange={(redDotScaleX) => set({ redDotScaleX })} />
-            <Num label="Scale Y" value={g.redDotScaleY} min={0.5} max={1.5} step={0.001} digits={4} onChange={(redDotScaleY) => set({ redDotScaleY })} />
+            <Num label={t("Offset X")} unit="mm" value={g.redDotOffsetX} step={0.1} onChange={(redDotOffsetX) => set({ redDotOffsetX })} />
+            <Num label={t("Offset Y")} unit="mm" value={g.redDotOffsetY} step={0.1} onChange={(redDotOffsetY) => set({ redDotOffsetY })} />
+            <Num label={t("Scale X")} value={g.redDotScaleX} min={0.5} max={1.5} step={0.001} digits={4} onChange={(redDotScaleX) => set({ redDotScaleX })} />
+            <Num label={t("Scale Y")} value={g.redDotScaleY} min={0.5} max={1.5} step={0.001} digits={4} onChange={(redDotScaleY) => set({ redDotScaleY })} />
           </div>
         </section>
       </div>

@@ -2,6 +2,7 @@
 // already has are shown crossed out and can't be picked (a custom color that's taken is refused).
 
 import { useWin } from "../lib/panelsWindow";
+import { t as tr } from "../lib/i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Layer } from "../lib/types";
@@ -38,14 +39,14 @@ export function LayerColorPicker({ layer, layers, onPick }: { layer: Layer; laye
   /** Use `c` unless another layer has it. */
   const pick = (c: string, close: boolean) => {
     const other = layerWithColor(layers, c, layer.id);
-    if (other) return toast(`“${other.name}” already uses that color. Each layer needs a color of its own.`, "error");
+    if (other) return toast(tr("“{name}” already uses that color. Each layer needs a color of its own.", { name: String(other.name) }), "error");
     onPick(normColor(c));
     if (close) setOpen(false);
   };
 
   return (
     <>
-      <button ref={btn} className="lcp-button" style={{ background: layer.color }} title="Layer color" onClick={() => setOpen((o) => !o)} />
+      <button ref={btn} className="lcp-button" style={{ background: layer.color }} title={tr("Layer color")} onClick={() => setOpen((o) => !o)} />
       {open && at && createPortal(
         <div ref={pop} className="lcp-pop" style={{ left: at.left, top: at.top }}>
           <div className="lcp-grid">
@@ -58,17 +59,17 @@ export function LayerColorPicker({ layer, layers, onPick }: { layer: Layer; laye
                   style={{ background: c }}
                   disabled={!!other}
                   aria-disabled={!!other}
-                  title={other ? `Used by “${other.name}”` : c === mine ? "This layer's color" : c}
+                  title={other ? tr("Used by “{name}”", { name: String(other.name) }) : c === mine ? tr("This layer's color") : c}
                   onClick={() => pick(c, true)}
                 />
               );
             })}
           </div>
-          <label className="lcp-custom" title="Any other color (one no other layer uses)">
+          <label className="lcp-custom" title={tr("Any other color (one no other layer uses)")}>
             <input type="color" value={layer.color} onChange={(e) => pick(e.target.value, false)} />
-            <span>Custom color…</span>
+            <span>{tr("Custom color…")}</span>
           </label>
-          <div className="lcp-note">Crossed-out colors are used by other layers on this page.</div>
+          <div className="lcp-note">{tr("Crossed-out colors are used by other layers on this page.")}</div>
         </div>,
         win.document.body,
       )}

@@ -1,4 +1,5 @@
 // Help: reporting a problem or idea, and the laser test.
+import { t } from "../i18n";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { getState, setState, toast } from "../store";
@@ -21,7 +22,7 @@ const CONNECTION: Record<string, string> = {
  *  theirs in Laser Settings ▸ Advanced, so that opens there. */
 export function openSetupChecklist() {
   const m = getState().machine;
-  if (!m) return toast("Add a laser first (the + button in the Laser panel).", "error");
+  if (!m) return toast(t("Add a laser first (the + button in the Laser panel)."), "error");
   setState(galvoCard(m) ? { machineDraft: m, setupOpen: true } : { setupOpen: true });
 }
 
@@ -31,7 +32,7 @@ export function openLaserTest(m?: Machine, runBy?: "pilight") {
   const s = getState();
   const now = s.machine && !s.machine.virtualLaser && !savesOnly(s.machine) ? { ...s.machine, connKind: s.connKind, address: s.address } : null;
   // the test is of the laser itself
-  if (simulating(s)) return toast("Press Stop Simulating in the Laser panel first, then test the laser itself.", "info");
+  if (simulating(s)) return toast(t("Press Stop Simulating in the Laser panel first, then test the laser itself."), "info");
   if (s.connected && m && s.machine?.id !== m.id) disconnectLaser();
   setState({ laserTest: { machine: m ?? now, runBy } });
 }
@@ -72,6 +73,6 @@ async function browse(url: string) {
   try {
     await api.openUrl(url);
   } catch (e) {
-    toast(`Couldn't open your browser: ${e}`, "error");
+    toast(t("Couldn't open your browser: {e}", { e: String(e) }), "error");
   }
 }

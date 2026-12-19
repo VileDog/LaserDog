@@ -29,7 +29,7 @@ interface ProjectFile {
 }
 
 export async function newProject() {
-  if (getState().dirty && !(await ask("Discard unsaved changes?", { title: "New Project", kind: "warning" }))) return;
+  if (getState().dirty && !(await ask(t("Discard unsaved changes?"), { title: t("New Project"), kind: "warning" }))) return;
   const doc = defaultDoc();
   resetHistory();
   clearAutosave();
@@ -47,7 +47,7 @@ export async function saveProject(as = false) {
   await api.writeText(path, JSON.stringify(projectFile()));
   setState({ projectPath: path, dirty: false });
   clearAutosave();
-  toast(`Saved ${path.split(/[\\/]/).pop()}`);
+  toast(t("Saved {v}", { v: String(path.split(/[\\/]/).pop()) }));
 }
 
 /** The current design as a project file (images embedded). */
@@ -321,7 +321,7 @@ export async function openProject() {
       await loadProjectFile(JSON.parse(await api.readText(path)) as ProjectFile, path, false);
       clearAutosave();
     } catch (e) {
-      toast(`Could not open project: ${e}`, "error");
+      toast(t("Could not open project: {e}", { e: String(e) }), "error");
     }
   });
 }

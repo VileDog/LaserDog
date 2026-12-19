@@ -2,6 +2,7 @@
 // and type over it. Enter starts a new line; Esc or clicking elsewhere finishes. The text is
 // re-rendered once, when editing ends; emptying it deletes the text. Font, size and spacing
 // are on the "Aa" badge by the selected text (TextBadge.tsx; they apply to the whole text).
+import { t } from "../lib/i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { patchText, syncTextSize } from "../lib/actions";
 import { columnsRightToLeft } from "../lib/actions/text";

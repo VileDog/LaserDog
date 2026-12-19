@@ -404,7 +404,7 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .comp-inputs input::placeholder { color: var(--muted); font-style: italic; }
 .link-btn { background: none; border: 0; color: var(--accent); cursor: pointer; font-size: 11px; padding: 0; }
 .link-btn:disabled { color: var(--muted); opacity: 0.5; cursor: default; }
-.lid-pick { display: flex; flex-direction: column; gap: 3px; }
+.lid-pick { grid-column: span 2; display: flex; flex-direction: column; gap: 3px; }
 .lid-pick .segmented button { padding: 5px 2px; font-size: 11px; }
 
 /* material library */

@@ -125,7 +125,7 @@ export async function exportMachineFile() {
   const path = await save({ filters: [{ name: "G-code file", extensions: [ext, "nc", "gc"] }], defaultPath: `job.${ext}` });
   if (!path) return;
   await api.writeText(path, out.gcode);
-  toast(`Exported ${path.split(/[\\/]/).pop()}`);
+  toast(t("Exported {v}", { v: String(path.split(/[\\/]/).pop()) }));
 }
 
 /** Tools ▸ Material Test…: open the generator. */
@@ -150,7 +150,7 @@ async function findSerialPort(saved: string): Promise<string> {
   }
   const { port, renamed } = found;
   if (port.name !== saved)
-    log({ dir: "info", text: renamed ? t("The laser's USB port is now {name} (its driver changed).", { name: port.name }) : `Using USB port ${port.name}${port.desc ? ` (${port.desc})` : ""}.` });
+    log({ dir: "info", text: renamed ? t("The laser's USB port is now {name} (its driver changed).", { name: port.name }) : t("Using USB port {name}{v}.", { name: String(port.name), v: String(port.desc ? ` (${port.desc})` : "") }) });
   return port.name;
 }
 
@@ -180,7 +180,7 @@ async function syncFromController(session: number) {
     const { patch, changed } = controllerChanges(m, d);
     if (changed.length) {
       patchMachine(patch);
-      log({ dir: "info", text: `Updated from the laser: ${changed.join(", ")}.` });
+      log({ dir: "info", text: t("Updated from the laser: {v}.", { v: String(changed.join(", ")) }) });
     }
     // GRBL lasers home here, once PiLight knows whether the laser has homing ($22) switched on
     if (getState().machine?.homeOnConnect && fresh()) home();
@@ -216,7 +216,7 @@ async function tryConnect(): Promise<string> {
   const link = realLink(s);
   if (link.connKind === "file") return void exportMachineFile(), "";
   // a network laser whose address was never set: nothing to try
-  if (!link.address && linkOf({ ...s.machine, ...link }) !== "usb") return "It has no network address yet. Set it in Laser Settings ▸ Machine & Work Area ▸ Connection.";
+  if (!link.address && linkOf({ ...s.machine, ...link }) !== "usb") return t("It has no network address yet. Set it in Laser Settings ▸ Machine & Work Area ▸ Connection.");
   try {
     let address = link.address;
     if (link.connKind === "serial") {
@@ -287,10 +287,10 @@ export async function autoConnect() {
     const session = await openConnection(k, address, m);
     setState({ connected: true, status: null, progress: null });
     void syncFromController(session);
-    log({ dir: "info", text: `Connected to ${m.name} automatically.` });
+    log({ dir: "info", text: t("Connected to {name} automatically.", { name: String(m.name) }) });
     if (m.homeOnConnect && !capsFor(m).grblCommands) home(); // GRBL: in syncFromController
   } catch (e) {
-    log({ dir: "info", text: `Couldn't connect to ${m.name} automatically (${e}). Press Connect when it's ready.` });
+    log({ dir: "info", text: t("Couldn't connect to {name} automatically ({e}). Press Connect when it's ready.", { name: String(m.name), e: String(e) }) });
   }
 }
 
@@ -301,7 +301,7 @@ export const cancelStart = () => void stops++;
 /** a job is being got ready (one at a time: its tab is held in front) */
 let starting = false;
 
-const ROTARY_REFUSED = "PiLight can't turn a rotary on this connection yet, and the design would burn flat. Turn Rotary off first.";
+const ROTARY_REFUSED = t("PiLight can't turn a rotary on this connection yet, and the design would burn flat. Turn Rotary off first.");
 
 /** What a series repeats: the same laser, connection and page (`SeriesState.key`). */
 export const seriesKey = (s = getState()) => `${s.session}|${s.machine?.id ?? ""}|${s.pageId}`;
@@ -319,7 +319,7 @@ export function connectionClosed() {
   jobLost(own ? "unknown" : "stopped");
   if (getState().series.kind === "countdown") {
     setState({ series: { kind: "idle" } });
-    toast("The laser disconnected, so the series ended.", "error");
+    toast(t("The laser disconnected, so the series ended."), "error");
   }
 }
 
@@ -358,7 +358,7 @@ function nestShowing(): boolean {
 /** A series' next run starts by itself, of the design as it is, whatever is being previewed. */
 export const startNextRun = () => holdTab(async () => {
   // Start has a key (⌘↩) as well as its button: never twice, and never over a running job
-  if (starting) return toast("The job is already on its way to the laser.", "info");
+  if (starting) return toast(t("The job is already on its way to the laser."), "info");
   starting = true;
   try {
     await startJobNow();
@@ -373,25 +373,25 @@ async function startJobNow() {
   /** Stop (or End series, Disconnect) was pressed since Start: the job isn't sent */
   const stopped = () => {
     if (stops === before) return false;
-    toast("Stopped: the job wasn't sent.", "info");
+    toast(t("Stopped: the job wasn't sent."), "info");
     return true;
   };
-  if (s.upload) return toast("The job is still on its way to the laser.", "info");
-  if (s.connected && s.progress?.running && !s.framing) return toast("The laser is still running a job. Stop it or wait for it to finish.", "info");
+  if (s.upload) return toast(t("The job is still on its way to the laser."), "info");
+  if (s.connected && s.progress?.running && !s.framing) return toast(t("The laser is still running a job. Stop it or wait for it to finish."), "info");
   if (s.connKind === "file" && !s.connected) return exportMachineFile();
-  if (!s.connected) return toast("Press Connect in the Laser panel first. To try it without the laser, choose View ▸ Virtual Laser.", "error");
+  if (!s.connected) return toast(t("Press Connect in the Laser panel first. To try it without the laser, choose View ▸ Virtual Laser."), "error");
   if (s.machine && s.connKind !== "virtual" && galvoPowerUnknown(s.machine))
-    return toast(`PiLight doesn't know how this laser's card sets the power of its ${s.machine.kind === "mopa" ? "MOPA" : s.machine.kind} source yet, so it won't burn with it (framing works). It still has to be learned from the manufacturer's software.`, "error");
+    return toast(t("PiLight doesn't know how this laser's card sets the power of its {v} source yet, so it won't burn with it (framing works). It still has to be learned from the manufacturer's software.", { v: String(s.machine.kind === "mopa" ? t("MOPA") : s.machine.kind) }), "error");
   if (rotaryRefused(s)) return toast(ROTARY_REFUSED, "error");
   if (startMode(s.machine) === "current" && !s.status?.hasPos)
-    return toast("Start From is set to Current position, but the laser hasn't reported where the head is yet.", "error");
+    return toast(t("Start From is set to Current position, but the laser hasn't reported where the head is yet."), "error");
   // a frame still running (galvos loop theirs until stopped) is stopped first, and the job waits for the laser to
   // stop (the user, 2026-12-11). Not through stopLaser: that also ends a series and logs a stopped job.
   if (s.framing) {
     setState({ framing: false });
     await api.stopJob(s.session).catch(() => {});
     for (let i = 0; i < 50 && getState().status?.state === "Run"; i++) await new Promise((r) => setTimeout(r, 100));
-    if (getState().status?.state === "Run") return toast("The laser is still framing. Press Stop, then Start again.", "error");
+    if (getState().status?.state === "Run") return toast(t("The laser is still framing. Press Stop, then Start again."), "error");
   }
   if (stopped()) return;
   if (!(await heightReady())) return;
@@ -399,12 +399,12 @@ async function startJobNow() {
   const { doc } = getState(); // the design as it burns, with that text
   const out = await generateNow();
   if (!out || stopped()) return;
-  if (!out.stats.moves) return toast("Nothing to burn — add shapes and enable a layer.", "error");
+  if (!out.stats.moves) return toast(t("Nothing to burn — add shapes and enable a layer."), "error");
   // values outside what this laser takes go at its limit: say which
   const held = s.machine ? heldToRanges(doc.layers, s.machine).held : [];
   if (held.length) {
-    log({ dir: "info", text: `Outside this laser's range, sent at its limit: ${held.join("; ")}.` });
-    toast(`${held.length === 1 ? "One setting is" : `${held.length} settings are`} outside this laser's range and will be sent at its limit: ${held.slice(0, 3).join("; ")}${held.length > 3 ? "…" : ""}`, "info");
+    log({ dir: "info", text: t("Outside this laser's range, sent at its limit: {v}.", { v: String(held.join("; ")) }) });
+    toast(t("{v} outside this laser's range and will be sent at its limit: {v2}{v3}", { v: String(held.length === 1 ? t("One setting is") : t("{length} settings are", { length: String(held.length) })), v2: String(held.slice(0, 3).join("; ")), v3: String(held.length > 3 ? "…" : "") }), "info");
   }
   // cut off at the edge of the work area, or running up past it: said, not stopped
   if (out.offBed) {
@@ -438,7 +438,7 @@ async function startJobNow() {
   if (stops !== before) {
     if (uploads) setState({ upload: null });
     await api.stopJob(s.session).catch(() => {});
-    toast("Stopped.", "info");
+    toast(t("Stopped."), "info");
     return;
   }
   const st = getState();
@@ -482,15 +482,15 @@ export const frameJob = (opts: { laserOff?: boolean } = {}) => holdTab(() => fra
 async function frameJobNow(opts: { laserOff?: boolean }) {
   if (nestShowing()) return;
   const s = getState();
-  if (!s.connected) return toast("Press Connect in the Laser panel first. To try it without the laser, choose View ▸ Virtual Laser.", "error");
+  if (!s.connected) return toast(t("Press Connect in the Laser panel first. To try it without the laser, choose View ▸ Virtual Laser."), "error");
   // Frame has a key (⌘F) as well as its button: never over a running job, which it would end
   const busy = () => starting || !!getState().upload || !!getState().progress?.running;
-  const BUSY = "The laser is running a job. Frame when it's done, or stop it first.";
+  const BUSY = t("The laser is running a job. Frame when it's done, or stop it first.");
   if (busy()) return toast(BUSY, "info");
   if (s.framing) return; // already tracing
   if (s.machine && capsFor(s.machine).noFrame && !simulating(s)) return toast(t("PiLight can't frame on this laser yet. Take a photo to see where the job goes."), "error");
   if (rotaryRefused(s)) return toast(ROTARY_REFUSED, "error");
-  if (jobsHere && !s.status?.hasPos) return toast("The laser hasn't reported where the head is yet. Try again in a moment.", "error");
+  if (jobsHere && !s.status?.hasPos) return toast(t("The laser hasn't reported where the head is yet. Try again in a moment."), "error");
   const before = stops;
   const out = await frameOutput();
   if (!out || !s.machine || stops !== before) return;
@@ -500,7 +500,7 @@ async function frameJobNow(opts: { laserOff?: boolean }) {
   // and isFinite(null) is true, so guard on the move count and real numbers.
   const finite = (v: number | null | undefined) => typeof v === "number" && isFinite(v);
   if (!out.stats.moves || !finite(b.minX) || !finite(b.minY) || !finite(b.maxX) || !finite(b.maxY) || b.maxX < b.minX) {
-    return toast("Nothing to frame — add a shape on a layer with its output on.", "error");
+    return toast(t("Nothing to frame — add a shape on a layer with its output on."), "error");
   }
   const m = s.machine;
   if (linkCaps(s).plannedJob) {
@@ -595,10 +595,10 @@ export async function pauseResume() {
   const held = s.status?.state === "Hold";
   if (!s.connected || (!s.progress?.running && !held)) return;
   const link = linkCaps(s);
-  if (link.controlsOnLaser) return toast("Use the button on the laser to pause and carry on.", "info");
-  if (link.noPause) return toast("PiLight can't pause this laser. Use Stop.", "error");
+  if (link.controlsOnLaser) return toast(t("Use the button on the laser to pause and carry on."), "info");
+  if (link.noPause) return toast(t("PiLight can't pause this laser. Use Stop."), "error");
   // these only go on from their own button
-  if (link.buttonResumes) return held ? toast("Press the button on the laser to carry on (lid closed).", "info") : api.realtime(s.session, 0x21);
+  if (link.buttonResumes) return held ? toast(t("Press the button on the laser to carry on (lid closed)."), "info") : api.realtime(s.session, 0x21);
   const resume = held || s.paused;
   setState({ paused: !resume });
   await api.realtime(s.session, resume ? 0x7e : 0x21);
@@ -609,7 +609,7 @@ export const canAutoFocus = (s = getState()) => linkCaps(s).autoFocus;
 
 export async function focusLaser() {
   const s = getState();
-  if (!s.connected || !s.machine) return toast("Connect to the laser first.", "error");
+  if (!s.connected || !s.machine) return toast(t("Connect to the laser first."), "error");
   setState({ measuring: true });
   try {
     await api.measureHeight(s.session, { x: 0, y: 0 }, placedMachine(s.machine), { kind: "sensor" });
@@ -625,7 +625,7 @@ export async function stopLaser() {
   setState({ framing: false, paused: false, series: { kind: "idle" } });
   const s = getState();
   await api.stopJob(s.session).catch((e) => {
-    if (getState().connected) toast(`Stop didn't reach the laser: stop it at the laser. (${e})`, "error");
+    if (getState().connected) toast(t("Stop didn't reach the laser: stop it at the laser. ({e})", { e: String(e) }), "error");
   });
 }
 
@@ -647,9 +647,9 @@ export function moveLaserToSelection(fx: number, fy: number) {
   const m = s.machine;
   const b = unionBox(s.doc.items.filter((i) => s.selection.includes(i.id)));
   if (!m || !b) return;
-  if (!s.connected || !s.status?.hasPos) return toast("Connect to the laser first, so PiLight knows where the head is.", "error");
+  if (!s.connected || !s.status?.hasPos) return toast(t("Connect to the laser first, so PiLight knows where the head is."), "error");
   const tx = b.minX + fx * (b.maxX - b.minX), ty = b.minY + fy * (b.maxY - b.minY);
-  if (tx < 0 || ty < 0 || tx > m.bedW || ty > m.bedH) return toast("That point is off the work area.", "error");
+  if (tx < 0 || ty < 0 || tx > m.bedW || ty > m.bedH) return toast(t("That point is off the work area."), "error");
   jog(tx - s.status.x, ty - s.status.y, 1, Math.min(m.maxRate || 3000, 6000));
 }
 
@@ -671,7 +671,7 @@ export function rotaryLine(surface: number, feed: number) {
 /** Move pane, rotary on: turn the object by `step` mm of its surface (dir −1 = ▲, +1 = ▼). */
 export function rotaryJog(dir: 1 | -1, step: number, feed: number) {
   const s = getState();
-  if (!s.machine || !s.connected) return toast("Connect to the laser first.", "error");
+  if (!s.machine || !s.connected) return toast(t("Connect to the laser first."), "error");
   api.sendLine(getState().session, rotaryLine(dir * step, feed)).catch((e) => toast(String(e), "error"));
 }
 
@@ -679,7 +679,7 @@ export function rotaryJog(dir: 1 | -1, step: number, feed: number) {
  * A correct setup brings a mark on the object right round to where it started. */
 export function rotaryTest() {
   const s = getState();
-  if (!s.machine || !s.connected) return toast("Connect to the laser first.", "error");
+  if (!s.machine || !s.connected) return toast(t("Connect to the laser first."), "error");
   // galvo cards turn the motor by steps: one turn of the roller / chuck, then back
   if (s.machine.motion === "galvo") {
     const per = rotarySteps(s.machine.rotary);
@@ -722,10 +722,10 @@ export function setMaterialHeight(h: number, how: "measured" | "typed" = "typed"
 function whenSaid(at: number): string {
   const min = Math.round((Date.now() - at) / 60000);
   if (min < 1) return "just now";
-  if (min < 60) return `${min} minute${min === 1 ? "" : "s"} ago`;
+  if (min < 60) return t("{min} minute{s} ago", { min: String(min), s: String(min === 1 ? "" : "s") });
   const d = new Date(at);
   const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  if (d.toDateString() === new Date().toDateString()) return `today at ${time}`;
+  if (d.toDateString() === new Date().toDateString()) return t("today at {time}", { time: String(time) });
   return `on ${d.toLocaleDateString([], { month: "short", day: "numeric" })} at ${time}`;
 }
 
@@ -742,21 +742,21 @@ async function heightReady(): Promise<boolean> {
   const measure = canMeasureHeight(s);
   if (!set) {
     await message(
-      `PiLight doesn't know how thick the material is yet, and this laser focuses for it.\n\n${measure ? "Press Measure in the Job pane to measure it, or type its height there" : "Type its height in the Job pane"}, then press Start again.`,
-      { title: "Material height", kind: "warning" },
+      t("PiLight doesn't know how thick the material is yet, and this laser focuses for it.\n\n{v}, then press Start again.", { v: String(measure ? t("Press Measure in the Job pane to measure it, or type its height there") : t("Type its height in the Job pane")) }),
+      { title: t("Material height"), kind: "warning" },
     );
     return false;
   }
   return ask(
-    `The material height is ${fmtLen(s.materialHeight, s.units)}, ${set.how} ${whenSaid(set.at)}.\n\nIs that the material on the laser now? If not, cancel and ${measure ? "measure it again" : "type its height"} in the Job pane.`,
-    { title: "Material height", kind: "info", okLabel: "Start", cancelLabel: "Cancel" },
+    t("The material height is {materialHeight}, {how} {v}.\n\nIs that the material on the laser now? If not, cancel and {v2} in the Job pane.", { materialHeight: String(fmtLen(s.materialHeight, s.units)), how: String(set.how), v: String(whenSaid(set.at)), v2: String(measure ? t("measure it again") : t("type its height")) }),
+    { title: t("Material height"), kind: "info", okLabel: t("Start"), cancelLabel: t("Cancel") },
   );
 }
 
 /** Show the material-height target so it can be placed (then "Measure here" measures). */
 export function startHeightPick() {
   const s = getState();
-  if (!s.machine || !s.connected || !linkCaps(s).tools) return toast("Connect to the laser over the network first.", "error");
+  if (!s.machine || !s.connected || !linkCaps(s).tools) return toast(t("Connect to the laser over the network first."), "error");
   // a galvo (F2 Ultra) measures at the field's center: no target to place
   if (capsFor(s.machine).measure === "center") return void measureMaterial();
   setState({ heightPicking: true });
@@ -767,14 +767,14 @@ export const cancelHeightPick = () => setState({ heightPicking: false });
 /** Measure the material height with the laser's red dot, at the target on the canvas. */
 export async function measureMaterial() {
   const s = getState();
-  if (!s.machine || !s.connected || !linkCaps(s).tools) return toast("Connect to the laser over the network first.", "error");
+  if (!s.machine || !s.connected || !linkCaps(s).tools) return toast(t("Connect to the laser over the network first."), "error");
   setState({ measuring: true });
   try {
     const m = s.machine;
     const how = measureHow(capsFor(m));
     if (!how) {
       setState({ measuring: false, heightPicking: false });
-      return toast("PiLight hasn't been set up to measure with this model yet — type the material height instead.", "error");
+      return toast(t("PiLight hasn't been set up to measure with this model yet — type the material height instead."), "error");
     }
     // the F2 Ultra measures at the field's center (its own auto-focus); the X1 with its red dot and the P-series
     // with its distance sensor at the target

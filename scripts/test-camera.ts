@@ -2,7 +2,7 @@
 // photo with the burn a little off (offset, scale, turn), a USB camera at an angle and a quarter turn, dark marks on
 // light and light on black scratch paper, a honeycomb bed around the sheet, a galvo field.
 // Run with `npm run test-camera` (bundled by esbuild, run by node).
-import { applyH, invert3, type Mat3 } from "../src/lib/camera";
+import { applyH, invert3, sameShape, type Mat3 } from "../src/lib/camera";
 import { describeFit, findSquares, fitAffine, fitError, laserCorrection, originOnDesign, squareLayout, squarePaths, type SquareLayout } from "../src/lib/camSquares";
 import type { Pt } from "../src/lib/types";
 
@@ -160,6 +160,13 @@ const rot = (deg: number, about: Pt, sx = 1, sy = 1, dx = 0, dy = 0): Mat3 => {
   const blank = photo(400, 300, [1, 0, 0, 0, 1, 0, 0, 0, 1], { ...L, centres: [], marker: { x: -99, y: -99 } } as SquareLayout, [1, 0, 0, 0, 1, 0, 0, 0, 1], true);
   const f = findSquares(blank, L);
   check("error" in f, "a picture without squares: an error, not a guess");
+}
+
+// ---- a USB camera opened at another picture size: the alignment holds for the same shape only
+{
+  const c = { imageW: 1920, imageH: 1080 };
+  check(sameShape(c, { w: 1280, h: 720 }) && sameShape(c, { w: 864, h: 480 }) && sameShape(c, null), "a smaller picture of the same shape keeps the alignment");
+  check(!sameShape(c, { w: 640, h: 480 }) && !sameShape(c, { w: 1080, h: 1920 }), "a 4:3 or upright picture doesn't");
 }
 
 console.log(failed ? `${failed} of ${checks} camera checks failed.` : `All ${checks} camera checks passed.`);

@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useMemo, useState } from "react";
 import { DEFAULT_BOX, layoutPanels, makeBox, type BoxParams } from "../lib/boxMaker";
 import { commit, cutLayerFor, getState, newId, setState, toast, useStore } from "../lib/store";
@@ -37,7 +38,7 @@ export function BoxMaker() {
       }
       const doc = getState().doc;
       commit({ ...doc, layers, items: [...doc.items, ...items] }, { activeLayerId: layerId, selection: items.map((i) => i.id), boxMakerOpen: false, tool: "select", view: "design" });
-      toast(`Added ${items.length} box panels (${fmtDimsU([box.outer.w, box.outer.d, box.outer.h], units)} outside).${fits ? "" : " They extend past the work area — move or nest them before cutting."}`);
+      toast(t("Added {length} box panels ({v} outside).{v2}", { length: String(items.length), v: String(fmtDimsU([box.outer.w, box.outer.d, box.outer.h], units)), v2: String(fits ? "" : (" " + t("They extend past the work area — move or nest them before cutting."))) }));
     } catch (e) {
       toast(String(e), "error");
     }
@@ -51,61 +52,61 @@ export function BoxMaker() {
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && setState({ boxMakerOpen: false })}>
       <div className="modal box-maker">
         <header>
-          <h2>Box Maker</h2>
-          <span className="muted-text">Finger-jointed box · tab-and-slot dividers · kerf compensated</span>
+          <h2>{t("Box Maker")}</h2>
+          <span className="muted-text">{t("Finger-jointed box · tab-and-slot dividers · kerf compensated")}</span>
           <button className="icon-btn" onClick={() => setState({ boxMakerOpen: false })}>✕</button>
         </header>
         <div className="box-body">
           <div className="box-form">
             <Segmented<"outside" | "inside">
               value={p.inside ? "inside" : "outside"}
-              options={[["outside", "Outside size"], ["inside", "Inside size"]]}
+              options={[["outside", t("Outside size")], ["inside", t("Inside size")]]}
               onChange={(v) => up({ inside: v === "inside" })}
             />
             <div className="grid3">
-              <Num label="Length" unit="mm" value={p.width} min={10} step={1} onChange={(width) => up({ width })} />
-              <Num label="Width" unit="mm" value={p.depth} min={10} step={1} onChange={(depth) => up({ depth })} />
-              <Num label="Height" unit="mm" value={p.height} min={10} step={1} onChange={(height) => up({ height })} />
+              <Num label={t("Length")} unit="mm" value={p.width} min={10} step={1} onChange={(width) => up({ width })} />
+              <Num label={t("Width")} unit="mm" value={p.depth} min={10} step={1} onChange={(depth) => up({ depth })} />
+              <Num label={t("Height")} unit="mm" value={p.height} min={10} step={1} onChange={(height) => up({ height })} />
             </div>
             <div className="grid3">
-              <Num label="Thickness" unit="mm" value={p.thickness} min={0.5} step={0.5} onChange={(thickness) => up({ thickness })} hint="Measure your sheet with calipers — it is rarely the nominal size" />
-              <Num label="Finger width" unit="mm" value={p.finger} min={2} step={1} onChange={(finger) => up({ finger })} hint="Target width; adjusted so every edge has an odd number of fingers" />
-              <Num label="Kerf" unit="mm" value={p.kerf} min={0} step={0.01} onChange={(kerf) => up({ kerf })} hint="Width of material the beam removes. Half of it is set as the Kerf offset of the box's Cut layer, so tabs are cut bigger and slots smaller, for a snug press fit" />
+              <Num label={t("Thickness")} unit="mm" value={p.thickness} min={0.5} step={0.5} onChange={(thickness) => up({ thickness })} hint={t("Measure your sheet with calipers — it is rarely the nominal size")} />
+              <Num label={t("Finger width")} unit="mm" value={p.finger} min={2} step={1} onChange={(finger) => up({ finger })} hint={t("Target width; adjusted so every edge has an odd number of fingers")} />
+              <Num label={t("Kerf")} unit="mm" value={p.kerf} min={0} step={0.01} onChange={(kerf) => up({ kerf })} hint={t("Width of material the beam removes. Half of it is set as the Kerf offset of the box's Cut layer, so tabs are cut bigger and slots smaller, for a snug press fit")} />
             </div>
             <div className="grid3">
-              <Num label="Dividers front→back" value={p.dividersX} min={0} max={12} step={1} onChange={(v) => up({ dividersX: Math.round(v), colWidths: undefined })} hint="Walls running front to back — they split the length into columns. Tabs go into the floor and the front/back walls" />
-              <Num label="Dividers left→right" value={p.dividersY} min={0} max={12} step={1} onChange={(v) => up({ dividersY: Math.round(v), rowDepths: undefined })} hint="Walls running side to side — they split the width into rows. Tabs go into the floor and the side walls. Where the two sets cross they slot together egg-crate style" />
-              <div className="cells-fact"><em>Compartments</em><b>{(p.dividersX + 1) * (p.dividersY + 1)}</b></div>
+              <Num label={t("Dividers front→back")} value={p.dividersX} min={0} max={12} step={1} onChange={(v) => up({ dividersX: Math.round(v), colWidths: undefined })} hint={t("Walls running front to back — they split the length into columns. Tabs go into the floor and the front/back walls")} />
+              <Num label={t("Dividers left→right")} value={p.dividersY} min={0} max={12} step={1} onChange={(v) => up({ dividersY: Math.round(v), rowDepths: undefined })} hint={t("Walls running side to side — they split the width into rows. Tabs go into the floor and the side walls. Where the two sets cross they slot together egg-crate style")} />
+              <div className="cells-fact"><em>{t("Compartments")}</em><b>{(p.dividersX + 1) * (p.dividersY + 1)}</b></div>
             </div>
             {(p.dividersX > 0 || p.dividersY > 0) && (
               <>
                 <TopView box={box} t={p.thickness} onCols={(colWidths) => up({ colWidths })} onRows={(rowDepths) => up({ rowDepths })} />
                 {p.dividersX > 0 && (
-                  <CompartmentRow label={`Column widths, left → right (${units}, blank = auto)`} sizes={box.cols} wanted={p.colWidths} onChange={(colWidths) => up({ colWidths })} />
+                  <CompartmentRow label={t("Column widths, left → right ({units}, blank = auto)", { units: String(units) })} sizes={box.cols} wanted={p.colWidths} onChange={(colWidths) => up({ colWidths })} />
                 )}
                 {p.dividersY > 0 && (
-                  <CompartmentRow label={`Row depths, front → back (${units}, blank = auto)`} sizes={box.rows} wanted={p.rowDepths} onChange={(rowDepths) => up({ rowDepths })} />
+                  <CompartmentRow label={t("Row depths, front → back ({units}, blank = auto)", { units: String(units) })} sizes={box.rows} wanted={p.rowDepths} onChange={(rowDepths) => up({ rowDepths })} />
                 )}
               </>
             )}
             <div className="grid3">
-              <Num label="Part spacing" unit="mm" value={p.spacing} min={0} step={1} onChange={(spacing) => up({ spacing })} />
+              <Num label={t("Part spacing")} unit="mm" value={p.spacing} min={0} step={1} onChange={(spacing) => up({ spacing })} />
               <div className="lid-pick">
-                <span className="field-label">Lid</span>
+                <span className="field-label">{t("Lid")}</span>
                 <Segmented<"none" | "fitted" | "sliding">
                   value={p.slidingLid ? "sliding" : p.closedTop ? "fitted" : "none"}
-                  options={[["none", "None"], ["fitted", "Fitted"], ["sliding", "Sliding"]]}
+                  options={[["none", t("None")], ["fitted", t("Fitted")], ["sliding", t("Sliding")]]}
                   onChange={(v) => up({ closedTop: v === "fitted", slidingLid: v === "sliding" })}
                 />
               </div>
             </div>
             <div className="box-facts">
-              <div><em>Outside</em>{fmtDimsU([box.outer.w, box.outer.d, box.outer.h], units)}</div>
-              <div><em>Inside</em>{fmtDimsU([box.outer.w - 2 * p.thickness, box.outer.d - 2 * p.thickness, box.outer.h - p.thickness - (p.slidingLid ? Math.max(p.thickness, 4) + p.thickness + 0.4 : p.closedTop ? p.thickness : 0)], units)}{p.slidingLid ? " under the lid" : ""}</div>
-              <div><em>Parts</em>{box.panels.length} panels · sheet {fmtSizeU(extentW, extentH, units)}</div>
+              <div><em>{t("Outside")}</em>{fmtDimsU([box.outer.w, box.outer.d, box.outer.h], units)}</div>
+              <div><em>{t("Inside")}</em>{fmtDimsU([box.outer.w - 2 * p.thickness, box.outer.d - 2 * p.thickness, box.outer.h - p.thickness - (p.slidingLid ? Math.max(p.thickness, 4) + p.thickness + 0.4 : p.closedTop ? p.thickness : 0)], units)}{p.slidingLid ? (" " + t("under the lid")) : ""}</div>
+              <div><em>{t("Parts")}</em>{box.panels.length}{" "}{t("panels · sheet")}{" "}{fmtSizeU(extentW, extentH, units)}</div>
             </div>
             {box.warnings.map((w) => <div key={w} className="warning">⚠ {w}</div>)}
-            {!fits && <div className="warning">⚠ The parts don't fit this machine's {fmtSizeU(bedW, bedH, units)} work area in one go.</div>}
+            {!fits && <div className="warning">{t("⚠ The parts don't fit this machine's")}{" "}{fmtSizeU(bedW, bedH, units)}{" "}{t("work area in one go.")}</div>}
           </div>
           <div className="box-preview">
             <svg width={PW} height={PH} viewBox={`0 0 ${PW} ${PH}`}>
@@ -125,10 +126,10 @@ export function BoxMaker() {
           </div>
         </div>
         <footer>
-          <button className="btn" onClick={() => { setP(DEFAULT_BOX); remembered = DEFAULT_BOX; }}>Reset</button>
+          <button className="btn" onClick={() => { setP(DEFAULT_BOX); remembered = DEFAULT_BOX; }}>{t("Reset")}</button>
           <span className="spacer" />
-          <button className="btn" onClick={() => setState({ boxMakerOpen: false })}>Cancel</button>
-          <button className="btn primary" onClick={create}>Add {box.panels.length} panels to design</button>
+          <button className="btn" onClick={() => setState({ boxMakerOpen: false })}>{t("Cancel")}</button>
+          <button className="btn primary" onClick={create}>{t("Add")}{" "}{box.panels.length}{" "}{t("panels to design")}</button>
         </footer>
       </div>
     </div>

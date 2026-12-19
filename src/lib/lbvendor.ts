@@ -2,6 +2,7 @@
 // (LightBurnSoftware.json), one or more device files (.lbdev) and the manufacturer's
 // details (vendor.json: name, links, a picture of the laser). Imported makers
 // are remembered in vendors.json and join the wizard's manufacturer list.
+import { t } from "./i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { parseLbdev, type LbDevice } from "./lbdev";
 import { knownFacts } from "./knownLasers";
@@ -31,12 +32,12 @@ export async function unzip(bytes: Uint8Array): Promise<Map<string, Uint8Array>>
   let eocd = -1;
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--)
     if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-  if (eocd < 0) throw new Error("not a zip file");
+  if (eocd < 0) throw new Error(t("not a zip file"));
   const count = v.getUint16(eocd + 10, true);
   let p = v.getUint32(eocd + 16, true);
   const files = new Map<string, Uint8Array>();
   for (let n = 0; n < count; n++) {
-    if (v.getUint32(p, true) !== 0x02014b50) throw new Error("damaged zip file");
+    if (v.getUint32(p, true) !== 0x02014b50) throw new Error(t("damaged zip file"));
     const method = v.getUint16(p + 10, true);
     const size = v.getUint32(p + 20, true);
     const nameLen = v.getUint16(p + 28, true), extraLen = v.getUint16(p + 30, true), commentLen = v.getUint16(p + 32, true);
@@ -49,7 +50,7 @@ export async function unzip(bytes: Uint8Array): Promise<Map<string, Uint8Array>>
     const data = bytes.subarray(start, start + size);
     if (method === 0) files.set(name, data);
     else if (method === 8) files.set(name, await inflate(data));
-    else throw new Error(`“${name}” uses a compression PiLight can't read`);
+    else throw new Error(t("“{name}” uses a compression PiLight can't read", { name: String(name) }));
   }
   return files;
 }
@@ -70,7 +71,7 @@ export async function parseLbvendor(bytes: Uint8Array, file: string): Promise<Ve
   try {
     files = await unzip(bytes);
   } catch {
-    throw new Error("That file isn't a LightBurn manufacturer file (.lbvendor).");
+    throw new Error(t("That file isn't a LightBurn manufacturer file (.lbvendor)."));
   }
   const find = (want: string) => [...files.keys()].find((k) => k.split("/").pop()!.toLowerCase() === want.toLowerCase());
   const json = (name: string | undefined) => {
@@ -87,7 +88,7 @@ export async function parseLbvendor(bytes: Uint8Array, file: string): Promise<Ve
     .filter((n): n is string => !!n);
   if (!lbdevs.length) lbdevs = [...files.keys()].filter((k) => k.toLowerCase().endsWith(".lbdev"));
   const devices = lbdevs.flatMap((n) => parseLbdev(text(files.get(n)!)));
-  if (!devices.length) throw new Error("No lasers were found in that manufacturer file.");
+  if (!devices.length) throw new Error(t("No lasers were found in that manufacturer file."));
 
   const maker = str(info.vendor_name) ?? makerFrom(devices[0].name);
   const image = str(info.device_png);
@@ -115,10 +116,10 @@ export async function parseLbzip(bytes: Uint8Array): Promise<LbDevice[]> {
   try {
     files = await unzip(bytes);
   } catch {
-    throw new Error("That file isn't a LightBurn settings bundle (.lbzip).");
+    throw new Error(t("That file isn't a LightBurn settings bundle (.lbzip)."));
   }
   const devices = [...files.keys()].filter((k) => k.toLowerCase().endsWith(".lbdev")).flatMap((n) => parseLbdev(text(files.get(n)!)));
-  if (!devices.length) throw new Error("That LightBurn bundle (.lbzip) has no laser in it.");
+  if (!devices.length) throw new Error(t("That LightBurn bundle (.lbzip) has no laser in it."));
   return devices;
 }
 
@@ -134,7 +135,7 @@ export async function readLightBurnFile(path: string, readText: (p: string) => P
   }
   if (/\.lbzip$/i.test(path)) return { devices: await parseLbzip(await readBytes(path)), file };
   const devices = parseLbdev(await readText(path));
-  if (!devices.length) throw new Error("No laser was found in that LightBurn device file.");
+  if (!devices.length) throw new Error(t("No laser was found in that LightBurn device file."));
   return { devices, file };
 }
 

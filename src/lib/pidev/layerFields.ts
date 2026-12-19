@@ -2,6 +2,7 @@
 // for its kind and motion, then its device file's changes (hide / show / ranges), then the laser's own settings
 // (no power control, a Z axis, the galvo's frequency range and top speed as set in Laser Settings). The layer pane
 // asks this instead of checking controllers, and jobs are held to these ranges before they're sent.
+import { t } from "../i18n";
 import { capsFor } from "../caps";
 import { LASER_CATALOG, type CatalogModel } from "../laserCatalog";
 import type { CustomField, Layer, Machine } from "../types";
@@ -85,14 +86,14 @@ export function layerFieldsFor(m: Machine | null | undefined): LayerFields {
 
 /** Layer values and the fields they belong to (the pane's names). */
 const VALUES: [keyof Layer, string, string][] = [
-  ["speed", "speed", "Speed"],
-  ["powerMax", "power", "Power"],
-  ["powerMin", "power", "Min power"],
-  ["outlinePower", "power", "Outline power"],
-  ["outlineSpeed", "speed", "Outline speed"],
-  ["frequencyKhz", "frequency", "Frequency"],
-  ["pulseNs", "qPulse", "Q-pulse"],
-  ["passes", "passes", "Passes"],
+  ["speed", "speed", t("Speed")],
+  ["powerMax", "power", t("Power")],
+  ["powerMin", "power", t("Min power")],
+  ["outlinePower", "power", t("Outline power")],
+  ["outlineSpeed", "speed", t("Outline speed")],
+  ["frequencyKhz", "frequency", t("Frequency")],
+  ["pulseNs", "qPulse", t("Q-pulse")],
+  ["passes", "passes", t("Passes")],
 ];
 
 /** Layers with every value held to its field's range for this laser, and what was changed ("Layer 2: Power 120 → 100"). */

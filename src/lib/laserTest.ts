@@ -1,4 +1,5 @@
 // Laser test (ui/LaserTestWizard.tsx): which steps it has, and how a laser's own app can be recorded. No UI here.
+import { t as tr } from "./i18n";
 import type { NetLaser, UsbLaser } from "./api";
 import { capsFor } from "./caps";
 import { isIp, isUsbAddress } from "./connKinds";
@@ -21,11 +22,11 @@ export type Way = "bridge" | "listen" | "redirect";
 export type Os = "mac" | "windows" | "linux";
 
 export const STEPS = [
-  { id: "connect", title: "Connect the laser", mark: "Connect" },
-  { id: "frame", title: "Frame a 20 mm square", mark: "Frame" },
-  { id: "run", title: "Run the square", mark: "Run" },
-  { id: "pause", title: "Run it, pause, resume", mark: "Pause and resume" },
-  { id: "stop", title: "Run it, stop partway", mark: "Stop" },
+  { id: "connect", title: tr("Connect the laser"), mark: "Connect" },
+  { id: "frame", title: tr("Frame a 20 mm square"), mark: "Frame" },
+  { id: "run", title: tr("Run the square"), mark: "Run" },
+  { id: "pause", title: tr("Run it, pause, resume"), mark: "Pause and resume" },
+  { id: "stop", title: tr("Run it, stop partway"), mark: "Stop" },
 ] as const;
 
 /** PiLight's laser as something to record; null while its address isn't known (it has to be found or typed). */
@@ -70,11 +71,11 @@ export const wayFor = (t: Target, listen: boolean): Way =>
 export function cantRecord(t: Target, os: Os): [string, string] | null {
   // Windows' own USB trace has no data bytes (tried 2026-12-17); seeing them takes an extra driver (USBPcap)
   if (t.kind === "usb")
-    return ["This laser can't be recorded", os === "linux"
-      ? "PiLight can't yet see what another app sends over USB to a galvo laser like this one. You can still test the laser with PiLight itself."
-      : `PiLight can't see what another app sends over USB to a galvo laser like this one: ${os === "windows" ? "Windows" : "macOS"} doesn't allow it without an extra driver. You can still test the laser with PiLight itself.`];
+    return [tr("This laser can't be recorded"), os === "linux"
+      ? tr("PiLight can't yet see what another app sends over USB to a galvo laser like this one. You can still test the laser with PiLight itself.")
+      : tr("PiLight can't see what another app sends over USB to a galvo laser like this one: {os} doesn't allow it without an extra driver. You can still test the laser with PiLight itself.", { os: os === "windows" ? "Windows" : "macOS" })];
   if (os !== "mac" && (t.kind === "xtool" || t.kind === "network"))
-    return ["This laser needs a Mac to record", `PiLight can record ${t.kind === "xtool" ? "xTool lasers" : "this kind of laser"} only on a Mac so far.`];
+    return [tr("This laser needs a Mac to record"), t.kind === "xtool" ? tr("PiLight can record xTool lasers only on a Mac so far.") : tr("PiLight can record this kind of laser only on a Mac so far.")];
   return null;
 }
 

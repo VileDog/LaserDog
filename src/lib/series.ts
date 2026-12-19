@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 // Production runs: repeat the job N times. Between runs either wait for the
 // user (swap the blank, then "Start next") or start again after a delay.
 // A stop or controller errors end the series. Pure state machine — the app
@@ -43,8 +44,8 @@ export function describe(s: SeriesState, now: number): string {
     case "running":
       return `Run ${s.run} of ${s.total}`;
     case "waiting":
-      return `Ready for run ${s.next} of ${s.total} — load the next piece`;
+      return t("Ready for run {next} of {total} — load the next piece", { next: String(s.next), total: String(s.total) });
     case "countdown":
-      return `Run ${s.next} of ${s.total} starts in ${Math.max(0, Math.ceil((s.at - now) / 1000))} s`;
+      return t("Run {next} of {total} starts in {v} s", { next: String(s.next), total: String(s.total), v: String(Math.max(0, Math.ceil((s.at - now) / 1000))) });
   }
 }

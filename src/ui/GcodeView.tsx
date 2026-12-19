@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useEffect } from "react";
 import { JobPreview } from "./JobPreview";
 import { useStore } from "../lib/store";
@@ -28,26 +29,25 @@ export function GcodeView() {
     <div className="gcode-view">
       <div className="gcode-preview">
         {out && machine ? <JobPreview out={out} machine={machine} doc={doc} /> : null}
-        {generating && <div className="busy">Generating…</div>}
+        {generating && <div className="busy">{t("Generating…")}</div>}
       </div>
       <div className="gcode-side">
         <div className="stats">
-          <div><em>Estimated time</em><b>{out ? fmtTime(out.stats.timeS) : "—"}</b></div>
-          <div><em>Burn length</em><b>{out ? `${(out.stats.cutMm / 1000).toFixed(2)} m` : "—"}</b></div>
-          <div><em>Travel</em><b>{out ? `${(out.stats.travelMm / 1000).toFixed(2)} m` : "—"}</b></div>
-          <div><em>Lines</em><b>{out?.listedOnly ? "—" : lines.length.toLocaleString()}</b></div>
-          <div><em>Arcs (G2/G3)</em><b>{out ? out.stats.arcs.toLocaleString() : "—"}</b></div>
-          <div><em>File size</em><b>{out && !out.listedOnly ? `${(out.gcode.length / 1024).toFixed(out.gcode.length > 1e6 ? 0 : 1)} KB` : "—"}</b></div>
+          <div><em>{t("Estimated time")}</em><b>{out ? fmtTime(out.stats.timeS) : "—"}</b></div>
+          <div><em>{t("Burn length")}</em><b>{out ? `${(out.stats.cutMm / 1000).toFixed(2)} m` : "—"}</b></div>
+          <div><em>{t("Travel")}</em><b>{out ? `${(out.stats.travelMm / 1000).toFixed(2)} m` : "—"}</b></div>
+          <div><em>{t("Lines")}</em><b>{out?.listedOnly ? "—" : lines.length.toLocaleString()}</b></div>
+          <div><em>{t("Arcs (G2/G3)")}</em><b>{out ? out.stats.arcs.toLocaleString() : "—"}</b></div>
+          <div><em>{t("File size")}</em><b>{out && !out.listedOnly ? t("{v} KB", { v: String((out.gcode.length / 1024).toFixed(out.gcode.length > 1e6 ? 0 : 1)) }) : "—"}</b></div>
         </div>
-        <div className="driver-line">
-          Output driver: <b>{driver?.name ?? "—"}</b> {driver && !driver.ready && <span className="warn">(planned — GRBL shown for simulation)</span>}
+        <div className="driver-line">{t("Output driver:")}{" "}<b>{driver?.name ?? "—"}</b> {driver && !driver.ready && <span className="warn">{t("(planned — GRBL shown for simulation)")}</span>}
         </div>
         {!out && !generating && genError && <div className="warning">⚠ {genError}</div>}
         {out?.warnings.map((w, i) => <div key={i} className="warning">⚠ {w}</div>)}
-        <button className="btn primary" onClick={exportMachineFile}>Export machine file…</button>
+        <button className="btn primary" onClick={exportMachineFile}>{t("Export machine file…")}</button>
         <pre className="gcode-text" tabIndex={-1}>
           {lines.slice(0, MAX_LINES).join("\n")}
-          {lines.length > MAX_LINES && `\n… ${(lines.length - MAX_LINES).toLocaleString()} more lines (export to see all)`}
+          {lines.length > MAX_LINES && t("… {v} more lines (export to see all)", { v: String((lines.length - MAX_LINES).toLocaleString()) })}
         </pre>
       </div>
     </div>

@@ -1,4 +1,5 @@
 // Print & Cut: registration marks, aligning to a print, exporting the artwork.
+import { t as tr } from "../i18n";
 import { fmtLen } from "../units";
 import { save } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
@@ -18,7 +19,7 @@ export function addRegistrationMarks() {
   const st = getState();
   const pool = st.selection.length ? selectedItems() : st.doc.items;
   const b = unionBox(pool);
-  if (!b) return toast("Add the artwork first, then the marks go round it.", "error");
+  if (!b) return toast(tr("Add the artwork first, then the marks go round it."), "error");
   const gap = 8;
   const p1 = { x: b.minX - gap, y: b.minY - gap }, p2 = { x: b.maxX + gap, y: b.maxY + gap };
   let doc = st.doc;
@@ -30,17 +31,17 @@ export function addRegistrationMarks() {
   const gid = newId("g");
   const marks: VectorItem[] = [p1, p2].map((p, i) => ({ kind: "vector", id: newId(), layerId: layer!.id, name: `Registration mark ${i + 1}`, paths: markPaths(p.x, p.y), groupId: gid }));
   commit({ ...doc, items: [...doc.items.filter((i) => !(i.kind === "vector" && i.name.startsWith("Registration mark"))), ...marks], regMarks: { p1, p2 } });
-  toast("Added two registration marks (on a layer that isn't burned). Export the artwork as SVG to print it with the marks.");
+  toast(tr("Added two registration marks (on a layer that isn't burned). Export the artwork as SVG to print it with the marks."));
 }
 
 /** Use the two selected items (e.g. marks in imported artwork) as the registration marks, by their centers. */
 export function useSelectedAsMarks() {
   const sel = selectedItems();
-  if (sel.length !== 2) return toast("Select exactly the two printed marks.", "error");
+  if (sel.length !== 2) return toast(tr("Select exactly the two printed marks."), "error");
   // mark 1 is the top-left one
   const [a, b] = sel.map(centreOf).sort((p, q) => p.x + p.y - (q.x + q.y));
   commit({ ...getState().doc, regMarks: { p1: a, p2: b } });
-  toast("Those two are now the registration marks.");
+  toast(tr("Those two are now the registration marks."));
 }
 
 /**
@@ -50,15 +51,15 @@ export function useSelectedAsMarks() {
  */
 export function alignToPrint(m1: Pt, m2: Pt, allowScale: boolean) {
   const doc = getState().doc;
-  if (!doc.regMarks) return toast("Set up the registration marks first.", "error");
+  if (!doc.regMarks) return toast(tr("Set up the registration marks first."), "error");
   const t = fitTwoPoints(doc.regMarks.p1, doc.regMarks.p2, m1, m2, allowScale);
   const f = (p: Pt) => applySim(t, p);
   commit({ ...doc, items: doc.items.map((it) => mapItem(it, f)), regMarks: { p1: f(doc.regMarks.p1), p2: f(doc.regMarks.p2) } });
   const err = lengthError(doc.regMarks.p1, doc.regMarks.p2, m1, m2);
   toast(
-    `Aligned: turned ${((t.angle * 180) / Math.PI).toFixed(2)}°` +
-      (allowScale ? `, scaled ${((t.scale - 1) * 100).toFixed(2)} %` : Math.abs(err) > 0.3 ? ` — the marks measured ${fmtLen(err, getState().units)} ${err > 0 ? "further apart" : "closer"} than designed; turn on "Allow scale" if your printer shrinks prints` : "") +
-      ". Frame to check, then cut.",
+    tr("Aligned: turned {v}°", { v: String(((t.angle * 180) / Math.PI).toFixed(2)) }) +
+      (allowScale ? tr(", scaled {v} %", { v: String(((t.scale - 1) * 100).toFixed(2)) }) : Math.abs(err) > 0.3 ? (" " + tr("— the marks measured {err} {v} than designed; turn on \"Allow scale\" if your printer shrinks prints", { err: String(fmtLen(err, getState().units)), v: String(err > 0 ? tr("further apart") : "closer") })) : "") +
+      tr(". Frame to check, then cut."),
   );
 }
 
@@ -66,7 +67,7 @@ export function alignToPrint(m1: Pt, m2: Pt, allowScale: boolean) {
 export async function exportArtworkSvg() {
   const doc = getState().doc;
   const b = unionBox(doc.items);
-  if (!b) return toast("Nothing to export.", "error");
+  if (!b) return toast(tr("Nothing to export."), "error");
   const pad = 5;
   const x0 = b.minX - pad, y0 = b.minY - pad, w = b.maxX - b.minX + 2 * pad, h = b.maxY - b.minY + 2 * pad;
   const mode = (it: Item) => doc.layers.find((l) => l.id === it.layerId)?.mode ?? "line";
@@ -89,5 +90,5 @@ export async function exportArtworkSvg() {
   const path = await save({ filters: [{ name: "SVG", extensions: ["svg"] }], defaultPath: "artwork.svg" });
   if (!path) return;
   await api.writeText(path, svg);
-  toast(`Exported ${path.split(/[\\/]/).pop()} — print it at 100 % (actual size).`);
+  toast(tr("Exported {v} — print it at 100 % (actual size).", { v: String(path.split(/[\\/]/).pop()) }));
 }

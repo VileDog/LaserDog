@@ -7,6 +7,7 @@
 // Help ▸ Set Up My Laser… on a galvo-card laser opens Laser Settings at Advanced with its checklist open (`setupOpen`).
 // Ticks and notes are kept per laser id in setup-checks.json in the app data folder (not in the laser's settings:
 // they're the user's own record, and sharing a laser doesn't carry them).
+import { t } from "../lib/i18n";
 import { openCalibrate } from "./CalibrateDialog";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -43,26 +44,26 @@ export function checklistSteps(m: Machine): Step[] {
   if (galvoCard(m)) {
     const s: Step[] = [
       {
-        id: "scale", title: "Scale", button: "Measure…",
-        how: "Burn three squares of known size and measure them with a ruler or calipers.",
-        look: "Burned again, the squares measure what they should.",
+        id: "scale", title: t("Scale"), button: t("Measure…"),
+        how: t("Burn three squares of known size and measure them with a ruler or calipers."),
+        look: t("Burned again, the squares measure what they should."),
       },
       {
-        id: "field", title: "Field calibration", button: "Calibrate…",
-        how: "Print the sheet at 100 % (not “fit to page”), burn the dots on it, measure and add a photo, a scan or ruler lengths.",
-        look: "The dots land near the circles; after saving, a square burned at the edge of the field measures right.",
+        id: "field", title: t("Field calibration"), button: t("Calibrate…"),
+        how: t("Print the sheet at 100 % (not “fit to page”), burn the dots on it, measure and add a photo, a scan or ruler lengths."),
+        look: t("The dots land near the circles; after saving, a square burned at the edge of the field measures right."),
       },
       {
-        id: "redDot", title: "Red dot", button: "Align…",
-        how: "Burn the target, press Frame and nudge the red square onto the burned one.",
-        look: "↑ moves the red frame up and → moves it right; the frame starts again after each nudge; Stop Frame stops it.",
+        id: "redDot", title: t("Red dot"), button: t("Align…"),
+        how: t("Burn the target, press Frame and nudge the red square onto the burned one."),
+        look: t("↑ moves the red frame up and → moves it right; the frame starts again after each nudge; Stop Frame stops it."),
       },
     ];
     if (m.controller === "bjjcz" || m.controller === "bsl")
       s.push({
-        id: "timing", title: "Laser timing", button: "Test…",
-        how: "Burn the grid of squares, then click the cleanest square in each row and press Use These.",
-        look: "The short line marks the top-left square; the squares in a row look different from each other.",
+        id: "timing", title: t("Laser timing"), button: t("Test…"),
+        how: t("Burn the grid of squares, then click the cleanest square in each row and press Use These."),
+        look: t("The short line marks the top-left square; the squares in a row look different from each other."),
       });
     return s;
   }
@@ -70,28 +71,28 @@ export function checklistSteps(m: Machine): Step[] {
   const autoFocus = !!m.autoFocus && c.autoFocusSetting;
   const s: Step[] = [
     {
-      id: "test", title: "Connect and a first burn", button: "Test My Laser…",
-      how: "PiLight walks you through connecting, then framing, running, pausing and stopping a 20 mm square.",
-      look: "The frame and the burn sit where they are on the screen.",
+      id: "test", title: t("Connect and a first burn"), button: t("Test My Laser…"),
+      how: t("PiLight walks you through connecting, then framing, running, pausing and stopping a 20 mm square."),
+      look: t("The frame and the burn sit where they are on the screen."),
     },
     {
-      id: "focus", title: "Focus", button: autoFocus ? "Focus" : undefined,
+      id: "focus", title: t("Focus"), button: autoFocus ? t("Focus") : undefined,
       how: autoFocus
-        ? "Put the material under the head and press Focus (connected): the laser finds the height itself."
-        : "Set the height with the laser's focus gauge or as its manual says, on the material you're about to burn.",
-      look: "A small, sharp dot; a short line burns thin and clean.",
+        ? t("Put the material under the head and press Focus (connected): the laser finds the height itself.")
+        : t("Set the height with the laser's focus gauge or as its manual says, on the material you're about to burn."),
+      look: t("A small, sharp dot; a short line burns thin and clean."),
     },
     {
-      id: "material", title: "Material test", button: "Material Test…",
-      how: "Burn a grid of powers and speeds on scrap of a material you use, then save the best square in the Material Library.",
-      look: "The square that's dark and clean without burning through (or that just cuts through, for cutting).",
+      id: "material", title: t("Material test"), button: t("Material Test…"),
+      how: t("Burn a grid of powers and speeds on scrap of a material you use, then save the best square in the Material Library."),
+      look: t("The square that's dark and clean without burning through (or that just cuts through, for cutting)."),
     },
   ];
   if (c.camera !== "none" || m.camera)
     s.push({
-      id: "camera", title: "Camera", button: "Align…",
-      how: "Line the camera's picture up with the bed and the laser with the picture (offset and scale), so a design burns on the material where you see it.",
-      look: "A burned shape lands on its outline in the camera picture.",
+      id: "camera", title: t("Camera"), button: t("Align…"),
+      how: t("Line the camera's picture up with the bed and the laser with the picture (offset and scale), so a design burns on the material where you see it."),
+      look: t("A burned shape lands on its outline in the camera picture."),
     });
   return s;
 }
@@ -102,11 +103,11 @@ export function seenDone(m: Machine, s: { library: { entries: { machineId: strin
   const g = m.galvo;
   if (g && galvoCard(m) && (g.correction || g.galvo1?.scale !== 100 || g.galvo2?.scale !== 100)) out.scale = g.correction ? "measured by the field calibration" : "scale set";
   if (g?.correction) out.field = `calibrated ${g.correction.date}`;
-  if (g && (g.redDotOffsetX || g.redDotOffsetY || (g.redDotScaleX && g.redDotScaleX !== 1) || (g.redDotScaleY && g.redDotScaleY !== 1))) out.redDot = "offset or scale set";
-  if (m.worksSent) out.test = "you said it works";
-  else if (m.jobDone) out.test = "a job has run on it";
+  if (g && (g.redDotOffsetX || g.redDotOffsetY || (g.redDotScaleX && g.redDotScaleX !== 1) || (g.redDotScaleY && g.redDotScaleY !== 1))) out.redDot = t("offset or scale set");
+  if (m.worksSent) out.test = t("you said it works");
+  else if (m.jobDone) out.test = t("a job has run on it");
   const mats = s.library.entries.filter((e) => e.machineId === m.id && (e.tested || e.source === "user")).length;
-  if (mats) out.material = `${mats} material${mats === 1 ? "" : "s"} saved for it`;
+  if (mats) out.material = t("{mats} material{s} saved for it", { mats: String(mats), s: String(mats === 1 ? "" : "s") });
   if (s.cameraCalibs[m.id]) out.camera = "aligned";
   return out;
 }
@@ -139,15 +140,14 @@ export function ChecklistDialog({ m, open, onClose, portal = true }: { m: Machin
     <div className="modal-back" onKeyDown={(e) => e.key === "Escape" && onClose()}>
       <div className="modal setup-checks">
         <header>
-          <h2>Set Up {m.name}</h2>
+          <h2>{t("Set Up")}{" "}{m.name}</h2>
           <button className="icon-btn" onClick={onClose}>✕</button>
         </header>
         <div className="galvo-cal-text red-dot-body">
           <p>
             {galvo
-              ? "Do these once, in this order, with scrap under the lens and the laser focused."
-              : "Do these once with a new laser, in this order, with scrap to burn on."}{" "}
-            Tick each when it's done; a note says what you saw. {left ? `${left} to go.` : "All done."}
+              ? t("Do these once, in this order, with scrap under the lens and the laser focused.")
+              : t("Do these once with a new laser, in this order, with scrap to burn on.")}{" "}{t("Tick each when it's done; a note says what you saw.")}{" "}{left ? t("{left} to go.", { left: String(left) }) : t("All done.")}
           </p>
           <ul className="setup-checks-list">
             {steps.map((s, i) => {
@@ -163,10 +163,10 @@ export function ChecklistDialog({ m, open, onClose, portal = true }: { m: Machin
                     {s.button && <button className="btn small" onClick={() => open(s.id)}>{s.button}</button>}
                   </div>
                   <div className="muted-text">{s.how}</div>
-                  <div className="muted-text">Look for: {s.look}</div>
+                  <div className="muted-text">{t("Look for:")}{" "}{s.look}</div>
                   <input
                     className="setup-checks-note"
-                    placeholder="Note (what you saw)"
+                    placeholder={t("Note (what you saw)")}
                     defaultValue={c?.note ?? ""}
                     key={`${m.id}-${s.id}-${c ? 1 : 0}`}
                     onBlur={(e) => e.target.value !== (c?.note ?? "") && put(s.id, { note: e.target.value })}
@@ -175,11 +175,11 @@ export function ChecklistDialog({ m, open, onClose, portal = true }: { m: Machin
               );
             })}
           </ul>
-          {galvo && <p className="muted-text">Each button opens Tools ▸ Calibrate Laser…, which saves to the laser as you go.</p>}
+          {galvo && <p className="muted-text">{t("Each button opens Tools ▸ Calibrate Laser…, which saves to the laser as you go.")}</p>}
         </div>
         <footer>
           <span style={{ flex: 1 }} />
-          <button className="btn primary" onClick={onClose}>Done</button>
+          <button className="btn primary" onClick={onClose}>{t("Done")}</button>
         </footer>
       </div>
     </div>

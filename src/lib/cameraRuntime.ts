@@ -1,8 +1,9 @@
 // Camera sources (USB camera via getUserMedia, or a photo of the bed), saved
 // calibrations, and the bed-space overlay image drawn under the design.
+import { t as tr } from "./i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { api, events, type XtoolPhoto } from "./api";
-import { applyH, distort, invert3, undistort, warpToBed, type CameraCalib } from "./camera";
+import { applyH, distort, invert3, sameShape, undistort, warpToBed, type CameraCalib } from "./camera";
 import { X1_TARGET_COUNT, x1CalibAt, x1ModelFromBlobs, type Blob, type DotSeen } from "./xcamAlign";
 import type { Pt } from "./types";
 import { getState, inTab, setState, tabLocal, toast } from "./store";
@@ -33,7 +34,7 @@ let liveTimer: ReturnType<typeof setInterval> | null = null;
 export async function listCameras(): Promise<{ id: string; label: string }[]> {
   if (!navigator.mediaDevices?.enumerateDevices) return [];
   const all = await navigator.mediaDevices.enumerateDevices();
-  return all.filter((d) => d.kind === "videoinput").map((d, i) => ({ id: d.deviceId, label: d.label || `Camera ${i + 1}` }));
+  return all.filter((d) => d.kind === "videoinput").map((d, i) => ({ id: d.deviceId, label: d.label || tr("Camera {v}", { v: String(i + 1) }) }));
 }
 
 /** The picture sizes a USB camera can be asked for; smaller ones need less of the USB port. */
@@ -61,7 +62,7 @@ export function openCamera(deviceId: string): Promise<HTMLVideoElement> {
 }
 
 async function openNow(deviceId: string): Promise<HTMLVideoElement> {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access isn't available in this window.");
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error(tr("Camera access isn't available in this window."));
   const key = `${deviceId} ${wanted}`;
   // already open: closing it to open it again at once fails on Windows, where a webcam takes a moment to be let go
   if (deviceId && openFor === key && streaming()) {
@@ -76,7 +77,7 @@ async function openNow(deviceId: string): Promise<HTMLVideoElement> {
   el.srcObject = got;
   stream = got;
   video = el;
-  openFor = key;
+  openFor = `${deviceId || (got.getVideoTracks()[0]?.getSettings().deviceId ?? "")} ${wanted}`;
   // the browser pauses a video that's taken off the page (the align window's next step), and its last picture would
   // then be used for every photo: keep it running for as long as it's the camera
   el.addEventListener("pause", () => { if (video === el) el.play().catch(() => {}); });
@@ -116,10 +117,10 @@ export const openDeviceId = () => stream?.getVideoTracks()[0]?.getSettings().dev
 /** What went wrong with opening a camera, in words. */
 export function cameraError(e: unknown): string {
   const name = (e as DOMException)?.name;
-  if (name === "NotAllowedError") return "Camera access was refused. Allow PiLight in System Settings → Privacy & Security → Camera, then try again.";
-  if (name === "NotReadableError" || name === "AbortError") return "The camera is there, but it didn't start. Close other programs that use it, plug it straight into the computer (not the laser's USB hub), or choose a smaller picture size.";
-  if (name === "NotFoundError" || name === "OverconstrainedError") return "The camera isn't available — is it plugged in?";
-  return `Could not open the camera: ${e}`;
+  if (name === "NotAllowedError") return tr("Camera access was refused. Allow PiLight in System Settings → Privacy & Security → Camera, then try again.");
+  if (name === "NotReadableError" || name === "AbortError") return tr("The camera is there, but it didn't start. Close other programs that use it, plug it straight into the computer (not the laser's USB hub), or choose a smaller picture size.");
+  if (name === "NotFoundError" || name === "OverconstrainedError") return tr("The camera isn't available — is it plugged in?");
+  return tr("Could not open the camera: {e}", { e: String(e) });
 }
 
 export function closeCamera() {
@@ -143,7 +144,7 @@ export async function freshFrame(): Promise<void> {
   }
   if (el.currentTime === from) {
     closeCamera();
-    throw new Error("The camera stopped sending pictures. Check its cable, or choose a smaller picture size.");
+    throw new Error(tr("The camera stopped sending pictures. Check its cable, or choose a smaller picture size."));
   }
 }
 
@@ -201,7 +202,7 @@ function once<T>(sub: (f: (m: T) => void) => Promise<() => void>, ms: number, ti
 
 function needXtool() {
   const s = getState();
-  if (!s.connected || !linkCaps(s).tools) throw new Error("Connect to the laser over the network first.");
+  if (!s.connected || !linkCaps(s).tools) throw new Error(tr("Connect to the laser over the network first."));
 }
 
 /** Ask the xTool X1 for a fresh photo and make it the current image. Takes a
@@ -211,10 +212,10 @@ export async function snapXtool(): Promise<HTMLImageElement> {
   const tab = getState().tabId;
   closeCamera();
   // only the lid camera's photo (the head camera's close-ups arrive on the same event)
-  const result = once<XtoolPhoto>((f) => events.photo((m) => { if (m.camera !== "near") f(m); }), 120_000, { camera: "far", path: null, error: "The laser didn't send a photo (timed out).", blobs: [] });
+  const result = once<XtoolPhoto>((f) => events.photo((m) => { if (m.camera !== "near") f(m); }), 120_000, { camera: "far", path: null, error: tr("The laser didn't send a photo (timed out)."), blobs: [] });
   await api.xtoolCameraSnap(getState().session, "far");
   const m = await result;
-  if (!m.path) throw new Error(m.error ?? "No photo.");
+  if (!m.path) throw new Error(m.error ?? tr("No photo."));
   const img = await decodePhoto(m.path);
   // the tab that asked, wherever it is now
   inTab(tab, () => {
@@ -233,16 +234,16 @@ export async function refreshXtoolField(): Promise<string> {
   const m = getState().machine!;
   const tab = getState().tabId;
   // up to 2 minutes for the lid to be opened (P3), then the photo itself
-  const result = once<XtoolPhoto>((f) => events.photo((p) => { if (p.camera === "field") f(p); }), 200_000, { camera: "field", path: null, error: "The laser didn't send a photo (timed out).", blobs: [] });
+  const result = once<XtoolPhoto>((f) => events.photo((p) => { if (p.camera === "field") f(p); }), 200_000, { camera: "field", path: null, error: tr("The laser didn't send a photo (timed out)."), blobs: [] });
   // the P3 straightens its photo for the material's thickness
   await api.xtoolCameraSnap(getState().session, "main", getState().materialHeight || 0);
   const r = await result;
-  if (!r.path) throw new Error(r.error ?? "No photo.");
+  if (!r.path) throw new Error(r.error ?? tr("No photo."));
   const img = await decodePhoto(r.path);
   const ppm = img.naturalWidth / m.bedW; // the photo covers the field exactly
   const old = getState().cameraCalibs[m.id];
   const calib: CameraCalib = {
-    machineId: m.id, source: XTOOL_FIELD, label: "Laser camera",
+    machineId: m.id, source: XTOOL_FIELD, label: tr("Laser camera"),
     imageW: img.naturalWidth, imageH: img.naturalHeight, k1: 0,
     h: [1 / ppm, 0, 0, 0, 1 / ppm, 0, 0, 0, 1], hInv: [ppm, 0, 0, 0, ppm, 0, 0, 0, 1],
     rmsMm: 0, maxMm: 0, created: new Date().toISOString(),
@@ -255,7 +256,7 @@ export async function refreshXtoolField(): Promise<string> {
     saveCalibs();
     updateOverlay();
   });
-  return "Photo updated.";
+  return tr("Photo updated.");
 }
 
 // ---------------------------------------------------------------- head camera (xTool X1 "near")
@@ -265,7 +266,7 @@ const setHeadCam = (patch: Partial<ReturnType<typeof getState>["headCam"]>) => s
 /** Take a close-up with the head camera where the head is now (no homing). */
 export async function headCamSnap() {
   needXtool();
-  setHeadCam({ open: true, busy: true, at: "where the head is" });
+  setHeadCam({ open: true, busy: true, at: tr("where the head is") });
   try {
     await api.xtoolCameraSnap(getState().session, "near");
   } catch (e) {
@@ -300,7 +301,7 @@ export async function headCamPhoto(m: XtoolPhoto) {
 export async function surveyXtool(points: { laser: Pt; img: Pt }[]): Promise<{ dots: DotSeen[]; bedV: number }> {
   needXtool();
   const m = getState().machine!;
-  const result = once(events.learn, 300_000, { dots: [], error: "The calibration timed out.", bedV: 0 });
+  const result = once(events.learn, 300_000, { dots: [], error: tr("The calibration timed out."), bedV: 0 });
   await api.xtoolCameraLearn(getState().session, m, points.map((p) => [p.laser.x, p.laser.y, p.img.x, p.img.y]));
   const r = await result;
   if (r.error) throw new Error(r.error);
@@ -315,13 +316,13 @@ export async function surveyXtool(points: { laser: Pt; img: Pt }[]): Promise<{ d
 export async function refreshXtool(): Promise<string> {
   const tab = getState().tabId;
   const img = await snapXtool();
-  return inTab(tab, () => alignAndDraw(img)) ?? "Photo updated.";
+  return inTab(tab, () => alignAndDraw(img)) ?? tr("Photo updated.");
 }
 
 /** The new X1 photo: re-aligned from the bed targets when they're all in view, then drawn (in its tab's state). */
 function alignAndDraw(img: HTMLImageElement): string {
   const calib = currentCalib();
-  let note = "Photo updated.";
+  let note = tr("Photo updated.");
   if (calib?.x1) {
     const m = x1ModelFromBlobs(lastBlobs, img.naturalWidth, img.naturalHeight, calib.x1.targets, calib.x1.model);
     const hidden = "error" in m ? 0 : X1_TARGET_COUNT - (m.targetsFound ?? 0);
@@ -369,14 +370,14 @@ export async function loadCalibs() {
       setState({ cameraCalibs: v.calibs ?? {}, cameraDevice: v.device ?? "" });
     }
   } catch (e) {
-    toast(`Could not read camera settings: ${e}`, "error");
+    toast(tr("Could not read camera settings: {e}", { e: String(e) }), "error");
   }
 }
 
 export function saveCalibs() {
   const s = getState();
   invoke("appdata_save", { name: "camera.json", json: JSON.stringify({ calibs: s.cameraCalibs, device: s.cameraDevice, size: wanted }) }).catch((e) =>
-    toast(`Could not save camera settings: ${e}`, "error"),
+    toast(tr("Could not save camera settings: {e}", { e: String(e) }), "error"),
   );
 }
 
@@ -429,9 +430,9 @@ export async function takePhoto(): Promise<string> {
   if (calib && isNet(calib.source)) {
     const tab = s.tabId;
     const img = await snapNet(calib.source);
-    if (img.naturalWidth !== calib.imageW || img.naturalHeight !== calib.imageH) throw new Error("The camera's picture has a different size now. Align it again with Tools ▸ Calibrate Laser….");
+    if (img.naturalWidth !== calib.imageW || img.naturalHeight !== calib.imageH) throw new Error(tr("The camera's picture has a different size now. Align it again with Tools ▸ Calibrate Laser…."));
     inTab(tab, () => { setState({ cameraDevice: calib.source }); updateOverlay(); });
-    return "Photo updated.";
+    return tr("Photo updated.");
   }
   if (calib && !isStill(calib.source)) {
     // the aligned camera, opened again if it was lost, and a picture from now
@@ -442,9 +443,10 @@ export async function takePhoto(): Promise<string> {
       throw new Error(cameraError(e));
     }
     await freshFrame();
+    if (!sameShape(calib, sourceSize())) throw new Error(tr("The camera's picture has a different shape now, so the alignment doesn't fit. Align it again with Tools ▸ Calibrate Laser…."));
   }
-  if (!updateOverlay()) throw new Error(calib?.source === PHOTO ? "Load a new photo with Align… to refresh a photo overlay." : "The camera isn't available — is it plugged in?");
-  return "Photo updated.";
+  if (!updateOverlay()) throw new Error(calib?.source === PHOTO ? tr("Load a new photo with Align… to refresh a photo overlay.") : tr("The camera isn't available — is it plugged in?"));
+  return tr("Photo updated.");
 }
 
 /** Re-warp the current frame into bed space. */
@@ -453,6 +455,8 @@ export function updateOverlay(): boolean {
   const calib = effectiveCalib();
   const m = s.machine;
   if (!calib || !m) return false;
+  // a webcam that opened at another shape than it was lined up with: nothing rather than a picture in the wrong place
+  if (sourceElement() instanceof HTMLVideoElement && !sameShape(calib, sourceSize())) return false;
   const frame = grabFrame();
   if (!frame) return false;
   const ppm = Math.min(3, 1600 / Math.max(m.bedW, m.bedH));

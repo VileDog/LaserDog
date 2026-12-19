@@ -175,7 +175,7 @@ export function ArrayButton() {
       <Toggle label={t("Group")} value={group} onChange={setGroup} hint={kind === "path" ? t("Put the copies in one group, so they move together") : t("Put the original and its copies in one group, so they move together")} />
       <div className="row array-ok">
         <button className="btn small" title={t("Close without changing the design (Esc)")} onClick={() => finish(false)}>{t("Cancel")}</button>
-        <button className="btn small primary" title={okTip} disabled={!copies.length} onClick={() => finish(true)}>OK</button>
+        <button className="btn small primary" title={okTip} disabled={!copies.length} onClick={() => finish(true)}>{t("OK")}</button>
       </div>
       </>)}
     </div>
@@ -262,7 +262,7 @@ function NestPanel({ onDone }: { onDone: () => void }) {
       </div>
       <div className="row array-ok">
         <button className="btn small" title={t("Close without changing the design (Esc)")} onClick={onDone}>{t("Cancel")}</button>
-        <button className="btn small primary" title={[t("Nest the parts with these settings (Esc cancels)"), t("Groups nest as one piece. Nothing is placed inside holes. Parts that don't fit go beside the work area and aren't burned.")].join("\n")} onClick={() => { nestSelection(s); onDone(); }}>OK</button>
+        <button className="btn small primary" title={[t("Nest the parts with these settings (Esc cancels)"), t("Groups nest as one piece. Nothing is placed inside holes. Parts that don't fit go beside the work area and aren't burned.")].join("\n")} onClick={() => { nestSelection(s); onDone(); }}>{t("OK")}</button>
       </div>
     </>
   );

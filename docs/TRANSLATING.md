@@ -71,6 +71,6 @@ English isn't in the files yet: please report it.
   Don't call `t()` at the top of `main.tsx`, `prefs.ts`, `themes.ts`, `simLink.ts`
   or `i18n.ts`: they run before the language is read.
 - Numbers and dates: use `Intl` with `language()` from i18n.ts.
-- Translated so far (2026-12-06): the native menus, toolbars, the tool rail, dock panels,
-  right-click menus and the design canvas. Dialogs, wizards, messages from the
-  Rust side and the help pages are still English-only.
+- Ready for translating (2026-12-18): the native menus, toolbars, panels, the design canvas, and the dialogs, wizards
+  and messages made in TypeScript. Messages from the Rust side and the help pages are still English-only. Italian covers
+  all of it; the other languages have yet to catch up with the dialogs.

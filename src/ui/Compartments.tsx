@@ -1,3 +1,4 @@
+import { t as tr } from "../lib/i18n";
 import { useRef } from "react";
 import type { BoxResult } from "../lib/boxMaker";
 import { useStore } from "../lib/store";
@@ -27,7 +28,7 @@ export function CompartmentRow(props: {
     <div className="comp-row">
       <div className="comp-head">
         <span className="field-label">{props.label}</span>
-        <button className="link-btn" disabled={!props.wanted?.some((x) => x != null)} onClick={() => props.onChange(undefined)}>Make even</button>
+        <button className="link-btn" disabled={!props.wanted?.some((x) => x != null)} onClick={() => props.onChange(undefined)}>{tr("Make even")}</button>
       </div>
       <div className="comp-inputs">
         {sizes.map((sz, i) => (
@@ -36,7 +37,7 @@ export function CompartmentRow(props: {
             key={`${i}:${wanted[i] ?? "a"}:${sz.toFixed(2)}`}
             defaultValue={wanted[i] != null ? show(wanted[i]!, 2) : ""}
             placeholder={show(sz, 1)}
-            title={wanted[i] != null ? `Fixed size (${units}) — clear it to make this compartment auto` : `Auto — type a size in ${units} to fix it`}
+            title={wanted[i] != null ? tr("Fixed size ({units}) — clear it to make this compartment auto", { units: String(units) }) : tr("Auto — type a size in {units} to fix it", { units: String(units) })}
             className={wanted[i] != null ? "fixed" : ""}
             onBlur={(e) => set(i, e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
@@ -120,9 +121,9 @@ export function TopView(props: {
             <rect x={sx(t)} y={sy(y + t / 2)} width={(W - 2 * t) * k} height={Math.max(2, t * k)} fill="#ff9b54" />
           </g>
         ))}
-        <text x={VW / 2} y={VH - 2} textAnchor="middle" fontSize={9} style={{ fill: "var(--muted)" }}>front</text>
+        <text x={VW / 2} y={VH - 2} textAnchor="middle" fontSize={9} style={{ fill: "var(--muted)" }}>{tr("front")}</text>
       </svg>
-      <div className="muted-text">Drag a divider to resize the compartments beside it · Alt = 0.1 mm steps</div>
+      <div className="muted-text">{tr("Drag a divider to resize the compartments beside it · Alt = 0.1 mm steps")}</div>
     </div>
   );
 }

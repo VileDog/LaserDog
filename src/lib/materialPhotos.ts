@@ -3,6 +3,7 @@
 // (src-tauri/src/material_photos.rs); the library only holds their ids. Exports and laser backups carry them along;
 // sharing a laser never does (sharedLasers.ts picks what it sends).
 import { invoke } from "@tauri-apps/api/core";
+import { t } from "./i18n";
 import type { CutSettings, MaterialEntry } from "./library";
 
 export interface MaterialPhoto {
@@ -43,7 +44,7 @@ export function photoUrl(id: string): Promise<string> {
  *  into the file, such as where it was taken. */
 function jpegOf(src: HTMLImageElement | HTMLVideoElement): string {
   const [w, h] = src instanceof HTMLVideoElement ? [src.videoWidth, src.videoHeight] : [src.naturalWidth, src.naturalHeight];
-  if (!w || !h) throw new Error("That picture is empty.");
+  if (!w || !h) throw new Error(t("That picture is empty."));
   const k = Math.min(1, SIDE / Math.max(w, h));
   const c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(w * k));
@@ -68,14 +69,14 @@ export const PHOTO_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "heic", "heif"];
 
 export async function readPicture(path: string): Promise<HTMLImageElement> {
   const ext = path.split(".").pop()?.toLowerCase() ?? "";
-  if (!PHOTO_EXTENSIONS.includes(ext)) throw new Error("Pick a photo: a JPEG, PNG, WebP or HEIC file.");
+  if (!PHOTO_EXTENSIONS.includes(ext)) throw new Error(t("Pick a photo: a JPEG, PNG, WebP or HEIC file."));
   const b64 = await invoke<string>("read_file_b64", { path });
   const img = new Image();
   img.src = `data:image/${ext === "jpg" ? "jpeg" : ext};base64,${b64}`;
   try {
     await img.decode();
   } catch {
-    throw new Error(ext.startsWith("hei") ? "This computer can't open HEIC photos. Save it as a JPEG first." : "That photo couldn't be opened.");
+    throw new Error(ext.startsWith("hei") ? t("This computer can't open HEIC photos. Save it as a JPEG first.") : t("That photo couldn't be opened."));
   }
   return img;
 }

@@ -1,4 +1,5 @@
 // Arranging and design tools: clipboard, align, flip, rotate, trace, groups, weld / offset, arrays, shapes.
+import { t as tr } from "../i18n";
 import { workArea } from "../workArea";
 import { fmtLen } from "../units";
 import { api } from "../api";
@@ -102,7 +103,7 @@ export function moveSelectionToLaser() {
   const s = getState();
   const b = unionBox(selectedItems());
   if (!b) return;
-  if (!s.connected || !s.status?.hasPos) return toast("Connect to the laser first, so PiLight knows where the head is.", "error");
+  if (!s.connected || !s.status?.hasPos) return toast(tr("Connect to the laser first, so PiLight knows where the head is."), "error");
   const dx = s.status.x - (b.minX + b.maxX) / 2, dy = s.status.y - (b.minY + b.maxY) / 2;
   updateItems(s.selection, (it) => translate(it, dx, dy));
 }
@@ -128,7 +129,7 @@ export function rotateSelection(deg: number) {
 export async function traceSelection(smooth = true, centerline = false) {
   const st = getState();
   const imgs = selectedItems().filter((i): i is ImageItem => i.kind === "image");
-  if (!imgs.length) return toast("Select a bitmap image to trace.", "error");
+  if (!imgs.length) return toast(tr("Select a bitmap image to trace."), "error");
   const raws: Path[][] = [];
   for (const im of imgs) {
     // centerline: one line down the middle of each stroke (branches under 1 mm are dropped)
@@ -152,7 +153,7 @@ export async function traceSelection(smooth = true, centerline = false) {
   };
   if (!finishEdit(st, imgs, () => { imgs.forEach((im, i) => trace(im, raws[i])); addItems(made); })) return;
   const n = made.reduce((t, m) => t + (m.kind === "vector" ? m.paths.length : 0), 0);
-  toast(centerline ? `Traced ${n} center lines — put them on a line layer to engrave each stroke once.` : `Traced ${n} outlines`);
+  toast(centerline ? tr("Traced {n} center lines — put them on a line layer to engrave each stroke once.", { n: String(n) }) : tr("Traced {n} outlines", { n: String(n) }));
 }
 
 // ---------------------------------------------------------------- design tools
@@ -187,7 +188,7 @@ export function exitGroup() {
 export function groupSelection() {
   const sel = getState().selection;
   // a group counts as one object: grouping a lone group again would only wrap it
-  if (objectsOf(selectedItems()).length < 2) return toast("Select two or more objects to group.");
+  if (objectsOf(selectedItems()).length < 2) return toast(tr("Select two or more objects to group."));
   const gid = newId("g");
   updateItems(sel, (it) => pushGroup(it, gid));
 }
@@ -201,7 +202,7 @@ export function ungroupSelection() {
 export function distribute(horizontal: boolean) {
   // a group is one object, spaced by its own outline
   const objs = objectsOf(selectedItems());
-  if (objs.length < 3) return toast("Select three or more objects to distribute.");
+  if (objs.length < 3) return toast(tr("Select three or more objects to distribute."));
   const boxes = objs.map((obj) => ({ obj, b: unionBox(obj)! }));
   const key = (b: ReturnType<typeof itemBox>) => (horizontal ? (b.minX + b.maxX) / 2 : (b.minY + b.maxY) / 2);
   boxes.sort((a, c) => key(a.b) - key(c.b));
@@ -243,10 +244,10 @@ export async function booleanSelection(op: keyof typeof OP_NAMES) {
   const s = getState();
   // keep click order so "subtract" removes later picks from the first one
   const items = s.selection.map((id) => s.doc.items.find((i) => i.id === id)).filter((i): i is VectorItem => i?.kind === "vector");
-  if (items.length < 2) return toast(`${OP_NAMES[op]} needs two or more closed vector shapes selected.`);
+  if (items.length < 2) return toast(tr("{v} needs two or more closed vector shapes selected.", { v: String(OP_NAMES[op]) }));
   try {
     const paths = await api.booleanOp(items.map((i) => i.paths), op);
-    if (!paths.length) return toast("The result is empty — the shapes don't overlap that way.", "error");
+    if (!paths.length) return toast(tr("The result is empty — the shapes don't overlap that way."), "error");
     const it: VectorItem = { kind: "vector", id: newId(), layerId: items[0].layerId, name: `${OP_NAMES[op]} result`, paths };
     const remove = new Set(items.map((i) => i.id));
     finishEdit(s, items, () => {
@@ -288,7 +289,7 @@ export async function offsetSelection(o: Offset) {
   clearBooleanPreview();
   const s = getState();
   const items = selectedItems().filter((i): i is VectorItem => i.kind === "vector");
-  if (!items.length) return toast("Select closed vector shapes to offset.");
+  if (!items.length) return toast(tr("Select closed vector shapes to offset."));
   try {
     const r = await runOffset(items, o);
     const by = fmtLen(o.distance, s.units);
@@ -296,7 +297,7 @@ export async function offsetSelection(o: Offset) {
       ([["outset", r.items[i].outward], ["inset", r.items[i].inward]] as const)
         .filter(([, paths]) => paths.length)
         .map(([what, paths]): VectorItem => ({ kind: "vector", id: newId(), layerId: it.layerId, name: `${it.name} ${what} ${by}`, paths })));
-    if (!made.length) return toast(o.direction === "out" ? "Only closed shapes can be offset." : "Nothing left — the inset is larger than the shape.", "error");
+    if (!made.length) return toast(o.direction === "out" ? tr("Only closed shapes can be offset.") : tr("Nothing left — the inset is larger than the shape."), "error");
     const remove = o.keep ? new Set<string>() : new Set(items.map((i) => i.id));
     finishEdit(s, items, () => {
       const doc = getState().doc;
@@ -409,12 +410,12 @@ export function commitCopies(copies: Item[], group?: "all" | "copies", originals
     copies = copies.map((c) => pushGroup(c, gid));
   }
   commit({ ...s.doc, items: [...items, ...copies] }, { selection: [...s.selection, ...copies.map((m) => m.id)], ghosts: [] });
-  toast(`Added ${copies.length} cop${copies.length === 1 ? "y" : "ies"}.`);
+  toast(tr("Added {length} cop{v}.", { length: String(copies.length), v: String(copies.length === 1 ? "y" : "ies") }));
 }
 
 export function gridArray(cols: number, rows: number, gapX: number, gapY: number) {
   const items = selectedItems();
-  if (!items.length) return toast("Select something to array.");
+  if (!items.length) return toast(tr("Select something to array."));
   commitCopies(gridCopies(items, cols, rows, gapX, gapY));
 }
 

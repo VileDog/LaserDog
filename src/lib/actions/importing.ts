@@ -1,4 +1,5 @@
 // Opening files: pictures (cached, turned gray) and vector imports placed on the work area.
+import { t } from "../i18n";
 import { workArea } from "../workArea";
 import { fmtSizeU } from "../units";
 import { getPrefs } from "../prefs";
@@ -83,10 +84,10 @@ export async function importFile(path: string) {
     if (ext === "svg") {
       const text = await api.readText(path);
       const r = parseSvg(text);
-      if (!r.paths.length) return toast("No drawable shapes found in that SVG.", "error");
+      if (!r.paths.length) return toast(t("No drawable shapes found in that SVG."), "error");
       placeSvg(name, r.elements);
-      if (r.skipped) toast(`Imported ${name}. ${r.skipped} text/image element(s) skipped — convert text to paths first.`);
-      else toast(`Imported ${name}${r.elements.length > 1 ? `: ${r.elements.length} shapes, grouped` : ""}`);
+      if (r.skipped) toast(t("Imported {name}. {skipped} text/image element(s) skipped — convert text to paths first.", { name: String(name), skipped: String(r.skipped) }));
+      else toast(r.elements.length > 1 ? t("Imported {name}: {n} shapes, grouped", { name, n: r.elements.length }) : t("Imported {name}", { name: String(name) }));
       return;
     }
     if (ext === "pdf" || ext === "ai") {
@@ -101,7 +102,7 @@ export async function importFile(path: string) {
       return;
     }
     const mime = mimeFor(name);
-    if (!mime) return toast(`Can't import .${ext} files (supported: SVG, DXF, PDF, AI, LightBurn projects and bitmaps).`, "error");
+    if (!mime) return toast(t("Can't import .{ext} files (supported: SVG, DXF, PDF, AI, LightBurn projects and bitmaps).", { ext: String(ext) }), "error");
     const b64 = await api.readB64(path);
     const info = await api.importImage(b64);
     await cacheImage(info.id, `data:${mime};base64,${b64}`);
@@ -117,7 +118,7 @@ export async function importFile(path: string) {
       ...(getPrefs().centerAnchorOnImport ? { anchor: [0.5, 0.5] as [number, number] } : {}),
     };
     addItems([it]);
-    toast(`Imported ${name} (${info.w}×${info.h} px)`);
+    toast(t("Imported {name} ({w}×{h} px)", { name: String(name), w: String(info.w), h: String(info.h) }));
   } catch (e) {
     toast(String(e), "error");
   }
@@ -165,12 +166,12 @@ export function placeVector(name: string, parts: { label: string; r: VectorImpor
   const big = totalW > bedW || totalH > bedH;
   const warnings = [...new Set(parts.flatMap((p) => p.r.warnings).filter((w) => !w.startsWith("Imported page")))];
   const notes = [
-    parts.length > 1 ? `${parts.length} pages side by side, each grouped` : fmtSizeU(totalW, totalH, getState().units, getState().units === "in" ? 2 : 1),
-    parts.length === 1 && parts[0].r.groups.length > 1 ? `${parts[0].r.groups.length} layers, grouped` : "",
+    parts.length > 1 ? t("{length} pages side by side, each grouped", { length: String(parts.length) }) : fmtSizeU(totalW, totalH, getState().units, getState().units === "in" ? 2 : 1),
+    parts.length === 1 && parts[0].r.groups.length > 1 ? t("{v} layers, grouped", { v: String(parts[0].r.groups.length) }) : "",
     ...warnings,
-    big ? "It's larger than the work area — scale it down or check the units." : "",
+    big ? t("It's larger than the work area — scale it down or check the units.") : "",
   ].filter(Boolean);
-  toast(`Imported ${name}: ${notes.join(" · ")}`, big ? "error" : "info");
+  toast(t("Imported {name}: {v}", { name: String(name), v: String(notes.join(" · ")) }), big ? "error" : "info");
 }
 
 export async function importDialog() {

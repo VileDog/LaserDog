@@ -27,50 +27,50 @@ export function TextEditor({ item }: { item: VectorItem }) {
   };
   return (
     <div className="sub-box">
-      <div className="mini-title">Text</div>
+      <div className="mini-title">{t("Text")}</div>
       <textarea ref={ta} value={spec.content} rows={2} onChange={(e) => setSpec({ ...spec, content: e.target.value })} onBlur={() => apply(spec)} />
       <div className="row">
         <FontPicker value={spec.font} onChange={(font) => apply({ ...spec, font })} />
       </div>
       <div className="row">
-        <Num label="Size" unit="mm" value={spec.size} min={1} onChange={(size) => apply({ ...spec, size })} />
-        <Toggle label="Bold" value={spec.bold} onChange={(bold) => apply({ ...spec, bold })} />
-        <Toggle label="Italic" value={spec.italic} onChange={(italic) => apply({ ...spec, italic })} />
+        <Num label={t("Size")} unit="mm" value={spec.size} min={1} onChange={(size) => apply({ ...spec, size })} />
+        <Toggle label={t("Bold")} value={spec.bold} onChange={(bold) => apply({ ...spec, bold })} />
+        <Toggle label={t("Italic")} value={spec.italic} onChange={(italic) => apply({ ...spec, italic })} />
       </div>
       {!spec.onPath && (
         <>
           <Segmented<"horizontal" | "vertical">
             value={spec.orientation === "vertical" ? "vertical" : "horizontal"}
             onChange={(o) => apply({ ...spec, orientation: o === "vertical" ? "vertical" : undefined })}
-            options={[["horizontal", "Horizontal"], ["vertical", "Vertical", "Letters one under the other; each line is a column"]]}
+            options={[["horizontal", t("Horizontal")], ["vertical", t("Vertical"), t("Letters one under the other; each line is a column")]]}
           />
           {spec.content.includes("\n") && (
             <Segmented<"left" | "center" | "right">
               value={spec.align ?? "left"}
               onChange={(align) => apply({ ...spec, align })}
-              options={[["left", "⇤ Left"], ["center", "↔ Center"], ["right", "Right ⇥"]]}
+              options={[["left", "⇤ Left"], ["center", "↔ Center"], ["right", t("Right ⇥")]]}
             />
           )}
           <div className="grid2">
-            <Num label="Letter spacing" unit="mm" value={spec.letterSpacing ?? 0} step={0.1} onChange={(letterSpacing) => apply({ ...spec, letterSpacing })} hint="Extra space between letters (negative tightens)" />
+            <Num label={t("Letter spacing")} unit="mm" value={spec.letterSpacing ?? 0} step={0.1} onChange={(letterSpacing) => apply({ ...spec, letterSpacing })} hint={t("Extra space between letters (negative tightens)")} />
             {spec.content.includes("\n") && (
-              <Num label="Line spacing" value={spec.lineSpacing ?? 1.2} min={0.5} max={5} step={0.1} onChange={(lineSpacing) => apply({ ...spec, lineSpacing })} hint="Distance between lines, as a multiple of the text size" />
+              <Num label={t("Line spacing")} value={spec.lineSpacing ?? 1.2} min={0.5} max={5} step={0.1} onChange={(lineSpacing) => apply({ ...spec, lineSpacing })} hint={t("Distance between lines, as a multiple of the text size")} />
             )}
           </div>
         </>
       )}
       {spec.onPath && (
         <div className="on-path">
-          <div className="mini-title">On path</div>
+          <div className="mini-title">{t("On path")}</div>
           <div className="grid2">
-            <Num label="Slide" unit="mm" value={spec.onPath.offset} step={1} onChange={(offset) => apply({ ...spec, onPath: { ...spec.onPath!, offset } })} hint="Move the text along the curve" />
-            <Num label="Letter spacing" unit="mm" value={spec.onPath.spacing} step={0.1} onChange={(spacing) => apply({ ...spec, onPath: { ...spec.onPath!, spacing } })} />
-            <Num label="Distance" unit="mm" value={spec.onPath.lift} step={0.5} onChange={(lift) => apply({ ...spec, onPath: { ...spec.onPath!, lift } })} hint="Gap between the curve and the baseline" />
+            <Num label={t("Slide")} unit="mm" value={spec.onPath.offset} step={1} onChange={(offset) => apply({ ...spec, onPath: { ...spec.onPath!, offset } })} hint={t("Move the text along the curve")} />
+            <Num label={t("Letter spacing")} unit="mm" value={spec.onPath.spacing} step={0.1} onChange={(spacing) => apply({ ...spec, onPath: { ...spec.onPath!, spacing } })} />
+            <Num label={t("Distance")} unit="mm" value={spec.onPath.lift} step={0.5} onChange={(lift) => apply({ ...spec, onPath: { ...spec.onPath!, lift } })} hint={t("Gap between the curve and the baseline")} />
             <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingTop: 14 }}>
-              <Toggle label="Other side" value={spec.onPath.flip} onChange={(flip) => apply({ ...spec, onPath: { ...spec.onPath!, flip } })} hint="On a circle: inside, along the bottom" />
+              <Toggle label={t("Other side")} value={spec.onPath.flip} onChange={(flip) => apply({ ...spec, onPath: { ...spec.onPath!, flip } })} hint={t("On a circle: inside, along the bottom")} />
             </div>
           </div>
-          <button className="link-btn" onClick={() => takeTextOffPath(item.id)}>Straighten (take off the path)</button>
+          <button className="link-btn" onClick={() => takeTextOffPath(item.id)}>{t("Straighten (take off the path)")}</button>
         </div>
       )}
       <VariableTextBox showHelp onInsert={insert} />
@@ -120,14 +120,14 @@ export function EditItemDialog() {
   }, [id]);
   // closed, or the item was deleted / turned into a path meanwhile
   if (!id || !it || it.kind !== "vector" || !kind) return null;
-  const title = kind === "text" ? (it.text!.onPath ? "Text on Path" : "Text") : kind === "barcode" ? "QR Code / Barcode" : "Shape";
+  const title = kind === "text" ? (it.text!.onPath ? t("Text on Path") : "Text") : kind === "barcode" ? t("QR Code / Barcode") : "Shape";
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal edit-item-dialog">
         <header>
           <h2>{title}</h2>
-          <span className="muted-text">Changes apply as you make them</span>
-          <button className="icon-btn" onClick={close} title="Close (Esc)">✕</button>
+          <span className="muted-text">{t("Changes apply as you make them")}</span>
+          <button className="icon-btn" onClick={close} title={t("Close (Esc)")}>✕</button>
         </header>
         <div className="edit-item-body">
           {kind === "text" && <TextEditor item={it} />}
@@ -135,7 +135,7 @@ export function EditItemDialog() {
           {kind === "barcode" && <BarcodeEditor item={it} />}
           <div className="row">
             <span className="spacer" />
-            <button className="btn primary" onClick={close}>Done</button>
+            <button className="btn primary" onClick={close}>{t("Done")}</button>
           </div>
         </div>
       </div>

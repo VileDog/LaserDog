@@ -1,5 +1,6 @@
 // Font picker: every font installed on the computer, searchable, each name
 // shown in its own typeface, recently used fonts first.
+import { t } from "../lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
@@ -77,7 +78,7 @@ export function FontPicker({ value, onChange, disabled }: { value: string; onCha
         disabled={disabled}
         style={{ fontFamily: `"${value}", sans-serif` }}
         onClick={() => { setOpen(!open); setHi(0); }}
-        title={disabled ? "Select a piece of text to change its font" : installed ? value : `${value} isn't installed on this computer — a fallback font is used`}
+        title={disabled ? t("Select a piece of text to change its font") : installed ? value : t("{value} isn't installed on this computer — a fallback font is used", { value: String(value) })}
       >
         {value}{!installed && " ⚠"}
         <span className="caret">▾</span>
@@ -86,7 +87,7 @@ export function FontPicker({ value, onChange, disabled }: { value: string; onCha
         <div className="font-pop">
           <input
             autoFocus
-            placeholder={ready ? `Search ${fonts.length} fonts…` : "Search fonts… (reading the full list)"}
+            placeholder={ready ? t("Search {length} fonts…", { length: String(fonts.length) }) : t("Search fonts… (reading the full list)")}
             value={q}
             onChange={(e) => { setQ(e.target.value); setHi(0); }}
             onKeyDown={(e) => {
@@ -104,7 +105,7 @@ export function FontPicker({ value, onChange, disabled }: { value: string; onCha
             {shown.all.map((f, i) => (
               <FontRow key={f} i={i} f={f} on={f === value} hi={i === hi} sep={shown.recent.length > 0 && i === shown.recent.length} onPick={pick} />
             ))}
-            {!shown.all.length && <div className="muted-text">No font matches “{q}”.</div>}
+            {!shown.all.length && <div className="muted-text">{t("No font matches “")}{q}”.</div>}
           </div>
         </div>
       )}

@@ -256,18 +256,18 @@ export function isMenuKey(a: string): boolean {
 export function reservedKey(a: string, mac = isMac): string | null {
   const n = normAccel(a, mac);
   const fixed: Record<string, string> = {
-    "CmdOrCtrl+C": "Copy", "CmdOrCtrl+X": "Cut", "CmdOrCtrl+V": "Paste",
+    "CmdOrCtrl+C": t("Copy"), "CmdOrCtrl+X": t("Cut"), "CmdOrCtrl+V": t("Paste"),
     ...(mac
-      ? { "CmdOrCtrl+H": "Hide PiLight", "CmdOrCtrl+Alt+H": "Hide Others", "CmdOrCtrl+M": "Minimize", "Ctrl+CmdOrCtrl+F": "Toggle Full Screen", "CmdOrCtrl+Tab": "Switch apps", "Ctrl+Tab": "Next tab", "Ctrl+Shift+Tab": "Previous tab" }
-      : { "CmdOrCtrl+Tab": "Next tab", "CmdOrCtrl+Shift+Tab": "Previous tab" }),
+      ? { "CmdOrCtrl+H": t("Hide PiLight"), "CmdOrCtrl+Alt+H": t("Hide Others"), "CmdOrCtrl+M": t("Minimize"), "Ctrl+CmdOrCtrl+F": t("Toggle Full Screen"), "CmdOrCtrl+Tab": t("Switch apps"), "Ctrl+Tab": t("Next tab"), "Ctrl+Shift+Tab": t("Previous tab") }
+      : { "CmdOrCtrl+Tab": t("Next tab"), "CmdOrCtrl+Shift+Tab": t("Previous tab") }),
   };
   if (fixed[n]) return fixed[n];
   const parts = n.split("+");
   const key = parts[parts.length - 1];
   const cmd = parts.includes("CmdOrCtrl") || parts.includes("Ctrl");
-  if (!cmd && ["Left", "Right", "Up", "Down", "PageUp", "PageDown"].includes(key)) return "Nudge / align";
-  if (!cmd && ["Delete", "Backspace"].includes(key)) return "Delete";
-  if (!cmd && ["Escape", "Enter", "Space", "Tab"].includes(key)) return { Escape: "Cancel / deselect", Enter: "Finish a line", Space: "Pan", Tab: "Move between fields" }[key]!;
+  if (!cmd && ["Left", "Right", "Up", "Down", "PageUp", "PageDown"].includes(key)) return t("Nudge / align");
+  if (!cmd && ["Delete", "Backspace"].includes(key)) return t("Delete");
+  if (!cmd && ["Escape", "Enter", "Space", "Tab"].includes(key)) return { Escape: t("Cancel / deselect"), Enter: t("Finish a line"), Space: t("Pan"), Tab: t("Move between fields") }[key]!;
   return null;
 }
 

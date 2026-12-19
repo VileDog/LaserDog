@@ -1,4 +1,5 @@
 // Production runs: variable text (serials, dates, CSV rows) and the run counter.
+import { t } from "../i18n";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { itemBox } from "../geom";
@@ -24,8 +25,8 @@ export function initSeries() {
       return;
     }
     setState({ series: next });
-    if (s.series.kind === "running" && next.kind === "idle" && r !== "finished") toast(`Series stopped after run ${s.series.run} of ${s.series.total}.`, "error");
-    else if (s.series.kind === "running" && next.kind === "idle") toast(`Series done: ${s.series.total} runs.`);
+    if (s.series.kind === "running" && next.kind === "idle" && r !== "finished") toast(t("Series stopped after run {run} of {total}.", { run: String(s.series.run), total: String(s.series.total) }), "error");
+    else if (s.series.kind === "running" && next.kind === "idle") toast(t("Series done: {total} runs.", { total: String(s.series.total) }));
     if (next.kind === "countdown") {
       // the next run starts in its own tab: at once if it's in front, else when it next comes to the front (starting
       // a job waits on things, which only the front tab can do)
@@ -33,7 +34,7 @@ export function initSeries() {
       const at = next.at;
       setTimeout(() => {
         if (getState().tabId !== tab) {
-          if (inTab(tab, () => getState().series.kind === "countdown")) toast("A series' next run is waiting: it starts when you go to its tab.");
+          if (inTab(tab, () => getState().series.kind === "countdown")) toast(t("A series' next run is waiting: it starts when you go to its tab."));
           return;
         }
         const c = getState().series;
@@ -43,7 +44,7 @@ export function initSeries() {
   });
 }
 
-const MOVED = "The series ended: its next run was for another laser or page.";
+const MOVED = t("The series ended: its next run was for another laser or page.");
 const moved = (s: SeriesState & { key?: string }) => s.key !== undefined && s.key !== seriesKey();
 
 /** A countdown has run out: start the next run, if the laser, connection and page are still the ones it's for. */
@@ -114,11 +115,11 @@ export async function loadCsv() {
   if (!path || Array.isArray(path)) return;
   try {
     const csv = parseCsv(await api.readText(path), path.split(/[\\/]/).pop() ?? "data.csv");
-    if (!csv.rows.length) return toast("That file has a header row but no data rows.", "error");
+    if (!csv.rows.length) return toast(t("That file has a header row but no data rows."), "error");
     await setVars({ csv, row: 0 });
-    toast(`Loaded ${csv.rows.length} rows · columns: ${csv.headers.join(", ")}`);
+    toast(t("Loaded {length} rows · columns: {v}", { length: String(csv.rows.length), v: String(csv.headers.join(", ")) }));
   } catch (e) {
-    toast(`Could not read the CSV: ${e}`, "error");
+    toast(t("Could not read the CSV: {e}", { e: String(e) }), "error");
   }
 }
 
@@ -129,6 +130,6 @@ export async function advanceVars() {
   const v = doc.vars ?? defaultVars();
   if (!v.autoAdvance) return;
   const next = advance(v);
-  if (!next) return toast("That was the last CSV row — variable text stays on it.");
+  if (!next) return toast(t("That was the last CSV row — variable text stays on it."));
   setState({ doc: { ...doc, vars: next }, dirty: true });
 }

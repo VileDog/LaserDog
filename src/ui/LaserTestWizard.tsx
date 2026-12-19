@@ -3,6 +3,7 @@
 // xTool Studio…) and PiLight records what it and the laser say to each other (`laserlink::recorder`), so PiLight can
 // learn it. What can be recorded, and how, is in lib/laserTest.ts. Nothing moves or fires unless the user presses a
 // button here or in their app.
+import { t as tr } from "../lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { downloadDir, join } from "@tauri-apps/api/path";
@@ -19,7 +20,7 @@ import { Num } from "./fields";
 
 const OS: Os = typeof navigator === "undefined" || /Mac/.test(navigator.platform) ? "mac" : /Win/.test(navigator.platform) ? "windows" : "linux";
 const APPS = ["LightBurn", "xTool Studio", "Another app"];
-const KIND: Record<Target["kind"], string> = { serial: "USB", grbl: "Network", ruida: "Network", xtool: "xTool", network: "Network", usb: "USB galvo" };
+const KIND: Record<Target["kind"], string> = { serial: "USB", grbl: "Network", ruida: "Network", xtool: "xTool", network: "Network", usb: tr("USB galvo") };
 
 type Answer = "worked" | "failed" | "skipped";
 interface Result { answer: Answer; comment: string; bytes: number; seen: string[] }
@@ -77,7 +78,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
 
   const mine = s.by === "pilight";
   const target: Target | null = s.typed ? { kind: s.kind, name: "", address: s.address.trim(), baud: 0 } : s.target;
-  const app = s.app === "Another app" ? s.other.trim() || "your laser app" : s.app;
+  const app = s.app === "Another app" ? s.other.trim() || tr("your laser app") : s.app;
   const way = target ? wayFor(target, s.listen) : "bridge";
   const no = target && cantRecord(target, OS);
   const caps = capsFor(machine);
@@ -179,7 +180,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
     set(p);
   };
 
-  const start = () => run(mine ? "Starting…" : "Starting the recording…", async () => {
+  const start = () => run(mine ? "Starting…" : tr("Starting the recording…"), async () => {
     set({ results: [], saved: false, issue: "", text: "", job: "" });
     if (mine) {
       const m = machine!;
@@ -238,7 +239,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
     }
     const had = results[at], next = [...results];
     const bytes = (rec ? Math.max(0, rec.bytes - from) : 0) + (had?.bytes ?? 0);
-    next[at] = { answer: had?.answer ?? "skipped", comment: had?.comment || "The test was stopped in this step.", bytes, seen: [...(had?.seen ?? []), ...seen] };
+    next[at] = { answer: had?.answer ?? "skipped", comment: had?.comment || tr("The test was stopped in this step."), bytes, seen: [...(had?.seen ?? []), ...seen] };
     set({ results: next });
     await finish();
   });
@@ -246,7 +247,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
     if (s.page === "steps" && (mine ? running || (!leaving && s.results.length) : s.rec?.bytes)) return set({ stopping: true, leaving });
     // a recording nobody sent or saved: ask once
     if (leaving && s.page === "send" && s.text && !s.saved && !s.issue && !s.leaving)
-      return set({ leaving: true, error: "This recording isn't sent or saved yet. Press ✕ again to throw it away." });
+      return set({ leaving: true, error: tr("This recording isn't sent or saved yet. Press ✕ again to throw it away.") });
     if (leaving) return close();
     void endEarly();
   };
@@ -270,7 +271,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
       ? { kind: getState().connKind, link: linkOf({ ...machine!, connKind: getState().connKind, address }) }
       : { kind: target?.kind === "serial" ? "USB" : "Network", link: `${target?.kind === "serial" ? "USB" : "Network"}, ${s.job ? "last job" : way}` },
     steps: s.job
-      ? [{ id: "job", title: "Last job", answer: "worked", seen: [s.job] }]
+      ? [{ id: "job", title: tr("Last job"), answer: "worked", seen: [s.job] }]
       : STEPS.map((x, i) => {
           const r = s.results[i];
           return { id: x.id, title: x.title, answer: r?.answer ?? "skipped", comment: r?.comment, seen: mine ? r?.seen ?? [] : [r?.bytes ? `${size(r.bytes)} recorded` : "nothing recorded"] };
@@ -296,73 +297,73 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
   // ------------------------------------------------------------------ words
   const listen = s.rec?.listen;
   const port = listen && listen !== 23 && target?.kind !== "ruida" ? listen : null;
-  const there = <><code>127.0.0.1</code>{port && <>, port <code>{port}</code></>}</>;
+  const there = <><code>127.0.0.1</code>{port && <>{tr(", port")}{" "}<code>{port}</code></>}</>;
   const quietHint = way === "bridge" && target?.kind === "serial"
-    ? <>In {app}, check that you picked the new laser at {there}. Your usual one goes straight to the USB cable, where PiLight can't see it.</>
+    ? <>{tr("In")}{" "}{app}{tr(", check that you picked the new laser at")}{" "}{there}{tr(". Your usual one goes straight to the USB cable, where PiLight can't see it.")}</>
     : way === "bridge"
-    ? <>Check that the laser's address in {app} is {there}.</>
-    : <>Quit {app} completely and open it again, then connect.</>;
+    ? <>{tr("Check that the laser's address in")}{" "}{app}{" "}{tr("is")}{" "}{there}.</>
+    : <>{tr("Quit")}{" "}{app}{" "}{tr("completely and open it again, then connect.")}</>;
   const putBack = !mine && !s.job && way === "bridge" && target && (
-    <div className="lt-box"><p><b>Put {app} back:</b> {target.kind === "serial"
-      ? "go back to your usual laser. You can delete the 127.0.0.1 one."
-      : <>change the laser's address back to <code>{target.address}</code>.</>}</p></div>
+    <div className="lt-box"><p><b>{tr("Put")}{" "}{app}{" "}{tr("back:")}</b> {target.kind === "serial"
+      ? tr("go back to your usual laser. You can delete the 127.0.0.1 one.")
+      : <>{tr("change the laser's address back to")}{" "}<code>{target.address}</code>.</>}</p></div>
   );
-  const button = caps.buttonStart && machine?.motion !== "galvo" && <p className="muted-text">This laser waits for you to press its own button.</p>;
+  const button = caps.buttonStart && machine?.motion !== "galvo" && <p className="muted-text">{tr("This laser waits for you to press its own button.")}</p>;
   const st = STEPS[s.at];
 
   const act = (label: string, f: () => unknown) => run(label, async () => { stopped.current = false; mark(`pressed ${label}`); await f(); });
-  const startBtn = <button className="btn" disabled={!connected || !!s.busy || running} onClick={() => act("Start", startJob)}>Start</button>;
-  const stopBtn = <button className="btn" disabled={!connected} onClick={() => { mark("pressed Stop"); stopped.current = true; void stopLaser(); }}>Stop</button>;
-  const fresh = noHome ? "Move the scrap, or the head, so a fresh spot is under the head. Keep the same room around it. Press Start." : "Move the scrap to a fresh spot and press Start.";
+  const startBtn = <button className="btn" disabled={!connected || !!s.busy || running} onClick={() => act("Start", startJob)}>{tr("Start")}</button>;
+  const stopBtn = <button className="btn" disabled={!connected} onClick={() => { mark("pressed Stop"); stopped.current = true; void stopLaser(); }}>{tr("Stop")}</button>;
+  const fresh = noHome ? tr("Move the scrap, or the head, so a fresh spot is under the head. Keep the same room around it. Press Start.") : tr("Move the scrap to a fresh spot and press Start.");
   const ours = () => {
     const m = machine!;
     switch (st.id) {
       case "connect":
         return (
           <>
-            <p>Switch the laser on, and quit any other app that uses it. Then press Connect.</p>
+            <p>{tr("Switch the laser on, and quit any other app that uses it. Then press Connect.")}</p>
             {isNetwork({ ...m, address }) && (
-              <label className="field"><span className="field-label">IP address</span>
+              <label className="field"><span className="field-label">{tr("IP address")}</span>
                 <input className="wide" value={address} disabled={connected} placeholder="192.168.1.50" onChange={(e) => setState({ address: e.target.value })} /></label>
             )}
-            {caps.buttonStart && <p className="muted-text">The first time, the laser may ask for a button press. Answer it straight away.</p>}
+            {caps.buttonStart && <p className="muted-text">{tr("The first time, the laser may ask for a button press. Answer it straight away.")}</p>}
             <div className="row">
-              <button className="btn" disabled={!!s.busy || connected} onClick={() => act("Connect", connectLaser)}>{s.busy === "Connect" ? "Connecting…" : "Connect"}</button>
-              <span className={connected ? "ok" : "muted-text"}>{connected ? "Connected" : "Not connected"}</span>
+              <button className="btn" disabled={!!s.busy || connected} onClick={() => act("Connect", connectLaser)}>{s.busy === "Connect" ? tr("Connecting…") : tr("Connect")}</button>
+              <span className={connected ? "ok" : "muted-text"}>{connected ? tr("Connected") : tr("Not connected")}</span>
             </div>
           </>
         );
       case "frame":
-        if (caps.noFrame) return <p>PiLight can't frame on this laser yet. Press <b>Skip</b>.</p>;
+        if (caps.noFrame) return <p>{tr("PiLight can't frame on this laser yet. Press")}{" "}<b>{tr("Skip")}</b>.</p>;
         return (
           <>
-            {noHome ? <p>This laser doesn't home, so the square goes where the head is. Put the head over the scrap, with <b>at least 30 mm free behind it and to its right</b>, and 5 mm to its left. That's the square's front-left corner. Frame traces round it without burning.</p>
-              : <p>The square is in the middle of the work area. Frame traces round it without burning.</p>}
+            {noHome ? <p>{tr("This laser doesn't home, so the square goes where the head is. Put the head over the scrap, with")}{" "}<b>{tr("at least 30 mm free behind it and to its right")}</b>{tr(", and 5 mm to its left. That's the square's front-left corner. Frame traces round it without burning.")}</p>
+              : <p>{tr("The square is in the middle of the work area. Frame traces round it without burning.")}</p>}
             {button}
-            <div className="row"><button className="btn" disabled={!connected || !!s.busy} onClick={() => act("Frame", () => frameJob())}>Frame</button>{stopBtn}</div>
+            <div className="row"><button className="btn" disabled={!connected || !!s.busy} onClick={() => act("Frame", () => frameJob())}>{tr("Frame")}</button>{stopBtn}</div>
           </>
         );
       case "run":
         return (
           <>
-            <p>{noHome ? "With scrap under the framed spot" : "With scrap in the middle of the bed"} and the laser in focus, press Start and let the square finish.</p>
-            <div className="lt-power"><Num label="Power" unit="%" value={s.power} min={1} max={50} step={1} onChange={setPower} hint="Start low. Raise it if nothing marks" /></div>
+            <p>{noHome ? tr("With scrap under the framed spot") : tr("With scrap in the middle of the bed")}{" "}{tr("and the laser in focus, press Start and let the square finish.")}</p>
+            <div className="lt-power"><Num label={tr("Power")} unit="%" value={s.power} min={1} max={50} step={1} onChange={setPower} hint={tr("Start low. Raise it if nothing marks")} /></div>
             {button}
-            <div className="row">{startBtn}{stopBtn}{running && <span className="muted-text">Running…</span>}</div>
+            <div className="row">{startBtn}{stopBtn}{running && <span className="muted-text">{tr("Running…")}</span>}</div>
           </>
         );
       case "pause":
         return (
           <>
-            <ol className="lt-list"><li>{fresh}</li><li>About halfway, press Pause. Wait 5 seconds.</li><li>Press Resume and let it finish.</li></ol>
+            <ol className="lt-list"><li>{fresh}</li><li>{tr("About halfway, press Pause. Wait 5 seconds.")}</li><li>{tr("Press Resume and let it finish.")}</li></ol>
             {button}
-            <div className="row">{startBtn}<button className="btn" disabled={!connected || !running} onClick={() => { mark("pressed Pause / Resume"); void pauseResume(); }}>Pause / Resume</button>{stopBtn}</div>
+            <div className="row">{startBtn}<button className="btn" disabled={!connected || !running} onClick={() => { mark("pressed Pause / Resume"); void pauseResume(); }}>{tr("Pause / Resume")}</button>{stopBtn}</div>
           </>
         );
       case "stop":
         return (
           <>
-            <ol className="lt-list"><li>{fresh}</li><li>About halfway, press Stop.</li><li>Wait until the laser is still.</li></ol>
+            <ol className="lt-list"><li>{fresh}</li><li>{tr("About halfway, press Stop.")}</li><li>{tr("Wait until the laser is still.")}</li></ol>
             {button}
             <div className="row">{startBtn}{stopBtn}</div>
           </>
@@ -371,115 +372,115 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
   };
   const theirs = () => {
     const x = target?.kind === "xtool"; // Studio prepares the job; the laser's own button runs it
-    const again = x ? <>Move to a fresh spot and send the square again.</> : <>Move to a fresh spot and press <b>Start</b> again.</>;
+    const again = x ? <>{tr("Move to a fresh spot and send the square again.")}</> : <>{tr("Move to a fresh spot and press")}{" "}<b>{tr("Start")}</b>{" "}{tr("again.")}</>;
     switch (st.id) {
       case "connect":
-        return way !== "bridge" ? <><p>PiLight only listens here: {app} connects to the laser.</p><ol className="lt-list"><li>Open {app}.</li><li>In {app}, connect to your laser as you always do. Wait until it's ready.</li></ol></>
+        return way !== "bridge" ? <><p>{tr("PiLight only listens here:")}{" "}{app}{" "}{tr("connects to the laser.")}</p><ol className="lt-list"><li>{tr("Open")}{" "}{app}.</li><li>{tr("In")}{" "}{app}{tr(", connect to your laser as you always do. Wait until it's ready.")}</li></ol></>
           : target?.kind === "serial" ? (
-            <><p>Your laser stays on its USB cable. {app} reaches it through PiLight, so add it as a <b>new</b> network laser. Don't change or delete your usual one.</p>
-            <ol className="lt-list"><li>Open {app}.</li>
+            <><p>{tr("Your laser stays on its USB cable.")}{" "}{app}{" "}{tr("reaches it through PiLight, so add it as a")}{" "}<b>{tr("new")}</b>{" "}{tr("network laser. Don't change or delete your usual one.")}</p>
+            <ol className="lt-list"><li>{tr("Open")}{" "}{app}.</li>
               {app === "LightBurn"
-                ? <><li>Choose <b>Devices</b> ▸ <b>Create Manually</b> ▸ <b>GRBL</b> ▸ <b>Ethernet/TCP</b>.</li><li>Address: {there}. Give it the same work area and origin as your usual laser.</li></>
-                : <li>Add your laser as a <b>GRBL network</b> laser at {there}.</li>}
-              <li>Pick the new laser from the list in {app}, not your usual one. Wait until it's ready.</li></ol></>
-          ) : <ol className="lt-list"><li>Open {app}, and your laser's device settings.</li><li>Change its address to {there}.</li><li>Connect and wait until it's ready.</li></ol>;
+                ? <><li>{tr("Choose")}{" "}<b>{tr("Devices")}</b> ▸ <b>{tr("Create Manually")}</b> ▸ <b>GRBL</b> ▸ <b>{tr("Ethernet/TCP")}</b>.</li><li>{tr("Address:")}{" "}{there}{tr(". Give it the same work area and origin as your usual laser.")}</li></>
+                : <li>{tr("Add your laser as a")}{" "}<b>{tr("GRBL network")}</b>{" "}{tr("laser at")}{" "}{there}.</li>}
+              <li>{tr("Pick the new laser from the list in")}{" "}{app}{tr(", not your usual one. Wait until it's ready.")}</li></ol></>
+          ) : <ol className="lt-list"><li>{tr("Open")}{" "}{app}{tr(", and your laser's device settings.")}</li><li>{tr("Change its address to")}{" "}{there}.</li><li>{tr("Connect and wait until it's ready.")}</li></ol>;
       case "frame":
-        return x ? <p>If {app} has a <b>Frame</b> button for your laser, frame the 20 mm square over the scrap. If not, press <b>Skip</b>.</p>
-          : <p>With the 20 mm square over the scrap, press <b>Frame</b> in {app}. Wait until the laser stops moving.</p>;
+        return x ? <p>{tr("If")}{" "}{app}{" "}{tr("has a")}{" "}<b>{tr("Frame")}</b>{" "}{tr("button for your laser, frame the 20 mm square over the scrap. If not, press")}{" "}<b>{tr("Skip")}</b>.</p>
+          : <p>{tr("With the 20 mm square over the scrap, press")}{" "}<b>{tr("Frame")}</b> in {app}{tr(". Wait until the laser stops moving.")}</p>;
       case "run":
-        return x ? <p>Send the square from {app}, start it as you always do, and let it finish.</p> : <p>Press <b>Start</b> in {app} and let the square finish.</p>;
+        return x ? <p>{tr("Send the square from")}{" "}{app}{tr(", start it as you always do, and let it finish.")}</p> : <p>{tr("Press")}{" "}<b>{tr("Start")}</b> in {app}{" "}{tr("and let the square finish.")}</p>;
       case "pause":
-        return <ol className="lt-list"><li>{again}</li><li>About halfway, {x ? <><b>pause</b> it as you always do</> : <>press <b>Pause</b></>}. Wait 5 seconds.</li><li>{x ? <><b>Resume</b> it</> : <>Press <b>Resume</b></>} and let it finish.</li></ol>;
+        return <ol className="lt-list"><li>{again}</li><li>{tr("About halfway,")}{" "}{x ? <><b>pause</b>{" "}{tr("it as you always do")}</> : <>{tr("press")}{" "}<b>{tr("Pause")}</b></>}{tr(". Wait 5 seconds.")}</li><li>{x ? <><b>{tr("Resume")}</b>{" "}{tr("it")}</> : <>{tr("Press")}{" "}<b>{tr("Resume")}</b></>}{" "}{tr("and let it finish.")}</li></ol>;
       case "stop":
-        return <ol className="lt-list"><li>{again}</li><li>About halfway, {x ? <><b>stop</b> it as you always do</> : <>press <b>Stop</b></>}.</li><li>Wait until the laser is still.</li></ol>;
+        return <ol className="lt-list"><li>{again}</li><li>{tr("About halfway,")}{" "}{x ? <><b>stop</b>{" "}{tr("it as you always do")}</> : <>{tr("press")}{" "}<b>{tr("Stop")}</b></>}.</li><li>{tr("Wait until the laser is still.")}</li></ol>;
     }
   };
 
   // ------------------------------------------------------------------ pages: [body, buttons]
-  const doneText = s.at + 1 < STEPS.length ? "Done, next step" : "Done, finish";
+  const doneText = s.at + 1 < STEPS.length ? tr("Done, next step") : "Done, finish";
   const bytes = (s.rec?.bytes ?? 0) - s.from;
   const laserReady = !!target && !no && !!s.model.trim() && (!s.typed || /^\d+\.\d+\.\d+\.\d+(:\d+)?$/.test(target.address)) && (s.app !== "Another app" || !!s.other.trim());
   const gap = <span className="spacer" />;
   const pages: Record<Page, () => [JSX.Element, JSX.Element | null]> = {
     who: () => [
       <>
-        <p className="wiz-lead">What should run the laser?</p>
+        <p className="wiz-lead">{tr("What should run the laser?")}</p>
         <div className="wiz-paths">
           <button className="wiz-path" disabled={!machine} onClick={() => choose("pilight")}>
-            <b>PiLight</b><span>{machine ? `Try ${machine.name} with PiLight, step by step.` : "Add your laser to PiLight first to try this."}</span>
+            <b>PiLight</b><span>{machine ? tr("Try {name} with PiLight, step by step.", { name: String(machine.name) }) : tr("Add your laser to PiLight first to try this.")}</span>
           </button>
           <button className="wiz-path" onClick={() => choose("app")}>
-            <b>Another app</b><span>If PiLight doesn't work right with a laser, use the app that does: LightBurn, xTool Studio or another. You pick the laser next. PiLight records what it says to the laser and learns from it.</span>
+            <b>{tr("Another app")}</b><span>{tr("If PiLight doesn't work right with a laser, use the app that does: LightBurn, xTool Studio or another. You pick the laser next. PiLight records what it says to the laser and learns from it.")}</span>
           </button>
         </div>
-        {knownNo && machine && <div className="lt-box"><p><b>Another app can't be recorded with {machine.name}</b></p><p>{knownNo[1]}</p></div>}
-        <p className="muted-text">Both take five short steps: connect, frame, run, pause and stop a 20 mm square. Then you can send the result to PiLight's developer.</p>
+        {knownNo && machine && <div className="lt-box"><p><b>{tr("Another app can't be recorded with")}{" "}{machine.name}</b></p><p>{knownNo[1]}</p></div>}
+        <p className="muted-text">{tr("Both take five short steps: connect, frame, run, pause and stop a 20 mm square. Then you can send the result to PiLight's developer.")}</p>
       </>, null],
     laser: () => [
       <>
-        <p className="wiz-lead">Which laser?</p>
+        <p className="wiz-lead">{tr("Which laser?")}</p>
         {known && s.target === known
           ? <div className="wiz-found lt-still"><b>{known.name}</b><span className="muted-text">{KIND[known.kind]}{known.address && known.address !== "usb" ? ` · ${known.address}` : ""}</span></div>
-          : s.found === null ? <p className="muted-text" role="status">Looking for lasers on USB and your network…</p>
+          : s.found === null ? <p className="muted-text" role="status">{tr("Looking for lasers on USB and your network…")}</p>
           : <>
               {s.found.map((f, i) => (
                 <button key={i} className={`wiz-found${!s.typed && s.target === f ? " on" : ""}`} aria-pressed={!s.typed && s.target === f}
                   onClick={() => set({ target: f, typed: false, listen: false, app: appFor(f.kind, s.app) })}>
-                  <b>{f.name || "Laser"}</b><span className="muted-text">{KIND[f.kind]}{f.address && f.address !== "usb" ? ` · ${f.address}` : ""}</span>
+                  <b>{f.name || tr("Laser")}</b><span className="muted-text">{KIND[f.kind]}{f.address && f.address !== "usb" ? ` · ${f.address}` : ""}</span>
                 </button>
               ))}
               <button className={`wiz-found${s.typed ? " on" : ""}`} aria-pressed={s.typed} onClick={() => set({ typed: true, target: null, listen: false })}>
-                <b>{s.found.length ? "It isn't listed" : "Type its address"}</b><span className="muted-text">For a laser on your network</span>
+                <b>{s.found.length ? tr("It isn't listed") : tr("Type its address")}</b><span className="muted-text">{tr("For a laser on your network")}</span>
               </button>
-              {!s.found.length && <p className="muted-text">No laser found. Check it's on and plugged in, and that no other app is connected to it.</p>}
+              {!s.found.length && <p className="muted-text">{tr("No laser found. Check it's on and plugged in, and that no other app is connected to it.")}</p>}
             </>}
-        {!(s.found === null && !s.target) && <button className="link-btn lt-left" onClick={() => { if (known && s.target === known) set({ model: "" }); void find(); }}>{known && s.target === known ? "It's another laser" : "Look again"}</button>}
+        {!(s.found === null && !s.target) && <button className="link-btn lt-left" onClick={() => { if (known && s.target === known) set({ model: "" }); void find(); }}>{known && s.target === known ? tr("It's another laser") : tr("Look again")}</button>}
         {s.typed && (
           <div className="grid2">
-            <label className="field"><span className="field-label">Its controller</span>
+            <label className="field"><span className="field-label">{tr("Its controller")}</span>
               <select value={s.kind} onChange={(e) => set({ kind: e.target.value as Target["kind"], app: appFor(e.target.value as Target["kind"], s.app) })}>
-                <option value="grbl">GRBL (most diode lasers)</option><option value="ruida">Ruida (most CO2 lasers)</option><option value="xtool">xTool</option><option value="network">Something else, or not sure</option>
+                <option value="grbl">{tr("GRBL (most diode lasers)")}</option><option value="ruida">{tr("Ruida (most CO2 lasers)")}</option><option value="xtool">xTool</option><option value="network">{tr("Something else, or not sure")}</option>
               </select></label>
-            <label className="field"><span className="field-label">Its IP address</span><input value={s.address} placeholder="192.168.1.50" spellCheck={false} onChange={(e) => set({ address: e.target.value })} /></label>
+            <label className="field"><span className="field-label">{tr("Its IP address")}</span><input value={s.address} placeholder="192.168.1.50" spellCheck={false} onChange={(e) => set({ address: e.target.value })} /></label>
           </div>
         )}
         {target && no && <div className="lt-box"><p><b>{no[0]}</b></p><p>{no[1]}</p></div>}
         {target && no && caps.lastJob && s.target === known && (
           <>
-            <p>It can still learn something: this laser keeps the last job it ran, and PiLight can ask for a copy.</p>
-            <ol className="lt-list"><li>In {app}, run a small square at low power on scrap. Wait until it has finished.</li><li>Quit {app}, then press <b>Fetch the job</b>.</li></ol>
-            <div className="row"><button className="btn" disabled={!!s.busy} onClick={fetchJob}>{s.busy || "Fetch the job"}</button></div>
+            <p>{tr("It can still learn something: this laser keeps the last job it ran, and PiLight can ask for a copy.")}</p>
+            <ol className="lt-list"><li>{tr("In")}{" "}{app}{tr(", run a small square at low power on scrap. Wait until it has finished.")}</li><li>{tr("Quit")}{" "}{app}{tr(", then press")}{" "}<b>{tr("Fetch the job")}</b>.</li></ol>
+            <div className="row"><button className="btn" disabled={!!s.busy} onClick={fetchJob}>{s.busy || tr("Fetch the job")}</button></div>
           </>
         )}
         {target && !no && (
           <div className="grid2">
-            <label className="field"><span className="field-label">Make and model</span><input value={s.model} placeholder="Ortur Laser Master 3" onChange={(e) => set({ model: e.target.value })} /></label>
-            <label className="field"><span className="field-label">App that works with it</span>
+            <label className="field"><span className="field-label">{tr("Make and model")}</span><input value={s.model} placeholder={tr("Ortur Laser Master 3")} onChange={(e) => set({ model: e.target.value })} /></label>
+            <label className="field"><span className="field-label">{tr("App that works with it")}</span>
               <select value={s.app} onChange={(e) => set({ app: e.target.value })}>{APPS.map((a) => <option key={a}>{a}</option>)}</select></label>
-            {s.app === "Another app" && <label className="field"><span className="field-label">The app's name</span><input value={s.other} onChange={(e) => set({ other: e.target.value })} /></label>}
+            {s.app === "Another app" && <label className="field"><span className="field-label">{tr("The app's name")}</span><input value={s.other} onChange={(e) => set({ other: e.target.value })} /></label>}
           </div>
         )}
       </>,
-      <><button className="btn" onClick={() => set({ page: "who", error: "" })}>Back</button>{gap}<button className="btn primary" disabled={!laserReady} onClick={() => set({ page: "ready", error: "" })}>Next</button></>],
+      <><button className="btn" onClick={() => set({ page: "who", error: "" })}>{tr("Back")}</button>{gap}<button className="btn primary" disabled={!laserReady} onClick={() => set({ page: "ready", error: "" })}>{tr("Next")}</button></>],
     ready: () => [
       <>
-        <p className="wiz-lead">Get ready</p>
+        <p className="wiz-lead">{tr("Get ready")}</p>
         <div className="lt-box"><ol className="lt-list">
-          <li>Put <b>scrap material</b> on the bed, and wear your laser glasses.</li>
-          {mine ? <li>PiLight puts a 20 mm square on a page of its own. It's removed when you finish.</li>
-            : <li>In {app}, draw a <b>20 mm square</b>. Set it to <b>Fill</b> at low power, so it takes at least 20 seconds: long enough to pause.</li>}
-          <li>Stay with the laser the whole time. Nothing moves or fires until you press a button{mine ? "" : ` in ${app}`}.</li>
+          <li>{tr("Put")}{" "}<b>{tr("scrap material")}</b>{" "}{tr("on the bed, and wear your laser glasses.")}</li>
+          {mine ? <li>{tr("PiLight puts a 20 mm square on a page of its own. It's removed when you finish.")}</li>
+            : <li>{tr("In")}{" "}{app}{tr(", draw a")}{" "}<b>{tr("20 mm square")}</b>{tr(". Set it to")}{" "}<b>{tr("Fill")}</b>{" "}{tr("at low power, so it takes at least 20 seconds: long enough to pause.")}</li>}
+          <li>{tr("Stay with the laser the whole time. Nothing moves or fires until you press a button")}{mine ? "" : (" " + tr("in {app}", { app: String(app) }))}.</li>
         </ol></div>
         {!mine && target && (
           <>
-            {target.kind === "serial" ? <p>Next, you'll add your laser to {app} once more, at an address PiLight gives you. Your usual one stays as it is. If {app} is connected to the laser now, <b>quit {app}</b> first: only one app can use the USB port.</p>
-              : way === "bridge" ? <p>Next, you'll change the laser's address in {app} for a few minutes. At the end you change it back to <code>{target.address}</code>.</p>
-              : <p>You use {app} as you always do. <b>Quit {app}</b> now if it's open. Your Mac asks for your password when you press Start, so PiLight can {way === "redirect" ? "pass the connection through" : "listen to your laser's address"}. That ends when you finish.</p>}
-            {OS === "mac" && (target.kind === "grbl" || target.kind === "ruida") && <button className="link-btn lt-left" onClick={() => set({ listen: !s.listen })}>{s.listen ? "Use the way that needs no password" : `I can't change the address in ${app}`}</button>}
+            {target.kind === "serial" ? <p>{tr("Next, you'll add your laser to")}{" "}{app}{" "}{tr("once more, at an address PiLight gives you. Your usual one stays as it is. If")}{" "}{app}{" "}{tr("is connected to the laser now,")}{" "}<b>{tr("quit")}{" "}{app}</b>{" "}{tr("first: only one app can use the USB port.")}</p>
+              : way === "bridge" ? <p>{tr("Next, you'll change the laser's address in")}{" "}{app}{" "}{tr("for a few minutes. At the end you change it back to")}{" "}<code>{target.address}</code>.</p>
+              : <p>{tr("You use")}{" "}{app}{" "}{tr("as you always do.")}{" "}<b>{tr("Quit")}{" "}{app}</b>{" "}{tr("now if it's open. Your Mac asks for your password when you press Start, so PiLight can")}{" "}{way === "redirect" ? tr("pass the connection through") : tr("listen to your laser's address")}{tr(". That ends when you finish.")}</p>}
+            {OS === "mac" && (target.kind === "grbl" || target.kind === "ruida") && <button className="link-btn lt-left" onClick={() => set({ listen: !s.listen })}>{s.listen ? tr("Use the way that needs no password") : tr("I can't change the address in {app}", { app: String(app) })}</button>}
           </>
         )}
       </>,
-      <><button className="btn" disabled={!!s.busy} onClick={() => set({ page: mine ? "who" : "laser", error: "" })}>Back</button>{gap}<button className="btn primary" disabled={!!s.busy} onClick={start}>{s.busy || (mine ? "Start the test" : "Start recording")}</button></>],
+      <><button className="btn" disabled={!!s.busy} onClick={() => set({ page: mine ? "who" : "laser", error: "" })}>{tr("Back")}</button>{gap}<button className="btn primary" disabled={!!s.busy} onClick={start}>{s.busy || (mine ? tr("Start the test") : tr("Start recording"))}</button></>],
     steps: () => [
       <>
         <ul className="lt-steps">{STEPS.map((x, i) => {
@@ -489,22 +490,22 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
         <div className="lt-box">
           <p className="wiz-lead">{st.title}</p>
           {mine ? ours() : theirs()}
-          {!mine && <div className="lt-live" role="status"><i className={bytes > 0 ? "on" : ""} />{bytes > 0 ? `Recording: ${size(bytes)} in this step` : `Waiting for ${app}…`}</div>}
+          {!mine && <div className="lt-live" role="status"><i className={bytes > 0 ? "on" : ""} />{bytes > 0 ? tr("Recording: {v} in this step", { v: String(size(bytes)) }) : tr("Waiting for {app}…", { app: String(app) })}</div>}
         </div>
         {s.stopping ? (
-          <div className="lt-box" role="alert"><p><b>{mine ? "Stop the test?" : "Stop recording?"}</b></p>
-            <p>{mine ? "PiLight stops the laser if it's running." : <><b>Wait until the laser is still.</b>{way === "bridge" && ` Stopping also ends the connection between ${app} and the laser.`}</>}{s.leaving ? " What you have so far is thrown away." : " You can save or send what you have so far."}</p></div>
-        ) : s.failing ? <label className="field"><span className="field-label">What happened?</span><textarea rows={3} autoFocus value={s.comment} onChange={(e) => set({ comment: e.target.value })} /></label>
-          : s.quiet && <p className="err" role="alert">{s.rec?.bytes ? `${app} is connected, but hasn't done this step yet. Press Done after the laser has finished it.` : <>Nothing was recorded in this step. {quietHint}</>}</p>}
+          <div className="lt-box" role="alert"><p><b>{mine ? tr("Stop the test?") : tr("Stop recording?")}</b></p>
+            <p>{mine ? tr("PiLight stops the laser if it's running.") : <><b>{tr("Wait until the laser is still.")}</b>{way === "bridge" && (" " + tr("Stopping also ends the connection between {app} and the laser.", { app: String(app) }))}</>}{s.leaving ? (" " + tr("What you have so far is thrown away.")) : (" " + tr("You can save or send what you have so far."))}</p></div>
+        ) : s.failing ? <label className="field"><span className="field-label">{tr("What happened?")}</span><textarea rows={3} autoFocus value={s.comment} onChange={(e) => set({ comment: e.target.value })} /></label>
+          : s.quiet && <p className="err" role="alert">{s.rec?.bytes ? tr("{app} is connected, but hasn't done this step yet. Press Done after the laser has finished it.", { app: String(app) }) : <>{tr("Nothing was recorded in this step.")}{" "}{quietHint}</>}</p>}
       </>,
-      s.stopping ? <><button className="btn" disabled={!!s.busy} onClick={() => set({ stopping: false, leaving: false })}>Keep going</button>{gap}<button className="btn primary" disabled={!!s.busy} onClick={endEarly}>{s.leaving ? "Close" : mine ? "Stop the test" : "Stop recording"}</button></>
-        : s.failing ? <><button className="btn" onClick={() => set({ failing: false })}>Back</button>{gap}<button className="btn primary" disabled={!!s.busy} onClick={() => answer("failed")}>Next step</button></>
+      s.stopping ? <><button className="btn" disabled={!!s.busy} onClick={() => set({ stopping: false, leaving: false })}>{tr("Keep going")}</button>{gap}<button className="btn primary" disabled={!!s.busy} onClick={endEarly}>{s.leaving ? tr("Close") : mine ? tr("Stop the test") : tr("Stop recording")}</button></>
+        : s.failing ? <><button className="btn" onClick={() => set({ failing: false })}>{tr("Back")}</button>{gap}<button className="btn primary" disabled={!!s.busy} onClick={() => answer("failed")}>{tr("Next step")}</button></>
         : <>
-            <button className="btn" disabled={!!s.busy || (mine && running)} onClick={() => (s.at ? void run("", () => begin(s.at - 1)) : askStop())}>Back</button>
-            <button className="btn" onClick={() => askStop()}>{mine ? "Stop the test" : "Stop recording"}</button>{gap}
-            <button className="btn" disabled={!!s.busy} onClick={() => answer("skipped")}>Skip</button>
-            <button className="btn" disabled={!!s.busy} onClick={() => set({ failing: true, quiet: false })}>It didn't work</button>
-            <button className="btn primary" disabled={!!s.busy || (mine && (!connected || (running && st.id !== "frame")))} onClick={() => answer("worked", s.quiet)}>{s.quiet ? "Go on anyway" : doneText}</button>
+            <button className="btn" disabled={!!s.busy || (mine && running)} onClick={() => (s.at ? void run("", () => begin(s.at - 1)) : askStop())}>{tr("Back")}</button>
+            <button className="btn" onClick={() => askStop()}>{mine ? tr("Stop the test") : tr("Stop recording")}</button>{gap}
+            <button className="btn" disabled={!!s.busy} onClick={() => answer("skipped")}>{tr("Skip")}</button>
+            <button className="btn" disabled={!!s.busy} onClick={() => set({ failing: true, quiet: false })}>{tr("It didn't work")}</button>
+            <button className="btn primary" disabled={!!s.busy || (mine && (!connected || (running && st.id !== "frame")))} onClick={() => answer("worked", s.quiet)}>{s.quiet ? tr("Go on anyway") : doneText}</button>
           </>],
     send: () => {
       const any = mine || !!s.job || s.results.some((r) => r && r.bytes > 0);
@@ -512,50 +513,50 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
       const again = () => { void letGo(); set({ page: "who", results: [], rec: null, issue: "", saved: false, leaving: false, text: "", job: "", note: "", error: "", posting: false }); };
       if (s.issue) return [
         <>
-          <p className="wiz-lead">Sent. Thank you!</p>
-          <p>We'll answer on its page:</p>
+          <p className="wiz-lead">{tr("Sent. Thank you!")}</p>
+          <p>{tr("We'll answer on its page:")}</p>
           <button className="link-btn lt-left" onClick={() => api.openUrl(s.issue)}>{s.issue}</button>
           {putBack}
-          {mine && failed && <p>One more thing helps a lot: let PiLight record {app} doing the same steps, so it can learn what works.</p>}
+          {mine && failed && <p>{tr("One more thing helps a lot: let PiLight record")}{" "}{app}{" "}{tr("doing the same steps, so it can learn what works.")}</p>}
         </>,
-        <>{gap}{mine && failed && <button className="btn primary" onClick={() => { again(); choose("app"); }}>Record {app}</button>}<button className={`btn${mine && failed ? "" : " primary"}`} onClick={close}>Close</button></>];
+        <>{gap}{mine && failed && <button className="btn primary" onClick={() => { again(); choose("app"); }}>{tr("Record")}{" "}{app}</button>}<button className={`btn${mine && failed ? "" : " primary"}`} onClick={close}>{tr("Close")}</button></>];
       return [
         <>
-          <p className="wiz-lead">{!any ? "Nothing was recorded" : mine ? (failed ? "Test finished" : "Your laser works with PiLight") : s.job ? "Got the job" : "Recording finished"}</p>
-          {!any ? <p className="err">PiLight never saw {app} talk to the laser. {quietHint}</p>
-            : mine ? <p>{s.results.filter((r) => r?.answer === "worked").length} of {STEPS.length} steps worked. Sending the result helps other people with the same laser.</p>
-            : !s.job && <p>{s.results.filter((r) => r && r.bytes > 0).length} of {STEPS.length} steps have data.</p>}
+          <p className="wiz-lead">{!any ? tr("Nothing was recorded") : mine ? (failed ? tr("Test finished") : tr("Your laser works with PiLight")) : s.job ? tr("Got the job") : tr("Recording finished")}</p>
+          {!any ? <p className="err">{tr("PiLight never saw")}{" "}{app}{" "}{tr("talk to the laser.")}{" "}{quietHint}</p>
+            : mine ? <p>{s.results.filter((r) => r?.answer === "worked").length}{" "}{tr("of")}{" "}{STEPS.length}{" "}{tr("steps worked. Sending the result helps other people with the same laser.")}</p>
+            : !s.job && <p>{s.results.filter((r) => r && r.bytes > 0).length}{" "}{tr("of")}{" "}{STEPS.length}{" "}{tr("steps have data.")}</p>}
           {putBack}
           {any && (
             <>
-              <label className="field"><span className="field-label">Anything else we should know? (optional, public)</span><textarea rows={3} value={s.note} onChange={(e) => set({ note: e.target.value })} /></label>
-              <label className="field"><span className="field-label">Your email (optional, private)</span><input className="wide" type="email" value={s.contact} onChange={(e) => set({ contact: e.target.value })} /></label>
-              <p className="muted-text">Sending opens a public page on GitHub with your laser's name, your answers and your notes. The {mine ? "connection log" : "recording"} and your email go only to PiLight's developer. Passwords, serial numbers and Wi-Fi details PiLight recognizes are blanked out first.</p>
-              {s.posting && <div className="lt-box" role="alert"><p><b>Post this on PiLight's public page?</b></p><p>Anyone can read your laser's name, your answers and your notes there.</p></div>}
-              {s.text && <details><summary>See what was recorded</summary><pre className="lt-text">{s.text.slice(0, 60000)}</pre></details>}
+              <label className="field"><span className="field-label">{tr("Anything else we should know? (optional, public)")}</span><textarea rows={3} value={s.note} onChange={(e) => set({ note: e.target.value })} /></label>
+              <label className="field"><span className="field-label">{tr("Your email (optional, private)")}</span><input className="wide" type="email" value={s.contact} onChange={(e) => set({ contact: e.target.value })} /></label>
+              <p className="muted-text">{tr("Sending opens a public page on GitHub with your laser's name, your answers and your notes. The")}{" "}{mine ? tr("connection log") : tr("recording")}{" "}{tr("and your email go only to PiLight's developer. Passwords, serial numbers and Wi-Fi details PiLight recognizes are blanked out first.")}</p>
+              {s.posting && <div className="lt-box" role="alert"><p><b>{tr("Post this on PiLight's public page?")}</b></p><p>{tr("Anyone can read your laser's name, your answers and your notes there.")}</p></div>}
+              {s.text && <details><summary>{tr("See what was recorded")}</summary><pre className="lt-text">{s.text.slice(0, 60000)}</pre></details>}
             </>
           )}
         </>,
-        s.posting ? <><button className="btn" onClick={() => set({ posting: false })}>Back</button>{gap}<button className="btn" onClick={() => { set({ posting: false }); void saveReport(); }}>Save as a file instead…</button><button className="btn primary" disabled={!!s.busy} onClick={sendReport}>Post it</button></> :
-        <><button className="btn" disabled={!!s.busy} onClick={again}>Start over</button>{gap}
-          {any && <button className={`btn${canSend ? "" : " primary"}`} disabled={!!s.busy} onClick={saveReport}>{s.saved ? "Saved" : "Save as a file…"}</button>}
-          {any && canSend && <button className="btn primary" disabled={!!s.busy} onClick={() => set({ posting: true, error: "" })}>{s.busy || "Send…"}</button>}</>];
+        s.posting ? <><button className="btn" onClick={() => set({ posting: false })}>{tr("Back")}</button>{gap}<button className="btn" onClick={() => { set({ posting: false }); void saveReport(); }}>{tr("Save as a file instead…")}</button><button className="btn primary" disabled={!!s.busy} onClick={sendReport}>{tr("Post it")}</button></> :
+        <><button className="btn" disabled={!!s.busy} onClick={again}>{tr("Start over")}</button>{gap}
+          {any && <button className={`btn${canSend ? "" : " primary"}`} disabled={!!s.busy} onClick={saveReport}>{s.saved ? tr("Saved") : tr("Save as a file…")}</button>}
+          {any && canSend && <button className="btn primary" disabled={!!s.busy} onClick={() => set({ posting: true, error: "" })}>{s.busy || tr("Send…")}</button>}</>];
     },
   };
   const [body, foot] = pages[s.page]();
-  const bar = ["Laser", "Get ready", "Checklist", "Send"], on = { who: 0, laser: 0, ready: 1, steps: 2, send: 3 }[s.page];
+  const bar = [tr("Laser"), tr("Get ready"), tr("Checklist"), tr("Send")], on = { who: 0, laser: 0, ready: 1, steps: 2, send: 3 }[s.page];
 
   // looks and sits like the Add Laser wizard it's often opened from
   return (
     <div className="modal-back">
-      <div className="modal wizard laser-test" role="dialog" aria-label="Test my laser">
+      <div className="modal wizard laser-test" role="dialog" aria-label={tr("Test my laser")}>
         <header>
-          <h2>Test my laser</h2>
+          <h2>{tr("Test my laser")}</h2>
           <ol className="wiz-steps">{bar.map((b, i) => <li key={b} className={i === on ? "on" : i < on ? "done" : ""}>{b}</li>)}</ol>
-          <button className="icon-btn" onClick={() => askStop(true)} title="Close the test">✕</button>
+          <button className="icon-btn" onClick={() => askStop(true)} title={tr("Close the test")}>✕</button>
         </header>
         <div className="wiz-body"><div className="wiz-form lt-body">{body}{s.error && <p className="err" role="alert">{s.error}</p>}</div></div>
-        <footer>{foot ?? <><span className="spacer" /><button className="btn" onClick={close}>Cancel</button></>}</footer>
+        <footer>{foot ?? <><span className="spacer" /><button className="btn" onClick={close}>{tr("Cancel")}</button></>}</footer>
       </div>
     </div>
   );

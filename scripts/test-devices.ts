@@ -865,6 +865,12 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
 // Material Test labels: no label runs into another or into a square, for every pair of settings, on galvo and
 // gantry sizes (the rows' name used to sit in the row values' column and ran into the first column's value)
 {
+  {
+    // a laser with two sources burns every square with the one chosen; without a choice nothing is set
+    const two = { rows: defaultAxis("frequency", true), cols: defaultAxis("speed", true), mode: "fill" as const, base: { speed: 1000, power: 100, interval: 0.03, passes: 1, frequency: 30 }, cell: 8, gap: 3, x: 30, y: 30, labels: true, labelSize: 2 };
+    ok(planTest({ ...two, source: "ir" }).cells.every((c) => c.settings.laserSource === "ir") && planTest(two).cells.every((c) => !("laserSource" in c.settings))
+      && new Set(planTest({ ...two, source: "ir" }).cells.map((c) => c.settings.frequencyKhz)).size === 5, "material test: every square with the chosen source, each row its own frequency");
+  }
   const bad: string[] = [];
   const params = Object.keys(PARAM_INFO) as TestParam[];
   for (const galvo of [false, true])
