@@ -134,6 +134,7 @@ export function DesignCanvas() {
     return () => { window.removeEventListener("keydown", key, true); window.removeEventListener("keyup", key, true); window.removeEventListener("blur", off); };
   }, []);
   const userZoomed = useRef(false);
+  const bedSeen = useRef("");
   const guides = useRef<Guide[]>([]);
   const units = useStore((s) => s.units);
   const nodeSel = useStore((s) => s.nodeSel);
@@ -200,17 +201,9 @@ export function DesignCanvas() {
     return Math.max(0.01, Math.min((g.w - PAD * 2) / g.allW, (g.h - PAD * 2) / g.allH));
   };
   const clampScale = (s: number) => Math.max(Math.min(fitScale() * 0.5, allScale()), Math.min(200, s));
-  // Keep the work area in reach: anywhere wholly inside the panel where it fits (so zooming stays on the mouse), and
-  // otherwise panned until its edge is in the middle of the panel, so what's at the edge or beside it can be worked on.
-  const clampView = (v: { scale: number; ox: number; oy: number }) => {
-    const g = geo.current;
-    const scale = clampScale(v.scale);
-    const axis = (o: number, panel: number, content: number) => {
-      const a = PAD, b = panel - content - PAD, mid = panel / 2;
-      return Math.min(Math.max(o, Math.min(a, b, mid - content)), Math.max(a, b, mid));
-    };
-    return { scale, ox: axis(v.ox, g.w, g.allW * scale), oy: axis(v.oy, g.h, g.allH * scale) };
-  };
+  // Only the zoom is limited. Panning is free, as shapes are often kept or imported well outside the work area (issue
+  // 34; the user, 2026-12-19); Fit brings the work area back.
+  const clampView = (v: { scale: number; ox: number; oy: number }) => ({ ...v, scale: clampScale(v.scale) });
   /** zoom by k about a point on the panel, keeping that point still (k limited to the zoom range) */
   const zoomAbout = (k: number, mx: number, my: number) =>
     setView((v) => {
@@ -235,7 +228,11 @@ export function DesignCanvas() {
   // Fit on start, on machine change, and on resize until the user zooms.
   useEffect(() => {
     if (!size.w || !size.h) return;
-    if (!userZoomed.current) fit();
+    // another work area, and the view is nowhere near it (panned off, or it's much smaller): show it
+    const b = `${bedW}x${bedH}`, other = bedSeen.current !== b;
+    bedSeen.current = b;
+    const gone = view.ox > size.w || view.oy > size.h || view.ox + bedW * view.scale < 0 || view.oy + bedH * view.scale < 0;
+    if (!userZoomed.current || (other && gone)) fit();
     else setView((v) => v);
   }, [bedW, bedH, size.w, size.h]);
 
@@ -1305,6 +1302,7 @@ export function DesignCanvas() {
     const d = drag.current;
     if (!d) return;
     if (d.kind === "pan") {
+      userZoomed.current = true; // a resize of the panel leaves it where it was moved to
       setView((v) => ({ ...v, ox: d.ox + e.clientX - d.sx, oy: d.oy + e.clientY - d.sy }));
     } else if (d.kind === "measure" && measure.current) {
       let b = snapPt(p, e.altKey);
@@ -1542,6 +1540,7 @@ export function DesignCanvas() {
       userZoomed.current = true;
       zoomAbout(k, mx, my);
     } else {
+      userZoomed.current = true; // a resize of the panel leaves it where it was moved to
       setView((v) => ({ ...v, ox: v.ox - e.deltaX, oy: v.oy - e.deltaY }));
     }
   };

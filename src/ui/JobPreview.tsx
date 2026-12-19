@@ -61,9 +61,9 @@ export function JobPreview({ out, machine, doc }: { out: Output; machine: Machin
   const moveTo = (to: { s: number; ox: number; oy: number }) => {
     const g = geo.current, c = cv.current;
     if (!c) return;
-    // keep the bed in the window: its edges stop at the window's (15 px in), and a side that fits stays centred
-    const keep = (o: number, bed: number, win: number) => (bed <= win - 30 ? (win - bed) / 2 : Math.min(15, Math.max(win - 15 - bed, o)));
-    if (Math.abs(to.s / fitScale() - 1) < 1e-6) return fitAll(); // the whole bed: nothing to move
+    // move freely, as on the design canvas (the user, 2026-12-19), but nothing is drawn outside the bed here, so a
+    // little of it always stays in sight
+    const keep = (o: number, bed: number, win: number) => { const m = Math.min(80, bed, win); return Math.min(win - m, Math.max(m - bed, o)); };
     const v = { s: to.s, ox: keep(to.ox, machine.bedW * to.s, size.w), oy: keep(to.oy, machine.bedH * to.s, size.h) };
     live.current = v;
     const k = v.s / g.s;
