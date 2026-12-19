@@ -6,7 +6,9 @@
 //
 // Options: --version X.Y.Z (default: tauri.conf.json), --headline "…" (default: the first item's title),
 //          --shot file.png (a screenshot of the headline feature in PiLight's window; without it the card shows the
-//          app icon), --crop x,y,w,h (the part of the screenshot to show, in its pixels), --no-everyone (don't notify everyone).
+//          app icon), --crop x,y,w,h (the part of the screenshot to show, in its pixels), --no-everyone (don't notify everyone),
+//          --thanks "…" (the thank-you line in your own words, in place of the one made from the pull requests).
+// Everyone whose pull request was merged since the last X.Y.0 release is thanked by name (the user, 2026-12-19).
 // The items are the bold titles of README.md ▸ "## What's new" ▸ "### X.Y.Z". The picture (1600×900 PNG) is drawn by
 // Google Chrome without a window. The webhook address is secret: it's read from $PILIGHT_DISCORD_WEBHOOK or from
 // ~/.config/pilight/discord-webhook, never from the repo.
@@ -20,7 +22,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 // it notifies everyone, so it posts only when told to, and an option it doesn't know stops it
-const KNOWN = ["--post", "--dry-run", "--no-everyone", "--version", "--headline", "--shot", "--crop"];
+const KNOWN = ["--post", "--dry-run", "--no-everyone", "--version", "--headline", "--shot", "--crop", "--thanks"];
 const unknown = args.find((a) => a.startsWith("--") && !KNOWN.includes(a));
 if (unknown) { console.error(`Unknown option ${unknown}. Options: ${KNOWN.join(" ")}. Nothing was posted.`); process.exit(1); }
 const dry = !args.includes("--post") || args.includes("--dry-run");
@@ -47,6 +49,30 @@ if (!items.length) { console.error(`README.md has no "### ${version}" list with 
 const headline = opt("--headline") ?? items[0];
 const rest = items.filter((x) => x !== headline);
 
+// ---- thanks: other people's pull requests merged since the last X.Y.0 (bug-fix releases aren't announced)
+function contributors() {
+  const run = (cmd, ...a) => execFileSync(cmd, a, { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 });
+  const tags = run("git", "tag", "--list", "v*").split("\n").filter(Boolean);
+  const num = (t) => t.replace(/^v/, "").split(".").map(Number);
+  const before = (a, b) => { const [x, y] = [num(a), num(b)]; const i = [0, 1, 2].find((n) => x[n] !== y[n]); return i !== undefined && x[i] < y[i]; };
+  const last = tags.filter((t) => /^v\d+\.\d+\.0$/.test(t) && before(t, version)).sort((a, b) => (before(a, b) ? 1 : -1))[0];
+  const to = tags.includes(`v${version}`) ? `v${version}` : "HEAD";
+  const commits = new Set(run("git", "rev-list", last ? `${last}..${to}` : to).split("\n"));
+  const prs = JSON.parse(run("gh", "pr", "list", "--state", "merged", "--limit", "500", "--json", "number,title,author,mergeCommit"));
+  const owner = JSON.parse(run("gh", "repo", "view", "--json", "owner")).owner.login;
+  const people = new Map();
+  for (const pr of prs.sort((a, b) => a.number - b.number)) {
+    if (pr.author.is_bot || pr.author.login === owner || !commits.has(pr.mergeCommit?.oid)) continue;
+    // a title is someone else's text: no mentions or formatting
+    people.set(pr.author.login, [...(people.get(pr.author.login) ?? []), pr.title.replace(/[@*_`~|<>\[\]\\]/g, "").trim()]);
+  }
+  return [...people];
+}
+const people = opt("--thanks") ? [] : contributors();
+const thanks = opt("--thanks") ?? (people.length
+  ? `**Thank you** to ${people.length === 1 ? "our contributor" : "our contributors"} ❤️\n${people.map(([who, what]) => `- [${who}](<https://github.com/${who}>): ${what.join("; ")}`).join("\n")}`
+  : "");
+
 // ---- the message
 const message = [
   everyone ? "@everyone\n" : "",
@@ -55,6 +81,7 @@ const message = [
   "",
   ...items.map((x) => `- ${x}`),
   "",
+  ...(thanks ? [thanks, ""] : []),
   "Update with **Check for Updates…** in PiLight, or download it from the link above.",
 ].join("\n");
 
