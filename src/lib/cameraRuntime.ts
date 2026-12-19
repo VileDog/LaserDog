@@ -36,26 +36,115 @@ export async function listCameras(): Promise<{ id: string; label: string }[]> {
   return all.filter((d) => d.kind === "videoinput").map((d, i) => ({ id: d.deviceId, label: d.label || `Camera ${i + 1}` }));
 }
 
-export async function openCamera(deviceId: string): Promise<HTMLVideoElement> {
-  closeCamera();
+/** The picture sizes a USB camera can be asked for; smaller ones need less of the USB port. */
+export const CAMERA_SIZES = ["1920x1080", "1280x720", "640x480"] as const;
+let wanted: string = CAMERA_SIZES[0];
+export const cameraSize = () => wanted;
+/** Ask for another size from the next opening on (saved with the calibrations). */
+export function setCameraSize(size: string) {
+  if (!(CAMERA_SIZES as readonly string[]).includes(size)) return;
+  wanted = size;
+  saveCalibs();
+}
+
+/** what the open camera was asked for, to keep using it instead of opening it again */
+let openFor = "";
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const streaming = () => !!video && !!stream?.getVideoTracks().some((t) => t.readyState === "live");
+
+// one opening at a time: two at once would each find the camera in use
+let opening: Promise<unknown> = Promise.resolve();
+export function openCamera(deviceId: string): Promise<HTMLVideoElement> {
+  const next = opening.catch(() => {}).then(() => openNow(deviceId));
+  opening = next;
+  return next;
+}
+
+async function openNow(deviceId: string): Promise<HTMLVideoElement> {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access isn't available in this window.");
-  stream = await navigator.mediaDevices.getUserMedia({
-    video: { deviceId: deviceId ? { exact: deviceId } : undefined, width: { ideal: 1920 }, height: { ideal: 1080 } },
-    audio: false,
-  });
-  video = document.createElement("video");
-  video.muted = true;
-  video.playsInline = true;
-  video.srcObject = stream;
-  await video.play();
-  await new Promise((r) => (video!.videoWidth ? r(null) : video!.addEventListener("loadedmetadata", () => r(null), { once: true })));
-  return video;
+  const key = `${deviceId} ${wanted}`;
+  // already open: closing it to open it again at once fails on Windows, where a webcam takes a moment to be let go
+  if (deviceId && openFor === key && streaming()) {
+    await video!.play().catch(() => {});
+    return video!;
+  }
+  closeCamera();
+  const got = await getStream(deviceId);
+  const el = document.createElement("video");
+  el.muted = true;
+  el.playsInline = true;
+  el.srcObject = got;
+  stream = got;
+  video = el;
+  openFor = key;
+  // the browser pauses a video that's taken off the page (the align window's next step), and its last picture would
+  // then be used for every photo: keep it running for as long as it's the camera
+  el.addEventListener("pause", () => { if (video === el) el.play().catch(() => {}); });
+  // unplugged, or lost by the USB port: forget it, so the next photo opens it again
+  got.getVideoTracks().forEach((t) => t.addEventListener("ended", () => { if (stream === got) closeCamera(); }));
+  await el.play();
+  if (!el.videoWidth) await Promise.race([new Promise((r) => el.addEventListener("loadedmetadata", r, { once: true })), wait(5000)]);
+  return el;
+}
+
+/** The camera's stream: tried again while the camera is still being let go, then at smaller sizes. */
+async function getStream(deviceId: string): Promise<MediaStream> {
+  const sizes = CAMERA_SIZES.slice(Math.max(0, (CAMERA_SIZES as readonly string[]).indexOf(wanted)));
+  let last: unknown;
+  for (const size of sizes) {
+    const [w, h] = size.split("x").map(Number);
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        return await navigator.mediaDevices.getUserMedia({
+          video: { deviceId: deviceId ? { exact: deviceId } : undefined, width: { ideal: w }, height: { ideal: h } },
+          audio: false,
+        });
+      } catch (e) {
+        last = e;
+        const name = (e as DOMException)?.name;
+        if (name !== "NotReadableError" && name !== "AbortError") throw e;
+        await wait(700);
+      }
+    }
+  }
+  throw last;
+}
+
+/** The id of the camera that's open, as the system knows it ("" before the camera has been allowed). */
+export const openDeviceId = () => stream?.getVideoTracks()[0]?.getSettings().deviceId ?? "";
+
+/** What went wrong with opening a camera, in words. */
+export function cameraError(e: unknown): string {
+  const name = (e as DOMException)?.name;
+  if (name === "NotAllowedError") return "Camera access was refused. Allow PiLight in System Settings → Privacy & Security → Camera, then try again.";
+  if (name === "NotReadableError" || name === "AbortError") return "The camera is there, but it didn't start. Close other programs that use it, plug it straight into the computer (not the laser's USB hub), or choose a smaller picture size.";
+  if (name === "NotFoundError" || name === "OverconstrainedError") return "The camera isn't available — is it plugged in?";
+  return `Could not open the camera: ${e}`;
 }
 
 export function closeCamera() {
-  stream?.getTracks().forEach((t) => t.stop());
+  const old = stream;
   stream = null;
   video = null;
+  openFor = "";
+  old?.getTracks().forEach((t) => t.stop());
+}
+
+/** Wait until the camera over the bed has a picture newer than now (nothing to wait for with a photo). */
+export async function freshFrame(): Promise<void> {
+  const el = sourceElement();
+  if (!(el instanceof HTMLVideoElement)) return;
+  if (el.paused) await el.play().catch(() => {});
+  const from = el.currentTime;
+  // two pictures on: the first may have been taken before this was asked for
+  for (let i = 0, seen = from, n = 0; i < 60 && n < 2; i++) {
+    await wait(50);
+    if (el.currentTime > seen) { seen = el.currentTime; n++; }
+  }
+  if (el.currentTime === from) {
+    closeCamera();
+    throw new Error("The camera stopped sending pictures. Check its cable, or choose a smaller picture size.");
+  }
 }
 
 async function decodePhoto(path: string): Promise<HTMLImageElement> {
@@ -276,6 +365,7 @@ export async function loadCalibs() {
     const raw = await invoke<string>("appdata_load", { name: "camera.json" });
     if (raw.trim()) {
       const v = JSON.parse(raw);
+      if ((CAMERA_SIZES as readonly string[]).includes(v.size)) wanted = v.size;
       setState({ cameraCalibs: v.calibs ?? {}, cameraDevice: v.device ?? "" });
     }
   } catch (e) {
@@ -285,7 +375,7 @@ export async function loadCalibs() {
 
 export function saveCalibs() {
   const s = getState();
-  invoke("appdata_save", { name: "camera.json", json: JSON.stringify({ calibs: s.cameraCalibs, device: s.cameraDevice }) }).catch((e) =>
+  invoke("appdata_save", { name: "camera.json", json: JSON.stringify({ calibs: s.cameraCalibs, device: s.cameraDevice, size: wanted }) }).catch((e) =>
     toast(`Could not save camera settings: ${e}`, "error"),
   );
 }
@@ -343,7 +433,16 @@ export async function takePhoto(): Promise<string> {
     inTab(tab, () => { setState({ cameraDevice: calib.source }); updateOverlay(); });
     return "Photo updated.";
   }
-  if (!sourceElement()) await startSavedCamera();
+  if (calib && !isStill(calib.source)) {
+    // the aligned camera, opened again if it was lost, and a picture from now
+    setState({ cameraDevice: calib.source });
+    try {
+      await openSaved(calib);
+    } catch (e) {
+      throw new Error(cameraError(e));
+    }
+    await freshFrame();
+  }
   if (!updateOverlay()) throw new Error(calib?.source === PHOTO ? "Load a new photo with Align… to refresh a photo overlay." : "The camera isn't available — is it plugged in?");
   return "Photo updated.";
 }
@@ -374,14 +473,29 @@ export function setLive(on: boolean) {
   if (on) liveTimer = setInterval(() => updateOverlay(), 1000);
 }
 
+/** Open the camera this laser was aligned with. Its id can change (another USB port, cleared permissions): then the one
+ *  with the same name, if there's just one. */
+async function openSaved(calib: CameraCalib) {
+  try {
+    await openCamera(calib.source);
+  } catch (e) {
+    const name = (e as DOMException)?.name;
+    if (name !== "OverconstrainedError" && name !== "NotFoundError") throw e;
+    const same = (await listCameras()).filter((c) => c.id && c.label === calib.label);
+    if (same.length !== 1) throw e;
+    await openCamera(same[0].id);
+    setState((s) => ({ cameraDevice: same[0].id, cameraCalibs: { ...s.cameraCalibs, [calib.machineId]: { ...calib, source: same[0].id } } }));
+    saveCalibs();
+  }
+}
+
 /** Start the saved camera for this machine (if any) and draw an overlay. */
 export async function startSavedCamera() {
-  const s = getState();
   const calib = currentCalib();
   // still photos aren't reopened automatically (the X1 would move to take one)
   if (!calib || isStill(calib.source)) return;
   try {
-    await openCamera(s.cameraDevice || calib.source);
+    await openSaved(calib);
     updateOverlay();
   } catch {
     /* camera not plugged in — the panel offers to retry */
