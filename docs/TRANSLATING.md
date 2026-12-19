@@ -8,6 +8,7 @@ other language is one file in `src/locales/`:
 | `de.json` | Deutsch |
 | `es.json` | Español |
 | `fr.json` | Français |
+| `it.json` | Italiano |
 | `zh-CN.json` | 简体中文 (Simplified Chinese) |
 
 Pick a language in the **🌐** menu at the end of the menu bar (right of Help). Each one shows how much is translated (for example "Deutsch (40 %)"); text
@@ -19,7 +20,7 @@ if it's one of the languages above, and English otherwise.
 
 ## Translating
 
-All four languages have a complete first translation (2026-12-07), written by an AI
+All five languages have a complete first translation (Italian 2026-12-18, the others 2026-12-07), written by an AI
 assistant from the English. They haven't been checked by a native speaker yet:
 corrections are the most useful help right now, especially laser terms (cut,
 engrave, score, kerf, lead-in, overcut, air assist, frame…).
