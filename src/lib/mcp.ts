@@ -13,6 +13,7 @@ import TOOLS from "./mcpTools.json";
 import { getPrefs } from "./prefs";
 import { tabLabels } from "./tabs";
 import { speedUnitFor } from "./units";
+import { runsSelected } from "./runOnly";
 import { addItems, addSubLayer, commit, getState, holdTab, layerFor, makeLayer, newId, redo, removeSubLayer, setState, toast, undo, updateItems, updateLayer } from "./store";
 import { itemBox, rotateAbout, scaleAbout, shapePaths, translate, unionBox } from "./geom";
 import { parseSvg } from "./svg";
@@ -644,6 +645,7 @@ const HANDLERS: Record<string, (a: Args) => Result | Promise<Result>> = {
       cut_mm: Math.round(st.cutMm), travel_mm: Math.round(st.travelMm), box,
       ...(box && !fits && !m.rotary?.enabled ? { warning: "Parts of the job are outside the work area." } : {}),
       warnings: out.warnings,
+      ...(runsSelected(s) ? { selected_only: "The user has Selected only on in the Job pane: the job is only the selected objects." } : {}),
       layers_in_job: out.layerIds.map((id) => fullName(s.doc.layers, id) ?? id),
       next: "Only the user can start the laser: ask them to check the job and press Start in PiLight.",
     };

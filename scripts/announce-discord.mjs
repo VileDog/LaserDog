@@ -40,7 +40,7 @@ function whatsNew(v) {
     if (inside && l.startsWith("### ")) { take = l === `### ${v}`; continue; }
     if (!take) continue;
     const m = l.match(/^- \*\*(.+?)\*\*/);
-    if (m) items.push(m[1].replace(/[:.]\s*$/, "").trim());
+    if (m) items.push(m[1].replace(/[:.,]\s*$/, "").trim());
   }
   return items;
 }

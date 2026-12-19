@@ -79,7 +79,10 @@ export interface AppState {
   jobPageId: string | null;
   console: ConsoleMsg[];
   simSpeed: number;
-  /** run / frame / preview only the selected graphics */
+  /** run, frame and preview only what's selected (src/lib/runOnly.ts) */
+  selectedOnly: boolean;
+  /** the part of the design `output` is of (`runKey`) */
+  outputKey: string;
   /** Frame traces the bounding box, or the outline round what burns */
   frameMode: "box" | "outline";
   /** a frame that loops until stopped is running (galvo lasers): the Frame button reads "Framing…" and stops it */
@@ -338,6 +341,8 @@ let state: AppState = {
   jobPageId: null,
   console: [],
   simSpeed: 10,
+  selectedOnly: false,
+  outputKey: "",
   frameMode: "box",
   framing: false,
   paused: false,
@@ -639,7 +644,7 @@ export function setPages(pages: Page[], activeId: string) {
 export const TAB_KEYS = [
   "doc", "pages", "pageId", "selection", "inGroup", "activeLayerId", "tangentPick", "view", "machine", "output", "outputFor", "generating", "genError",
   "projectPath", "dirty", "connected", "connKind", "address", "status", "progress", "jobPageId", "console", "simSpeed",
-  "frameMode", "framing", "paused", "session", "materialHeight", "heightSet", "heightOk", "measuring", "heightPicking", "headCam",
+  "selectedOnly", "outputKey", "frameMode", "framing", "paused", "session", "materialHeight", "heightSet", "heightOk", "measuring", "heightPicking", "headCam",
   "heightTarget", "laserModel", "upload", "seriesCfg", "series", "ghosts", "nodeSel", "textEditId", "imageAdjustId",
   "editItemId", "pdfPicker", "cameraDevice",
 ] as const satisfies readonly (keyof AppState)[];

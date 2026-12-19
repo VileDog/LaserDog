@@ -331,6 +331,32 @@ const order = () => calls.map((x) => x[0]).filter((x) => /^(start_job|stop_job|f
   check(from({ mode: "user", anchor: 6 }) === '{"x":100,"y":70}', "or the corner picked");
   check(from({ mode: "absolute", anchor: 4 }) === "null", "none when jobs go where they're drawn");
 
+  // "Selected only" (issue 88)
+  {
+    const R = await import("../src/lib/runOnly");
+    const line = (id: string, x: number) => ({ kind: "vector", id, layerId: "a", name: id, paths: [{ closed: false, pts: [{ x, y: 0 }, { x: x + 5, y: 0 }] }] });
+    const two = { layers: [{ id: "a", name: "A", mode: "line", enabled: true, subs: [{ id: "s", name: "S", mode: "line", enabled: true }] }], items: [line("1", 0), line("2", 50)] } as never;
+    const s = { selectedOnly: true, selection: ["2"], materialTestOpen: false, calibrateOpen: false, laserTest: null } as any;
+    check(R.runDoc(two, { ...s, selectedOnly: false }) === two && R.runKey({ ...s, selectedOnly: false }) === "", "selected only, off: the design as it is");
+    const part = R.runDoc(two, s);
+    check(part.items.map((i) => i.id).join() === "2,2~s" && part.leftOut!.map((i) => i.id).join() === "1,1~s" && part.layers.length === 2, "selected only: the selection and its sub-layers run, the rest goes along left out");
+    check(R.runKey(s) !== R.runKey({ ...s, selection: ["1"] }) && R.runKey({ ...s, selection: ["1", "2"] }) === R.runKey({ ...s, selection: ["2", "1"] }), "selected only: another selection is another job");
+    check(R.runDoc(two, { ...s, materialTestOpen: true }) === two && R.runDoc(two, { ...s, calibrateOpen: "ruler" }) === two && R.runDoc(two, { ...s, laserTest: { machine: null } }) === two, "selected only: tests and calibrations run whole");
+
+    const pair = { ...plain, items: [line("1", 10), line("2", 50)].map((i) => ({ ...i, layerId: plain.layers[0].id })) } as never as typeof plain;
+    setState({ doc: pair, selectedOnly: true, selection: [], toast: null } as never);
+    const before = [sent("generate").length, sent("start_job").length, sent("frame_job").length].join();
+    await L.startJob();
+    await L.frameJob();
+    check([sent("generate").length, sent("start_job").length, sent("frame_job").length].join() === before && getState().toast?.kind === "error", "selected only with nothing selected: nothing runs or frames, and it says so");
+    const first = pair.items[0].id;
+    setState({ selection: [first] });
+    await L.startJob();
+    const went = sent("generate").at(-1)![1].doc;
+    check(went.items.length === 1 && went.items[0].id === first && (went.leftOut?.length ?? 0) === 1, "selected only: Start sends just the selection");
+    setState({ selectedOnly: false, selection: [], doc: plain });
+  }
+
   if (failed) {
     console.error(`${failed} of ${checks} job checks failed.`);
     process.exit(1);

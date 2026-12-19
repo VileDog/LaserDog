@@ -441,4 +441,9 @@ pub struct Doc {
     /// what the picture burns into that item (`picture_outline`). Only in a job's design, never saved.
     #[serde(default, rename = "pictureOutlines", skip_serializing_if = "std::collections::HashMap::is_empty")]
     pub picture_outlines: std::collections::HashMap<String, ImageItem>,
+    /// "Selected only" (src/lib/runOnly.ts): what's left out of this job. It isn't burned, but a job started from the
+    /// head or a user origin is still placed by the whole design, so the part lands where it would have. Only in a
+    /// job's design, never saved.
+    #[serde(default, rename = "leftOut", skip_serializing_if = "Vec::is_empty")]
+    pub left_out: Vec<Item>,
 }

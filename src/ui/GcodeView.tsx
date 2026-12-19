@@ -1,6 +1,7 @@
 import { t } from "../lib/i18n";
 import { useEffect } from "react";
 import { JobPreview } from "./JobPreview";
+import { runKey } from "../lib/runOnly";
 import { useStore } from "../lib/store";
 import { exportMachineFile, generateNow } from "../lib/actions";
 import { fmtTime } from "./LaserPanel";
@@ -12,14 +13,16 @@ export function GcodeView() {
   const out = useStore((s) => s.output);
   const doc = useStore((s) => s.doc);
   const outFor = useStore((s) => s.outputFor);
+  const key = useStore(runKey);
+  const outKey = useStore((s) => s.outputKey);
   const machine = useStore((s) => s.machine);
   const drivers = useStore((s) => s.drivers);
   const generating = useStore((s) => s.generating);
   const genError = useStore((s) => s.genError);
 
   useEffect(() => {
-    if (outFor !== doc || !out) generateNow();
-  }, [doc, machine]);
+    if (outFor !== doc || outKey !== key || !out) generateNow();
+  }, [doc, machine, key]);
 
 
   const lines = out?.gcode.split("\n") ?? [];

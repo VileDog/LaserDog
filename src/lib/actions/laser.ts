@@ -22,6 +22,7 @@ import { frameEnd, frameMoves, galvoRotaryLoop } from "../frame";
 import { isGrbl } from "../macros";
 import { advanceVars, hasVariableText, refreshVariableText } from "./production";
 import { heldToRanges } from "../pidev/layerFields";
+import { runDoc, runKey, runsSelected } from "../runOnly";
 
 // ---------------------------------------------------------------- output
 
@@ -80,9 +81,10 @@ export async function generateNow() {
   if (!s.machine) return null;
   const placed = placedMachine(s.machine);
   const hk = headKey(placed);
-  if (s.output && s.outputFor === s.doc && outputMachine === s.machine && outputHead === hk) return s.output;
+  const key = runKey(s);
+  if (s.output && s.outputFor === s.doc && s.outputKey === key && outputMachine === s.machine && outputHead === hk) return s.output;
   const seq = ++genSeq;
-  const doc = withinRanges(s.doc, s.machine);
+  const doc = withinRanges(runDoc(s.doc, s), s.machine);
   setState({ generating: true, genError: null });
   // the preview is its tab's, even if another tab is in front by the time it's ready
   const tab = s.tabId;
@@ -92,7 +94,7 @@ export async function generateNow() {
       if (seq === genSeq) {
         outputMachine = s.machine;
         outputHead = hk;
-        setState({ output: out, outputFor: s.doc, generating: false });
+        setState({ output: out, outputFor: s.doc, outputKey: key, generating: false });
       }
     });
     return out;
@@ -104,17 +106,17 @@ export async function generateNow() {
 }
 
 export async function exportMachineFile() {
-  if (nestShowing()) return;
+  if (nestShowing() || noneSelected()) return;
+  const s = getState();
   const out = await generateNow();
   if (!out) return;
-  const s = getState();
   const ext = s.drivers.find((d) => d.controller === s.machine?.controller && d.ready)?.ext ?? "gcode";
   // a laser whose jobs are its own binary files (a Ruida's .rd)
   if (ext !== "gcode" && s.machine) {
     const path = await save({ filters: [{ name: t("Laser job file"), extensions: [ext] }], defaultPath: `job.${ext}` });
     if (!path) return;
     try {
-      await api.saveMachineFile(path, withinRanges(s.doc, s.machine), placedMachine(s.machine));
+      await api.saveMachineFile(path, withinRanges(runDoc(s.doc, s), s.machine), placedMachine(s.machine));
       toast(t("Saved {file}.", { file: path.split(/[\\/]/).pop()! }));
     } catch (e) {
       toast(String(e), "error");
@@ -355,6 +357,14 @@ function nestShowing(): boolean {
   return true;
 }
 
+/** "Selected only" with nothing selected: running nothing is no use, and running everything would be a surprise. */
+function noneSelected(): boolean {
+  const s = getState();
+  if (!runsSelected(s) || s.selection.length) return false;
+  toast(t("Selected only is on, but nothing is selected. Select what to run, or turn it off in the Job pane."), "error");
+  return true;
+}
+
 /** A series' next run starts by itself, of the design as it is, whatever is being previewed. */
 export const startNextRun = () => holdTab(async () => {
   // Start has a key (⌘↩) as well as its button: never twice, and never over a running job
@@ -379,6 +389,7 @@ async function startJobNow() {
   if (s.upload) return toast(t("The job is still on its way to the laser."), "info");
   if (s.connected && s.progress?.running && !s.framing) return toast(t("The laser is still running a job. Stop it or wait for it to finish."), "info");
   if (s.connKind === "file" && !s.connected) return exportMachineFile();
+  if (noneSelected()) return;
   if (!s.connected) return toast(t("Press Connect in the Laser panel first. To try it without the laser, choose View ▸ Virtual Laser."), "error");
   if (s.machine && s.connKind !== "virtual" && galvoPowerUnknown(s.machine))
     return toast(t("PiLight doesn't know how this laser's card sets the power of its {v} source yet, so it won't burn with it (framing works). It still has to be learned from the manufacturer's software.", { v: String(s.machine.kind === "mopa" ? t("MOPA") : s.machine.kind) }), "error");
@@ -396,7 +407,9 @@ async function startJobNow() {
   if (stopped()) return;
   if (!(await heightReady())) return;
   if (hasVariableText()) await refreshVariableText(); // dates / times are "now"
-  const { doc } = getState(); // the design as it burns, with that text
+  // the selection may have changed while that was asked or drawn
+  if (noneSelected()) return;
+  const doc = runDoc(getState().doc, getState()); // the design as it burns, with that text
   const out = await generateNow();
   if (!out || stopped()) return;
   if (!out.stats.moves) return toast(t("Nothing to burn — add shapes and enable a layer."), "error");
@@ -452,7 +465,8 @@ async function startJobNow() {
     estimateS: out.stats.timeS,
     cutMm: out.stats.cutMm,
   });
-  await advanceVars();
+  // serial numbers and rows move on only when one was engraved
+  if (hasVariableText(doc)) await advanceVars();
 }
 
 /** What Frame traces: the job, plus tool layers (never burned, but framed: guides and jigs show where the
@@ -462,10 +476,10 @@ async function frameOutput() {
   const s = getState();
   if (!s.machine) return null;
   if (!s.doc.layers.some((l) => l.mode === "tool" && l.enabled)) return generateNow();
-  const doc = {
+  const doc = runDoc({
     ...s.doc,
     layers: s.doc.layers.map((l) => (l.mode === "tool" ? { ...l, mode: "line" as const, passes: 1, guide: true } : l)),
-  };
+  }, s);
   try {
     return await api.generate(withinRanges(doc, s.machine), placedMachine(s.machine));
   } catch (e) {
@@ -491,6 +505,7 @@ async function frameJobNow(opts: { laserOff?: boolean }) {
   if (s.machine && capsFor(s.machine).noFrame && !simulating(s)) return toast(t("PiLight can't frame on this laser yet. Take a photo to see where the job goes."), "error");
   if (rotaryRefused(s)) return toast(ROTARY_REFUSED, "error");
   if (jobsHere && !s.status?.hasPos) return toast(t("The laser hasn't reported where the head is yet. Try again in a moment."), "error");
+  if (noneSelected()) return;
   const before = stops;
   const out = await frameOutput();
   if (!out || !s.machine || stops !== before) return;

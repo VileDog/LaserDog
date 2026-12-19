@@ -177,6 +177,22 @@ pub fn plan_noted(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<(
 }
 
 fn plan_holding(doc: &Doc, machine: &Machine, images: &ImageStore, hold: usize) -> Result<(Job, Vec<String>), String> {
+    // part of a design goes where the whole design would put it
+    let whole = if doc.left_out.is_empty() || machine.start_from.target().is_none() {
+        None
+    } else {
+        let mut all = doc.clone();
+        all.items.append(&mut all.left_out);
+        burned_box(&unplaced(&all, machine, images, hold)?.0)
+    };
+    let (mut job, notes) = unplaced(doc, machine, images, hold)?;
+    place(&mut job, machine, whole);
+    keep_on_bed(&mut job, machine);
+    Ok((job, notes))
+}
+
+/// The job where it's drawn on the design, before "Start From" moves it.
+fn unplaced(doc: &Doc, machine: &Machine, images: &ImageStore, hold: usize) -> Result<(Job, Vec<String>), String> {
     // sub-layer outlines of pictures follow what each picture burns
     let traced;
     let doc = if doc.picture_outlines.is_empty() {
@@ -199,10 +215,7 @@ fn plan_holding(doc: &Doc, machine: &Machine, images: &ImageStore, hold: usize) 
     let mut sections: Vec<Section> = Vec::new();
     let mut notes = Vec::new();
     plan_layers(doc, machine, images, hold, &mut b, &mut sections, &mut notes)?;
-    let mut job = Job { sections, start };
-    place(&mut job, machine);
-    keep_on_bed(&mut job, machine);
-    Ok((job, notes))
+    Ok((Job { sections, start }, notes))
 }
 
 /// The design's layers as sections, in order, added to `sections`. A layer that cleans between another's slices
@@ -640,10 +653,8 @@ pub fn in_work_area(item: &Item, machine: &Machine) -> bool {
     }
 }
 
-/// Apply "Start From": shift every move so the chosen anchor of the burned
-/// area lands on the head position or the user origin.
-pub fn place(job: &mut Job, machine: &Machine) {
-    let Some((tx, ty)) = machine.start_from.target() else { return };
+/// The box round what a job burns. A frame's guides count only when nothing burns: they go where the job puts them.
+fn burned_box(job: &Job) -> Option<BBox> {
     let (mut bb, mut guides) = (BBox::empty(), BBox::empty());
     let mut pos = job.start;
     for sec in &job.sections {
@@ -656,13 +667,14 @@ pub fn place(job: &mut Job, machine: &Machine) {
             pos = Pt::new(mv.x, mv.y);
         }
     }
-    // a frame's guides go where the job puts them; with nothing that burns they're all there is to place
-    if bb.is_empty() {
-        bb = guides;
-    }
-    if bb.is_empty() {
-        return;
-    }
+    [bb, guides].into_iter().find(|b| !b.is_empty())
+}
+
+/// Apply "Start From": shift every move so the chosen anchor of the burned
+/// area (`whole`: of the whole design, when the job is only part of it) lands on the head position or the user origin.
+fn place(job: &mut Job, machine: &Machine, whole: Option<BBox>) {
+    let Some((tx, ty)) = machine.start_from.target() else { return };
+    let Some(bb) = whole.or_else(|| burned_box(job)) else { return };
     let mut from = machine.start_from;
     if turns_for_rotary(machine) {
         // the job was turned a quarter turn anticlockwise (`turned_for_rotary`), so the corner picked on the design is
@@ -1609,6 +1621,30 @@ mod paging_tests {
                     assert_eq!((l.x, l.y), (a.moves.iter().last().unwrap().x, a.moves.iter().last().unwrap().y));
                 }
             }
+        }
+    }
+
+    #[test]
+    fn part_of_a_design_lands_where_the_whole_would_put_it() {
+        let square = |id: &str, x: f64| -> Item {
+            serde_json::from_value(serde_json::json!({ "kind": "vector", "id": id, "layerId": "a", "name": id, "paths": [{ "closed": true,
+                "pts": [{ "x": x, "y": 50.0 }, { "x": x + 10.0, "y": 50.0 }, { "x": x + 10.0, "y": 60.0 }, { "x": x, "y": 60.0 }] }] }))
+            .unwrap()
+        };
+        let layer = Layer { id: "a".into(), mode: LayerMode::Line, ..Default::default() };
+        let whole = Doc { layers: vec![layer], items: vec![square("1", 20.0), square("2", 80.0)], ..Default::default() };
+        let part = Doc { items: vec![square("2", 80.0)], left_out: vec![square("1", 20.0)], ..whole.clone() };
+        let alone = Doc { left_out: vec![], ..part.clone() };
+        let mut m = crate::machine::presets().remove(0);
+        let left = |d: &Doc, m: &Machine| burned_box(&plan(d, m, &ImageStore::new()).unwrap()).unwrap();
+        // where it's drawn: the same with or without the rest
+        assert_eq!((left(&part, &m).min_x, left(&part, &m).max_x), (80.0, 90.0));
+        for mode in [crate::machine::StartMode::User, crate::machine::StartMode::Current] {
+            m.start_from = crate::machine::StartFrom { mode, anchor: 0, user_x: 100.0, user_y: 100.0, head_x: 100.0, head_y: 100.0, ..m.start_from };
+            assert!((left(&whole, &m).min_x - 100.0).abs() < 1e-6);
+            assert!((left(&part, &m).min_x - 160.0).abs() < 1e-6, "60 mm from the corner, as in the whole design");
+            assert!((left(&part, &m).min_y - 100.0).abs() < 1e-6);
+            assert!((left(&alone, &m).min_x - 100.0).abs() < 1e-6);
         }
     }
 

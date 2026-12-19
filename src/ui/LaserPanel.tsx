@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { MacroButton } from "./Macros";
 import { isGrbl } from "../lib/macros";
+import { runKey } from "../lib/runOnly";
 import { clearConsole, getState, setState, toast, useStore, type ConnKind } from "../lib/store";
 import { canAutoFocus, connectLaser, disconnectLaser, exportMachineFile, focusLaser, openLaserTest, connectOrOffer, frameJob, home, jog, pauseResume, rotaryJog, startJob, stopLaser } from "../lib/actions";
 import { Num, Section, Segmented, Select, Toggle, PopSelect } from "./fields";
@@ -153,6 +154,17 @@ function PrintCutBox() {
   );
 }
 
+/** "Selected only" (issue 88): there only while something is selected, or while it's on, so it's never on unseen. */
+function SelectedOnly() {
+  const on = useStore((s) => s.selectedOnly);
+  const some = useStore((s) => s.selection.length > 0);
+  if (!on && !some) return null;
+  return (
+    <Toggle label={on && !some ? t("Selected only: nothing selected") : t("Selected only")} value={on} onChange={(selectedOnly) => setState({ selectedOnly })}
+      hint={t("Start, Frame and the preview use only the shapes you've selected. They go where the whole design would put them.")} />
+  );
+}
+
 /** Production runs: repeat the job, pausing between runs or starting again after a delay. */
 function RepeatBox() {
   const cfg = useStore((s) => s.seriesCfg);
@@ -168,11 +180,12 @@ function RepeatBox() {
     <div className="repeat-box">
       <div className="row">
         <Num label={t("Runs")} value={cfg.count} min={1} max={9999} step={1} onChange={(v) => set({ count: Math.max(1, Math.round(v)) })} hint={t("Run the job this many times — variable text (serials, CSV rows) moves on each run")} />
-        {cfg.count > 1 && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingTop: 14 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingTop: 14 }}>
+          <SelectedOnly />
+          {cfg.count > 1 && (
             <Toggle label={t("Pause between runs")} value={cfg.waitForUser} onChange={(waitForUser) => set({ waitForUser })} hint={t("Wait for you to load the next piece and press Start next")} />
-          </div>
-        )}
+          )}
+        </div>
         {cfg.count > 1 && !cfg.waitForUser && <Num label={t("Delay")} unit="s" value={cfg.delayS} min={0} step={1} onChange={(delayS) => set({ delayS })} />}
       </div>
       {series.kind !== "idle" && (
@@ -464,7 +477,7 @@ export function JobPane() {
   const focusing = useStore((s) => s.measuring);
   const held = useStore((s) => s.status?.state === "Hold");
   const out = useStore((s) => s.output);
-  const fresh = useStore((s) => s.output != null && s.outputFor === s.doc);
+  const fresh = useStore((s) => s.output != null && s.outputFor === s.doc && s.outputKey === runKey(s));
   const toFile = useStore((s) => s.connKind === "file" && !s.connected);
   const sim = useStore(simulating);
   const noFrame = !!machine && capsFor(machine).noFrame && !sim;

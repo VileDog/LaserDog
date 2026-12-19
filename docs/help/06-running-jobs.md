@@ -274,11 +274,21 @@ For several of the same piece in a row, use [Runs](#runs).
 
 ## Burning only some of the design
 
-Every job, frame and preview is the whole design, but only the layers whose output is on. To leave a layer out,
+To run only certain shapes, select them and tick **Selected only** in the Job pane (it's there while something is
+selected). **Start**, **Frame**, the preview and saved job files then use just those shapes, for example to redo a part
+that didn't cut through, or to engrave only the spots in a jig that have a blank in them.
+
+- The shapes go where the whole design would put them, also with **Start from** set to Current position or User origin.
+  On a rotary they're a job of their own, starting where the object is now.
+- Change the selection and the job changes with it. With nothing selected, nothing runs until you select something or
+  turn **Selected only** off.
+- It's off again in each new tab and the next time you open PiLight.
+
+Otherwise every job, frame and preview is the whole design, but only the layers whose output is on. To leave a layer out,
 click its output dot in the Layers pane ("Output on — click to skip this layer"). Turning a layer's output off also
 turns off its sub-layers. Hiding a layer on the canvas doesn't stop it burning: only the output dot does.
 
-To burn just one part, put it on its own layer, or turn off the layers you don't want this time. See
+To leave out the same part every time, put it on its own layer and turn that layer's output off. See
 [Layers](05-layers.md).
 
 ## If a job stops halfway

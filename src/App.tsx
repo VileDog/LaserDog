@@ -5,6 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { api, events, inTauri } from "./lib/api";
 import { accelFromEvent, commandForKey, effectiveKeys, isWindows, oncePerPress, tipKey, toolKeyLabel } from "./lib/shortcuts";
+import { runKey } from "./lib/runOnly";
 import { getState, inBackground, inTab, log, setState, tabOfSession, toast as showToast, useStore, type Tool } from "./lib/store";
 import {
   copySelection, cutSelection, generateNow, refreshVariableText, initSeries, autosaveTick, offerRecovery, requestClose, handleMenu, runCommand, importFile, pasteClipboard,
@@ -123,6 +124,7 @@ export default function App() {
   const machine = useStore((s) => s.machine);
   const outFor = useStore((s) => s.outputFor);
   const doc = useStore((s) => s.doc);
+  const key = useStore(runKey);
 
   // an unverified laser's first finished job asks whether it works (verifyLaser.ts)
   useEffect(() => watchFirstJobs(), []);
@@ -363,10 +365,10 @@ export default function App() {
   // keep the estimate fresh (debounced)
   useEffect(() => {
     if (!machine) return;
-    if (outFor === doc) return;
+    if (outFor === doc && getState().outputKey === key) return;
     const t = setTimeout(() => generateNow(), 600);
     return () => clearTimeout(t);
-  }, [doc, machine]);
+  }, [doc, machine, key]);
 
   // window title: PiLight and its version (the user, 2026-12-08); each tab says its file and laser (laser tabs, 2026-12-07)
   useEffect(() => {
