@@ -705,6 +705,16 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .art-thumb svg { width: 100%; height: 100%; }
 .art-name { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text; }
 .art-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+.art-cats { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.art-chip { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 3px 10px; font-size: 12px; cursor: pointer; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.art-chip span { color: var(--muted); }
+.art-chip:hover { border-color: var(--accent); }
+.art-chip.on { background: var(--sel); color: var(--sel-text); border-color: var(--sel-line); }
+.art-chip.on span { color: inherit; opacity: 0.75; }
+.art-cat-do { display: inline-flex; gap: 8px; font-size: 11px; }
+.art-cats input { width: 150px; }
+.art-cat-new { width: 160px; }
+.art-cat { font-size: 11px; width: 100%; min-width: 0; }
 .art-empty { padding: 30px 10px; text-align: center; }
 
 /* ---- Repeat runs */

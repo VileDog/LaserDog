@@ -1,11 +1,11 @@
 // Art library: save the selection for reuse, browse with thumbnails, drop
 // into the design.
 import { t } from "../lib/i18n";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { setState, useStore } from "../lib/store";
-import { artEntries, deleteArt, insertArt, onArt, renameArt, saveSelectionToArt } from "../lib/actions";
-import { searchArt, type ArtEntry } from "../lib/artLibrary";
+import { artEntries, deleteArt, insertArt, onArt, renameArt, renameArtCategory, saveSelectionToArt, setArtCategory } from "../lib/actions";
+import { artCategories, categoryFor, searchArt, type ArtEntry } from "../lib/artLibrary";
 import { fmtSizeU } from "../lib/units";
 
 /** A small SVG of an entry: vectors as outlines/fills, pictures as their frame. */
@@ -39,6 +39,36 @@ function Thumb({ e }: { e: ArtEntry }) {
   );
 }
 
+/** A card's category: pick one, none, or type a new one. */
+function CategoryPick({ e, categories }: { e: ArtEntry; categories: string[] }) {
+  const [typing, setTyping] = useState(false);
+  if (typing) {
+    return (
+      <input
+        autoFocus
+        placeholder={t("New category")}
+        onBlur={(ev) => { if (ev.target.value.trim()) setArtCategory(e.id, ev.target.value); setTyping(false); }}
+        onKeyDown={(ev) => { if (ev.key === "Enter") (ev.target as HTMLInputElement).blur(); if (ev.key === "Escape") { ev.stopPropagation(); (ev.target as HTMLInputElement).value = ""; setTyping(false); } }}
+      />
+    );
+  }
+  // values are numbered, so no category's name can be taken for one of the other two choices
+  return (
+    <select className="art-cat" title={t("Category")} value={e.category ? String(categories.indexOf(e.category)) : "none"} onChange={(ev) => {
+      const v = ev.target.value;
+      if (v === "new") setTyping(true);
+      else setArtCategory(e.id, v === "none" ? "" : categories[+v]);
+    }}>
+      <option value="none">{t("No category")}</option>
+      {categories.map((c, i) => <option key={c} value={String(i)}>{c}</option>)}
+      <option value="new">{t("New category…")}</option>
+    </select>
+  );
+}
+
+/** What the library shows: everything, the designs in no category, or one category. */
+type Filter = { kind: "all" } | { kind: "none" } | { kind: "one"; name: string };
+
 export function ArtLibrary() {
   const open = useStore((s) => s.artLibraryOpen);
   const selCount = useStore((s) => s.selection.length);
@@ -47,6 +77,9 @@ export function ArtLibrary() {
   const [q, setQ] = useState("");
   const [name, setName] = useState("");
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [category, setCategory] = useState("");
+  const [picked, setPicked] = useState<Filter>({ kind: "all" });
+  const [renamingCat, setRenamingCat] = useState(false);
   useEffect(() => {
     if (!open) return;
     artEntries().then((l) => setEntries([...l]));
@@ -54,7 +87,50 @@ export function ArtLibrary() {
   }, [open]);
   if (!open) return null;
   const close = () => setState({ artLibraryOpen: false });
-  const shown = searchArt(entries, q);
+  const cats = artCategories(entries), names = cats.map((c) => c.name);
+  const loose = entries.filter((e) => !e.category).length;
+  // a category that was emptied or removed, or the last loose design filed: back to everything
+  const filter: Filter = (picked.kind === "one" && !names.includes(picked.name)) || (picked.kind === "none" && (!loose || !cats.length)) ? { kind: "all" } : picked;
+  const one = filter.kind === "one" ? filter.name : null;
+  const shown = searchArt(entries.filter((e) => (filter.kind === "all" ? true : e.category === (one ?? undefined))), q);
+  const pick = (f: Filter) => {
+    // what's saved next goes in the category being looked at
+    setCategory(f.kind === "one" ? f.name : "");
+    setRenamingCat(false);
+    setPicked(f);
+  };
+  const save = () => {
+    if (!name.trim()) return;
+    const to = categoryFor(entries, category);
+    saveSelectionToArt(name, category).then(() => {
+      setName("");
+      // show it where it went, unless everything is shown
+      if (filter.kind !== "all") setPicked(to ? { kind: "one", name: to } : { kind: "none" });
+    });
+  };
+  // beside the category showing: rename or remove it
+  const catTools = one !== null && (renamingCat ? (
+      <input
+        autoFocus
+        defaultValue={one}
+        onBlur={(ev) => {
+          const v = ev.target.value;
+          setRenamingCat(false);
+          if (!v.trim() || v === one) return;
+          const to = categoryFor(entries.filter((e) => e.category !== one), v)!;
+          renameArtCategory(one, v).then(() => pick({ kind: "one", name: to }));
+        }}
+        onKeyDown={(ev) => { if (ev.key === "Enter") (ev.target as HTMLInputElement).blur(); if (ev.key === "Escape") { (ev.target as HTMLInputElement).value = one; (ev.target as HTMLInputElement).blur(); ev.stopPropagation(); } }}
+      />
+    ) : (
+      <span className="art-cat-do">
+        <button className="link-btn" onClick={() => setRenamingCat(true)}>{t("rename")}</button>
+        <button className="link-btn" title={t("Its designs stay in the library, in no category")} onClick={async () => { if (await ask(t("Remove the category “{name}”? Its designs stay in the library.", { name: one }), { title: t("Art Library"), kind: "warning" })) renameArtCategory(one, "").then(() => pick({ kind: "all" })); }}>{t("remove")}</button>
+      </span>
+    ));
+  const chip = (f: Filter, label: string, count: number, on: boolean) => (
+    <button className={`art-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => pick(f)}>{label} <span>{count}</span></button>
+  );
   return (
     <div className="modal-back" onMouseDown={(ev) => ev.target === ev.currentTarget && close()}>
       <div className="modal art-dialog">
@@ -65,9 +141,18 @@ export function ArtLibrary() {
         </header>
         <div className="art-body">
           <div className="row">
-            <input className="grow" placeholder={selCount ? t("Name for the selection…") : t("Select objects in the design to save them here")} value={name} disabled={!selCount} onChange={(ev) => setName(ev.target.value)} onKeyDown={(ev) => ev.key === "Enter" && name.trim() && saveSelectionToArt(name).then(() => setName(""))} />
-            <button className="btn small primary" disabled={!selCount || !name.trim()} onClick={() => saveSelectionToArt(name).then(() => setName(""))}>{t("Save selection")}</button>
+            <input className="grow" placeholder={selCount ? t("Name for the selection…") : t("Select objects in the design to save them here")} value={name} disabled={!selCount} onChange={(ev) => setName(ev.target.value)} onKeyDown={(ev) => ev.key === "Enter" && save()} />
+            <input className="art-cat-new" list="art-cats" placeholder={t("Category (optional)")} title={t("Pick a category or type a new one")} value={category} disabled={!selCount} onChange={(ev) => setCategory(ev.target.value)} onKeyDown={(ev) => ev.key === "Enter" && save()} />
+            <datalist id="art-cats">{names.map((n) => <option key={n} value={n} />)}</datalist>
+            <button className="btn small primary" disabled={!selCount || !name.trim()} onClick={save}>{t("Save selection")}</button>
           </div>
+          {cats.length > 0 && (
+            <div className="art-cats">
+              {chip({ kind: "all" }, t("All"), entries.length, filter.kind === "all")}
+              {cats.map((c) => <Fragment key={c.name}>{chip({ kind: "one", name: c.name }, c.name, c.count, one === c.name)}{one === c.name && catTools}</Fragment>)}
+              {loose > 0 && chip({ kind: "none" }, t("No category"), loose, filter.kind === "none")}
+            </div>
+          )}
           {entries.length > 6 && <input placeholder={t("Search {length} designs…", { length: String(entries.length) })} value={q} onChange={(ev) => setQ(ev.target.value)} />}
           {!entries.length ? (
             <div className="muted-text art-empty">{t("Nothing saved yet. Select a logo, jig, border or anything you reuse, give it a name above, and save it — it'll be here in every project, with its layer settings.")}</div>
@@ -88,6 +173,7 @@ export function ArtLibrary() {
                   ) : (
                     <div className="art-name" onDoubleClick={() => setRenaming(e.id)}>{e.name}</div>
                   )}
+                  <CategoryPick e={e} categories={names} />
                   <div className="art-meta">
                     {fmtSizeU(e.width, e.height, units)}
                     <button className="link-btn" title={t("Delete from the library")} onClick={async () => { if (await ask(t("Delete “{name}” from the art library?", { name: String(e.name) }), { title: t("Art Library"), kind: "warning" })) deleteArt(e.id); }}>{t("delete")}</button>

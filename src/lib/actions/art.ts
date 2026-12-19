@@ -6,7 +6,7 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { translate, unionBox } from "../geom";
 import { commit, getState, makeLayer, newId, toast } from "../store";
-import { normalize, placeEntry, type ArtEntry } from "../artLibrary";
+import { categoryFor, filed, moveCategory, normalize, placeEntry, type ArtEntry } from "../artLibrary";
 import { withGroups } from "./arrange";
 import { takeOut } from "../groups";
 import { cacheImage, imageCache } from "./importing";
@@ -36,8 +36,8 @@ async function storeArt(entries: ArtEntry[]) {
   await invoke("appdata_save", { name: "artlib.json", json: JSON.stringify({ version: 1, entries }) }).catch((e) => toast(t("Couldn't save the art library: {e}", { e: String(e) }), "error"));
 }
 
-/** Save the selection (whole groups) to the art library under `name`. */
-export async function saveSelectionToArt(name: string) {
+/** Save the selection (whole groups) to the art library under `name`, in a category if one is given. */
+export async function saveSelectionToArt(name: string, category = "") {
   const st = getState();
   const ids = withGroups(st.selection, st.doc.items);
   const items = st.doc.items.filter((i) => ids.includes(i.id)).map((i) => takeOut(i));
@@ -48,7 +48,8 @@ export async function saveSelectionToArt(name: string) {
   const images: Record<string, string> = {};
   for (const it of items) if (it.kind === "image") { const c = imageCache.get(it.imageId); if (c) images[it.imageId] = c.dataUrl; }
   const entry: ArtEntry = { id: `a${Date.now().toString(36)}`, name: name.trim() || "Untitled", items: atOrigin, layers, images, width, height, savedAt: Date.now() };
-  await storeArt([entry, ...(await artEntries())]);
+  const all = await artEntries();
+  await storeArt([filed(entry, categoryFor(all, category)), ...all]);
   toast(t("Saved “{name}” to the art library.", { name: String(entry.name) }));
 }
 
@@ -73,4 +74,16 @@ export async function deleteArt(id: string) {
 
 export async function renameArt(id: string, name: string) {
   await storeArt((await artEntries()).map((e) => (e.id === id ? { ...e, name: name.trim() || e.name } : e)));
+}
+
+/** File a design under a category; empty takes it out of its category. */
+export async function setArtCategory(id: string, category: string) {
+  const all = await artEntries();
+  const to = categoryFor(all, category);
+  await storeArt(all.map((e) => (e.id === id ? filed(e, to) : e)));
+}
+
+/** Rename a category (onto another one: they merge), or drop it with an empty name; its designs stay in the library. */
+export async function renameArtCategory(from: string, to: string) {
+  await storeArt(moveCategory(await artEntries(), from, to));
 }

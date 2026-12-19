@@ -839,6 +839,22 @@ function check(ok: unknown, what: string) {
     check(its().length === 1 && its()[0].paths.length === 4, "text isn't taken apart into holes");
   }
 
+  // the Art Library's categories (issue 82)
+  {
+    const L = await import("../src/lib/artLibrary");
+    const art = (id: string, name: string, category?: string) => ({ id, name, items: [], layers: [], images: {}, width: 1, height: 1, savedAt: 0, ...(category ? { category } : {}) });
+    const all = [art("1", "Logo", "Shop"), art("2", "Coin jig", "Jigs"), art("3", "Border"), art("4", "Tag jig", "Jigs")];
+    check(JSON.stringify(L.artCategories(all)) === '[{"name":"Jigs","count":2},{"name":"Shop","count":1}]', "art: categories by name, with their counts");
+    check(L.categoryFor(all, "  jigs ") === "Jigs" && L.categoryFor(all, "Big  signs") === "Big signs" && L.categoryFor(all, "  ") === undefined, "art: a typed category matches one there, or is new, or none");
+    check(L.searchArt(all, "jigs").length === 2 && L.searchArt(all, "coin jigs").length === 1 && L.searchArt(all, "border").length === 1, "art: search looks in names and categories");
+    const cat = (l: any[]) => l.map((e) => e.category ?? "-").join();
+    check(cat(L.moveCategory(all, "Jigs", "Fixtures")) === "Shop,Fixtures,-,Fixtures", "art: a category is renamed");
+    check(cat(L.moveCategory(all, "Jigs", "JIGS")) === "Shop,JIGS,-,JIGS", "art: its capitals can be changed");
+    check(cat(L.moveCategory(all, "Jigs", "shop")) === "Shop,Shop,-,Shop", "art: renamed onto another, they merge");
+    const gone = L.moveCategory(all, "Jigs", "");
+    check(cat(gone) === "Shop,-,-,-" && gone.length === 4 && !("category" in gone[1]), "art: removing one keeps its designs");
+  }
+
   console.log(failed ? `${failed} of ${checks} edit checks failed.` : `All ${checks} edit checks passed.`);
   process.exit(failed ? 1 : 0);
 })();

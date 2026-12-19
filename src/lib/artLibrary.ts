@@ -18,6 +18,8 @@ export interface ArtEntry {
   width: number;
   height: number;
   savedAt: number;
+  /** the category it's filed under (issue 82); unset: none */
+  category?: string;
 }
 
 type Box = { minX: number; minY: number; maxX: number; maxY: number };
@@ -63,8 +65,35 @@ export function placeEntry(
   return { items, layers };
 }
 
-/** Case-insensitive search on names (every word must match). */
+const same = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "accent" }) === 0;
+
+/** The categories in use, by name, with how many designs each holds. */
+export function artCategories(entries: ArtEntry[]): { name: string; count: number }[] {
+  const n = new Map<string, number>();
+  for (const e of entries) if (e.category) n.set(e.category, (n.get(e.category) ?? 0) + 1);
+  return [...n].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+
+/** What was typed as a category: tidied, and as an existing one is written when only capitals differ; undefined for none. */
+export function categoryFor(entries: ArtEntry[], typed: string): string | undefined {
+  const c = typed.trim().replace(/\s+/g, " ");
+  return c ? artCategories(entries).find((x) => same(x.name, c))?.name ?? c : undefined;
+}
+
+/** The entry filed under a category (undefined: under none). */
+export function filed(e: ArtEntry, category: string | undefined): ArtEntry {
+  const { category: _c, ...rest } = e;
+  return category ? { ...rest, category } : rest;
+}
+
+/** Every design of one category moved to another name: a rename, a merge with one that exists, or none at all. */
+export function moveCategory(entries: ArtEntry[], from: string, typed: string): ArtEntry[] {
+  const to = categoryFor(entries.filter((e) => e.category !== from), typed);
+  return entries.map((e) => (e.category === from ? filed(e, to) : e));
+}
+
+/** Case-insensitive search on names and categories (every word must match). */
 export function searchArt(entries: ArtEntry[], q: string): ArtEntry[] {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  return entries.filter((e) => words.every((w) => e.name.toLowerCase().includes(w)));
+  return entries.filter((e) => words.every((w) => `${e.name} ${e.category ?? ""}`.toLowerCase().includes(w)));
 }
