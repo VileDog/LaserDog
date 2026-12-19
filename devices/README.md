@@ -34,7 +34,9 @@ same laser as before, for every power. Where the data came from:
   - Every Sculpfun diode laser: the user's S30 covers the family (2026-12-05).
   - Mecpow X3 Pro and X5, Longer Ray5 mini / miniS, AlgoLaser Pixi (3 W): confirmed by owners, 2026-12-18 and 19.
 - AlgoLaser Pixi (2026-12-19): work area and powers from AlgoLaser's site. The 15 W infrared Pixi isn't included.
-- Artilume T1 (2026-12-19): from an owner's shared settings and the manufacturer's manual (3 W and 7 W). Not confirmed yet.
+- Artilume T1 (2026-12-19): from an owner's shared settings and the manufacturer's manual (3 W and 7 W). An owner set
+  theirs up with these settings and confirmed it works (the user, 2026-12-19). 12 W and infrared modules couldn't be
+  confirmed for the T1, so they aren't included.
 - WeCreat Vision, Vision Pro and Vista, Aliencell X1 (2026-12-06, from the manufacturers' LightBurn files the user has,
   `~/Developer/lbdevs`): work areas, origin (rear left), USB speed (WeCreat 500000 baud), max power S1000, and the
   manufacturers' macros. WeCreat's start / end G-code and M4 power mode come from the files' G-code blocks (`start_user`,
