@@ -180,6 +180,11 @@ pub fn generate(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<Out
             ));
         }
     }
+    // cut off at the edge: said at Start too, as the shape comes out incomplete (with what else is off the bed)
+    let cut_off = warnings.iter().position(|w| w == plan::CUT_OFF).map(|i| warnings.remove(i));
+    if let Some(w) = cut_off {
+        off_bed = Some(off_bed.map_or(w.clone(), |o| format!("{w} {o}")));
+    }
     warnings.extend(off_bed.clone());
     if machine.controller == machine::Controller::Bsl && galvo_z::applies(&job, machine) {
         match galvo_z::stretches(&job) {
@@ -344,7 +349,7 @@ mod tests {
         assert!((one.stats.cut_mm - 80.0).abs() < 1e-6, "only the square on the bed: {}", one.stats.cut_mm);
         doc.items.push(Item::Vector(VectorItem { id: "edge".into(), layer_id: "a".into(), name: "edge".into(), paths: vec![square(m.bed_w - 10.0, 50.0, 20.0)] }));
         let two = generate(&doc, &m, &ImageStore::new()).unwrap();
-        assert!((two.stats.cut_mm - 160.0).abs() < 1e-6, "a shape partly on the bed is still sent: {}", two.stats.cut_mm);
+        assert!((two.stats.cut_mm - 120.0).abs() < 1e-6, "only the part on the bed: {}", two.stats.cut_mm);
     }
 
     #[test]

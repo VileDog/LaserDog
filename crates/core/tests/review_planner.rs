@@ -91,7 +91,7 @@ fn overscan_past_the_edge_is_warned_about() {
     assert!(warn(8.0, 50.0).off_bed.is_none());
     assert!(warn(1.0, 2.0).off_bed.is_none());
     // the design itself off the bed still says so
-    assert!(warn(0.0, -5.0).off_bed.unwrap().contains("outside the machine's work area"));
+    assert!(warn(0.0, -5.0).off_bed.unwrap().contains("outside the work area"));
 }
 
 #[test]

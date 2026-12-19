@@ -65,8 +65,10 @@ GRBL lasers (a common type of controller board) report alarms in the **Console**
   interval** (the gap between engraved lines) or a smaller area on that layer.
 - **"Nothing to burn — add shapes and enable a layer."**: no layer with objects on it has its output on.
 - **"Nothing to frame — add a shape on a layer with its output on."**: the same, for **Frame**.
-- Objects that are completely outside the work area aren't burned, framed or counted in the time. Move them onto the
-  work area.
+- Anything outside the work area isn't sent to the laser, framed or counted in the time. Move it onto the work area.
+- **"Part of the design is outside the work area. Only what's inside it goes to the laser."**: an object crosses the
+  edge, so it's cut off there. Move it in if you want all of it. On a rotary this is only for what's past the object's
+  ends.
 - **"The job runs off the work area … Move it in, or turn overscan down."**: part of an engraving goes past the edge.
   Overscan is the extra distance the head travels past each engraved line so it's at full speed when it burns. Move the
   design in from the edge, or lower **Overscan** on the layer.

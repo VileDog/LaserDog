@@ -220,6 +220,7 @@ fn plan_layers(
     let plugin = crate::plugin::plugin_for(machine);
     let rapid_feed = plugin.rapid_feed(machine);
     let most = if plugin.pages_jobs(machine) { MAX_PAGED_MOVES } else { MAX_MOVES };
+    let area = WorkArea::of(machine);
 
     for layer in doc.layers.iter().filter(|l| l.burns() && l.cleans.is_empty()) {
         // Overscan in % of the speed (LightBurn's way; new layers) → mm: of the speed the laser runs the layer at
@@ -255,7 +256,7 @@ fn plan_layers(
             .filter_map(|i| if let Item::Vector(v) = i { Some(v.paths.iter().cloned()) } else { None })
             .flatten()
             .map(|p| p.resolved(CURVE_TOL))
-            .filter(|p| p.pts.len() >= 2)
+            .filter(|p| p.pts.len() >= 2 && area.reaches(&path_bbox(p)))
             .collect();
         let paths = if crate::kerf::applies(layer) {
             let (moved, said) = crate::kerf::compensate(&paths, layer);
@@ -264,8 +265,16 @@ fn plan_layers(
         } else {
             paths
         };
-        let imgs: Vec<&ImageItem> =
-            items.iter().filter_map(|i| if let Item::Image(im) = i { Some(im) } else { None }).collect();
+        // what sticks out past the edge of the work area is left out too (the user, 2026-12-18)
+        let (filled, mut cut) = area.clip_fill(&paths);
+        let mut pictures: Vec<ImageItem> = Vec::new();
+        for i in &items {
+            let Item::Image(im) = i else { continue };
+            let (im, c) = area.clip_picture(im, layer.interval);
+            cut |= c;
+            pictures.extend(im);
+        }
+        let imgs: Vec<&ImageItem> = pictures.iter().collect();
 
         // Z: each pass can sit at its own depth (only on machines with a Z axis)
         // relief slices have no Focus offset (hidden there, so one left from another mode is ignored)
@@ -289,13 +298,13 @@ fn plan_layers(
         for pass in 0..passes {
             match layer.mode {
                 LayerMode::Tool => {} // never burned (filtered out above)
-                LayerMode::Line => plan_lines(b, &paths, layer),
+                LayerMode::Line => cut |= plan_lines(b, &paths, layer, &area),
                 LayerMode::Fill | LayerMode::Image => {
                     if layer.angle_step != 0.0 && pass > 0 {
                         let turned = Layer { scan_angle: layer.scan_angle + pass as f64 * layer.angle_step, ..layer.clone() };
-                        plan_fill(b, &paths, &turned);
+                        plan_fill(b, &filled, &turned);
                     } else {
-                        plan_fill(b, &paths, layer);
+                        plan_fill(b, &filled, layer);
                     }
                     // Fill + Line: a crisp edge round what was just filled, as a section of its own: a driver that sets
                     // the speed or power once per section would run one of them at the other's (review, 2026-12-12)
@@ -315,7 +324,7 @@ fn plan_layers(
                             kerf_offset: 0.0,
                             ..layer.clone()
                         };
-                        plan_lines(b, &paths, &line);
+                        cut |= plan_lines(b, &paths, &line, &area);
                         let moves = b.take_section();
                         if !moves.is_empty() {
                             sections.push(Section { layer: line, moves, depth, repeat });
@@ -401,6 +410,9 @@ fn plan_layers(
         let moves = b.take_section();
         if !moves.is_empty() {
             sections.push(Section { layer: layer.clone(), moves, depth: 0.0, repeat });
+        }
+        if cut && !notes.iter().any(|n| n == CUT_OFF) {
+            notes.push(CUT_OFF.into());
         }
     }
     Ok(())
@@ -507,28 +519,125 @@ pub fn keep_on_bed(job: &mut Job, m: &Machine) {
     }
 }
 
-/// Whether any part of an item lies inside the work area (design mm, 0..bed_w × 0..bed_h).
-/// Items wholly outside it are parked there on purpose and never sent to the laser. On a
-/// rotary (the design already turned, see `turned_for_rotary`) only past the object's ends counts: the laser can't
-/// reach there, while the way round it just goes on.
-pub fn in_work_area(item: &Item, machine: &Machine) -> bool {
-    let mut bb = BBox::empty();
-    match item {
-        Item::Vector(v) => v.paths.iter().for_each(|p| p.resolved(CURVE_TOL).pts.iter().for_each(|q| bb.add(*q))),
-        Item::Image(im) => {
-            let (cx, cy) = (im.x + im.w / 2.0, im.y + im.h / 2.0);
-            let (c, s) = (im.rotation.to_radians().cos(), im.rotation.to_radians().sin());
-            for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
-                let (ox, oy) = (dx * im.w / 2.0, dy * im.h / 2.0);
-                bb.add(Pt::new(cx + ox * c - oy * s, cy + ox * s + oy * c));
+/// What the user is told when part of a shape was left out of the job.
+pub const CUT_OFF: &str = "Part of the design is outside the work area. Only what's inside it goes to the laser.";
+
+/// Where the laser works, design mm. On a rotary (the design already turned, see `turned_for_rotary`) it has no end
+/// the way round the object, which just goes on; only past the object's ends can't be reached.
+struct WorkArea {
+    x: (f64, f64),
+    y: (f64, f64),
+}
+
+impl WorkArea {
+    fn of(m: &Machine) -> Self {
+        let endless = (f64::NEG_INFINITY, f64::INFINITY);
+        let along_y = turns_for_rotary(m);
+        let along_x = m.rotary.enabled && !along_y;
+        WorkArea { x: if along_y { endless } else { (0.0, m.bed_w) }, y: if along_x { endless } else { (0.0, m.bed_h) } }
+    }
+
+    /// Some of the box is inside: not if it's outside and only touches the edge. A straight line along the edge is in.
+    fn reaches(&self, b: &BBox) -> bool {
+        let on = |lo: f64, hi: f64, (a, z): (f64, f64)| {
+            let e = if hi - lo > 1e-6 { 1e-6 } else { -1e-6 };
+            hi > a + e && lo < z - e
+        };
+        !b.is_empty() && on(b.min_x, b.max_x, self.x) && on(b.min_y, b.max_y, self.y)
+    }
+
+    /// All of it is inside, give or take a rounding error.
+    fn holds(&self, b: &BBox) -> bool {
+        let e = 1e-3;
+        b.min_x >= self.x.0 - e && b.max_x <= self.x.1 + e && b.min_y >= self.y.0 - e && b.max_y <= self.y.1 + e
+    }
+
+    /// The work area as a shape, `inset` mm in from its edges; a side without an end goes just past `b`.
+    fn outline(&self, b: &BBox, inset: f64) -> Path {
+        let side = |(a, z): (f64, f64), lo: f64, hi: f64| if a.is_finite() { (a + inset, z - inset) } else { (lo - 1.0, hi + 1.0) };
+        let ((x0, x1), (y0, y1)) = (side(self.x, b.min_x, b.max_x), side(self.y, b.min_y, b.max_y));
+        Path { pts: vec![Pt::new(x0, y0), Pt::new(x1, y0), Pt::new(x1, y1), Pt::new(x0, y1)], closed: true, nodes: None }
+    }
+
+    /// The filled shapes inside the work area, and whether anything was left out.
+    fn clip_fill(&self, paths: &[Path]) -> (Vec<Path>, bool) {
+        let mut b = BBox::empty();
+        paths.iter().filter(|p| p.closed && p.pts.len() >= 3).flat_map(|p| &p.pts).for_each(|q| b.add(*q));
+        if b.is_empty() || self.holds(&b) {
+            return (paths.to_vec(), false);
+        }
+        let closed = paths.iter().filter(|p| p.closed && p.pts.len() >= 3).cloned().collect();
+        (crate::shapes::boolean(&[closed, vec![self.outline(&b, 0.0)]], crate::shapes::BoolOp::Intersect), true)
+    }
+
+    /// The picture with what's outside the work area masked off (none if nothing is left), and whether any was. The
+    /// mask goes by the middle of each dot, so it's half a dot in from the edge.
+    fn clip_picture(&self, im: &ImageItem, interval: f64) -> (Option<ImageItem>, bool) {
+        let b = picture_bbox(im);
+        let mut shown = BBox::empty();
+        let mask: Vec<Path> = im.mask.iter().map(|p| p.resolved(CURVE_TOL)).filter(|p| p.closed && p.pts.len() >= 3).collect();
+        mask.iter().flat_map(|p| &p.pts).for_each(|q| shown.add(*q));
+        if self.holds(&b) || (!mask.is_empty() && self.holds(&shown)) {
+            return (Some(im.clone()), false);
+        }
+        let area = vec![self.outline(&b, interval.max(0.01) / 2.0)];
+        let mask = if mask.is_empty() { area } else { crate::shapes::boolean(&[mask, area], crate::shapes::BoolOp::Intersect) };
+        ((!mask.is_empty()).then(|| ImageItem { mask, ..im.clone() }), true)
+    }
+
+    /// The stretches of a line inside the work area.
+    fn clip_line(&self, pts: &[Pt]) -> Vec<Vec<Pt>> {
+        let mut out: Vec<Vec<Pt>> = Vec::new();
+        for w in pts.windows(2) {
+            let (a, d) = (w[0], (w[1].x - w[0].x, w[1].y - w[0].y));
+            let (mut t0, mut t1) = (0.0f64, 1.0f64);
+            for (p, d, (lo, hi)) in [(a.x, d.0, self.x), (a.y, d.1, self.y)] {
+                if d.abs() < 1e-12 {
+                    if p < lo - 1e-6 || p > hi + 1e-6 {
+                        t1 = -1.0;
+                    }
+                } else {
+                    let (u, v) = ((lo - p) / d, (hi - p) / d);
+                    t0 = t0.max(u.min(v));
+                    t1 = t1.min(u.max(v));
+                }
+            }
+            if t1 <= t0 {
+                continue;
+            }
+            // whole ends stay exactly as drawn
+            let at = |t: f64| if t <= 0.0 { w[0] } else if t >= 1.0 { w[1] } else { Pt::new(a.x + d.0 * t, a.y + d.1 * t) };
+            let (from, to) = (at(t0), at(t1));
+            match out.last_mut() {
+                Some(l) if l[l.len() - 1].dist(from) < 1e-9 => l.push(to),
+                _ => out.push(vec![from, to]),
             }
         }
+        out
     }
-    let across = bb.max_x >= 0.0 && bb.min_x <= machine.bed_w;
-    let down = bb.max_y >= 0.0 && bb.min_y <= machine.bed_h;
-    let along_y = turns_for_rotary(machine);
-    let along_x = machine.rotary.enabled && !along_y;
-    !bb.is_empty() && (across || along_y) && (down || along_x)
+}
+
+/// The box round a picture as it lies (turned).
+fn picture_bbox(im: &ImageItem) -> BBox {
+    let mut bb = BBox::empty();
+    let (cx, cy) = (im.x + im.w / 2.0, im.y + im.h / 2.0);
+    let (c, s) = (im.rotation.to_radians().cos(), im.rotation.to_radians().sin());
+    for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+        let (ox, oy) = (dx * im.w / 2.0, dy * im.h / 2.0);
+        bb.add(Pt::new(cx + ox * c - oy * s, cy + ox * s + oy * c));
+    }
+    bb
+}
+
+/// Whether any part of an item lies inside the work area (design mm, 0..bed_w × 0..bed_h).
+/// Items wholly outside it are parked there on purpose and never sent to the laser; of one partly outside, only the
+/// part inside is sent (`WorkArea`).
+pub fn in_work_area(item: &Item, machine: &Machine) -> bool {
+    let area = WorkArea::of(machine);
+    match item {
+        Item::Vector(v) => v.paths.iter().any(|p| area.reaches(&path_bbox(&p.resolved(CURVE_TOL)))),
+        Item::Image(im) => area.reaches(&picture_bbox(im)),
+    }
 }
 
 /// Apply "Start From": shift every move so the chosen anchor of the burned
@@ -574,7 +683,9 @@ pub fn place(job: &mut Job, machine: &Machine) {
 
 // ---------------------------------------------------------------- line mode
 
-fn plan_lines(b: &mut Builder, paths: &[Path], layer: &Layer) {
+/// Returns whether anything was left out for being outside the work area.
+fn plan_lines(b: &mut Builder, paths: &[Path], layer: &Layer, area: &WorkArea) -> bool {
+    let mut cut = false;
     // a fixed cut direction: turn closed loops round to match (as seen on screen, from above)
     let oriented: Vec<Path> = paths
         .iter()
@@ -722,14 +833,36 @@ fn plan_lines(b: &mut Builder, paths: &[Path], layer: &Layer) {
         } else {
             vec![(true, std::mem::take(&mut seq))]
         };
+        let wobbled = |pts: Vec<Pt>| {
+            if layer.wobble && layer.wobble_size > 0.0 && layer.wobble_step > 0.0 {
+                wobble(&pts, layer.wobble_size / 2.0, layer.wobble_step)
+            } else {
+                pts
+            }
+        };
+        // past the edge of the work area: only the stretches inside it, with travel moves between them
+        let mut reach = path_bbox(p);
+        let margin = if layer.wobble { layer.wobble_size.max(0.0) / 2.0 } else { 0.0 };
+        runs.iter().flat_map(|(_, pts)| pts).for_each(|q| {
+            reach.add(Pt::new(q.x - margin, q.y - margin));
+            reach.add(Pt::new(q.x + margin, q.y + margin));
+        });
+        if !area.holds(&reach) {
+            cut = true;
+            for (_, pts) in runs.into_iter().filter(|(on, _)| *on) {
+                for piece in area.clip_line(&wobbled(pts)) {
+                    b.rapid(piece[0]);
+                    for q in &piece[1..] {
+                        b.cut(*q, power, feed);
+                    }
+                }
+            }
+            continue;
+        }
         b.rapid(runs[0].1[0]);
         for (on, pts) in runs {
             if on {
-                let pts = if layer.wobble && layer.wobble_size > 0.0 && layer.wobble_step > 0.0 {
-                    wobble(&pts, layer.wobble_size / 2.0, layer.wobble_step)
-                } else {
-                    pts
-                };
+                let pts = wobbled(pts);
                 if pts[0].dist(b.pos) > 1e-9 {
                     b.cut(pts[0], 0.0, feed);
                 }
@@ -743,6 +876,7 @@ fn plan_lines(b: &mut Builder, paths: &[Path], layer: &Layer) {
             }
         }
     }
+    cut
 }
 
 /// Overscan (mm) that lets the head reach `speed_mm_s` before the burn starts:
