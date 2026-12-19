@@ -35,7 +35,7 @@
  ": keep only the overlap": ": 只保留重叠部分",
  ": lay the text along the other selected shape": ": 让文字沿另一个选中的形状排列",
  ": merge into one outline": ": 合并为一个轮廓",
- ": one object per outline, holes stay with their shape": ": 每个轮廓一个对象，孔洞保留在其形状中",
+ ": one object per shape with its holes; a single shape comes apart from its holes": ": 每个形状连同其中的孔洞为一个对象；只有一个形状时，孔洞也会分开",
  ": one object, so inner shapes act as holes": ": 合为一个对象，内部形状作为孔洞",
  ": remove shapes and lines lying on top of each other, so nothing is cut twice": ": 删除相互重叠的形状和线条，避免重复切割",
  ": run Field calibration in Laser Settings ▸ Advanced to make it exact for yours.": "：请在激光设置 ▸ 高级中运行场域校准，使其与你的激光器精确匹配。",

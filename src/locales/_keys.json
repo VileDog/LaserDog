@@ -35,7 +35,7 @@
  ": keep only the overlap",
  ": lay the text along the other selected shape",
  ": merge into one outline",
- ": one object per outline, holes stay with their shape",
+ ": one object per shape with its holes; a single shape comes apart from its holes",
  ": one object, so inner shapes act as holes",
  ": remove shapes and lines lying on top of each other, so nothing is cut twice",
  ": run Field calibration in Laser Settings ▸ Advanced to make it exact for yours.",

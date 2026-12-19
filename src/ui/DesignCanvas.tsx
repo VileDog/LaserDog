@@ -45,7 +45,8 @@ import type { BBox, CurveNode, Doc, Item, Layer, Pt, ShapeSpec, ShapeType, Vecto
 
 type Drag =
   | { kind: "pan"; sx: number; sy: number; ox: number; oy: number }
-  | { kind: "move"; start: Pt; before: Doc; ids: string[]; moved: boolean }
+  /** `pick`: what a click, not a drag, selects: the object clicked out of several selected */
+  | { kind: "move"; start: Pt; before: Doc; ids: string[]; moved: boolean; pick?: string[] }
   | { kind: "scale"; handle: number; start: Pt; before: Doc; box: { minX: number; minY: number; maxX: number; maxY: number }; ids: string[]; anchor: [number, number] }
   | { kind: "marquee"; start: Pt; cur: Pt; add: boolean }
   | { kind: "create"; start: Pt; cur: Pt; square: boolean }
@@ -1280,7 +1281,9 @@ export function DesignCanvas() {
       else if (!sel.includes(hit.id)) ids = unit;
       setState({ inGroup: level, selection: ids, activeLayerId: hit.layerId });
       if (packed) return;
-      drag.current = { kind: "move", start: p, before: doc, ids, moved: false };
+      // several selected, as after Ungroup: dragging moves them all, a plain click picks the one clicked (issue 85)
+      const pick = !e.shiftKey && sel.includes(hit.id) && unit.length < sel.length ? unit : undefined;
+      drag.current = { kind: "move", start: p, before: doc, ids, moved: false, pick };
     } else {
       // nothing near: inside the current selection's box still drags the selection
       const sb = sel.length && !e.shiftKey && !packed ? unionBox(doc.items.filter((i) => picked.has(i.id))) : null;
@@ -1315,6 +1318,7 @@ export function DesignCanvas() {
       measure.current = { ...measure.current, b };
     } else if (d.kind === "move") {
       let dx = p.x - d.start.x, dy = p.y - d.start.y;
+      if (d.pick && !d.moved && Math.hypot(dx, dy) * view.scale < 4) return; // a click, not a drag
       if (e.shiftKey) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0);
       d.moved = true;
       const ids = new Set(d.ids);
@@ -1398,6 +1402,7 @@ export function DesignCanvas() {
     guides.current = [];
     if (!d) return;
     if ((d.kind === "move" && d.moved) || d.kind === "scale" || (d.kind === "rotate" && d.deg !== 0) || ((d.kind === "nodeMove" || d.kind === "handleMove" || d.kind === "bend" || d.kind === "corner") && d.moved)) pushHistory(d.before);
+    if (d.kind === "move" && !d.moved && d.pick) setState({ selection: d.pick });
     if (d.kind === "corner") force((n) => n + 1);
     if (d.kind === "ink") finishInk(d.pts);
     if (d.kind === "erase") finishErase(d.pts);

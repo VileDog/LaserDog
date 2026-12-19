@@ -7,7 +7,7 @@ import { closeTabAsking, newLaserTab } from "../tabs";
 import { isIn } from "../groups";
 import { t } from "../i18n";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { align, booleanSelection, copySelection, cutSelection, deleteSelection, distribute, duplicateSelection, enterGroup, exitGroup, flip, groupSelection, pasteClipboard, rotateSelection, traceSelection, ungroupSelection } from "./arrange";
+import { align, booleanSelection, copySelection, cutSelection, deleteSelection, distribute, duplicateSelection, enterGroup, exitGroup, flip, groupSelection, pasteClipboard, rotateSelection, traceSelection } from "./arrange";
 import { openLaserTest, openSetupChecklist, openHelp, reportIssue } from "./help";
 import { importDialog } from "./importing";
 import { openSimWindow } from "../simLink";
@@ -16,7 +16,7 @@ import { connectOrOffer, simulateLaser, disconnectLaser, exportMachineFile, fram
 import { exportArtworkSvg } from "./printAndCut";
 import { chooseLanguage, newProject, openProject, requestClose, saveProject } from "./project";
 import { startTangentCircles } from "./tangent";
-import { breakApart, cleanUp, combineSelection, convertToPath, maskImage } from "./shapes";
+import { breakApart, cleanUp, combineSelection, convertToPath, maskImage, ungroupOrBreakApart } from "./shapes";
 
 // ---------------------------------------------------------------- units
 
@@ -107,7 +107,7 @@ export function handleMenu(id: string) {
     "tools.array": () => (getState().selection.length ? setState({ view: "design", arrayAsk: "array" }) : toast(t("Select the objects to copy first."))),
     "arrange.group": groupSelection,
     "arrange.nest": () => (getState().doc.items.length ? setState({ view: "design", arrayAsk: "nest" }) : toast(t("Nothing to nest — add some parts first."))),
-    "arrange.ungroup": ungroupSelection,
+    "arrange.ungroup": ungroupOrBreakApart,
     "arrange.enterGroup": () => enterGroup(),
     "arrange.exitGroup": exitGroup,
     "arrange.distH": () => distribute(true),

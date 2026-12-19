@@ -803,6 +803,42 @@ function check(ok: unknown, what: string) {
     check(its().length === 1 && !its()[0].groupId && its()[0].name === "one.svg", "SVG: a single shape needs no group");
   }
 
+  // artwork drawn as one shape full of holes comes apart with Ungroup or Break Apart (issue 85)
+  {
+    const { placeSvg } = await import("../src/lib/actions/importing");
+    const its = () => getState().doc.items as any[];
+    const ring = (x: number, y: number, r: number) => ({ closed: true, pts: [{ x: x - r, y: y - r }, { x: x + r, y: y - r }, { x: x + r, y: y + r }, { x: x - r, y: y + r }] });
+    const M = await import("../src/lib/actions/menu");
+    const ornament = [ring(50, 50, 40), ring(30, 50, 5), ring(50, 50, 5), ring(70, 50, 5)];
+    for (const how of ["arrange.ungroup", "arrange.breakApart"]) {
+      setState({ inGroup: null }); reset([]);
+      placeSvg("4.svg", [{ name: "", paths: ornament }]);
+      check(its().length === 1 && its()[0].paths.length === 4, "one shape with holes comes in as one object");
+      M.handleMenu(how);
+      check(its().length === 4 && its().every((i) => i.paths.length === 1 && !i.groupId) && getState().selection.length === 4, `${how}: an object for each outline`);
+      S.undo();
+      check(its().length === 1 && its()[0].paths.length === 4, `${how}: one undo puts it back`);
+    }
+    // two shapes with holes: they part first, holes and all; a second time the holes come off
+    reset([]);
+    placeSvg("two.svg", [{ name: "", paths: [ring(50, 50, 10), ring(50, 50, 5), ring(90, 50, 10), ring(90, 50, 5)] }]);
+    M.handleMenu("arrange.breakApart");
+    check(its().map((i) => i.paths.length).join() === "2,2", "Break Apart: holes stay with their shapes first");
+    M.handleMenu("arrange.breakApart");
+    check(its().map((i) => i.paths.length).join() === "1,1,1,1", "Break Apart again: the holes come off");
+    // a real group is undone first, and its shapes keep their holes
+    reset([]);
+    placeSvg("grouped.svg", [{ name: "", paths: ornament }, { name: "", paths: [ring(150, 50, 5)] }]);
+    M.handleMenu("arrange.ungroup");
+    check(its().map((i) => i.paths.length).join() === "4,1" && its().every((i) => !i.groupId), "Ungroup: a group's shapes keep their holes");
+    // text stays whole
+    reset([]);
+    placeSvg("t.svg", [{ name: "", paths: ornament }]);
+    setState({ doc: { ...getState().doc, items: its().map((i) => ({ ...i, text: { text: "o" } })) } });
+    M.handleMenu("arrange.ungroup"); M.handleMenu("arrange.breakApart");
+    check(its().length === 1 && its()[0].paths.length === 4, "text isn't taken apart into holes");
+  }
+
   console.log(failed ? `${failed} of ${checks} edit checks failed.` : `All ${checks} edit checks passed.`);
   process.exit(failed ? 1 : 0);
 })();

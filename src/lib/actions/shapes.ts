@@ -11,8 +11,8 @@ import { commit, commitWithPages, finishEdit, getState, layerFor, newId, nextPag
 import { getPrefs } from "../prefs";
 import { cacheImage } from "./importing";
 import type { BBox, ImageItem, Item, Path, VectorItem } from "../types";
-import { autoGroupId, isIn, openAutoGroup, pathTo, pushGroup, putIn, takeOut } from "../groups";
-import { withGroups } from "./arrange";
+import { autoGroupId, isIn, openAutoGroup, pathTo, pushGroup, putIn, takeOut, unitOf } from "../groups";
+import { ungroupSelection, withGroups } from "./arrange";
 
 // ---------------------------------------------------------------- break apart / combine / convert
 
@@ -22,16 +22,24 @@ export const plain = (it: VectorItem): VectorItem => {
   return rest;
 };
 
-/** Split each selected object into one object per outline (holes stay with their outline). */
+/** An object of several outlines that isn't text, a barcode or an editable shape: artwork Ungroup can take apart. */
+export const isCompound = (it: Item): it is VectorItem => it.kind === "vector" && it.paths.length > 1 && !it.text && !it.barcode && !it.shape;
+
+/**
+ * Split each selected object into one object per shape (holes stay with the shape they're in). When that splits nothing,
+ * the holes come off too, so artwork drawn as one shape full of holes can be taken apart as well (issue 85).
+ */
 export function breakApart() {
   const st = getState();
   const sel = new Set(st.selection);
+  const chosen = st.doc.items.filter((i): i is VectorItem => sel.has(i.id) && i.kind === "vector");
+  let pieces = new Map(chosen.map((it) => [it.id, breakApartGroups(it.paths)] as const));
+  if (![...pieces.values()].some((g) => g.length > 1)) pieces = new Map(chosen.map((it) => [it.id, it.text ? [it.paths] : it.paths.map((p) => [p])] as const));
   const made: VectorItem[] = [];
   let split = 0;
   const items = st.doc.items.flatMap((it) => {
-    if (!sel.has(it.id) || it.kind !== "vector") return [it];
-    const groups = breakApartGroups(it.paths);
-    if (groups.length < 2) return [it];
+    const groups = pieces.get(it.id);
+    if (!groups || groups.length < 2 || it.kind !== "vector") return [it];
     split++;
     const parts = groups.map((paths, k) => ({ ...plain(it), id: newId(), name: `${it.name} ${k + 1}`, paths, groupId: undefined, innerGroups: undefined }));
     made.push(...parts);
@@ -40,6 +48,14 @@ export function breakApart() {
   if (!split) return toast(t("Nothing to break apart — each selected object is a single outline."));
   commit({ ...st.doc, items }, { selection: made.map((m) => m.id) });
   toast(t("Broke {split} object{s} into {length} pieces.", { split: String(split), s: String(split === 1 ? "" : "s"), length: String(made.length) }));
+}
+
+/** Ungroup: one level at a time. Artwork that came in as one object, with no group to undo, is broken apart instead, as
+ *  an imported drawing looks like a group to whoever opened it (issue 85). */
+export function ungroupOrBreakApart() {
+  const items = selectedItems();
+  if (items.length && !items.some((i) => unitOf(i)) && items.some(isCompound)) return breakApart();
+  ungroupSelection();
 }
 
 /** Merge the selected vector objects into one (on the first one's layer), so inner shapes act as holes. */

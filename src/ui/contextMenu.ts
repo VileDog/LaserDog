@@ -11,7 +11,7 @@ import ICONS from "../lib/icons.json";
 import { getState, selectedItems, setState } from "../lib/store";
 import {
   breakAtNode, convertToBitmap, deleteNodes, deleteSegments, insertNodeAt, joinEnds, parseKey, segmentsSelected, setNodeKind, setSegmentKind, simplifyNodes, smoothSelection, toggleClosed,
-  clearBooleanPreview, previewBoolean, fitsLayer, handleMenu, removeMask, maskImage, maskPair, moveSelectionToLayer, pasteHasContent, putTextOnPath, selectedGroup, textAndGuide, traceSelection, withGroups,
+  clearBooleanPreview, previewBoolean, fitsLayer, handleMenu, isCompound, removeMask, maskImage, maskPair, moveSelectionToLayer, pasteHasContent, putTextOnPath, selectedGroup, textAndGuide, traceSelection, withGroups,
 } from "../lib/actions";
 import { nodesOf } from "../lib/bezier";
 import type { Item } from "../lib/types";
@@ -120,7 +120,7 @@ export async function showCanvasMenu(hit: Item | null) {
     // a group is one object (the user, 2026-12-11): one group alone can't be grouped or aligned
     const objs = objectsOf(sel).length;
     if (objs > 1) items.push({ text: t("Group"), action: run("arrange.group"), ...key("arrange.group"), ...ic("arrange.group") });
-    if (grouped) items.push({ text: t("Ungroup"), action: run("arrange.ungroup"), ...key("arrange.ungroup"), ...ic("arrange.ungroup") });
+    if (grouped || sel.some(isCompound)) items.push({ text: t("Ungroup"), action: run("arrange.ungroup"), ...key("arrange.ungroup"), ...ic("arrange.ungroup") });
     // editing inside a group, as in Inkscape (the user, 2026-12-18)
     if (selectedGroup()) items.push({ text: t("Enter Group"), action: run("arrange.enterGroup"), ...key("arrange.enterGroup"), ...ic("arrange.enterGroup") });
     if (inside) items.push(exit);

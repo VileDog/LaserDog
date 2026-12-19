@@ -35,7 +35,7 @@
  ": keep only the overlap": ": nur die Überlappung behalten",
  ": lay the text along the other selected shape": ": den Text entlang der anderen gewählten Form setzen",
  ": merge into one outline": ": zu einer Kontur verbinden",
- ": one object per outline, holes stay with their shape": ": ein Objekt pro Kontur, Löcher bleiben bei ihrer Form",
+ ": one object per shape with its holes; a single shape comes apart from its holes": ": ein Objekt je Form samt ihren Löchern; eine einzelne Form wird von ihren Löchern getrennt",
  ": one object, so inner shapes act as holes": ": ein Objekt, innere Formen wirken als Löcher",
  ": remove shapes and lines lying on top of each other, so nothing is cut twice": ": übereinanderliegende Formen und Linien entfernen, damit nichts doppelt geschnitten wird",
  ": run Field calibration in Laser Settings ▸ Advanced to make it exact for yours.": ": Führen Sie die Feldkalibrierung unter Lasereinstellungen ▸ Erweitert aus, um es genau auf Ihren abzustimmen.",

@@ -353,7 +353,7 @@ function ShapeBar() {
       {btn("tools.intersect", t("Intersect"), t(": keep only the overlap"), () => booleanSelection("intersect"), vecs > 1, () => previewBoolean("intersect"))}
       {btn("tools.exclude", t("Exclude"), t(": keep everything except the overlap"), () => booleanSelection("exclude"), vecs > 1, () => previewBoolean("exclude"))}
       <span className="tb-sep" />
-      {btn("arrange.breakApart", t("Break apart"), t(": one object per outline, holes stay with their shape"), breakApart, vecs > 0)}
+      {btn("arrange.breakApart", t("Break apart"), t(": one object per shape with its holes; a single shape comes apart from its holes"), breakApart, vecs > 0)}
       {btn("arrange.combine", t("Combine"), t(": one object, so inner shapes act as holes"), combineSelection, vecs > 1)}
       <span className="tb-sep" />
       {btn("tools.join", t("Auto-join"), t(": weld open lines whose ends touch (within {dist}) into continuous outlines — fixes broken DXF / SVG imports", { dist: fmtLen(0.1, getState().units) }), () => cleanUp("join"), vecs > 0)}

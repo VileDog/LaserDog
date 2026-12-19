@@ -29,6 +29,7 @@ You can also drop files from your computer straight onto the window to import th
 With the {{tools.select}} **Select & move** tool (**V**):
 
 - Click an object to select it. Shift-click adds it to the selection, or takes it out.
+  With several selected, a click on one of them selects just that one; dragging moves them all.
 - Selected objects glow in the accent color along their outlines, with a dashed box and handles round them all, so
   you can tell a selected shape from an unselected one inside or on top of it.
 - Drag a box round objects to select them. Drag left to right to pick only what sits completely inside the box; drag
@@ -368,8 +369,8 @@ them in the **Tools** menu or the right-click **Shape Tools** menu shows the res
 
 - {{arrange.combine}} **Combine** (**Arrange ▸ Combine**, **⌥⌘C**, Ctrl+Alt+C) makes several objects into one, so shapes inside other
   shapes act as holes when engraved. Unlike Weld, the outlines themselves don't change.
-- {{arrange.breakApart}} **Break Apart** (**Arrange ▸ Break Apart**, **⌥⌘B**, Ctrl+Alt+B) does the opposite: one object per outline. Holes
-  stay with the shape they're in. Text isn't broken apart.
+- {{arrange.breakApart}} **Break Apart** (**Arrange ▸ Break Apart**, **⌥⌘B**, Ctrl+Alt+B) does the opposite: one object per shape. Holes
+  stay with the shape they're in; break a single shape apart and its holes become objects too. Text isn't broken apart.
 
 ### Auto-join and Delete Duplicates
 
@@ -501,6 +502,8 @@ A group keeps objects together: a click selects them all, and they move, resize 
 
 Groups can sit inside other groups. Grouping a group with other objects keeps the first group inside the new one, and
 Ungroup takes off one level at a time, so the inner group comes back as it was.
+On imported artwork that's one object with several outlines and isn't in a group, Ungroup does the same as
+[Break Apart](#combine-and-break-apart).
 
 **To change something inside a group** without taking it apart, double-click the group, or right-click it and choose
 {{arrange.enterGroup}} **Enter Group** (also in the **Arrange** menu). A dotted frame shows round the group and
@@ -606,6 +609,8 @@ window. You can pick several files at once. PiLight imports:
   the file first. A drawing that fits the work area keeps its place; otherwise it's centered.
   Each shape in the file is an object of its own, and they come in as one group. **Ungroup** it, or
   [enter the group](#groups), to select single shapes, put them on other layers and so on.
+  Some files draw everything as one shape, with the openings as holes in it. **Ungroup** takes that apart too, into one
+  object per outline.
 - **DXF** drawings (from CAD programs).
 - **PDF** and **AI** (Adobe Illustrator) files. When a file has several pages, PiLight shows them so you can pick which
   to import; several pages go in side by side, each grouped. Pages with only text or pictures can't be imported.
