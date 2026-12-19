@@ -1,0 +1,13 @@
+{
+  "pidev": 1,
+  "id": "com.algolaser.pixi",
+  "version": "1.0.0",
+  "manufacturer": "AlgoLaser",
+  "model": "Pixi",
+  "author": "PiLight",
+  "about": "GRBL laser. PiLight reads its work area from the laser when it connects. An owner engraved with the 3 W over Wi-Fi; Frame didn't work for them.",
+  "verified": true,
+  "laser": { "kind": "diode", "motion": "gantry", "watts": [3, 5, 10], "workArea": { "x": 100, "y": 100 } },
+  "driver": { "id": "grbl" },
+  "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }
+}

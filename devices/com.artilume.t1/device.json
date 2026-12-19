@@ -1,0 +1,12 @@
+{
+  "pidev": 1,
+  "id": "com.artilume.t1",
+  "version": "1.0.0",
+  "manufacturer": "Artilume",
+  "model": "T1",
+  "author": "PiLight",
+  "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
+  "laser": { "kind": "diode", "motion": "gantry", "watts": [3, 7], "workArea": { "x": 150, "y": 200 } },
+  "driver": { "id": "grbl" },
+  "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }
+}
