@@ -1,0 +1,25 @@
+# Deletes comments that tell people to run a downloaded script (scripts/scam-comments.mjs), and leaves a
+# warning for those who got the comment by email.
+name: Scam comments
+on:
+  issue_comment:
+    types: [created, edited]
+  pull_request_review_comment:
+    types: [created, edited]
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # the main branch's script, never a pull request's
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - run: node scripts/scam-comments.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
