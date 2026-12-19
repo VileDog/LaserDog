@@ -470,9 +470,9 @@ def main():
     make_driver_guide(pages)
     index = [{"file": p["file"], "title": p["title"], "sections": p["search"]} for p in pages]
     (OUT / "help-index.json").write_text(json.dumps(index, ensure_ascii=False))
-    # the site's sitemap (its two pages and every help page) and the device-file schema at the address its $id
+    # the site's sitemap (its own pages and every help page) and the device-file schema at the address its $id
     # gives, kept in step with the app's copy
-    urls = [f"{SITE_URL}/", f"{SITE_URL}/mission.html", f"{SITE_URL}/help/"] + [f"{SITE_URL}/help/{p['file']}" for p in pages] + [f"{SITE_URL}/help/{GUIDE}"]
+    urls = [f"{SITE_URL}/", f"{SITE_URL}/mission.html", f"{SITE_URL}/privacy.html", f"{SITE_URL}/help/"] + [f"{SITE_URL}/help/{p['file']}" for p in pages] + [f"{SITE_URL}/help/{GUIDE}"]
     (ROOT / "site" / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                                + "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n")
     schema = ROOT / "site" / "schema" / "pidev-1.json"
