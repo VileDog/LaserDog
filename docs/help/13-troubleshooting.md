@@ -161,7 +161,7 @@ this laser yet. Calibrate again whenever the camera or the laser has been moved.
 
 ### Mac
 
-PiLight is signed, and checked by Apple, from version 0.30.2 on, so it opens after one question. If macOS says it can't
+PiLight is signed, and checked by Apple, from version 0.31.0 on, so it opens after one question. If macOS says it can't
 check it, you have an older version: download the newest one from [pilight.app](https://pilight.app). To open the older
 one anyway:
 

@@ -57,6 +57,40 @@ core in a native desktop app (Tauri 2).
 
 ## What's new
 
+### 0.31.0
+
+- **Photos in the Material Library:** keep pictures of your results with each setting, with notes, so you can see what a
+  setting gives before you use it.
+- **The Mac app is signed and checked by Apple:** it opens after one question, with no trip to System Settings. It now
+  needs macOS 11 (Big Sur) or later.
+- **More languages:** Italian is new, and the dialogs and messages are now translated too, in German, Spanish, French,
+  Italian and Chinese.
+- **Art Library categories:** sort your saved art into categories and show one at a time.
+- **Open Recent:** the File menu lists the last ten projects you opened or saved.
+- **Better LightBurn imports:** circles no longer come in with flat sides, and LightBurn's T1 and T2 come in as Tool layers,
+  which are never engraved.
+- **Ungroup and Break Apart** now take apart artwork that came in as one piece, such as an SVG from an earlier version.
+- **Move the view freely:** drag the design as far as you like, and zoom the Preview out to half size and move it around.
+- **The job stays on the work area:** anything outside it is left out of the job and the time estimate.
+- **Your work area's color:** white, gray or the theme's own, in **Preferences ▸ Workspace**.
+- **Pictures come in as they are:** on a new installation, color pictures stay in color on the design. Your own
+  Preferences don't change.
+- **USB cameras** keep their picture live and stay open between photos, and you can choose the picture size.
+- **Blue or infrared for each layer** on fiber lasers with two sources and a BSL card, such as the Mecpow X1, with an output
+  for the fan. Material Test can pick the source too.
+- **CO2 lasers with a TopWisdom or Trocen controller:** PiLight saves each job as a file (.out or .ud5) that you
+  carry to the laser on a USB stick. It doesn't connect to them.
+- **xTool uploads:** PiLight now waits until the laser has the whole job, which should fix uploads that failed on the F1 Ultra.
+- **The galvo calibration sheet** can be saved as a picture, and the dialog says how far apart its corner dots should be, so
+  you can check the print with a ruler.
+- **More lasers:** Artilume T1 and AlgoLaser Pixi. The Artilume T1, Mecpow X5 and X3 Pro, Longer Ray5 mini and AlgoLaser Pixi
+  are marked as working.
+- **PiLight says so when a GRBL laser didn't answer part of a job**, and when macOS may be blocking your local network.
+- **The Windows installer comes as a ZIP file,** which browsers are less likely to hold back.
+
+The TopWisdom and Trocen files, the xTool upload change, the USB camera changes and Material Test's infrared choice haven't
+been tried on real hardware by us yet. Stay at the laser, and start with a small job at low power.
+
 ### 0.30.1
 
 - **Keyboard shortcuts work again on Windows.** Menu shortcuts such as Ctrl+Z, Ctrl+Y and Ctrl+D did nothing while you
