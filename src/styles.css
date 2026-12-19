@@ -523,7 +523,7 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 /* ---- Job preview timeline */
 .gcode-preview canvas { position: static; }
 .job-preview { position: absolute; inset: 0; display: flex; flex-direction: column; }
-.job-preview-canvas { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.job-preview-canvas { flex: 1; min-height: 0; position: relative; overflow: hidden; background: var(--canvas-bg); }
 .job-preview-canvas canvas { position: absolute; inset: 0; }
 .job-preview-canvas { cursor: grab; }
 .job-preview-canvas:active { cursor: grabbing; }

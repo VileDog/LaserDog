@@ -42,8 +42,8 @@ export function JobPreview({ out, machine, doc }: { out: Output; machine: Machin
   const doneIdx = useRef(0);
   const geo = useRef({ s: 1, ox: 0, oy: 0, w: 0, h: 0, dpr: 1 });
   const [size, setSize] = useState({ w: 0, h: 0 });
-  // zoom: null = the whole bed. While zooming or dragging the canvas is only stretched (cheap), and redrawn sharp at
-  // the new view a moment after the last step.
+  // zoom: null = the whole bed, as large as fits. While zooming or dragging the canvas is only stretched (cheap), and
+  // redrawn sharp at the new view a moment after the last step.
   const [view, setView] = useState<{ s: number; ox: number; oy: number } | null>(null);
   const live = useRef<{ s: number; ox: number; oy: number } | null>(null);
   const settle = useRef(0);
@@ -62,7 +62,7 @@ export function JobPreview({ out, machine, doc }: { out: Output; machine: Machin
     if (!c) return;
     // keep the bed in the window: its edges stop at the window's (15 px in), and a side that fits stays centred
     const keep = (o: number, bed: number, win: number) => (bed <= win - 30 ? (win - bed) / 2 : Math.min(15, Math.max(win - 15 - bed, o)));
-    if (to.s <= fitScale() * 1.001) return fitAll(); // the whole bed: nothing to move
+    if (Math.abs(to.s / fitScale() - 1) < 1e-6) return fitAll(); // the whole bed: nothing to move
     const v = { s: to.s, ox: keep(to.ox, machine.bedW * to.s, size.w), oy: keep(to.oy, machine.bedH * to.s, size.h) };
     live.current = v;
     const k = v.s / g.s;
@@ -76,9 +76,8 @@ export function JobPreview({ out, machine, doc }: { out: Output; machine: Machin
   const zoomAbout = (k: number, mx: number, my: number) => {
     const v = live.current ?? geo.current;
     const fs = fitScale();
-    const ns = Math.min(fs * 400, v.s * k);
-    // no further out than the whole bed: there it snaps back to the fitted view
-    if (ns <= fs * 1.001) return fitAll();
+    // out to half the size that fits the panel, as on the design canvas (the user, 2026-12-19)
+    const ns = Math.min(fs * 400, Math.max(fs * 0.5, v.s * k));
     const f = ns / v.s;
     moveTo({ s: ns, ox: mx - (mx - v.ox) * f, oy: my - (my - v.oy) * f });
   };
