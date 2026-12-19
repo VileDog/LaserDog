@@ -29,19 +29,19 @@ const NAME: &[u8] = b"pilight";
 const IDLE: i64 = 100_000;
 
 /// A length or speed: 35 bits in 5 bytes of 7, signed.
-fn num(v: i64) -> [u8; 5] {
+pub(crate) fn num(v: i64) -> [u8; 5] {
     [28, 21, 14, 7, 0].map(|s| (v >> s) as u8 & 0x7F)
 }
 
-fn power(p: f64) -> [u8; 2] {
+pub(crate) fn power(p: f64) -> [u8; 2] {
     let v = ((p.clamp(0.0, 1.0) * 16384.0 + 1e-6) as u16).min(16383);
     [(v >> 7) as u8, v as u8 & 0x7F]
 }
 
 /// A part's shapes, each with where it starts: only the last of several laser-off moves in a row is kept.
-type Moves = Vec<(i64, i64, bool)>;
+pub(crate) type Moves = Vec<(i64, i64, bool)>;
 
-fn tidy(p: &Part) -> Moves {
+pub(crate) fn tidy(p: &Part) -> Moves {
     let mut out: Moves = Vec::with_capacity(p.moves.len());
     for &m in &p.moves {
         if !m.2 && out.last().is_some_and(|l| !l.2) {

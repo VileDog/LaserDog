@@ -230,7 +230,7 @@ function MachinePage({ m, up }: DeviceTabProps) {
           <div className="grid2">
             <Select<LaserKind> label="Laser" value={m.kind} onChange={(kind) => up({ kind })} options={[["diode", "Diode"], ["co2", "CO2"], ["fiber", "Fiber"], ["mopa", "MOPA fiber"], ["uv", "UV"]]} />
             <Select<Machine["motion"]> label="Motion" value={m.motion} onChange={(motion) => up({ motion })} options={[["gantry", "Gantry (XY)"], ["galvo", "Galvo (scan head)"]]} />
-            <Select<Controller> label="Controller" value={m.controller} onChange={(controller) => up({ controller })} options={[["grbl", "GRBL / grblHAL"], ["xtool", "xTool"], ["ruida", "Ruida"], ["topwisdom", "TopWisdom"], ["bjjcz", "BJJCZ / EZCAD"], ["bsl", "BSL galvo"]]} />
+            <Select<Controller> label="Controller" value={m.controller} onChange={(controller) => up({ controller })} options={[["grbl", "GRBL / grblHAL"], ["xtool", "xTool"], ["ruida", "Ruida"], ["topwisdom", "TopWisdom"], ["trocen", "Trocen"], ["bjjcz", "BJJCZ / EZCAD"], ["bsl", "BSL galvo"]]} />
             <Num label="Laser power" unit="W" value={m.watts} min={0.1} step={1} onChange={(watts) => up({ watts })} hint="Optical output — used when simulating and for reference" />
           </div>
         </section>

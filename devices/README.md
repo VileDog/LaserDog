@@ -88,6 +88,13 @@ same laser as before, for every power. Where the data came from:
   V3.5.4 and comparing the files (`crates/core/src/topwisdom_job.rs`). Origin at the rear right, as AutoLaser's default
   machine. The work area is a common size, for the user to change. Never run on a real one.
 
+## Trocen
+
+- Trocen CO2 laser (2026-12-19): the `.ud5` job file was worked out only by saving our own drawings with LaserCAD V8.29.6
+  and comparing the files (`crates/core/src/trocen_job.rs`). Origin at the rear right, as LaserCAD's default machine. The
+  work area is a common size, for the user to change. Never run on a real one; not known whether the AWC608 and AWC708
+  read the same file.
+
 ## Lens files (`lens/*.json`)
 
 A lens file holds the manufacturer's lens corrections (`.cor`, read into `{unitsPerMm, dx, dy}` as `jcz::CorTable`),

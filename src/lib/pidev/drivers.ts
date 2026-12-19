@@ -396,6 +396,22 @@ export const DRIVERS: DriverDescriptor[] = [
     },
     settings: { maxRate: n(1, undefined, "Top travel speed, mm/min (time estimates)"), accel: n(1) },
   },
+  {
+    // Trocen controllers (crates/core/src/trocen_job.rs): jobs saved as .ud5 files for a USB stick, worked out from
+    // files LaserCAD saved (2026-12-19). Never run on a real one. PiLight can't connect to them.
+    id: "trocen", version: 1, name: "Trocen", controller: "trocen", label: "Trocen", makerApp: "LaserCAD",
+    note: "Trocen support is untested: no job from PiLight has run on one yet. Stay at the laser, and try a small job at low power on scrap first. Where the job starts depends on the origin mode set at the laser's panel, so frame it there before you start.",
+    motion: ["gantry"], kinds: ["co2"], links: ["file"],
+    baseByKind: { co2: "co2-trocen" },
+    caps: { noRotary: true },
+    connect: { kinds: [["file", "Save job file"]], links: {} },
+    layerFields: {
+      default: ["speed", "power", "passes", "interval", "scanAngle", "overscan", "bidir", "dither", "airAssist", "tabs", "overcut", "leadIn", "perforate"],
+      optional: [],
+      limits: { power: { min: 0, max: 100 }, speed: { min: 0.1, max: 2000 } },
+    },
+    settings: { maxRate: n(1, undefined, "Top travel speed, mm/min (time estimates)"), accel: n(1) },
+  },
 ];
 
 /** A laser's full set of driver options: the driver's defaults, its profile's values, then the device's own. */
@@ -418,6 +434,7 @@ export function driverOf(m: { controller?: string; family?: string } | null | un
     case "bsl": return driverById("bsl");
     case "ruida": return driverById("ruida");
     case "topwisdom": return driverById("topwisdom");
+    case "trocen": return driverById("trocen");
     case "xtool": return driverById(m.family === "xtool-d" ? "xtool-d" : m.family === "xtool-s1" ? "xtool-s1" : "xtool-v2");
     default: return undefined;
   }

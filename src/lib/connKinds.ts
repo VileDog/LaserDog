@@ -15,7 +15,7 @@ export function connKindsFor(m: Pick<Machine, "controller" | "family" | "fileOnl
 /** PiLight only saves job files for it: there's nothing to connect to or test. */
 export const savesOnly = (m: Pick<Machine, "controller" | "family" | "fileOnly" | "virtualLaser">) => connKindsFor(m).every(([k]) => k === "file");
 
-/** Its job files are the laser's own format, not G-code (a Ruida's .rd, a TopWisdom's .out). */
+/** Its job files are the laser's own format, not G-code (a Ruida's .rd, a TopWisdom's .out, a Trocen's .ud5). */
 export const ownJobFile = (m: Pick<Machine, "controller" | "family"> | null) => !!ownDriver(m) && !ownDriver(m)!.caps?.gcodeJobs;
 
 /** How a laser connects when PiLight connects it by itself (at launch, or picked in the Laser pane): the connection it

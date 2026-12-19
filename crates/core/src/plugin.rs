@@ -457,6 +457,41 @@ impl LaserPlugin for Topwisdom {
     }
 }
 
+/// Trocen controllers (CO2 lasers used with LaserCAD): jobs are saved as `.ud5` files (`crate::trocen_job`) for a
+/// USB stick. PiLight doesn't connect to them. A prototype, never run on a real one (2026-12-19).
+struct Trocen;
+
+impl LaserPlugin for Trocen {
+    fn id(&self) -> &'static str {
+        "trocen"
+    }
+    fn name(&self) -> &'static str {
+        "Trocen"
+    }
+    fn controller(&self) -> Controller {
+        Controller::Trocen
+    }
+    fn file_ext(&self) -> &'static str {
+        "ud5"
+    }
+    fn no_rotary(&self, m: &Machine) -> Option<String> {
+        rotary_refused(m)
+    }
+    fn emit(&self, job: &Job, m: &Machine) -> Result<Payload, String> {
+        if let Some(why) = self.no_rotary(m) {
+            return Err(why);
+        }
+        Ok(Payload::Binary(crate::trocen_job::ud5(job, m)?))
+    }
+    fn job_file(&self, _job: &Job, _m: &Machine, _ctx: &JobCtx) -> Result<JobFile, String> {
+        Err("PiLight can't connect to a Trocen controller yet. Save the job as a file and take it to the laser on a USB stick.".into())
+    }
+    fn layer_for_job(&self, l: &Layer, _m: &Machine) -> Option<Layer> {
+        // the controller makes its own run-ups when it engraves rows
+        crate::ruida_job::scans(l).then(|| no_run_up(l))
+    }
+}
+
 /// The layer with no laser-off run-up past its rows.
 pub(crate) fn no_run_up(l: &Layer) -> Layer {
     Layer { overscan: 0.0, overscan_pct: None, overscan_auto: false, ..l.clone() }
@@ -532,11 +567,12 @@ static BSL: Planned = Planned {
 };
 static RUIDA: Ruida = Ruida;
 static TOPWISDOM: Topwisdom = Topwisdom;
+static TROCEN: Trocen = Trocen;
 
 /// Every plug-in PiLight has. Finding lasers on the network tries them in this order (an xTool that answers on
 /// both its connections is the newer one; an Aliencell answers on its own and on GRBL's).
-pub fn plugins() -> [&'static dyn LaserPlugin; 9] {
-    [&XTOOL_V2, &XTOOL_D, &ALIENCELL, &GRBL, &XTOOL_S1, &JCZ, &BSL, &RUIDA, &TOPWISDOM]
+pub fn plugins() -> [&'static dyn LaserPlugin; 10] {
+    [&XTOOL_V2, &XTOOL_D, &ALIENCELL, &GRBL, &XTOOL_S1, &JCZ, &BSL, &RUIDA, &TOPWISDOM, &TROCEN]
 }
 
 /// The plug-in and name for a USB device, if a plug-in drives it.
@@ -565,6 +601,7 @@ pub fn plugin_for(m: &Machine) -> &'static dyn LaserPlugin {
         Controller::Bsl => &BSL,
         Controller::Ruida => &RUIDA,
         Controller::Topwisdom => &TOPWISDOM,
+        Controller::Trocen => &TROCEN,
         Controller::Xtool => match m.family.as_str() {
             "xtool-v2" => &XTOOL_V2,
             "xtool-s1" => &XTOOL_S1,

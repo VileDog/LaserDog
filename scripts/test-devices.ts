@@ -155,7 +155,7 @@ const bad = (change: (j: any) => void, expect: RegExp, what: string) => {
   ok(c.errors.some((e) => expect.test(e)), `refuses ${what} (got: ${c.errors.join("; ") || "no errors"})`);
 };
 bad((j) => delete j.model, /model is missing/, "a device with no model");
-bad((j) => (j.driver.id = "trocen"), /no "trocen" driver/, "a driver PiLight doesn't have");
+bad((j) => (j.driver.id = "notadriver"), /no "notadriver" driver/, "a driver PiLight doesn't have");
 bad((j) => (j.driver.minDriverVersion = 99), /newer PiLight/, "a device needing a newer driver");
 bad((j) => (j.laser.kind = "uv"), /doesn't drive uv/, "a laser kind the driver can't drive");
 bad((j) => (j.layerFields = { ranges: { power: { max: 150 } } }), /above the driver's 100/, "a range wider than the driver's");
@@ -214,7 +214,7 @@ for (const c of LASER_CATALOG)
         ok(f.has(k) === o[k], `${c.maker} ${model.model}: ${k} ${f.has(k) ? "shows" : "hidden"} (was ${o[k] ? "shown" : "hidden"})`);
       ok(f.sourceFirst === o.sourceFirst, `${c.maker} ${model.model}: frequency placement`);
       // (Ruida, 2026-12-14, came after the old rules: its 2000 mm/s is its own)
-      if (m.controller !== "ruida" && m.controller !== "topwisdom") ok(f.range("speed").max === o.speedMax || (o.speedMax === undefined && f.range("speed").max === undefined), `${c.maker} ${model.model}: top speed ${f.range("speed").max} (was ${o.speedMax})`);
+      if (m.controller !== "ruida" && m.controller !== "topwisdom" && m.controller !== "trocen") ok(f.range("speed").max === o.speedMax || (o.speedMax === undefined && f.range("speed").max === undefined), `${c.maker} ${model.model}: top speed ${f.range("speed").max} (was ${o.speedMax})`);
       if (o.freq) ok(f.range("frequency").min === o.freq[0] && f.range("frequency").max === o.freq[1], `${c.maker} ${model.model}: frequency ${f.range("frequency").min}–${f.range("frequency").max} (was ${o.freq.join("–")})`);
     }
 ok(lasers > 200, `layer fields compared on every catalog laser (${lasers})`);
@@ -708,7 +708,7 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   for (const c of LASER_CATALOG) for (const model of c.models) ms.push(fromCatalog(profiles, c.maker, model, model.powers[0]));
   for (const p of profiles) ms.push(p, { ...p, virtualLaser: true }, { ...p, fileOnly: true }, { ...p, family: "" }, { ...p, motion: p.motion === "galvo" ? "gantry" : "galvo" });
   // the Aliencell driver (2026-12-08) came after those checks: its own connection is checked below
-  const differ = ms.filter((m) => m?.family !== "aliencell" && m?.controller !== "ruida" && m?.controller !== "topwisdom").filter((m) => !same(connKindsFor(m), oldKinds(m)) || !same(linksFor(m), oldLinks(m))).map((m) => `${(m as Machine | null)?.name ?? m?.controller}`);
+  const differ = ms.filter((m) => m?.family !== "aliencell" && m?.controller !== "ruida" && m?.controller !== "topwisdom" && m?.controller !== "trocen").filter((m) => !same(connKindsFor(m), oldKinds(m)) || !same(linksFor(m), oldLinks(m))).map((m) => `${(m as Machine | null)?.name ?? m?.controller}`);
   ok(differ.length === 0, `connection lists match the checks they replace: ${differ.slice(0, 10).join(", ")}`);
   ok(ms.length > 300, `connection lists checked on ${ms.length} lasers`);
 }
@@ -745,7 +745,7 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   let pairs = 0;
   for (const m of ms) {
     if (m.controller === "xtool" && !ownDriver(m)) continue;
-    if (m.family === "aliencell" || m.controller === "ruida" || m.controller === "topwisdom") continue; // a driver of its own since 2026-12-08, checked below
+    if (m.family === "aliencell" || m.controller === "ruida" || m.controller === "topwisdom" || m.controller === "trocen") continue; // a driver of its own since 2026-12-08, checked below
     const k = capsFor(m);
     const d = driverOf(m);
     const why = (w: string) => differ.push(`${m.name} (${m.kind}, ${m.motion}): ${w}`);
@@ -841,6 +841,18 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   ok(!savesOnly(profiles[0]) && !ownJobFile(profiles[0]) && savesOnly({ ...profiles[0], fileOnly: true }) && !ownJobFile({ ...profiles[0], fileOnly: true }), "a GRBL laser set to save files saves G-code");
   const [tw] = parseLbdev(JSON.stringify({ DeviceList: [{ DisplayName: "Red", Name: "TopWisdom", Width: 1300, Height: 900, MirrorX: true, MirrorY: true }] }));
   ok(tw.patch.controller === "topwisdom" && tw.patch.connKind === "file" && tw.patch.origin === "rearRight" && !tw.notes.some((n) => n.includes("treated as GRBL")), "a TopWisdom from a LightBurn file");
+}
+
+// Trocen lasers (a prototype, 2026-12-19): nothing to connect to, jobs saved as .ud5 files
+{
+  const r = LASER_CATALOG.find((c) => c.maker === "Trocen")!.models;
+  const m = fromCatalog(profiles, "Trocen", r[0], 80)!;
+  ok(r.length === 1 && !r[0].verified && driverOf(m)?.id === "trocen" && m.controller === "trocen" && m.origin === "rearRight", "the Trocen laser is on its driver, X from the right, unverified");
+  ok(same(connKindsFor(m), [["file", "Save job file"]]) && same(linksFor(m), {}) && savesOnly(m) && ownJobFile(m), "Trocen: saves files, nothing to connect to");
+  ok(connectionOf(m).kind === "file" && !connectionOf(m).auto, "Trocen: never connects by itself");
+  ok(capsFor(m).noRotary && !capsFor(m).jog && !capsFor(m).gcodeJobs && /untested/.test(capsFor(m).note ?? ""), "Trocen: no rotary, no jog, no G-code, and says it's untested");
+  const [tr] = parseLbdev(JSON.stringify({ DeviceList: [{ DisplayName: "Red", Name: "Trocen", Width: 1300, Height: 900, MirrorX: true, MirrorY: true }] }));
+  ok(tr.patch.controller === "trocen" && tr.patch.connKind === "file" && tr.patch.origin === "rearRight" && !tr.notes.some((n) => n.includes("treated as GRBL")), "a Trocen from a LightBurn file");
 }
 
 // no Ortur laser has a motorized Z (the user, 2026-12-08: the Aufero 2 S2's file said it had)

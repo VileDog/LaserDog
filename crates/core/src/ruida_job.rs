@@ -139,7 +139,7 @@ fn work_of(sec: &Section, from: (f64, f64)) -> Vec<(usize, Work)> {
 }
 
 /// The job as stretches at one speed and power. `laser` names the controller in what the user is told: TopWisdom's
-/// files (`crate::topwisdom_job`) are made of the same parts.
+/// and Trocen's files (`crate::topwisdom_job`, `crate::trocen_job`) are made of the same parts.
 pub(crate) fn parts(job: &Job, m: &Machine, laser: &str) -> Result<Vec<Part>, String> {
     let mut out: Vec<Part> = Vec::new();
     let mut pos = (job.start.x, job.start.y);

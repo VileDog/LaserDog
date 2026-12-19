@@ -40,12 +40,13 @@ function readDevice(d: Record<string, unknown>): LbDevice {
   let controller: Controller = "grbl";
   if (kind.includes("ruida")) controller = "ruida";
   else if (kind.includes("topwisdom")) controller = "topwisdom";
+  else if (kind.includes("trocen")) controller = "trocen";
   else if (kind.includes("bsl")) controller = "bsl";
   else if (kind.includes("ezcad") || kind.includes("jcz") || kind.includes("galvo")) controller = "bjjcz";
   else if (!kind.includes("grbl") && !kind.includes("gcode") && !kind.includes("marlin") && !kind.includes("smoothie"))
     notes.push(`LightBurn's “${String(d.Name)}” controller is treated as GRBL G-code.`);
   patch.controller = controller;
-  found.push(`controller: ${controller === "grbl" ? (kind.includes("custom gcode") ? "custom G-code" : "GRBL") : controller === "ruida" ? "Ruida" : controller === "topwisdom" ? "TopWisdom" : controller === "bsl" ? "BSL galvo" : "EZCAD galvo"}`);
+  found.push(`controller: ${controller === "grbl" ? (kind.includes("custom gcode") ? "custom G-code" : "GRBL") : controller === "ruida" ? "Ruida" : controller === "topwisdom" ? "TopWisdom" : controller === "trocen" ? "Trocen" : controller === "bsl" ? "BSL galvo" : "EZCAD galvo"}`);
   if (controller === "bjjcz" || controller === "bsl") Object.assign(patch, { motion: "galvo", origin: "center", kind: "fiber" } satisfies Partial<Machine>);
 
   const w = num(d.Width), h = num(d.Height);
@@ -105,7 +106,7 @@ function readDevice(d: Record<string, unknown>): LbDevice {
     patch.connKind = "file";
     patch.address = "";
     found.push("jobs saved as G-code files");
-  } else if (controller === "topwisdom") {
+  } else if (controller === "topwisdom" || controller === "trocen") {
     patch.connKind = "file";
     patch.address = "";
     found.push("jobs saved as files for a USB stick");
