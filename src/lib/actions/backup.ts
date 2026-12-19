@@ -6,6 +6,7 @@ import { saveCalibs } from "../cameraRuntime";
 import { BACKUP_EXT, backupName, makeBackup, readBackup, unpack, type LaserBackup } from "../laserBackup";
 import { entryId } from "../library";
 import { addEntries, libraryEntries } from "../libraryActions";
+import { packPhotos, unpackPhotos } from "../materialPhotos";
 import { fillMachine, forgetRemoved, newLaserId, saveMachine } from "../machineSettings";
 import { getState, setState, tabState, toast } from "../store";
 import { tabForNewLaser } from "../tabs";
@@ -21,7 +22,8 @@ export async function backUpLaser(m: Machine) {
     const path = await save({ title: "Back up this laser", defaultPath: backupName(m, day), filters: FILTER });
     if (!path) return;
     const app = await import("@tauri-apps/api/app").then((a) => a.getVersion()).catch(() => "");
-    await api.writeText(path, JSON.stringify(makeBackup(m, getState().cameraCalibs[m.id], libraryEntries(), app, now.toISOString()), null, 1));
+    const b = makeBackup(m, getState().cameraCalibs[m.id], libraryEntries(), app, now.toISOString());
+    await api.writeText(path, JSON.stringify({ ...b, materials: await packPhotos(b.materials) }, null, 1));
     toast(`Backed up “${m.name}”. To put it back, drop the file on the PiLight window.`);
   } catch (e) {
     toast(String(e), "error");
@@ -58,7 +60,7 @@ export function restoreLaser(b: LaserBackup, asCopy: boolean): boolean {
     setState((x) => ({ cameraCalibs: { ...x.cameraCalibs, [m.id]: camera }, cameraDevice: camera.source }));
     saveCalibs();
   }
-  if (r.materials.length) addEntries(r.materials);
+  if (r.materials.length) addEntries(unpackPhotos(r.materials, (e) => toast(e, "error")));
   // Laser Settings left open would put the old values back on OK
   setState({ restoreLaser: null, machineDraft: null, connKind: m.connKind ?? "virtual", address: m.address ?? "", connected: false });
   toast(here ? `Restored “${m.name}” from its backup.` : `Added “${m.name}” from its backup. It's now the selected laser.`);

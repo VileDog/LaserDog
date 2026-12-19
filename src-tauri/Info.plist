@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>NSCameraUsageDescription</key>
-  <string>PiLight uses your camera to show the material on the laser bed under your design, so you can line up artwork.</string>
+  <string>PiLight uses your camera to show the material on the laser bed under your design, so you can line up artwork, and to take photos of finished work for the Material Library.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>PiLight uses your local network to find your laser and send jobs to it.</string>
 </dict>

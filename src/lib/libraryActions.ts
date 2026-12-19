@@ -2,6 +2,7 @@ import { findLayer, isSubKey, patchSub } from "./subLayers";
 import { modePatch } from "./layerMode";
 import { commit, getState, setState, toast } from "./store";
 import { entryId, entryLabel, isFavorite, libraryType, loadLibrary, normalizeEntry, saveLibrary, settingsOf, settingsToApply, type MaterialEntry } from "./library";
+import { forgetPhotos, type MaterialPhoto } from "./materialPhotos";
 
 let loaded = false;
 
@@ -34,6 +35,17 @@ export function updateEntry(id: string, patch: Partial<MaterialEntry>) {
   setEntries(libraryEntries().map((e) => (e.id === id ? { ...e, ...patch, updated: now } : e)));
 }
 
+// photos don't count as an edit of the setting
+const patchPhotos = (id: string, f: (l: MaterialPhoto[]) => MaterialPhoto[]) =>
+  setEntries(libraryEntries().map((e) => (e.id === id ? { ...e, photos: f(e.photos ?? []) } : e)));
+export const addPhotos = (id: string, list: MaterialPhoto[]) => patchPhotos(id, (l) => [...l, ...list]);
+export const updatePhoto = (id: string, photo: string, patch: Pick<MaterialPhoto, "note">) => patchPhotos(id, (l) => l.map((p) => (p.id === photo ? { ...p, ...patch } : p)));
+export function deletePhoto(id: string, photo: string) {
+  const gone = libraryEntries().find((e) => e.id === id)?.photos?.filter((p) => p.id === photo);
+  patchPhotos(id, (l) => l.filter((p) => p.id !== photo));
+  if (loaded) forgetPhotos(gone, libraryEntries());
+}
+
 /** Star / unstar an entry for the selected machine (doesn't count as an edit). */
 export function toggleFavorite(id: string) {
   const m = getState().machine;
@@ -50,7 +62,10 @@ export function toggleFavorite(id: string) {
 }
 
 export function deleteEntry(id: string) {
+  const gone = libraryEntries().find((e) => e.id === id);
   setEntries(libraryEntries().filter((e) => e.id !== id));
+  // (a library that couldn't be read isn't saved either: its photos stay)
+  if (loaded) forgetPhotos(gone?.photos, libraryEntries());
   // unlink layers that pointed at it
   const doc = getState().doc;
   if (doc.layers.some((l) => l.material?.entryId === id))
@@ -61,7 +76,8 @@ export function duplicateEntry(id: string) {
   const e = libraryEntries().find((x) => x.id === id);
   if (!e) return;
   const now = new Date().toISOString();
-  addEntries([{ ...e, id: entryId(), name: e.name ? `${e.name} (copy)` : "Copy", tested: false, favoriteFor: [], created: now, updated: now }]);
+  // without the photos: they show what the original did
+  addEntries([{ ...e, id: entryId(), name: e.name ? `${e.name} (copy)` : "Copy", tested: false, favoriteFor: [], photos: undefined, created: now, updated: now }]);
 }
 
 /** Copy an entry's settings onto a layer (and remember the link). */

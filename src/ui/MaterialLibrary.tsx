@@ -8,6 +8,8 @@ import { DEFAULT_SETTINGS, entryId, entryLabel, exportJson, forModel, importJson
 import { catalogWith, type CatalogMaker } from "../lib/laserCatalog";
 import { loadVendors } from "../lib/lbvendor";
 import { addEntries, applyEntry, deleteEntry, duplicateEntry, toggleFavorite, updateEntry } from "../lib/libraryActions";
+import { packPhotos, unpackPhotos } from "../lib/materialPhotos";
+import { MaterialPhotos, PhotoImg } from "./MaterialPhotos";
 import type { Dither } from "../lib/types";
 import { Num, Segmented, Select, Toggle, useSpeedUnit, PopSelect } from "./fields";
 import { layerFieldsFor } from "../lib/pidev/layerFields";
@@ -92,7 +94,7 @@ export function MaterialLibrary() {
   /** the laser model picked for the file: tag its settings for it and add them */
   const finishImport = (maker: string, model: string) => {
     if (!pending) return;
-    addEntries(forModel(pending.entries, maker, model));
+    addEntries(unpackPhotos(forModel(pending.entries, maker, model), (e) => toast(e, "error")));
     toast(`Imported ${pending.entries.length} setting${pending.entries.length === 1 ? "" : "s"} for ${maker} ${model}${pending.lightburn ? " from LightBurn; check speeds before use" : ""}.`);
     setPending(null);
   };
@@ -102,7 +104,7 @@ export function MaterialLibrary() {
     if (!out.length) return toast("Nothing to export in this view.");
     const path = await save({ filters: [{ name: "PiLight materials", extensions: ["json"] }], defaultPath: "PiLight materials.json" });
     if (!path) return;
-    await api.writeText(path, exportJson(out));
+    await api.writeText(path, exportJson(await packPhotos(out)));
     toast(`Exported ${out.length} setting(s).`);
   };
 
@@ -187,7 +189,7 @@ export function MaterialLibrary() {
                             <span className="lib-count">{es.length}</span>
                           </button>
                           {isOpen(key) && es.map((e) => (
-                            <div key={e.id} role="button" className={`lib-row ${e.id === sel ? "on" : ""} ${isFavorite(e, machine?.id) ? "fav" : ""}`} onClick={() => setSel(e.id)} onDoubleClick={() => activeLayer && applyEntry(activeLayer.id, e)}>
+                            <div key={e.id} role="button" className={`lib-row ${e.id === sel ? "on" : ""} ${isFavorite(e, machine?.id) ? "fav" : ""} ${e.photos?.length ? "has-photo" : ""}`} onClick={() => setSel(e.id)} onDoubleClick={() => activeLayer && applyEntry(activeLayer.id, e)}>
                               <button
                                 className="lib-star"
                                 title={isFavorite(e, machine?.id) ? `Favorite on ${machine?.name}: click to remove it from the layer pulldown` : `Add to ${machine?.name ?? "this laser"}'s Favorite Materials`}
@@ -200,6 +202,7 @@ export function MaterialLibrary() {
                                 {[e.thickness != null ? thicknessLabel(e.thickness, units) : "", e.name].filter(Boolean).join(" · ") || "Any thickness"}
                               </span>
                               <span className="lib-sum">{summary(e.settings, units, su)}</span>
+                              {!!e.photos?.length && <PhotoImg className="lib-thumb" id={e.photos[e.photos.length - 1].id} />}
                             </div>
                           ))}
                         </div>
@@ -285,6 +288,7 @@ export function MaterialLibrary() {
                   <label className="field"><span className="field-label">Notes</span>
                     <textarea rows={2} value={current.notes} onChange={(e) => up({ notes: e.target.value })} placeholder="Focus, air, supplier, what to watch for…" />
                   </label>
+                  <MaterialPhotos key={current.id} entry={current} />
                 </fieldset>
                 <div className="row lib-actions">
                   {(

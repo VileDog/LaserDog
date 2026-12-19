@@ -507,7 +507,7 @@ own list.
 
 Select a setting to edit it on the right: **Laser** (the laser it was tuned on, or **Any laser**), **Material**,
 **Thickness**, **Type**, **Name (optional)**, **Speed**, **Power**, **Passes**, **Interval** (on Fill and Image), **Image
-mode** (on Image), **Frequency** (on lasers that have it), **Air assist** and **Notes**.
+mode** (on Image), **Frequency** (on lasers that have it), **Air assist**, **Notes** and [Photos](#photos-of-your-results).
 
 The other buttons:
 
@@ -518,6 +518,23 @@ The other buttons:
 
 A saved setting keeps all the layer's settings, including the ones the editor doesn't show (tabs, lead-in,
 overscan and so on), and applying it puts them all back.
+
+### Photos of your results
+
+A photo of a test card or a finished piece shows what a setting really does, long after the scrap is gone. Select a
+setting, and under **Photos**:
+
+- **Add photo…** picks one or more photos from your computer (JPEG, PNG or WebP, and HEIC on a Mac). You can also drop
+  them on the window while the setting is selected.
+- **Take photo…** uses a camera on this computer, such as a webcam or a USB camera.
+
+Click a photo to see it large and to write a note under it. PiLight remembers the main settings each photo was taken
+with, and tells you if you've changed the setting since. A setting with photos shows its newest one in the list.
+
+To keep results from several tries on one material, save each as a setting of its own, with its own photos and notes.
+
+Photos stay on your computer. **Export…** and a laser's backup file include them, so those files get bigger. Sharing a
+laser doesn't send them. **Duplicate** leaves them out, since they show what the original did.
 
 ### Manufacturer's settings
 

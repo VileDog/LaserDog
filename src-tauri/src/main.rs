@@ -3,6 +3,7 @@
 mod aliencell;
 mod connlog;
 mod maker_job;
+mod material_photos;
 mod xtool_identify;
 mod link;
 mod linktest;
@@ -1794,6 +1795,9 @@ fn main() {
             write_file_b64,
             library_load,
             library_save,
+            material_photos::material_photo_save,
+            material_photos::material_photo_load,
+            material_photos::material_photo_delete,
             appdata_load,
             appdata_save,
             open_url,

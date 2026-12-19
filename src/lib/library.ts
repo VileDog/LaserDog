@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { MATERIALS } from "./materials";
 import type { Dither, Layer, LayerMode, Machine } from "./types";
 import { fromOperation, MODE_CHOICES, modeChoice, modeLabel, type ModeChoice } from "./layerMode";
+import type { MaterialPhoto } from "./materialPhotos";
 import { defaultSpeedUnit, fmtSpeed, type SpeedUnit, type Units } from "./units";
 
 /** The parts of a layer a library entry stores (everything but identity). */
@@ -38,6 +39,8 @@ export interface MaterialEntry {
   model?: string;
   settings: CutSettings;
   notes: string;
+  /** photos of what the setting did (materialPhotos.ts) */
+  photos?: MaterialPhoto[];
   /** confirmed on a real cut */
   /** no longer shown or set by hand (the user, 2026-12-08); kept so older files and shares load. True for the
    *  user's own saves, false for imported and manufacturer's settings */

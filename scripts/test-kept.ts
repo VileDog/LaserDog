@@ -2,10 +2,15 @@
 // machineSettings.ts), and a laser's backup file (laserBackup.ts, actions/backup.ts). Tauri's calls are stood in for. Run with `npm run test-kept`.
 let file = "";
 const disk: Record<string, string> = {};
+const pics: Record<string, string> = {};
 const invoke = async (cmd: string, a: any) => {
   if (cmd === "plugin:dialog|save") return "/b.pilaser";
   if (cmd === "write_text_file") disk[a.path] = a.contents;
   if (cmd === "read_text_file") return disk[a.path];
+  if (cmd === "library_load") return "";
+  if (cmd === "material_photo_save") pics[a.id] = a.b64;
+  if (cmd === "material_photo_delete") delete pics[a.id];
+  if (cmd === "material_photo_load") { if (!pics[a.id]) throw "gone"; return pics[a.id]; }
   if (cmd === "appdata_load") return a.name === "machines.json" ? file : "";
   if (cmd === "appdata_save" && a.name === "machines.json") file = a.json;
   return null;
@@ -188,6 +193,38 @@ const check = (ok: unknown, what: string) => { checks++; if (!ok) { failed++; co
     try { B.readBackup(bad); } catch (e) { msg = (e as Error).message; }
     check(msg.includes(why), `refused, saying why: ${why} (${msg})`);
   }
+
+  // ---- photos in the Material Library (2026-12-19)
+  const P = await import("../src/lib/materialPhotos");
+  const LA = await import("../src/lib/libraryActions");
+  const L = await import("../src/lib/library");
+  const { shareMaterials } = await import("../src/lib/sharedLasers");
+  await LA.initLibrary();
+  const jpg = "/9j/4AAQ";
+  pics.one = pics.two = jpg;
+  const ph = (id: string, more: any = {}) => ({ id, note: `note ${id}`, taken: "2026-12-19T12:00:00.000Z", ...more });
+  const withPics = entry("a", { machineId: "cox", photos: [ph("one", { shows: { mode: "fill", speed: 100 } }), ph("two"), ph("lost")] });
+  at([cox], [withPics, entry("b", { photos: [ph("two")] })], {});
+  const packed = await P.packPhotos([withPics]);
+  check(packed[0].photos!.map((p) => p.data).join() === `${jpg},${jpg}`, "an export holds the pictures, less one whose file is gone");
+  const imported = P.unpackPhotos(L.importJson(L.exportJson(packed)), () => {});
+  const ids = imported[0].photos!.map((p) => p.id);
+  check(ids.length === 2 && !ids.includes("one") && ids.every((i) => /^[a-z0-9]+$/.test(i) && pics[i] === jpg) && !imported[0].photos!.some((p) => p.data) && imported[0].photos![0].note === "note one", "an import stores them under ids of its own, the note with them");
+  check(!P.unpackPhotos([entry("x", { photos: [ph("../../x", { data: "PGh0bWw+" }), null, 3] })], () => {})[0].photos, "only JPEGs are taken from a file");
+  check(!/photos|note one/.test(JSON.stringify(shareMaterials([withPics], cox))), "a shared laser leaves them out");
+  await A.backUpLaser(cox);
+  check(B.readBackup(disk["/b.pilaser"]).materials[0].photos?.[0].data === jpg, "a laser's backup holds them");
+  LA.duplicateEntry("a");
+  check(getState().library.entries.filter((e) => e.photos).length === 2, "a duplicate starts without them");
+  LA.updatePhoto("a", "one", { note: "new" });
+  LA.deletePhoto("a", "two");
+  check(pics.two && getState().library.entries[0].photos!.map((p) => p.note).join() === "new,note lost", "a photo another setting has keeps its file");
+  LA.deleteEntry("b");
+  LA.deleteEntry("a");
+  await new Promise((r) => setTimeout(r, 0));
+  check(!pics.two && !pics.one, "deleting the setting deletes its photos");
+  const set: any = { mode: "line", speed: 10, powerMax: 50, passes: 1, interval: 0.1 };
+  check(!P.changedSince({ ...ph("q"), shows: P.showsOf(set) }, { ...set, interval: 0.2 }) && P.changedSince({ ...ph("q"), shows: P.showsOf(set) }, { ...set, speed: 12 }), "a setting changed since its photo is told, by what matters to its type");
 
   console.log(failed ? `${failed} of ${checks} checks failed` : `${checks} checks passed`);
   process.exit(failed ? 1 : 0);
