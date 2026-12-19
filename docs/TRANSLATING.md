@@ -20,7 +20,8 @@ if it's one of the languages above, and English otherwise.
 
 ## Translating
 
-All five languages have a complete first translation (Italian 2026-12-18, the others 2026-12-07), written by an AI
+All five languages have a complete first translation (Italian 2026-12-18; German, Spanish, French and Chinese
+2026-12-19), written by an AI
 assistant from the English. They haven't been checked by a native speaker yet:
 corrections are the most useful help right now, especially laser terms (cut,
 engrave, score, kerf, lead-in, overcut, air assist, frame…).
@@ -72,5 +73,5 @@ English isn't in the files yet: please report it.
   or `i18n.ts`: they run before the language is read.
 - Numbers and dates: use `Intl` with `language()` from i18n.ts.
 - Ready for translating (2026-12-18): the native menus, toolbars, panels, the design canvas, and the dialogs, wizards
-  and messages made in TypeScript. Messages from the Rust side and the help pages are still English-only. Italian covers
-  all of it; the other languages have yet to catch up with the dialogs.
+  and messages made in TypeScript. Messages from the Rust side and the help pages are still English-only. All five
+  languages cover all of it.

@@ -816,7 +816,7 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
         {m.connKind === "file"
           ? ownJobFile(m)
             ? <p className="wiz-lead">{tr("PiLight can't connect to this laser. It saves each job as the laser's own file, for you to carry to the laser on a USB stick.")}</p>
-            : <p className="wiz-lead">{tr("PiLight saves each job as a G-code file, with the laser's own start and end code, for you to send with")}{" "}{m.maker ? `${m.maker}'s` : tr("the manufacturer's")}{" "}{tr("app or copy to the laser.")}</p>
+            : <p className="wiz-lead">{tr("PiLight saves each job as a G-code file, with the laser's own start and end code, for you to send with")}{" "}{m.maker ? tr("{maker}'s", { maker: m.maker }) : tr("the manufacturer's")}{" "}{tr("app or copy to the laser.")}</p>
           : <p className="wiz-lead">{tr("This laser shows its jobs burning in the Virtual Laser window.")}</p>}
         <Summary m={m} />
       </div>

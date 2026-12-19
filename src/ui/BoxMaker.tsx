@@ -95,7 +95,7 @@ export function BoxMaker() {
                 <span className="field-label">{t("Lid")}</span>
                 <Segmented<"none" | "fitted" | "sliding">
                   value={p.slidingLid ? "sliding" : p.closedTop ? "fitted" : "none"}
-                  options={[["none", t("None")], ["fitted", t("Fitted")], ["sliding", t("Sliding")]]}
+                  options={[["none", t("None||lid")], ["fitted", t("Fitted")], ["sliding", t("Sliding")]]}
                   onChange={(v) => up({ closedTop: v === "fitted", slidingLid: v === "sliding" })}
                 />
               </div>
@@ -129,7 +129,7 @@ export function BoxMaker() {
           <button className="btn" onClick={() => { setP(DEFAULT_BOX); remembered = DEFAULT_BOX; }}>{t("Reset")}</button>
           <span className="spacer" />
           <button className="btn" onClick={() => setState({ boxMakerOpen: false })}>{t("Cancel")}</button>
-          <button className="btn primary" onClick={create}>{t("Add")}{" "}{box.panels.length}{" "}{t("panels to design")}</button>
+          <button className="btn primary" onClick={create}>{t("Add {n} panels to the design", { n: box.panels.length })}</button>
         </footer>
       </div>
     </div>
