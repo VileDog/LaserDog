@@ -644,19 +644,25 @@ impl XtoolV2 {
                            "filename": filename, "filesize": size, "filetype": 1, "packetsize": packet}),
                 )
                 .and_then(|_| self.serve_file(&mut fs, channel, data, size));
-            self.return_file_socket(fs, served.is_ok());
-            served?;
+            if let Err(e) = served {
+                self.return_file_socket(fs, false);
+                return Err(e);
+            }
             // The X1 checks the file and then sends *us* `filetransfer/finish` (xTool Studio
             // waits for it, recorded 2026-12-01). Finishing it ourselves straight away cut big
             // files off: jobs over ~14.5 KB uploaded but never armed.
-            match self.wait_finish(channel, Duration::from_secs(10 + size as u64 / 20_000)) {
-                Some(0) => {}
-                Some(code) => return Err(format!("the laser rejected the file (code {code})")),
+            // The file socket stays open until the laser has the file: closed right after the last byte, as 0.27.1 to
+            // 0.30.1 did, an F1 Ultra never confirmed a file and refused to finish it (2026-12-19).
+            let finished = match self.wait_finish(&mut fs, channel, Duration::from_secs(10 + size as u64 / 20_000)) {
+                Some(0) => Ok(()),
+                Some(code) => Err(format!("the laser rejected the file (code {code})")),
                 // older firmware (Bernie's small jobs) never sent one: finish it ourselves
-                None => {
-                    self.request_ok("PUT", "/v1/filetransfer/finish", json!({"channel": channel, "code": 0, "message": "file transfer finish"}))?;
-                }
-            }
+                None => self
+                    .request_ok("PUT", "/v1/filetransfer/finish", json!({"channel": channel, "code": 0, "message": "file transfer finish"}))
+                    .map(|_| ()),
+            };
+            self.return_file_socket(fs, finished.is_ok());
+            finished?;
             Ok::<(), String>(())
         })();
         if result.is_err() {
@@ -1367,14 +1373,11 @@ impl XtoolV2 {
     }
 
     /// Wait for the machine's own `filetransfer/finish` request for `channel`; returns its code.
-    fn wait_finish(&mut self, channel: u8, wait: Duration) -> Option<i64> {
+    fn wait_finish(&mut self, fs: &mut WsConn, channel: u8, wait: Duration) -> Option<i64> {
         let deadline = Instant::now() + wait;
         let mut last_ping = Instant::now();
         while Instant::now() < deadline {
-            if last_ping.elapsed() > Duration::from_secs(3) {
-                let _ = self.keepalive();
-                last_ping = Instant::now();
-            }
+            self.beat(fs, &mut last_ping);
             if let Ok(Some((_, b))) = self.ws.recv(Duration::from_millis(300)) {
                 let v: Value = serde_json::from_slice(&b).unwrap_or(Value::Null);
                 if v.get("url").and_then(|u| u.as_str()) == Some("/v1/filetransfer/finish")
@@ -1784,7 +1787,7 @@ mod tests {
                         m.extend(f);
                         let _ = tls.write_all(&m);
                     };
-                    let (mut alive, mut want) = (false, None::<(u8, usize, Instant)>);
+                    let (mut alive, mut want, mut checking) = (false, None::<(u8, usize, Instant)>, None::<(u8, Instant)>);
                     while read(&mut tls, &mut rx) {
                         while rx.len() >= 2 {
                             let (n, o) = match rx[1] & 0x7F {
@@ -1803,17 +1806,24 @@ mod tests {
                                 say(&mut tls, file_ty, &[BEAT_ANSWER]);
                             } else if ty == T_FILE && body[0] == 0x81 {
                                 got.lock().unwrap().extend_from_slice(&body[7..]);
-                                done.send((body[1], vec![])).unwrap();
+                                checking = Some((body[1], Instant::now() + Duration::from_millis(400)));
                             } else if ty == T_JSON {
                                 let v: Value = serde_json::from_slice(&body).unwrap();
                                 if v["url"] == "/v1/user/ping" { pings.fetch_add(1, SeqCst); }
                                 if v["url"] == "/v1/filetransfer/upload" {
                                     ask.send((v["data"]["channel"].as_u64().unwrap() as u8, v["data"]["filesize"].as_u64().unwrap() as usize)).unwrap();
                                 }
-                                say(&mut tls, T_JSON, json!({"type": "response", "code": 0, "transactionId": v["transactionId"]}).to_string().as_bytes());
+                                // it finishes transfers itself; asked to, it refuses, as an F1 Ultra did
+                                let code = if v["url"] == "/v1/filetransfer/finish" { -1 } else { 0 };
+                                say(&mut tls, T_JSON, json!({"type": "response", "code": code, "transactionId": v["transactionId"]}).to_string().as_bytes());
                             }
                         }
                         if file {
+                            // the check of a file takes a moment, and is lost if the file socket closes meanwhile
+                            if let Some((ch, _)) = checking.filter(|c| Instant::now() > c.1) {
+                                checking = None;
+                                done.send((ch, vec![])).unwrap();
+                            }
                             if let Ok((ch, len)) = asked.lock().unwrap().try_recv() {
                                 // one that hasn't said anything is not asked for the file, as on the P2S
                                 if alive { want = Some((ch, len, Instant::now() + slow)); }
