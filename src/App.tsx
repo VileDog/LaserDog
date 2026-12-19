@@ -4,7 +4,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { api, events, inTauri } from "./lib/api";
-import { accelFromEvent, commandForKey, effectiveKeys, tipKey, toolKeyLabel } from "./lib/shortcuts";
+import { accelFromEvent, commandForKey, effectiveKeys, isWindows, oncePerPress, tipKey, toolKeyLabel } from "./lib/shortcuts";
 import { getState, inBackground, inTab, log, setState, tabOfSession, toast as showToast, useStore, type Tool } from "./lib/store";
 import {
   copySelection, cutSelection, generateNow, refreshVariableText, initSeries, autosaveTick, offerRecovery, requestClose, handleMenu, runCommand, importFile, pasteClipboard,
@@ -101,6 +101,9 @@ const TOOLS: { id: Tool; icon: ReactNode; label: string }[] = [
   { id: "nodeCut", icon: <MenuIcon id="tools.nodeCut" size={20} />, label: t("Scissors: click a line between two nodes to cut it out") },
   { id: "pan", icon: PAN_ICON, label: t("Pan") },
 ];
+
+/** a shortcut the page and the menu bar both report runs once */
+const first = oncePerPress();
 
 function inField() {
   const a = activeDoc().activeElement as HTMLElement | null;
@@ -243,7 +246,7 @@ export default function App() {
             refreshXtoolField().catch(() => {});
         }),
       ),
-      events.menu(handleMenu),
+      events.menu((id) => { if (first(id, "menu", performance.now())) handleMenu(id); }),
     ];
     const dd = getCurrentWebview().onDragDropEvent(async (e) => {
       if (e.payload.type !== "drop") return;
@@ -268,12 +271,15 @@ export default function App() {
       const a = accelFromEvent(e);
       if (!a) return;
       const st = getState();
-      // (the panels' own window has no menu bar on Windows and Linux, so the menus' keys are taken here too)
-      const noMenu = !!e.view && e.view === panelsWin() && !/Mac/.test(navigator.platform);
+      // AltGr types a character (ć is AltGr + C) and Windows calls it Ctrl + Alt
+      if (inField() && e.getModifierState("AltGraph")) return;
+      // the menus' keys are taken here too on Windows, where the page gets them and the menus don't, and in the
+      // panels' own window, which has no menu bar on Windows and Linux
+      const noMenu = isWindows || (!!e.view && e.view === panelsWin() && !/Mac/.test(navigator.platform));
       const id = commandForKey(st.keyMap, new Set(noMenu ? [] : st.menuItems.map(([i]) => i)), a, true);
       if (!id) return;
       e.preventDefault();
-      runCommand(id);
+      if (first(id, "key", performance.now())) runCommand(id);
     };
     const copy = (e: ClipboardEvent) => { if (!inField() && !textSelected()) { copySelection(); e.preventDefault(); } };
     const cut = (e: ClipboardEvent) => { if (!inField()) { cutSelection(); e.preventDefault(); } };

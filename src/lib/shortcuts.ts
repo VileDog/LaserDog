@@ -82,6 +82,7 @@ export const LASER_KEYS: { accel: string; key: string; id: string; what: string 
   { accel: "CmdOrCtrl+.", key: ".", id: "laser.stop", what: "Stop" },
 ];
 export const isMac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
+export const isWindows = typeof navigator !== "undefined" && /^Win/.test(navigator.platform);
 
 /** The laser shortcut a key press means, if any. */
 export function laserKey(e: KeyboardEvent): string | null {
@@ -302,6 +303,17 @@ export function commandForKey(keys: Record<string, string[]>, menuIds: Set<strin
     return id;
   }
   return null;
+}
+
+/** Windows: a menu's key pressed on the page goes to the page, not to the menu bar (it does only when the window's
+ *  frame has the keyboard), so the page runs it. Should both ever get one press, only the first counts. */
+export function oncePerPress(ms = 300): (id: string, by: "key" | "menu", now: number) => boolean {
+  let last: { id: string; by: "key" | "menu"; at: number } | null = null;
+  return (id, by, now) => {
+    if (last && last.id === id && last.by !== by && now - last.at < ms) return false;
+    last = { id, by, at: now };
+    return true;
+  };
 }
 
 /** Which commands already use a key (other than `except`). */

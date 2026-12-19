@@ -399,6 +399,10 @@ function check(ok: unknown, what: string) {
     const menuIds = new Set(items.map(([i]) => i));
     check(sc.commandForKey(mine, menuIds, "H", false) === "arrange.flipH", "a single key given to a menu command works on the design");
     check(sc.commandForKey(base, menuIds, "CmdOrCtrl+G", true) === null, "a menu's own key is left to the menu");
+    check(sc.commandForKey(base, new Set(), "CmdOrCtrl+G", true) === "arrange.group", "where the menus don't get their keys (Windows), the page runs them");
+    const first = sc.oncePerPress();
+    check(first("edit.duplicate", "key", 0) && !first("edit.duplicate", "menu", 20), "a press both the page and the menu get counts once");
+    check(first("edit.duplicate", "key", 40) && first("edit.duplicate", "menu", 900), "a held key repeats, and the menu works again after it");
     check(sc.commandForKey(base, menuIds, "R", true) === null && sc.commandForKey(base, menuIds, "R", false) === "tool.rect", "single keys only on the design");
     const laser = base["laser.start"][0];
     check(sc.commandForKey(base, menuIds, laser, true) === "laser.start", "a laser key works anywhere");
