@@ -220,6 +220,14 @@ export const LB_COLORS = [
   "#d33f6a", "#8cd78c", "#f0b98d", "#f6c4e1", "#fa9ed4", "#500a78", "#b45a00", "#004754", "#86fa88", "#ffdb66",
 ];
 
+/** LightBurn's two tool layers, T1 and T2: guides it never sends to the laser. */
+const TOOL_FIRST = 30;
+const TOOL_COLORS = ["#f36926", "#0c96d9"];
+export const isToolCut = (index: number) => index >= TOOL_FIRST && index < TOOL_FIRST + TOOL_COLORS.length;
+/** LightBurn's name and color for a layer number (C00…, T1, T2). */
+export const lbName = (index: number) => (isToolCut(index) ? `T${index - TOOL_FIRST + 1}` : `C${String(index).padStart(2, "0")}`);
+export const lbColor = (index: number) => (isToolCut(index) ? TOOL_COLORS[index - TOOL_FIRST] : LB_COLORS[index % LB_COLORS.length]);
+
 const DITHER: Record<string, Dither> = {
   threshold: "threshold", ordered: "ordered", atkinson: "atkinson", dither: "floyd", floyd: "floyd", stucki: "stucki",
   jarvis: "jarvis", halftone: "halftone", newsprint: "halftone", grayscale: "grayscale", "3dslice": "slices", sketch: "jarvis",
@@ -234,10 +242,12 @@ function readCut(e: XEl): LbLayer {
   const type = (e.attrs.type ?? "Cut").toLowerCase();
   const image = e.name === "CutSetting_Img" || type === "image";
   const scan = type.includes("scan") || type.includes("fill");
-  const mode: Layer["mode"] = image ? "image" : scan ? "fill" : "line";
+  // a tool layer must never come in as one the laser runs (issue 67)
+  const tool = e.name !== "SubLayer" && (type === "tool" || isToolCut(index));
+  const mode: Layer["mode"] = tool ? "tool" : image ? "image" : scan ? "fill" : "line";
   const s: Partial<Layer> = {
-    name: (e.name === "SubLayer" ? val(e, "subname") || `Sub-layer ${index}` : val(e, "name")) || `C${String(index).padStart(2, "0")}`,
-    color: LB_COLORS[index % LB_COLORS.length],
+    name: (e.name === "SubLayer" ? val(e, "subname") || `Sub-layer ${index}` : val(e, "name")) || lbName(index),
+    color: lbColor(index),
     mode,
     speed: num(val(e, "speed"), mode === "line" ? 10 : 100),
     powerMax: num(val(e, "maxPower"), 20),
@@ -249,6 +259,8 @@ function readCut(e: XEl): LbLayer {
     zOffset: num(val(e, "zOffset"), 0),
     zStep: num(val(e, "zPerPass"), 0),
   };
+  // only guides: none of the settings below mean anything on it
+  if (tool) return { index, priority: num(val(e, "priority"), index), settings: s, subs: [] };
   if (mode !== "line") {
     const dpi = num(val(e, "dpi"), 0);
     s.interval = num(val(e, "interval"), dpi > 0 ? 25.4 / dpi : 0.1);

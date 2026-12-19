@@ -15,7 +15,7 @@ export function SimWindow() {
     // a theme picked in the main window's Preferences
     const onStorage = () => {
       reloadPrefs();
-      loadCustomThemes().then(() => applyTheme(prefTheme(getPrefs())));
+      loadCustomThemes().then(() => applyTheme(prefTheme(getPrefs()), getPrefs().bedShade));
     };
     window.addEventListener("storage", onStorage);
     return () => {

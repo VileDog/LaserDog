@@ -1,4 +1,5 @@
 // The native menus: what each menu id does; units switching.
+import { clearRecent, recentFiles } from "../recent";
 import { activeDoc } from "../panelsWindow";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { PANES, closePane, getLayout, placeOf, setDetached, showPane, type PaneId } from "../dock";
@@ -14,7 +15,7 @@ import { openSimWindow } from "../simLink";
 import { simulating } from "../connKinds";
 import { connectOrOffer, simulateLaser, disconnectLaser, exportMachineFile, frameJob, home, materialTest, pauseResume, startJob, stopLaser } from "./laser";
 import { exportArtworkSvg } from "./printAndCut";
-import { chooseLanguage, newProject, openProject, requestClose, saveProject } from "./project";
+import { chooseLanguage, newProject, openProject, openRecent, requestClose, saveProject } from "./project";
 import { startTangentCircles } from "./tangent";
 import { breakApart, cleanUp, combineSelection, convertToPath, maskImage, ungroupOrBreakApart } from "./shapes";
 
@@ -48,6 +49,11 @@ export function runCommand(id: string) {
 
 export function handleMenu(id: string) {
   if (id.startsWith("lang.")) return void chooseLanguage(id.slice(5));
+  if (id === "file.clearRecent") return clearRecent();
+  if (id.startsWith("file.recent.")) {
+    const path = recentFiles()[+id.slice(12)];
+    return path ? void openRecent(path) : undefined;
+  }
   const map: Record<string, () => unknown> = {
     "file.newTab": () => void newLaserTab(),
     "file.closeTab": () => void closeTabAsking(getState().tabId),

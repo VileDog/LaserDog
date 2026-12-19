@@ -265,7 +265,7 @@ export function LayersPanel() {
         <div className="layer-main">
           <div className="layer-name">{sl.runLast ? `${l.name} ▸ ${sl.name}` : sl.name}</div>
           <div className="layer-sub">
-            {sl.mode === "tool" ? t("tool · not burned") : t("{mode} · {speed} · {power}{passes}", { mode: modeName(sl).toLowerCase(), speed: fmtSpeed(sl.speed, su), power: !has("power") ? `${sl.frequencyKhz} kHz` : `${sl.powerMax}%`, passes: sl.passes > 1 ? ` · ×${sl.passes}` : "" })}
+            {sl.mode === "tool" ? t("tool · not engraved") : t("{mode} · {speed} · {power}{passes}", { mode: modeName(sl).toLowerCase(), speed: fmtSpeed(sl.speed, su), power: !has("power") ? `${sl.frequencyKhz} kHz` : `${sl.powerMax}%`, passes: sl.passes > 1 ? ` · ×${sl.passes}` : "" })}
           </div>
         </div>
         {/* a sub-layer is shown and locked with its layer: keep the space so the output dots line up */}
@@ -360,7 +360,7 @@ export function LayersPanel() {
             <div className="layer-main">
               <div className="layer-name">{l.name}</div>
               <div className="layer-sub">
-                {l.mode === "tool" ? t("tool · framed, not burned · {n} obj", { n: counts.get(l.id) ?? 0 }) : t("{mode} · {speed} · {power}{passes} · {n} obj", { mode: modeName(l).toLowerCase(), speed: fmtSpeed(l.speed, su), power: !has("power") ? `${l.frequencyKhz} kHz` : `${l.powerMax}%`, passes: l.passes > 1 ? ` · ×${l.passes}` : "", n: counts.get(l.id) ?? 0 })}
+                {l.mode === "tool" ? t("tool · framed, not engraved · {n} obj", { n: counts.get(l.id) ?? 0 }) : t("{mode} · {speed} · {power}{passes} · {n} obj", { mode: modeName(l).toLowerCase(), speed: fmtSpeed(l.speed, su), power: !has("power") ? `${l.frequencyKhz} kHz` : `${l.powerMax}%`, passes: l.passes > 1 ? ` · ×${l.passes}` : "", n: counts.get(l.id) ?? 0 })}
               </div>
             </div>
             <button
@@ -761,7 +761,7 @@ export function LayersPanel() {
           </>
           ) : (
             <div className="muted-text layer-tool-note">
-              {t("A tool layer is never burned and isn't counted in the time estimate. Use it for guides, jigs and notes. With its output on, Frame traces it, so you can see where the work goes on the bed.")}
+              {t("A tool layer is never engraved and isn't counted in the time estimate. Use it for guides, jigs and notes. With its output on, Frame traces it, so you can see where the work goes on the bed.")}
             </div>
           )}
         </div>

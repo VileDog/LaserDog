@@ -123,7 +123,7 @@ button to its left chooses what's traced:
 - **⬠**: the outline round everything that burns, like a rubber band stretched round it. This shows round or odd
   shapes better.
 
-Things on a **Tool** layer are never burned but are framed when their layer's output is on, so a guide or jig
+Things on a **Tool** layer are never engraved but are framed when their layer's output is on, so a guide or jig
 outline shows you where the work goes. They don't change where the job is placed: **Current position** and **User
 origin** go by what burns.
 

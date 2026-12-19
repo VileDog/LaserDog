@@ -7,7 +7,7 @@ import { speedUnitFor, type SpeedUnit, type Units } from "../lib/units";
 import { Num, Segmented, Toggle, PopSelect } from "./fields";
 import { FontPicker } from "./FontPicker";
 import { invoke } from "@tauri-apps/api/core";
-import { allThemes, applyTheme, loadCustomThemes, prefTheme, resolveTheme, themeFileJson, themePair, themeProblems, useThemeSeq, type Theme } from "../lib/themes";
+import { allThemes, applyTheme, loadCustomThemes, prefTheme, resolveTheme, themeFileJson, themePair, themeProblems, useThemeSeq, BED_SHADES, type BedShade, type Theme } from "../lib/themes";
 import { toast } from "../lib/store";
 import { resetToolbars } from "../lib/toolbars";
 import { resetLayout } from "../lib/dock";
@@ -40,7 +40,7 @@ export function PreferencesDialog() {
   // themes preview live while the dialog is open; Cancel puts the saved one back
   const close = () => {
     const saved = getPrefs();
-    applyTheme(prefTheme(saved));
+    applyTheme(prefTheme(saved), saved.bedShade);
     applyIcons(saved.iconSet, saved.iconWeight);
     setState({ prefsOpen: false });
   };
@@ -51,14 +51,16 @@ export function PreferencesDialog() {
     const want = patch.theme ? resolveTheme(prefTheme({ ...p, ...patch })).icons : undefined;
     const next = { ...p, ...patch, ...(want && iconSetNames().includes(want) ? { iconSet: want } : {}) };
     setP(next);
-    applyTheme(prefTheme(next));
+    applyTheme(prefTheme(next), next.bedShade);
     if (next.iconSet !== p.iconSet) applyIcons(next.iconSet, next.iconWeight);
   };
+  // the work area's color previews live, like a theme
+  const pickShade = (bedShade: BedShade) => { setP({ ...p, bedShade }); applyTheme(prefTheme(p), bedShade); };
   /** Save and use these preferences. */
   const apply = (next: Prefs, nextUnits: Units, closeAfter: boolean) => {
     const old = getPrefs();
     setPrefs(next);
-    applyTheme(prefTheme(next));
+    applyTheme(prefTheme(next), next.bedShade);
     applyIcons(next.iconSet, next.iconWeight);
     if (nextUnits !== getState().units) setUnits(nextUnits);
     // defaults that also make sense to apply straight away
@@ -158,6 +160,12 @@ export function PreferencesDialog() {
               <>
                 <div className="prefs-col">
                   <section>
+                    <h3>{t("Work area")}</h3>
+                    <PopSelect label={t("Color")} value={p.bedShade} onChange={(v) => pickShade(v as BedShade)} hint={t("Only how the work area looks on screen. It stays when you change themes.")} options={([
+                      ["theme", t("The theme's own")], ["white", t("White")], ["light", t("Light gray")], ["medium", t("Medium gray")], ["dark", t("Dark gray")],
+                    ] as [BedShade, string][]).map(([value, label]) => ({ value, label, icon: <ShadeChip shade={value} theme={resolveTheme(prefTheme(p))} /> }))} />
+                  </section>
+                  <section>
                     <h3>{t("Grid & snapping")}</h3>
                     <Toggle label={t("Show the grid")} value={p.showGrid} onChange={(showGrid) => up({ showGrid })} />
                     <Toggle label={t("Snap to the grid")} value={p.snapGridDefault} onChange={(snapGridDefault) => up({ snapGridDefault })} />
@@ -229,6 +237,12 @@ function ThemeChip({ t }: { t: Theme }) {
       <i style={{ background: t.colors.accent }} />
     </span>
   );
+}
+
+/** A work area color in a chip. */
+function ShadeChip({ shade, theme }: { shade: BedShade; theme: Theme }) {
+  const c = shade === "theme" ? theme.colors : BED_SHADES[shade];
+  return <span className="theme-chip" style={{ background: c.bed, borderColor: c["grid-major"] }} />;
 }
 
 function ThemeSection({ p, onChange, onEdit }: { p: Prefs; onChange: (patch: Partial<Prefs>) => void; onEdit: () => void }) {

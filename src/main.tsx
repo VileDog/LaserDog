@@ -13,8 +13,8 @@ import { applyIcons, loadIconSetNames } from "./lib/iconSets";
 if (!/Mac/.test(navigator.platform)) document.documentElement.classList.add("custom-scrollbars");
 
 // colors before the first paint; custom theme files arrive a moment later
-applyTheme(prefTheme(getPrefs()));
-loadCustomThemes().then(() => applyTheme(prefTheme(getPrefs())));
+applyTheme(prefTheme(getPrefs()), getPrefs().bedShade);
+loadCustomThemes().then(() => applyTheme(prefTheme(getPrefs()), getPrefs().bedShade));
 // the icon set (Preferences ▸ Icons); the main window also sends it to the menus
 if (!isSimWindow()) {
   applyIcons(getPrefs().iconSet, getPrefs().iconWeight);

@@ -839,6 +839,35 @@ function check(ok: unknown, what: string) {
     check(its().length === 1 && its()[0].paths.length === 4, "text isn't taken apart into holes");
   }
 
+  // LightBurn's tool layers T1 and T2 are guides: never a layer the laser runs (issue 67)
+  {
+    const { parseLbrn } = await import("../src/lib/lbrn");
+    const lp = parseLbrn(`<LightBurnProject><CutSetting type="Cut"><index Value="0"/></CutSetting><CutSetting type="Tool"><index Value="30"/><name Value="T1"/><tabsEnabled Value="1"/><SubLayer type="Cut" index="1"/></CutSetting><CutSetting type="Cut"><index Value="31"/></CutSetting></LightBurnProject>`);
+    check(lp.layers.map((l) => `${l.settings.name} ${l.settings.mode} ${l.settings.color} ${l.subs.length}`).join() === "C00 line #000000 0,T1 tool #f36926 0,T2 tool #0c96d9 0", "LightBurn's tool layers come in as Tool layers");
+  }
+
+  // pictures come in as they are; the work area's color (issue 67)
+  {
+    const P = await import("../src/lib/prefs");
+    const T = await import("../src/lib/themes");
+    check(!P.DEFAULT_PREFS.grayImports && !P.DEFAULT_PREFS.showImageAdjustments, "pictures keep their look unless asked");
+    const kept = P.sanitizePrefs({ grayImports: true, showImageAdjustments: true, bedShade: "medium" });
+    check(kept.grayImports && kept.showImageAdjustments && kept.bedShade === "medium", "saved choices stay");
+    check(P.sanitizePrefs({ bedShade: "toString" }).bedShade === "theme" && P.sanitizePrefs({}).bedShade === "theme", "a work area color that isn't one is the theme's");
+    check(Object.values(T.BED_SHADES).every((c) => T.contrast(c["canvas-ink"], c.bed)! > 4.5 && T.contrast(c["grid-major"], c.bed)! > 1.3 && T.contrast(c.grid, c.bed)! > 1.1), "the grid shows on every work area color");
+  }
+
+  // File ▸ Open Recent (issue 67)
+  {
+    const R = await import("../src/lib/recent");
+    let l: string[] = [];
+    for (let i = 0; i < 12; i++) l = R.withRecent(l, `/a/${i}.pilight`);
+    check(l.length === 10 && l[0] === "/a/11.pilight" && l[9] === "/a/2.pilight", "recent: the last ten, newest first");
+    l = R.withRecent(l, "/a/5.pilight");
+    check(l.length === 10 && l[0] === "/a/5.pilight" && l.filter((p) => p === "/a/5.pilight").length === 1, "recent: opened again, it moves to the top");
+    check(R.recentNames(["/x/Sign.pilight", "C:\\jobs\\Sign.pilight", "/x/Tag.lbrn2"]).join() === "Sign.pilight (x),Sign.pilight (jobs),Tag.lbrn2", "recent: the folder tells two of one name apart");
+  }
+
   // the Art Library's categories (issue 82)
   {
     const L = await import("../src/lib/artLibrary");

@@ -93,7 +93,7 @@ Pick the mode in the **Mode** list at the top of a layer's settings. **Passes** 
 | **Line** | Burns along the lines, to mark or score the surface. |
 | **Fill** | Engraves the inside of closed shapes, line by line. Open shapes are left out. |
 | **Image** | Engraves a picture. |
-| **Tool** | Shown on the design but never burned. |
+| **Tool** | Shown on the design but never engraved. |
 
 **Cut** and **Line** both run along the lines of your shapes. The difference is [Kerf offset](#kerf-offset-cut-layers): a **Cut** layer
 can make up for the width the beam burns away, so parts come out the size you drew. A **Line** layer always burns right
@@ -104,7 +104,7 @@ through.
 A layer with pictures on it has to stay an **Image** layer, and a layer with shapes or text can't become one.
 Sub-layers can be any mode.
 
-**Tool** layers are for guides, jigs and notes. They're never burned and aren't counted in the time estimate. With
+**Tool** layers are for guides, jigs and notes. They're never engraved and aren't counted in the time estimate. With
 a tool layer's output on, **Frame** traces it, so you can see where the work goes on the bed.
 
 The rest of this page goes through each setting. Which ones you see depends on the mode and on your laser: some only

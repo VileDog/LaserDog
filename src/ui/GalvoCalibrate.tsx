@@ -4,7 +4,7 @@
 // Rust does the reading and fitting (`crates/core/src/galvo_cal.rs`); see `src/lib/galvoCal.ts`.
 import { layerFieldsFor } from "../lib/pidev/layerFields";
 import { useEffect, useMemo, useState, useRef } from "react";
-import { open as openFile } from "@tauri-apps/plugin-dialog";
+import { open as openFile, save as saveFile } from "@tauri-apps/plugin-dialog";
 import { api } from "../lib/api";
 import { stopLaser } from "../lib/actions";
 import { takeDrops } from "../lib/dropTarget";
@@ -101,6 +101,13 @@ export function GalvoCalibrate({ m, onSave }: { m: Machine; onSave: (c: FieldCor
   const framingRef = useRef(framing);
   framingRef.current = framing;
   useEffect(() => () => { if (framingRef.current) stopLaser(); }, []);
+  // Word, for one, drops the dots from a PDF (issue 75): a picture keeps them
+  const savePicture = () => act("print", async () => {
+    const path = await saveFile({ defaultPath: `PiLight calibration sheet (${paper.toUpperCase()}).png`, filters: [{ name: "PNG", extensions: ["png"] }] });
+    if (!path) return;
+    await api.galvoCalSheetPicture(paper, path);
+    setPrinted(true);
+  });
   const print = () => act("print", async () => { await api.galvoCalSheet(paper); setPrinted(true); });
   const covered = card ? fmtLen(2 * Math.max(card.layout.hx, card.layout.hy), units) : "";
 
@@ -235,7 +242,9 @@ export function GalvoCalibrate({ m, onSave }: { m: Machine; onSave: (c: FieldCor
               <div className="row">
                 <Segmented<Paper> value={paper} onChange={setPaper} options={PAPERS} />
                 <button className="btn small" disabled={busy === "print"} onClick={print}>{t("Print the Sheet…")}</button>
+                <button className="btn small" disabled={busy === "print"} onClick={savePicture} title={t("If the sheet opens without its black dots (in Word, for example), save it as a picture and print that")}>{t("Save as Picture…")}</button>
               </div>
+              {card && <div className="muted-text">{t("Check the print with a ruler: the corner dots should be {length} apart, center to center.", { length: fmtLen(card.ring, units) })}</div>}
               {card?.short && <div className="muted-text">{t("This paper covers the middle {length} of the field. A bigger sheet (A3 or Tabloid) calibrates more of it.", { length: covered })}</div>}
             </>
           )}

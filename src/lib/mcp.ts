@@ -583,7 +583,7 @@ const HANDLERS: Record<string, (a: Args) => Result | Promise<Result>> = {
 
   add_sub_layer: (a) => {
     const l = findLayer(a.layer_id);
-    if (l.mode === "tool") throw new Error(`${l.name} is a tool layer: it isn't burned, so it has no sub-layers.`);
+    if (l.mode === "tool") throw new Error(`${l.name} is a tool layer: it isn't engraved, so it has no sub-layers.`);
     noOwnLook(a);
     const had = new Set((l.subs ?? []).map((x) => x.id));
     addSubLayer(l.id, { ...(layerPatch(a) as Partial<SubLayer>), ...subOnly(a) });

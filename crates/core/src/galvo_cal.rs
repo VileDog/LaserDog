@@ -213,6 +213,64 @@ pub fn sheet_pdf(sheet: &Sheet, paper_name: &str) -> Vec<u8> {
     out
 }
 
+/// The sheet's picture, dots per inch.
+const PICTURE_DPI: f64 = 300.0;
+
+/// The sheet as a PNG, for programs that drop a PDF's drawing (Word does; issue 75). It says its own resolution, so
+/// it prints the right size at 100 %. No words on it: the dialog has them.
+pub fn sheet_png(sheet: &Sheet) -> Result<Vec<u8>, String> {
+    let k = PICTURE_DPI / 25.4;
+    let (w, h) = ((sheet.paper_w * k).round() as u32, (sheet.paper_h * k).round() as u32);
+    let mut img = image::GrayImage::from_pixel(w, h, image::Luma([255]));
+    // the clear box, dashed light gray
+    let mid = (sheet.ox + sheet.ring / 2.0, sheet.oy + sheet.ring / 2.0);
+    let b = sheet.box_half;
+    let steps = (2.0 * b * k) as i64;
+    for i in 0..=steps {
+        let t = i as f64 / k;
+        if (t / 1.5) as i64 % 2 == 1 {
+            continue;
+        }
+        for (x, y) in [(mid.0 - b + t, mid.1 - b), (mid.0 - b + t, mid.1 + b), (mid.0 - b, mid.1 - b + t), (mid.0 + b, mid.1 - b + t)] {
+            let (px, py) = ((x * k) as u32, (y * k) as u32);
+            for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                if px + dx < w && py + dy < h {
+                    img.put_pixel(px + dx, py + dy, image::Luma([209]));
+                }
+            }
+        }
+    }
+    // the targets, black discs with smooth edges
+    let r = TARGET_R * k;
+    for (x, y) in sheet.targets() {
+        let (cx, cy) = ((sheet.ox + x) * k, (sheet.oy + y) * k);
+        for py in (cy - r - 1.0).floor() as u32..=(cy + r + 1.0).ceil() as u32 {
+            for px in (cx - r - 1.0).floor() as u32..=(cx + r + 1.0).ceil() as u32 {
+                let d = (px as f64 + 0.5 - cx).hypot(py as f64 + 0.5 - cy);
+                let ink = (r - d + 0.5).clamp(0.0, 1.0);
+                if ink > 0.0 && px < w && py < h {
+                    img.put_pixel(px, py, image::Luma([(255.0 * (1.0 - ink)).round() as u8]));
+                }
+            }
+        }
+    }
+    let mut png = std::io::Cursor::new(Vec::new());
+    img.write_to(&mut png, image::ImageFormat::Png).map_err(|e| e.to_string())?;
+    let mut png = png.into_inner();
+    // its resolution, right after the header (8 bytes of signature + the 25-byte IHDR chunk)
+    let mut chunk = b"pHYs".to_vec();
+    let per_m = (PICTURE_DPI / 0.0254).round() as u32;
+    chunk.extend_from_slice(&per_m.to_be_bytes());
+    chunk.extend_from_slice(&per_m.to_be_bytes());
+    chunk.push(1);
+    let crc = crate::xtool_v2::crc32(&chunk);
+    let mut all = 9u32.to_be_bytes().to_vec();
+    all.extend_from_slice(&chunk);
+    all.extend_from_slice(&crc.to_be_bytes());
+    png.splice(33..33, all);
+    Ok(png)
+}
+
 // ------------------------------------------------------------------ the burned grid
 
 /// Dot radius, cross arm (center to tip), cross bar width, square side, fill line spacing (mm).
@@ -1603,6 +1661,19 @@ mod tests {
         let pdf = sheet_pdf(&sheet, "a4");
         let doc = lopdf::Document::load_mem(&pdf).expect("a readable PDF");
         assert_eq!(doc.get_pages().len(), 1);
+    }
+
+    #[test]
+    fn the_sheets_picture_is_the_sheet() {
+        for paper in PAPERS {
+            let sheet = Sheet::for_paper(paper);
+            let png = sheet_png(&sheet).unwrap();
+            let img = image::load_from_memory(&png).expect("a readable PNG");
+            assert_eq!(paper_in_photo(&img, &PAPERS), Some(paper));
+            assert!((img.width() as f64 * 25.4 / 300.0 - sheet.paper_w).abs() < 0.1);
+            let dpi = image_dpi(&png).expect("says its resolution");
+            assert!((dpi - 300.0).abs() < 0.1, "{dpi}");
+        }
     }
 
     #[test]

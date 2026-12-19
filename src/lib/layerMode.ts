@@ -13,7 +13,7 @@ export const MODE_CHOICES: [ModeChoice, string, string][] = [
   ["line", "Line", "Marks or scores right along the lines. Use Cut for a layer that goes through the material"],
   ["fill", "Fill", "Engrave the inside of closed shapes"],
   ["image", "Image", "Engrave a picture"],
-  ["tool", "Tool", "Shown on the design (guides, jigs, notes) but never burned"],
+  ["tool", "Tool", "Shown on the design (guides, jigs, notes) but never engraved"],
 ];
 
 type ModeFields = Pick<Layer, "mode" | "cut">;
@@ -36,7 +36,7 @@ export const modeHint = (c: ModeChoice): string =>
     line: t("Marks or scores right along the lines. Use Cut for a layer that goes through the material"),
     fill: t("Engrave the inside of closed shapes"),
     image: t("Engrave a picture"),
-    tool: t("Shown on the design (guides, jigs, notes) but never burned"),
+    tool: t("Shown on the design (guides, jigs, notes) but never engraved"),
   })[c];
 /** `modeLabel` in the interface language. */
 export const modeName = (l: ModeFields) => modeText(modeChoice(l));

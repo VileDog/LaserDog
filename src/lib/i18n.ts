@@ -11,6 +11,7 @@
 // - Always a plain string literal inside t(…), so the script can find it: not t(someVariable), not t(`…${x}…`).
 // - Same English, different meaning: add a note for translators after "||", t("Cut||layer type"). The note is
 //   never shown; English shows the part before it.
+import { syncRecentMenu } from "./recent";
 import { invoke } from "@tauri-apps/api/core";
 import progress from "../locales/progress.json";
 
@@ -112,5 +113,8 @@ export async function loadLanguage(pref: string, menus = true) {
   }
   document.documentElement.lang = language();
   // the native menus translate their own labels from the same text
-  if (menus) syncLanguageMenu(pref);
+  if (menus) {
+    syncRecentMenu();
+    syncLanguageMenu(pref);
+  }
 }

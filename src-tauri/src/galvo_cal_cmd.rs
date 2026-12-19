@@ -22,13 +22,16 @@ pub struct CalCard {
     outline: Vec<(f64, f64)>,
     /// the paper's box can't hold 90 % of this field: only the middle part gets calibrated
     short: bool,
+    /// the printed sheet's outer dots, center to center, mm: a ruler on them shows whether it printed at 100 %
+    ring: f64,
 }
 
 /// What the laser burns on the sheet, for this laser and paper size.
 #[tauri::command]
 pub fn galvo_cal_card(machine: Machine, paper: String, interval: Option<f64>) -> CalCard {
-    let layout = layout_for(&machine, &Sheet::for_paper(&paper));
-    CalCard { layout, paths: layout.paths_at(interval.unwrap_or(galvo_cal::HATCH)), outline: layout.outline(), short: layout.short_of(machine.bed_w, machine.bed_h) }
+    let sheet = Sheet::for_paper(&paper);
+    let layout = layout_for(&machine, &sheet);
+    CalCard { ring: sheet.ring, layout, paths: layout.paths_at(interval.unwrap_or(galvo_cal::HATCH)), outline: layout.outline(), short: layout.short_of(machine.bed_w, machine.bed_h) }
 }
 
 /// Write the sheet as a PDF in the temporary folder and open it (Preview etc. print it).
@@ -47,6 +50,13 @@ pub fn galvo_cal_sheet(paper: String) -> R<String> {
     };
     opened.map_err(|e| format!("Can't open the sheet ({p}): {e}"))?;
     Ok(p)
+}
+
+/// Save the sheet as a picture (PNG) where the user chose.
+#[tauri::command]
+pub fn galvo_cal_sheet_picture(paper: String, path: String) -> R<()> {
+    let png = galvo_cal::sheet_png(&Sheet::for_paper(&paper))?;
+    std::fs::write(&path, png).map_err(|e| format!("Can't write the sheet: {e}"))
 }
 
 #[derive(Serialize)]

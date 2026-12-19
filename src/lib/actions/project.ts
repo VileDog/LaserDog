@@ -11,6 +11,7 @@ import { tabForOpening, tabLabels, type TabLabel } from "../tabs";
 import type { Doc, ImageItem } from "../types";
 import { cacheImage, imageCache } from "./importing";
 import { isLightBurnFile, openLightBurn } from "./lightburn";
+import { addRecent, dropRecent } from "../recent";
 
 // ---------------------------------------------------------------- project
 
@@ -46,6 +47,7 @@ export async function saveProject(as = false) {
   }
   await api.writeText(path, JSON.stringify(projectFile()));
   setState({ projectPath: path, dirty: false });
+  addRecent(path);
   clearAutosave();
   toast(t("Saved {v}", { v: String(path.split(/[\\/]/).pop()) }));
 }
@@ -313,12 +315,28 @@ export async function openProject() {
     ],
   });
   if (!path || Array.isArray(path)) return;
+  await openProjectFile(path);
+}
+
+/** File ▸ Open Recent: a file that was moved or deleted comes off the list. */
+export async function openRecent(path: string) {
+  try {
+    await api.readText(path);
+  } catch (e) {
+    dropRecent(path);
+    return toast(t("Could not open project: {e}", { e: String(e) }), "error");
+  }
+  await openProjectFile(path);
+}
+
+async function openProjectFile(path: string) {
   // into the tab in front if it's empty, else a new tab (laser tabs); held in front while it loads
   if (!tabForOpening()) return toast(t("Wait until the job has gone to the laser, then open the project."), "info");
   await holdTab(async () => {
     if (isLightBurnFile(path)) return openLightBurn(path);
     try {
       await loadProjectFile(JSON.parse(await api.readText(path)) as ProjectFile, path, false);
+      addRecent(path);
       clearAutosave();
     } catch (e) {
       toast(t("Could not open project: {e}", { e: String(e) }), "error");

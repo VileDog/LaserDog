@@ -337,6 +337,23 @@ fn menu_items() -> Vec<(String, String, String)> {
     menu::MENU_ITEMS.lock().unwrap().clone()
 }
 
+/// The names in File ▸ Open Recent, newest first; rebuilds the menus if they changed.
+#[tauri::command]
+fn set_recent_files(app: tauri::AppHandle, names: Vec<String>) {
+    {
+        let mut now = menu::RECENT.lock().unwrap();
+        if *now == names {
+            return;
+        }
+        *now = names;
+    }
+    if let Ok(m) = menu::build(&app) {
+        let _ = app.set_menu(m);
+        let _ = app.run_on_main_thread(menu_images::show_in_menu_bar);
+        let _ = app.run_on_main_thread(menu_images::tidy_edit_menu);
+    }
+}
+
 /// The interface language's text (English → translation) for the native menus and the View ▸ Language
 /// choices (id, label, ticked; id "-" is a separator); rebuilds the menus.
 #[tauri::command]
@@ -1730,6 +1747,7 @@ fn main() {
             updater::update_failed,
             galvo_cal_cmd::galvo_cal_card,
             galvo_cal_cmd::galvo_cal_sheet,
+            galvo_cal_cmd::galvo_cal_sheet_picture,
             galvo_cal_cmd::galvo_cal_photo,
             galvo_cal_cmd::galvo_cal_fit,
             galvo_cal_cmd::galvo_cal_ruler,
@@ -1767,6 +1785,7 @@ fn main() {
             menu_shortcuts,
             menu_items,
             pause_menu_keys,
+            set_recent_files,
             set_custom_keys,
             set_shortcut_style,
             set_language,

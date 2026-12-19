@@ -161,6 +161,7 @@ export const api = {
   /** galvo field calibration (galvo_cal_cmd.rs) */
   galvoCalCard: (machine: Machine, paper: Paper, interval?: number) => invoke<CalCard>("galvo_cal_card", { machine, paper, interval }),
   galvoCalSheet: (paper: Paper) => invoke<string>("galvo_cal_sheet", { paper }),
+  galvoCalSheetPicture: (paper: Paper, path: string) => invoke<void>("galvo_cal_sheet_picture", { paper, path }),
   galvoCalPhoto: (path: string, machine: Machine, paper: Paper, scan = false, dpi: number | null = null) => invoke<CalPhoto>("galvo_cal_photo", { path, machine, paper, scan, dpi }),
   galvoCalFit: (machine: Machine, paper: Paper, read: PhotoRead, top: number, left: number | null) => invoke<CalFit>("galvo_cal_fit", { machine, paper, read, top, left }),
   galvoCalRuler: (machine: Machine, paper: Paper, lengths: RulerLengths) => invoke<CalFit>("galvo_cal_ruler", { machine, paper, lengths }),

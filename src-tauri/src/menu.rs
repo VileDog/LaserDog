@@ -84,6 +84,23 @@ pub static STRINGS: std::sync::Mutex<Option<std::collections::HashMap<String, St
 /// View ▸ Language: (id, label, ticked) per choice, sent by the interface (`set_language`); empty until then.
 pub static LANG_MENU: std::sync::Mutex<Vec<(String, String, bool)>> = std::sync::Mutex::new(Vec::new());
 
+/// File ▸ Open Recent: the projects' names, newest first, sent by the interface (`set_recent_files`).
+pub static RECENT: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// The Open Recent menu; gray while there's nothing to open.
+fn recent_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
+    let names = RECENT.lock().unwrap().clone();
+    let mut sub = SubmenuBuilder::new(app, tr("Open Recent")).enabled(!names.is_empty());
+    for (i, name) in names.iter().enumerate() {
+        // a single & would mark the next letter as a menu key
+        sub = sub.item(&MenuItemBuilder::with_id(format!("file.recent.{i}"), name.replace('&', "&&")).build(app)?);
+    }
+    if !names.is_empty() {
+        sub = sub.separator().item(&MenuItemBuilder::with_id("file.clearRecent", tr("Clear Menu")).build(app)?);
+    }
+    sub.build()
+}
+
 pub fn tr(en: &str) -> String {
     STRINGS.lock().unwrap().as_ref().and_then(|m| m.get(en)).filter(|s| !s.is_empty()).cloned().unwrap_or_else(|| en.to_string())
 }
@@ -183,6 +200,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .separator()
         .item(&item(app, "file.new", &tr("New Project"), Some("CmdOrCtrl+N"))?)
         .item(&item(app, "file.open", &tr("Open Project…"), Some("CmdOrCtrl+O"))?)
+        .item(&recent_menu(app)?)
         .separator()
         .item(&item(app, "file.save", &tr("Save Project"), Some("CmdOrCtrl+S"))?)
         .item(&item(app, "file.saveAs", &tr("Save Project As…"), Some("CmdOrCtrl+Shift+S"))?)

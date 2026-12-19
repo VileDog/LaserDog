@@ -6,13 +6,14 @@ import { workArea } from "../workArea";
 import { toSub } from "../subLayers";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
-import { lbrnPlace, parseLbrn, LB_COLORS, type LbBarcode, type LbProject } from "../lbrn";
+import { isToolCut, lbColor, lbName, lbrnPlace, parseLbrn, type LbBarcode, type LbProject } from "../lbrn";
 import { BAR_NAMES, defaultBarcode, is2dBarcode } from "./text";
 import { commit, getState, makeLayer, newId, newPageId, resetHistory, setPages, setState, toast } from "../store";
 import type { BarcodeSpec, Doc, ImageItem, Item, Layer, Pt, VectorItem } from "../types";
 import { translate } from "../geom";
 import { cacheImage } from "./importing";
 import { clearAutosave } from "./project";
+import { addRecent } from "../recent";
 import { freeLayerColor } from "../layerColors";
 
 export const isLightBurnFile = (path: string) => /\.lbrn2?$/i.test(path);
@@ -34,8 +35,8 @@ function layersOf(p: LbProject, existing: Layer[]): Map<number, Layer> {
   // shapes on a layer the file has no settings for (LightBurn's defaults aren't saved)
   for (const it of p.items) {
     if (out.has(it.cut)) continue;
-    const mode = it.kind === "image" ? "image" : it.kind === "barcode" ? "fill" : "line";
-    out.set(it.cut, makeLayer(firstIndex + out.size, { name: `C${String(it.cut).padStart(2, "0")}`, color: free(LB_COLORS[it.cut % LB_COLORS.length]), mode }));
+    const mode = isToolCut(it.cut) ? "tool" : it.kind === "image" ? "image" : it.kind === "barcode" ? "fill" : "line";
+    out.set(it.cut, makeLayer(firstIndex + out.size, { name: lbName(it.cut), color: free(lbColor(it.cut)), mode }));
   }
   return out;
 }
@@ -139,6 +140,7 @@ export async function openLightBurn(path: string) {
     setPages([{ id: newPageId(), name: name.replace(/\.lbrn2?$/i, ""), doc }], "");
     // not a PiLight file: Save asks where to keep it
     setState({ projectPath: null, dirty: true, series: { kind: "idle" } });
+    addRecent(path);
     toast(summary(name, p, layers.size, items, at.centered));
   } catch (e) {
     toast(t("Could not open {v}: {v2}", { v: String(path.split(/[\\/]/).pop()), v2: String(e instanceof Error ? e.message : e) }), "error");

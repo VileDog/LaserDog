@@ -627,8 +627,9 @@ Pictures go on an Image layer (a new one is made if there isn't one). They start
 - **Resolution**: sets their starting size. At 254 dpi each pixel is 0.1 mm.
 - **Shrink large imports to fit the work area**: pictures bigger than the work area are scaled down to about 60 % of
   it.
-- **Convert color images to grayscale**: shows color pictures in gray, the way they engrave. The laser always engraves
-  them in gray.
+- **Convert color images to grayscale**: shows color pictures in gray, the way they engrave. It's off to start with. The
+  laser always engraves them in gray.
+- **Show images with adjustments**: shows pictures as they'll engrave, dithering and all. It's off to start with.
 
 > **Tip:** Open lines from DXF and SVG files often don't quite meet. Run **Auto-join** and **Delete Duplicates** (see
 > [Shape tools](#auto-join-and-delete-duplicates)) before cutting.
@@ -641,7 +642,8 @@ PiLight reads LightBurn project files (.lbrn and .lbrn2), so you can keep using 
   **Save** asks where to keep it as a PiLight project.
 - **File ▸ Import Artwork…** adds its layers and objects to the design that's open.
 
-Each LightBurn layer becomes a PiLight layer with its settings (sub-layers too), and shapes, pictures and groups keep
+Each LightBurn layer becomes a PiLight layer with its settings (sub-layers too). LightBurn's tool layers, T1 and T2,
+become **Tool** layers, which the laser never runs. Shapes, pictures and groups keep
 their places. A line layer with a kerf offset comes in as a **Cut** layer with the same number. A 3D sliced
 picture's cleanup comes in as a Fill sub-layer that cleans after the same number of slices; where it was switched off,
 so is the sub-layer. Text comes in as the outlines LightBurn saved with it, so it can't be retyped. Text with no saved

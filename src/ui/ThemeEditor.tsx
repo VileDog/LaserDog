@@ -122,7 +122,7 @@ export function ThemeEditor() {
   if (!openId || !draft) return null;
 
   const set = (k: string, v: string) => { setDraft({ ...draft, colors: { ...draft.colors, [k]: v } }); setDirty(true); };
-  const close = () => { applyTheme(prefTheme(getPrefs())); setState({ themeEditor: null }); };
+  const close = () => { applyTheme(prefTheme(getPrefs()), getPrefs().bedShade); setState({ themeEditor: null }); };
   const cancel = async () => {
     if (dirty && !(await ask(tr("Throw away your color changes?"), { title: tr("Theme editor"), kind: "warning" }))) return;
     close();
@@ -141,7 +141,7 @@ export function ThemeEditor() {
       const id = `custom:${saved}`;
       const next = { ...getPrefs(), theme: id };
       setPrefs(next);
-      applyTheme(prefTheme(next));
+      applyTheme(prefTheme(next), next.bedShade);
       setState({ themeEditor: null });
       toast(tr("Saved the theme “{n}”.", { n: String(n) }));
     } catch (e) {

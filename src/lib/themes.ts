@@ -278,10 +278,23 @@ export function resolveTheme(id: string): Theme {
   return allThemes().find((t) => t.id === id) ?? PILIGHT;
 }
 
+/** Preferences ▸ Workspace ▸ Work area color: the work area in place of the theme's, with grid lines that show on it. */
+export const BED_SHADES = {
+  white: { bed: "#ffffff", grid: "#edeeef", "grid-major": "#d3d7da", "canvas-ink": "#1c2226" },
+  light: { bed: "#e0e0e0", grid: "#d2d2d2", "grid-major": "#b6b6b6", "canvas-ink": "#1c2226" },
+  medium: { bed: "#b0b0b0", grid: "#a3a3a3", "grid-major": "#888888", "canvas-ink": "#111111" },
+  dark: { bed: "#4a4a4a", grid: "#565656", "grid-major": "#707070", "canvas-ink": "#ffffff" },
+} as const;
+export type BedShade = "theme" | keyof typeof BED_SHADES;
+
 let current = DEFAULT_THEME;
-export function applyTheme(id: string) {
+let shade: BedShade = "theme";
+/** Show a theme, with the work area color given (left out: as it was). */
+export function applyTheme(id: string, bed: BedShade = shade) {
   current = id;
-  paint(resolveTheme(id));
+  shade = bed;
+  const th = resolveTheme(id);
+  paint(shade === "theme" ? th : { ...th, colors: { ...th.colors, ...BED_SHADES[shade] } });
 }
 
 /** Show a theme that isn't saved yet (the theme editor's live preview). */

@@ -4,7 +4,7 @@
 import type { Doc, FieldCorrection, GalvoSettings, Layer, Machine, Path, VectorItem } from "./types";
 
 export interface CalLayout { n: number; hx: number; hy: number; cx: number; cy: number }
-export interface CalCard { layout: CalLayout; paths: Path[]; outline: [number, number][]; short: boolean }
+export interface CalCard { layout: CalLayout; paths: Path[]; outline: [number, number][]; short: boolean; ring: number }
 /** a ruler's six lengths between the burned crosses, mm (down: top-left to bottom-right; up: bottom-left to top-right) */
 export interface RulerLengths { top: number; right: number; bottom: number; left: number; down: number; up: number }
 export interface PhotoDot { i: number; j: number; x: number; y: number; sx: number; sy: number }

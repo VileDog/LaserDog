@@ -114,6 +114,8 @@ The test always burns without the existing correction, so you can run it again a
   take the phone's angle and lens out of the photo, so it's the most exact. Pick the paper (**A4**, **Letter**, **A3**
   or **Tabloid**) and press **Print the Sheet…**. If the paper is smaller than the field, PiLight says it covers only
   the middle; A3 or Tabloid covers more.
+  If the sheet opens without its black dots (Word leaves them out), press **Save as Picture…** and print that instead.
+  Either way, check the print with a ruler: PiLight says how far apart the corner dots should be.
 - **Plain scrap (no printer):** plain paper, card or black scratch paper. PiLight measures from the four burned
   crosses instead (or you use a ruler). It's a little less exact, since a phone's angle can look like the laser's own
   distortion.

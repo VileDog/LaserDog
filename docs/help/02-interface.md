@@ -319,6 +319,8 @@ It happens straight away, without waiting for **OK**.
 
 ### Workspace
 
+- **Work area:** its **Color** on screen: the theme's own, white, or light, medium or dark gray. It stays when you change
+  themes.
 - **Grid & snapping:** **Show the grid**, **Snap to the grid**, **Grid snap step** (0 picks one for you: 1 mm, or
   1/16 in when you work in inches), and **Snap to objects (edges and centers)**. Hold **Alt** while dragging to skip
   snapping for that move.
@@ -333,10 +335,10 @@ It happens straight away, without waiting for **OK**.
   - **Resolution** in dpi sets a picture's starting size: at 254 dpi, each pixel is 0.1 mm.
   - **Anchor new images from their center** gives each imported picture a center anchor.
   - **Shrink large imports to fit the work area** scales pictures bigger than the bed down to about 60 % of it.
-  - **Convert color images to grayscale** turns color pictures gray when they come in. With it off, they keep their
-    colors on screen and in your project; the laser always engraves them in gray.
+  - **Convert color images to grayscale** turns color pictures gray when they come in. It's off to start with, so
+    they keep their colors on screen and in your project; the laser always engraves them in gray.
   - **Show images with adjustments** shows pictures as they'll engrave, with their brightness, contrast and
-    dithering applied. It's on to start with, and only changes what you see: the laser always uses the settings.
+    dithering applied. It's off to start with, so they look as they did when you imported them. It only changes what you see: the laser always uses the settings.
 
 ## Saving and opening projects
 
@@ -348,6 +350,7 @@ your list.
 |---|---|
 | Start a new, empty project | **File ▸ New Project** (**⌘N** / Ctrl+N) |
 | Open a project | **File ▸ Open Project…** (**⌘O** / Ctrl+O) |
+| Open one of the last ten projects | **File ▸ Open Recent** (**Clear Menu** empties the list) |
 | Save | **File ▸ Save Project** (**⌘S** / Ctrl+S) |
 | Save under a new name or place | **File ▸ Save Project As…** (**⇧⌘S** / Ctrl+Shift+S) |
 
