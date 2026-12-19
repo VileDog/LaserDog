@@ -32,7 +32,8 @@ Download PiLight from the download buttons on its website, then follow the steps
 
 ### Mac
 
-1. Download `PiLight_<version>_universal.dmg`. It works on Apple silicon and Intel Macs.
+1. Download `PiLight_<version>_universal.dmg`. It works on Apple silicon and Intel Macs with
+   macOS 11 (Big Sur) or later.
 2. Open it and drag **PiLight** to **Applications**.
 3. Open PiLight from Applications.
 
