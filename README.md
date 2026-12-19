@@ -57,6 +57,11 @@ core in a native desktop app (Tauri 2).
 
 ## What's new
 
+### 0.30.1
+
+- **Keyboard shortcuts work again on Windows.** Menu shortcuts such as Ctrl+Z, Ctrl+Y and Ctrl+D did nothing while you
+  were working on the design.
+
 ### 0.30.0
 
 - **Edit inside a group:** double-click a group, or right-click it and choose **Enter Group**, to select and change its
