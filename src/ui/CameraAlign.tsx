@@ -1,3 +1,4 @@
+import { CROSS_CURSOR } from "./cursors";
 import { t } from "../lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -414,7 +415,7 @@ export function CameraAlign() {
                 <button className="link-btn" disabled={!clicks.length} onClick={() => setClicks(clicks.slice(0, -1))}>{t("Undo last")}</button>
               </div>
               <div className="pic-holder">
-                <canvas ref={pic} className="pic" onClick={onPicClick} onMouseMove={(e) => setHover(toImage(e))} onMouseLeave={() => setHover(null)} />
+                <canvas ref={pic} className="pic" style={{ cursor: CROSS_CURSOR }} onClick={onPicClick} onMouseMove={(e) => setHover(toImage(e))} onMouseLeave={() => setHover(null)} />
                 {hover && <Loupe frame={frame} at={hover} />}
               </div>
             </div>

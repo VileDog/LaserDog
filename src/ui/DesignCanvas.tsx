@@ -1,3 +1,4 @@
+import { CROSS_CURSOR, SCISSORS_CURSOR } from "./cursors";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { onPanelsPage, panelsWin } from "../lib/panelsWindow";
 import { fmtLenU, fmtSizeU, rulerSteps, snapPitch, type Units } from "../lib/units";
@@ -68,14 +69,6 @@ const HANDLE = 7;
 const CORNER_GAP = 15;
 /** what Delete nodes and Scissors would take away, under the mouse */
 const CUT_RED = "#ff3b30";
-/** the mouse pointer while Scissors is chosen: open blades, the click point just inside the V in front of the pivot,
- *  outlined in white so it shows on light and dark canvases */
-const SCISSORS_CURSOR = (() => {
-  const g = '<path d="M2 7.5L16.6 14.1M7.5 2l6.6 14.6"/><circle cx="19.4" cy="15.3" r="2.8"/><circle cx="15.3" cy="19.4" r="2.8"/>';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#fff" stroke-width="3.6">${g}</g><g stroke="#000" stroke-width="1.6">${g}</g></svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 9 9, crosshair`;
-})();
-
 export function DesignCanvas() {
   usePrefs(); // redraw when the grid preference changes
   useThemeSeq(); // …and when the theme changes
@@ -1625,7 +1618,7 @@ export function DesignCanvas() {
   }, []);
 
   const onCorner = drag.current?.kind === "corner" || (tool === "select" && !drag.current && !!cursor && !!cornerAt(cursor));
-  const cursorStyle = onCorner ? "pointer" : (ownFocus && picking) || looking ? "crosshair" : tool === "pan" || spaceDown.current ? "grab" : tool === "select" ? "default" : tool === "eraser" ? "none" : tool === "nodeCut" ? SCISSORS_CURSOR : "crosshair";
+  const cursorStyle = onCorner ? "pointer" : (ownFocus && picking) || looking ? CROSS_CURSOR : tool === "pan" || spaceDown.current ? "grab" : tool === "select" ? "default" : tool === "eraser" ? "none" : tool === "nodeCut" ? SCISSORS_CURSOR : CROSS_CURSOR;
 
   return (
     <div className="canvas-wrap" ref={wrap}>
