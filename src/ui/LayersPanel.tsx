@@ -71,7 +71,8 @@ export function LayersPanel() {
   /** JCZ (EZCAD) cards: frequency and Q-pulse sit with speed, before Scan angle */
   const sourceFirst = fields.sourceFirst;
   // lasers with two sources (xTool F2 Ultra: MOPA + diode) pick one per layer; the diode has no frequency
-  const twoSources = has("laserSource");
+  const blueIr = has("laserSource") && machine?.controller === "bsl";
+  const twoSources = has("laserSource") && !blueIr;
   // the layer or sub-layer being edited (a sub-layer as a layer, keyed "<layer>~<sub>": src/lib/subLayers.ts)
   const layer = findLayer(layers, active) ?? layers[0];
   const isSub = !!layer && isSubKey(layer.id);
@@ -452,6 +453,17 @@ export function LayersPanel() {
             {has("power") && <Num label={t("Power")} unit="%" value={layer.powerMax} min={rng("power").min ?? 0} max={rng("power").max ?? 100} step={rng("power").step ?? 1} onChange={(powerMax) => up({ powerMax })} />}
             {/* galvos and xTool lasers: the laser source, frequency and pulse width come right after speed and power,
                 above DPI (the user, 2026-12-10: they matter most) */}
+            {blueIr && (
+              <div className="grid-row">
+                <Select<"blue" | "ir">
+                  label={t("Laser source")}
+                  value={layer.laserSource === "ir" ? "ir" : "blue"}
+                  options={[["blue", t("Blue")], ["ir", t("Infrared")]]}
+                  onChange={(v) => up({ laserSource: v })}
+                  hint={t("Which of the laser's two sources burns this layer")}
+                />
+              </div>
+            )}
             {twoSources && (
               <div className="grid-row">
                 <Select<"mopa" | "diode">

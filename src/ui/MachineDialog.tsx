@@ -282,6 +282,22 @@ function MachinePage({ m, up }: DeviceTabProps) {
           )}
           <Num label="Max height (optional)" unit="mm" value={m.maxHeight ?? 0} min={0} step={5} onChange={(maxHeight) => up({ maxHeight })} hint="Tallest object that fits under the head; 0 if it doesn't matter" />
         </section>
+        {m.galvo && m.controller === "bsl" && (
+          <section>
+            <h3>Laser source</h3>
+            <Num label="Source output" value={m.galvo.sourceOutput ?? -1} min={-1} max={31} step={1} onChange={(v) => up({ galvo: { ...m.galvo!, sourceOutput: Math.round(v) } })} hint="For lasers with two sources, such as blue and infrared: the card output, counted from 0, that picks which one fires. −1 = not used. A wrong number switches something else in the laser" />
+            {(m.galvo.sourceOutput ?? -1) >= 0 && (
+              <Select<string> label="Level for blue" value={m.galvo.sourceHigh ? "high" : "low"} onChange={(v) => up({ galvo: { ...m.galvo!, sourceHigh: v === "high" } })} options={[["high", "High"], ["low", "Low"]]} hint="The level that picks the blue source; infrared layers use the other one. On the Mecpow X1: High" />
+            )}
+            {(m.galvo.sourceOutput ?? -1) >= 0 && (
+              <div className="grid2">
+                <Num label="Infrared scale, galvo 1" unit="%" value={m.galvo.irScale1 ?? 0} min={0} step={0.01} onChange={(irScale1) => up({ galvo: { ...m.galvo!, irScale1 } })} hint="The infrared source's field differs a little from the blue one's. 0 = the same scale" />
+                <Num label="Infrared scale, galvo 2" unit="%" value={m.galvo.irScale2 ?? 0} min={0} step={0.01} onChange={(irScale2) => up({ galvo: { ...m.galvo!, irScale2 } })} hint="The same for the other mirror" />
+              </div>
+            )}
+            <Num label="Output on during jobs" value={m.galvo.jobOutput ?? -1} min={-1} max={31} step={1} onChange={(v) => up({ galvo: { ...m.galvo!, jobOutput: Math.round(v) } })} hint="A card output, counted from 0, switched on when a job starts and off when it ends or stops, such as the exhaust fan's. −1 = not used. On the Mecpow X1: 3" />
+          </section>
+        )}
         <ControllerSection m={m} up={up} />
         <DriverChoices m={m} up={up} />
       </div>
