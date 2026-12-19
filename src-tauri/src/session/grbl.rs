@@ -37,6 +37,7 @@ pub fn run_grbl<R: Runtime>(app: AppHandle<R>, link: Box<dyn Link>, machine: Mac
         unlock_after_reset: false,
         idle_seen_after_job: 0,
         idle_since: None,
+        told_unanswered: false,
         welcomed: false,
     };
     super::run(&app, &rx, &mut s);
@@ -60,6 +61,8 @@ struct Grbl {
     idle_seen_after_job: u32,
     /// the laser has reported Idle, with nothing else said, since then
     idle_since: Option<Instant>,
+    /// this job's unanswered lines have been reported
+    told_unanswered: bool,
     /// its welcome line has come (GRBL sends one when it starts, often because PiLight connected)
     welcomed: bool,
 }
@@ -80,6 +83,7 @@ impl Grbl {
         self.prog = Progress { running: true, total: self.job.len(), ..Default::default() };
         self.job_started = Instant::now();
         self.idle_seen_after_job = 0;
+        self.told_unanswered = false;
         h.console("info", format!("{}: {} lines", if framing { "Framing" } else { "Job started" }, self.job.len()));
     }
 }
@@ -270,8 +274,15 @@ impl<R: Runtime> Session<R> for Grbl {
 
         if !self.inflight.is_empty() && self.idle_since.is_some_and(|t| t.elapsed() > UNANSWERED) && self.inflight.iter().all(|l| l.2.elapsed() > UNANSWERED) {
             let n = self.inflight.len();
+            let of_job = self.prog.running && self.inflight.iter().any(|l| l.1.is_some());
             self.inflight.clear();
             h.console("error", format!("The laser is idle but never answered {n} line{}; PiLight carries on without.", if n == 1 { "" } else { "s" }));
+            // a line the laser never got is a side missing from a shape (a square came out as a triangle, 2026-12-19)
+            if of_job && !self.told_unanswered {
+                self.told_unanswered = true;
+                let wifi = if self.link.describe().starts_with("tcp") { " Some lasers lose data over Wi-Fi: try the USB cable." } else { "" };
+                h.alert(format!("The laser didn't answer part of the job, so lines may be missing from the result. Check it before you move the material.{wifi}"));
+            }
             // a job with every line sent: the laser has done what it got
             if self.prog.running && self.job_idx >= self.job.len() {
                 self.prog.errors += 1;

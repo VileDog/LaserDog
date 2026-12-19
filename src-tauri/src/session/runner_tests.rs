@@ -417,7 +417,7 @@ fn a_laser_that_restarts_ends_its_job() {
 fn a_lost_answer_doesnt_keep_a_job_running() {
     let app = tauri::test::mock_app();
     let h = app.handle().clone();
-    let log = record(&h, &["laser-console", "laser-progress"]);
+    let log = record(&h, &["laser-console", "laser-progress", "laser-alert"]);
     let says = Arc::new(Mutex::new(Vec::new()));
     let link: Box<dyn Link> = Box::new(Scripted { sent: Default::default(), says: says.clone() });
     let (tx, rx) = channel();
@@ -433,6 +433,8 @@ fn a_lost_answer_doesnt_keep_a_job_running() {
     }
     let ev = log.lock().unwrap().clone();
     assert!(console_has(&ev, "never answered 1 line;") && console_has(&ev, "Job complete"), "{ev:?}");
+    let alerts: Vec<_> = ev.iter().filter(|(n, _)| n == "laser-alert").collect();
+    assert!(alerts.len() == 1 && alerts[0].1.contains("lines may be missing"), "the user is told once: {alerts:?}");
     assert!(t0.elapsed() > Duration::from_secs(19), "not before a pause in the job could be over");
     tx.send(Cmd::Disconnect).unwrap();
     t.join().unwrap();
