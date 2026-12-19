@@ -50,8 +50,10 @@ You only need to do this once. If you're comfortable with Terminal, this does th
 
 The Windows version is new: it runs, but it hasn't been tried with many lasers yet.
 
-1. Download `PiLight_<version>_x64-setup.exe`. It needs 64-bit Windows 10 or 11.
-2. Run it. PiLight isn't signed yet, so Windows may say **"Windows protected your PC"**. Click **More info**, then
+1. Download `PiLight_<version>_x64-setup.zip`. It needs 64-bit Windows 10 or 11.
+   If Microsoft Edge says it "isn't commonly downloaded", point at it in the downloads list and choose **… ▸ Keep**,
+   then **Show more ▸ Keep anyway**.
+2. Open the ZIP file, choose **Extract all**, and run the setup program inside. PiLight isn't signed yet, so Windows may say **"Windows protected your PC"**. Click **More info**, then
    **Run anyway**.
 3. PiLight installs for your user account (you don't need to be an administrator) and adds itself to the Start
    menu.

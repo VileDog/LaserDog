@@ -166,6 +166,9 @@ On macOS 14 and earlier, right-click PiLight in Applications and choose **Open**
 
 ### Windows
 
+If Microsoft Edge says the file "isn't commonly downloaded", point at it in the downloads list and choose **… ▸ Keep**, then
+**Show more ▸ Keep anyway**. Edge says this about new files that few people have downloaded yet.
+
 If Windows SmartScreen warns when you run the setup program, click **More info**, then **Run anyway**. You don't need
 administrator rights.
 

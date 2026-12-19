@@ -80,8 +80,10 @@ cat >> "$notes" <<EOF
 The Windows installer is a preview: it builds and runs, but hasn't been tried with a laser on Windows yet.
 It's added to this page a little after the release appears.
 
-1. Download **PiLight_${version}_x64-setup.exe** below (64-bit Windows 10 or 11).
-2. Run it. PiLight isn't signed yet, so Windows may say **"Windows protected your PC"**:
+1. Download **PiLight_${version}_x64-setup.zip** below (64-bit Windows 10 or 11).
+   If Microsoft Edge says it isn't commonly downloaded, point at it in the downloads list and choose **… → Keep**,
+   then **Show more → Keep anyway**.
+2. Open the ZIP file, choose **Extract all**, and run the setup program inside. PiLight isn't signed yet, so Windows may say **"Windows protected your PC"**:
    click **More info → Run anyway**.
 3. It installs for your user account (no administrator needed) and adds PiLight to the Start menu.
 
