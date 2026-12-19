@@ -415,6 +415,22 @@ function check(ok: unknown, what: string) {
   }
 
   {
+    // a LightBurn circle saved as a path whose edges lie on 0: LightBurn leaves out a handle's coordinate when it's 0
+    // (issue 83: the circle came in with flat sides)
+    {
+      const { parseLbrn } = await import("../src/lib/lbrn");
+      const k = 22.385763, K = 77.614237;
+      const round = (shape: string) => {
+        const it = parseLbrn(`<?xml version="1.0"?><LightBurnProject><Shape Type="Path" CutIndex="0" VertID="0" PrimID="0"><XForm>1 0 0 1 10 10</XForm>${shape}</Shape></LightBurnProject>`).items[0];
+        if (it?.kind !== "vector") return 99;
+        return Math.max(...it.paths.flatMap((pa) => pa.pts.map((q) => Math.abs(Math.hypot(q.x - 60, q.y + 60) - 50))));
+      };
+      const now = round(`<VertList>V0 50c0y${K}c1y${k}V50 100c0x${K}c0y100c1x${k}c1y100V100 50c0x100c0y${k}c1x100c1y${K}V50 0c0x${k}c1x${K}</VertList><PrimList>B0 1B1 2B2 3B3 0</PrimList>`);
+      const old = round(`<V vx="0" vy="50" c0y="${K}" c1y="${k}"/><V vx="50" vy="100" c0x="${K}" c0y="100" c1x="${k}" c1y="100"/><V vx="100" vy="50" c0x="100" c0y="${k}" c1x="100" c1y="${K}"/><V vx="50" vy="0" c0x="${k}" c1x="${K}"/><P T="B" p0="0" p1="1"/><P T="B" p0="1" p1="2"/><P T="B" p0="2" p1="3"/><P T="B" p0="3" p1="0"/>`);
+      check(now < 0.05 && old < 0.05, `a LightBurn circle touching 0 stays round, .lbrn2 and .lbrn (${now.toFixed(3)}, ${old.toFixed(3)} mm off)`);
+      const flat = parseLbrn(`<LightBurnProject><Shape Type="Path" CutIndex="0"><VertList>V0 0c0x1c1x1V9 0c0x1c1x1V9 9c0x1c1x1</VertList><PrimList>L0 1L1 2L2 0</PrimList></Shape></LightBurnProject>`).items[0];
+      check(flat?.kind === "vector" && flat.paths[0].nodes!.every((n) => !n.in && !n.out), "corners LightBurn marks as having no handles get none");
+    }
     // LightBurn barcodes come in as barcodes PiLight can make again (Zint's type numbers), the rest are skipped with a note
     const { parseLbrn } = await import("../src/lib/lbrn");
     const p = parseLbrn(`<?xml version="1.0"?><LightBurnProject AppVersion="1.7" FormatVersion="1">

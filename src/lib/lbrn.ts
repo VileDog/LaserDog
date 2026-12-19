@@ -87,7 +87,13 @@ const pathOf = (nodes: CurveNode[], closed: boolean): Path => ({ nodes, closed, 
 type V = { x: number; y: number; c0?: Pt; c1?: Pt };
 type Prim = { bez: boolean; a: number; b: number };
 
-/** .lbrn2: "V x y c0x… c0y… c1x… c1y…" (c0x1 = no handle) */
+/** A handle as LightBurn saves it: a coordinate that's exactly 0 is left out, and in .lbrn2 "c0x1" on its own means no
+ *  handle (seen in hundreds of real files; issue 83: circles lost a handle where their edge is at 0). */
+function handle(x: string | undefined, y: string | undefined): Pt | undefined {
+  return x === undefined && y === undefined ? undefined : { x: num(x, 0), y: num(y, 0) };
+}
+
+/** .lbrn2: "V x y c0x… c0y… c1x… c1y…" */
 function vertList(s: string): V[] {
   const out: V[] = [];
   for (const chunk of s.split("V")) {
@@ -96,10 +102,11 @@ function vertList(s: string): V[] {
     const head = t.match(/^(-?[\d.eE+-]+)\s+(-?[\d.eE+-]+)/);
     if (!head) continue;
     const v: V = { x: +head[1], y: +head[2] };
-    const c0 = t.match(/c0x(-?[\d.eE+-]+)c0y(-?[\d.eE+-]+)/);
-    const c1 = t.match(/c1x(-?[\d.eE+-]+)c1y(-?[\d.eE+-]+)/);
-    if (c0) v.c0 = { x: +c0[1], y: +c0[2] };
-    if (c1) v.c1 = { x: +c1[1], y: +c1[2] };
+    for (const k of ["c0", "c1"] as const) {
+      const x = t.match(new RegExp(`${k}x(-?[\\d.eE+-]+)`))?.[1], y = t.match(new RegExp(`${k}y(-?[\\d.eE+-]+)`))?.[1];
+      const h = y === undefined && x !== undefined && +x === 1 ? undefined : handle(x, y);
+      if (h) v[k] = h;
+    }
     out.push(v);
   }
   return out;
@@ -164,8 +171,9 @@ function pathShape(e: XEl, sh: Shared): { nodes: CurveNode[]; closed: boolean }[
     const vs: V[] = oldV.map((c) => {
       const a = c.attrs;
       const v: V = { x: num(a.vx, 0), y: num(a.vy, 0) };
-      if (a.c0x !== undefined) v.c0 = { x: num(a.c0x, 0), y: num(a.c0y, 0) };
-      if (a.c1x !== undefined) v.c1 = { x: num(a.c1x, 0), y: num(a.c1y, 0) };
+      const c0 = handle(a.c0x, a.c0y), c1 = handle(a.c1x, a.c1y);
+      if (c0) v.c0 = c0;
+      if (c1) v.c1 = c1;
       return v;
     });
     const ps = e.children.filter((c) => c.name === "P").map((c) => ({ bez: c.attrs.T === "B", a: num(c.attrs.p0, 0), b: num(c.attrs.p1, 0) }));
