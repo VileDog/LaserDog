@@ -36,15 +36,8 @@ Download PiLight from the download buttons on its website, then follow the steps
 2. Open it and drag **PiLight** to **Applications**.
 3. Open PiLight from Applications.
 
-PiLight isn't signed by Apple yet, so the first time you open it, macOS warns that it can't check it. To open it
-anyway:
-
-- **macOS 15 and later:** click **Done**. Open **System Settings ▸ Privacy & Security**, scroll to the bottom and
-  click **Open Anyway** beside the message about PiLight.
-- **macOS 14 and earlier:** right-click **PiLight** in Applications, choose **Open**, then choose **Open** again.
-
-You only need to do this once. If you're comfortable with Terminal, this does the same:
-`xattr -dr com.apple.quarantine /Applications/PiLight.app`
+The first time you open it, macOS asks whether to open an app from the internet: click **Open**. It may also ask to use
+your local network, which PiLight needs for lasers on Wi-Fi or Ethernet: click **Allow**.
 
 ### Windows
 

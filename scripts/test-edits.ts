@@ -400,6 +400,8 @@ function check(ok: unknown, what: string) {
     check(sc.commandForKey(mine, menuIds, "H", false) === "arrange.flipH", "a single key given to a menu command works on the design");
     check(sc.commandForKey(base, menuIds, "CmdOrCtrl+G", true) === null, "a menu's own key is left to the menu");
     check(sc.commandForKey(base, new Set(), "CmdOrCtrl+G", true) === "arrange.group", "where the menus don't get their keys (Windows), the page runs them");
+    const blocked = "Couldn't send to the laser: No route to host (os error 65) (192.168.1.12)";
+    check(sc.maybeNoLocalNetwork(blocked, true) && !sc.maybeNoLocalNetwork(blocked, false) && !sc.maybeNoLocalNetwork("Nothing answered (os error 60)", true), "only a Mac's \"No route to host\" points to its Local Network permission");
     const first = sc.oncePerPress();
     check(first("edit.duplicate", "key", 0) && !first("edit.duplicate", "menu", 20), "a press both the page and the menu get counts once");
     check(first("edit.duplicate", "key", 40) && first("edit.duplicate", "menu", 900), "a held key repeats, and the menu works again after it");

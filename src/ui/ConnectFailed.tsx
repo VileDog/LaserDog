@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { connectOrOffer, simulateLaser } from "../lib/actions";
 import { t } from "../lib/i18n";
+import { maybeNoLocalNetwork } from "../lib/shortcuts";
 import { setState, useStore } from "../lib/store";
 
 export function ConnectFailed() {
@@ -23,6 +24,9 @@ export function ConnectFailed() {
       <div className="modal pairing-dialog" role="dialog" aria-label={t("Couldn't connect to {laser}", { laser: failed.laser })}>
         <h2>{t("Couldn't connect to {laser}", { laser: failed.laser })}</h2>
         <p>{failed.why}</p>
+        {maybeNoLocalNetwork(failed.why) && (
+          <p>{t("If the laser is on and its address is right, macOS may be keeping PiLight off your network. Open System Settings ▸ Privacy & Security ▸ Local Network and turn PiLight on. If it's already on, select it and remove it with – (macOS 27.2 and later), then quit and reopen PiLight and allow it when asked.")}</p>
+        )}
         <p className="muted-text">{t("You can simulate it instead: jobs run in the Virtual Laser window and nothing burns.")}</p>
         <div className="row">
           <button className="btn" disabled={busy} onClick={close}>{t("Cancel")}</button>

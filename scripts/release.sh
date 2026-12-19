@@ -8,7 +8,7 @@
 # Builds a universal macOS app (Apple silicon + Intel), packs it into a DMG, tags the
 # current commit vX.Y.Z, and creates a GitHub release with the DMG attached.
 # The release notes start with README.md's "What's new" for this version (required), then how to install.
-# The DMG is not signed or notarised; the release notes say how to open it.
+# The app and DMG are signed and notarized by scripts/sign-mac.sh, which says what that needs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -39,16 +39,10 @@ whatsnew=$(awk -v v="### $version" '
 built="$dmg.commit" # the commit the DMG was built from
 build() {
 rm -f "$built"
+zsh scripts/sign-mac.sh --check # before the long build
 npx tauri build --target universal-apple-darwin --bundles app
 app="target/universal-apple-darwin/release/bundle/macos/PiLight.app"
-stage=$(mktemp -d)
-cp -R "$app" "$stage/"
-ln -s /Applications "$stage/Applications"
-mkdir -p dist-mac
-rm -f "$dmg"
-hdiutil create -volname "PiLight $version" -srcfolder "$stage" -ov -format UDZO "$dmg" >/dev/null
-rm -rf "$stage"
-hdiutil verify "$dmg" >/dev/null
+zsh scripts/sign-mac.sh "$app" "$dmg"
 git rev-parse HEAD > "$built"
 echo "Built $dmg ($(du -h "$dmg" | cut -f1))"
 }
@@ -70,10 +64,8 @@ cat >> "$notes" <<EOF
 
 1. Download **PiLight_${version}_universal.dmg** below (works on Apple silicon and Intel Macs).
 2. Open it and drag **PiLight** to **Applications**.
-3. PiLight isn't signed by Apple yet, so the first time you open it macOS warns that it can't check it. Click
-   **Done**, then open **System Settings → Privacy & Security**, scroll to the bottom and click **Open Anyway** beside
-   the message about PiLight. On macOS 14 and earlier, **right-click PiLight → Open**, then choose **Open**.
-   (Or run \`xattr -dr com.apple.quarantine /Applications/PiLight.app\` in Terminal.)
+3. Open PiLight. The first time, macOS asks whether to open an app from the internet: click **Open**.
+   It may also ask to use your local network, which PiLight needs for lasers on Wi-Fi or Ethernet: click **Allow**.
 
 ## Installing on Windows (preview)
 

@@ -4,5 +4,7 @@
 <dict>
   <key>NSCameraUsageDescription</key>
   <string>PiLight uses your camera to show the material on the laser bed under your design, so you can line up artwork.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>PiLight uses your local network to find your laser and send jobs to it.</string>
 </dict>
 </plist>

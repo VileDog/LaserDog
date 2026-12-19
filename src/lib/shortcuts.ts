@@ -82,6 +82,9 @@ export const LASER_KEYS: { accel: string; key: string; id: string; what: string 
   { accel: "CmdOrCtrl+.", key: ".", id: "laser.stop", what: "Stop" },
 ];
 export const isMac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
+/** The Mac's error ("No route to host") when its Local Network permission keeps an app off the network. It gives the same one for a
+ *  laser that's off, so this only says it may be that. */
+export const maybeNoLocalNetwork = (why: string, mac = isMac): boolean => mac && /\(os error 65\)/.test(why);
 export const isWindows = typeof navigator !== "undefined" && /^Win/.test(navigator.platform);
 
 /** The laser shortcut a key press means, if any. */

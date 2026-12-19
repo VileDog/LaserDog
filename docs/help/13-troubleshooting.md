@@ -22,6 +22,11 @@ Then look at what PiLight said:
 - **"Could not connect to …"** (a network laser): PiLight couldn't reach the address. Check the laser's IP address on
   its screen or in its app, and enter it in **Laser Settings… ▸ Machine & Work Area ▸ Connection**. Disconnect first:
   the connection can't be changed while PiLight is connected.
+- **"No route to host (os error 65)"** on a Mac, or a Mac that can't find a laser other computers can: macOS may be
+  keeping PiLight off your network. Open **System Settings ▸ Privacy & Security ▸ Local Network** and turn PiLight on.
+  If it's already on, select it and remove it with **–** (macOS 27.2 and later), then quit and reopen PiLight, connect,
+  and click **Allow** when macOS asks. This is separate from the firewall. If that's not it, check that the laser is on
+  and its address is right.
 - **"No IP address yet"**: the laser connects over the network but PiLight doesn't know its address yet. Add it in
   **Laser Settings… ▸ Machine & Work Area ▸ Connection**.
 - **"The laser's USB network is there …, but it didn't answer"**: switch the laser off and on, and try again.
@@ -156,7 +161,9 @@ this laser yet. Calibrate again whenever the camera or the laser has been moved.
 
 ### Mac
 
-PiLight isn't signed by Apple yet, so the first time you open it, macOS warns that it can't check it.
+PiLight is signed, and checked by Apple, from version 0.30.2 on, so it opens after one question. If macOS says it can't
+check it, you have an older version: download the newest one from [pilight.app](https://pilight.app). To open the older
+one anyway:
 
 1. Click **Done** in the warning.
 2. Open **System Settings ▸ Privacy & Security**.
