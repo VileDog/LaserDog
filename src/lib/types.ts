@@ -297,7 +297,7 @@ export interface GalvoSettings {
   zStepsPerMm?: number;
   /** BSL cards in lasers with two sources: the card output (from 0) that picks the source; −1 or none = not used */
   sourceOutput?: number;
-  /** the level that picks the blue source; the infrared one is picked by the other */
+  /** the level that picks the blue source (none = high); the infrared one is picked by the other */
   sourceHigh?: boolean;
   /** the mirrors' scales (%) with the infrared source; 0 or none = as the blue one */
   irScale1?: number;

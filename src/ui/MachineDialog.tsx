@@ -287,7 +287,7 @@ function MachinePage({ m, up }: DeviceTabProps) {
             <h3>Laser source</h3>
             <Num label="Source output" value={m.galvo.sourceOutput ?? -1} min={-1} max={31} step={1} onChange={(v) => up({ galvo: { ...m.galvo!, sourceOutput: Math.round(v) } })} hint="For lasers with two sources, such as blue and infrared: the card output, counted from 0, that picks which one fires. −1 = not used. A wrong number switches something else in the laser" />
             {(m.galvo.sourceOutput ?? -1) >= 0 && (
-              <Select<string> label="Level for blue" value={m.galvo.sourceHigh ? "high" : "low"} onChange={(v) => up({ galvo: { ...m.galvo!, sourceHigh: v === "high" } })} options={[["high", "High"], ["low", "Low"]]} hint="The level that picks the blue source; infrared layers use the other one. On the Mecpow X1: High" />
+              <Select<string> label="Level for blue" value={m.galvo.sourceHigh ?? true ? "high" : "low"} onChange={(v) => up({ galvo: { ...m.galvo!, sourceHigh: v === "high" } })} options={[["high", "High"], ["low", "Low"]]} hint="The level that picks the blue source; infrared layers use the other one. On the Mecpow X1: High" />
             )}
             {(m.galvo.sourceOutput ?? -1) >= 0 && (
               <div className="grid2">

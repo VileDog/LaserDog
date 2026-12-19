@@ -865,6 +865,7 @@ mod tests {
         let mut m = laser(LaserKind::Fiber);
         let plain = encode_job(&job, &m);
         assert!(![plain.start.clone(), plain.moves.clone(), plain.end.clone()].concat().iter().any(|r| r[..2] == [2, 0x28]));
+        assert!(m.galvo.source_high, "blue unless the user says otherwise");
         m.galvo.source_output = 2;
         for (high, want) in [(true, "02 28 0c 00 04 00 00 00 04 00 00 00"), (false, "02 28 0c 00 04 00 00 00 00 00 00 00")] {
             m.galvo.source_high = high;

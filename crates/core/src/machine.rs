@@ -191,7 +191,7 @@ pub struct GalvoSettings {
     /// BSL cards in lasers with two sources (blue and infrared): the card output, counted from 0, that picks the
     /// source, set at the start of each job. Below 0: none, and nothing is sent
     pub source_output: i32,
-    /// the level that picks the main source (blue); the infrared one is picked by the other
+    /// the level that picks the main source (blue), high unless set; the infrared one is picked by the other
     pub source_high: bool,
     /// the mirrors' scales (%) with the infrared source, whose lens field differs a little; 0 = as the blue one
     pub ir_scale1: f64,
@@ -277,7 +277,7 @@ impl Default for GalvoSettings {
             fpk_increment: 10.0,
             z_steps_per_mm: 0.0,
             source_output: -1,
-            source_high: false,
+            source_high: true, // the Mecpow X1's; the other way round, the invisible infrared beam would fire instead of blue
             ir_scale1: 0.0,
             ir_scale2: 0.0,
             job_output: -1,
