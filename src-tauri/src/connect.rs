@@ -162,8 +162,11 @@ mod tests {
     #[test]
     fn every_plugin_with_a_session_connects_itself() {
         for p in pilight_core::plugin::plugins() {
-            assert!(connector(p.id()).is_some(), "{}", p.id());
+            // a TopWisdom's jobs are only saved as files
+            assert_eq!(connector(p.id()).is_some(), p.id() != "topwisdom", "{}", p.id());
         }
+        let m = presets().into_iter().find(|m| m.controller == Controller::Topwisdom).unwrap();
+        assert!(["serial", "tcp", "ruida", "usb-galvo"].iter().all(|k| route(k, &m).is_err()), "nothing connects to a TopWisdom");
         let ids: Vec<_> = connectors().iter().map(|c| c.id()).collect();
         assert!(ids.iter().all(|id| pilight_core::plugin::plugin_by_id(id).is_some()), "{ids:?}");
     }

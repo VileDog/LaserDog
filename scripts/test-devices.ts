@@ -22,7 +22,7 @@ import { makeLayer } from "../src/lib/store";
 import { checkDevice, deviceModels, readPidev, templateProblems, templateValueProblem, type Device } from "../src/lib/pidev/load";
 import type { Machine } from "../src/lib/types";
 import { capsFor, linkCaps, measureHow } from "../src/lib/caps";
-import { connKindsFor, connectionOf, familyFor, fitsFound, linksFor } from "../src/lib/connKinds";
+import { connKindsFor, connectionOf, familyFor, fitsFound, linksFor, ownJobFile, savesOnly } from "../src/lib/connKinds";
 import { fillMachine, ownConnection } from "../src/lib/machineSettings";
 import { makerAppFor, xtoolProfileFor } from "../src/lib/laserCatalog";
 import { pageSendsFor, type MakerPage } from "../src/lib/deviceTabs";
@@ -214,7 +214,7 @@ for (const c of LASER_CATALOG)
         ok(f.has(k) === o[k], `${c.maker} ${model.model}: ${k} ${f.has(k) ? "shows" : "hidden"} (was ${o[k] ? "shown" : "hidden"})`);
       ok(f.sourceFirst === o.sourceFirst, `${c.maker} ${model.model}: frequency placement`);
       // (Ruida, 2026-12-14, came after the old rules: its 2000 mm/s is its own)
-      if (m.controller !== "ruida") ok(f.range("speed").max === o.speedMax || (o.speedMax === undefined && f.range("speed").max === undefined), `${c.maker} ${model.model}: top speed ${f.range("speed").max} (was ${o.speedMax})`);
+      if (m.controller !== "ruida" && m.controller !== "topwisdom") ok(f.range("speed").max === o.speedMax || (o.speedMax === undefined && f.range("speed").max === undefined), `${c.maker} ${model.model}: top speed ${f.range("speed").max} (was ${o.speedMax})`);
       if (o.freq) ok(f.range("frequency").min === o.freq[0] && f.range("frequency").max === o.freq[1], `${c.maker} ${model.model}: frequency ${f.range("frequency").min}–${f.range("frequency").max} (was ${o.freq.join("–")})`);
     }
 ok(lasers > 200, `layer fields compared on every catalog laser (${lasers})`);
@@ -708,7 +708,7 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   for (const c of LASER_CATALOG) for (const model of c.models) ms.push(fromCatalog(profiles, c.maker, model, model.powers[0]));
   for (const p of profiles) ms.push(p, { ...p, virtualLaser: true }, { ...p, fileOnly: true }, { ...p, family: "" }, { ...p, motion: p.motion === "galvo" ? "gantry" : "galvo" });
   // the Aliencell driver (2026-12-08) came after those checks: its own connection is checked below
-  const differ = ms.filter((m) => m?.family !== "aliencell" && m?.controller !== "ruida").filter((m) => !same(connKindsFor(m), oldKinds(m)) || !same(linksFor(m), oldLinks(m))).map((m) => `${(m as Machine | null)?.name ?? m?.controller}`);
+  const differ = ms.filter((m) => m?.family !== "aliencell" && m?.controller !== "ruida" && m?.controller !== "topwisdom").filter((m) => !same(connKindsFor(m), oldKinds(m)) || !same(linksFor(m), oldLinks(m))).map((m) => `${(m as Machine | null)?.name ?? m?.controller}`);
   ok(differ.length === 0, `connection lists match the checks they replace: ${differ.slice(0, 10).join(", ")}`);
   ok(ms.length > 300, `connection lists checked on ${ms.length} lasers`);
 }
@@ -745,7 +745,7 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   let pairs = 0;
   for (const m of ms) {
     if (m.controller === "xtool" && !ownDriver(m)) continue;
-    if (m.family === "aliencell" || m.controller === "ruida") continue; // a driver of its own since 2026-12-08, checked below
+    if (m.family === "aliencell" || m.controller === "ruida" || m.controller === "topwisdom") continue; // a driver of its own since 2026-12-08, checked below
     const k = capsFor(m);
     const d = driverOf(m);
     const why = (w: string) => differ.push(`${m.name} (${m.kind}, ${m.motion}): ${w}`);
@@ -828,6 +828,19 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   ok(capsFor(m).jog && capsFor(m).noRotary && !capsFor(m).gcodeJobs && !capsFor(m).grblCommands && !!capsFor(m).note, "Ruida: jogs, no rotary, no G-code, and says it's a first version");
   const found = { address: "10.0.0.9", connKind: "ruida" as const, model: "Ruida controller", usb: false };
   ok(fitsFound(m, found.connKind) && !fitsFound(profiles[0], "ruida"), "a Ruida found on the network fits a Ruida laser only");
+}
+
+// TopWisdom lasers (a prototype, 2026-12-19): nothing to connect to, jobs saved as .out files
+{
+  const r = LASER_CATALOG.find((c) => c.maker === "TopWisdom")!.models;
+  const m = fromCatalog(profiles, "TopWisdom", r[0], 80)!;
+  ok(r.length === 1 && !r[0].verified && driverOf(m)?.id === "topwisdom" && m.controller === "topwisdom" && m.origin === "rearRight", "the TopWisdom laser is on its driver, X from the right, unverified");
+  ok(same(connKindsFor(m), [["file", "Save job file"]]) && same(linksFor(m), {}) && savesOnly(m) && ownJobFile(m), "TopWisdom: saves files, nothing to connect to");
+  ok(connectionOf(m).kind === "file" && !connectionOf(m).auto, "TopWisdom: never connects by itself");
+  ok(capsFor(m).noRotary && !capsFor(m).jog && !capsFor(m).gcodeJobs && /untested/.test(capsFor(m).note ?? ""), "TopWisdom: no rotary, no jog, no G-code, and says it's untested");
+  ok(!savesOnly(profiles[0]) && !ownJobFile(profiles[0]) && savesOnly({ ...profiles[0], fileOnly: true }) && !ownJobFile({ ...profiles[0], fileOnly: true }), "a GRBL laser set to save files saves G-code");
+  const [tw] = parseLbdev(JSON.stringify({ DeviceList: [{ DisplayName: "Red", Name: "TopWisdom", Width: 1300, Height: 900, MirrorX: true, MirrorY: true }] }));
+  ok(tw.patch.controller === "topwisdom" && tw.patch.connKind === "file" && tw.patch.origin === "rearRight" && !tw.notes.some((n) => n.includes("treated as GRBL")), "a TopWisdom from a LightBurn file");
 }
 
 // no Ortur laser has a motorized Z (the user, 2026-12-08: the Aufero 2 S2's file said it had)

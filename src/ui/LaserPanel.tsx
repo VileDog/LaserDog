@@ -13,7 +13,7 @@ const fmtPt = (x: number, y: number, u: Units) => (u === "in" ? `${(x / 25.4).to
 import { CameraRow } from "./CameraRow";
 import { RotaryPanel } from "./RotaryPanel";
 import { deleteMachine, patchMachine } from "../lib/machineSettings";
-import { LINK_LABEL, connKindsFor, connectionOf, isUsbAddress, linkOf, simulating } from "../lib/connKinds";
+import { LINK_LABEL, connKindsFor, connectionOf, isUsbAddress, linkOf, ownJobFile, simulating } from "../lib/connKinds";
 import type { Machine, StartFrom } from "../lib/types";
 import { getPrefs, usePrefs } from "../lib/prefs";
 import { VariableTextBox } from "./VariableText";
@@ -327,11 +327,13 @@ export function LaserPane() {
         {kind === "file" ? (
           <>
             <div className="muted-text">
-              {machine?.maker
+              {ownJobFile(machine)
+                ? t("PiLight saves each job as the laser's own file. Copy it to a USB stick and start it at the laser's panel.")
+                : machine?.maker
                 ? t("This laser takes jobs as a G-code file (send it with {maker}'s app, or copy it to the laser's card or USB stick). The manufacturer's start and end code are added for you.", { maker: machine.maker })
                 : t("This laser takes jobs as a G-code file (send it with the manufacturer's app, or copy it to the laser's card). The manufacturer's start and end code are added for you.")}
             </div>
-            <button className="btn wide primary" onClick={exportMachineFile}>{t("Save G-code file…")}</button>
+            <button className="btn wide primary" onClick={exportMachineFile}>{ownJobFile(machine) ? t("Save job file…") : t("Save G-code file…")}</button>
           </>
         ) : (
           <>
@@ -479,7 +481,7 @@ export function JobPane() {
         <RepeatBox />
         {toFile && (
           <div className="job-buttons">
-            <button className="btn go" onClick={exportMachineFile} title={machine && !capsFor(machine).gcodeJobs && ownDriver(machine) ? t("Save the job as the laser's own file, to carry to it on a USB stick") : t("Write the job, with the laser's own start and end code, to a G-code file")}>{machine && !capsFor(machine).gcodeJobs && ownDriver(machine) ? t("Save job file…") : t("Save G-code file…")}</button>
+            <button className="btn go" onClick={exportMachineFile} title={ownJobFile(machine) ? t("Save the job as the laser's own file, to carry to it on a USB stick") : t("Write the job, with the laser's own start and end code, to a G-code file")}>{ownJobFile(machine) ? t("Save job file…") : t("Save G-code file…")}</button>
           </div>
         )}
         {!toFile && <div className="job-buttons">

@@ -792,6 +792,7 @@
  "PiLight closed with unsaved changes to {files} (autosaved {when}). Recover them?": "PiLight 关闭时 {files} 有未保存的更改（自动保存于 {when}）。要恢复吗？",
  "PiLight Help": "PiLight 帮助",
  "PiLight Panels": "PiLight 面板",
+ "PiLight saves each job as the laser's own file. Copy it to a USB stick and start it at the laser's panel.": "PiLight 会将每个作业存储为激光器自己的文件。请将其拷贝到 U 盘，然后在激光器的面板上启动。",
  "PiLight shows the new language when it starts again.": "PiLight 重新启动后会显示新语言。",
  "PiLight's own icons. Click one to replace it with an SVG file: it's kept in a new icon set, “My icons”.": "PiLight 自带的图标。点击一个图标可用 SVG 文件替换它：它会保存在新的图标集“我的图标”中。",
  "PiLight's sheet, printed at 100 %: the most exact": "PiLight 的纸张，按 100% 打印：最精确",

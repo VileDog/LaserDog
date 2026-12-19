@@ -3,7 +3,7 @@
 // starts from these; `toModel` in load.ts is the way back, and a test checks the two agree.
 import type { Machine } from "../types";
 import { DRIVERS, driverById, driverOf, driverOptions, type DriverDescriptor } from "./drivers";
-import { linksFor } from "../connKinds";
+import { linksFor, savesOnly } from "../connKinds";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = any;
@@ -104,7 +104,7 @@ export function deviceFromMachine(profiles: Machine[], m: Machine, meta: Meta, e
   const links = linksFor(m);
   const connect: Json = {};
   for (const l of ["usb", "wifi", "ethernet"] as const) if (links[l] && d.links.includes(l)) connect[l] = {};
-  if (m.fileOnly && d.links.includes("file")) connect.file = {};
+  if (savesOnly(m) && d.links.includes("file")) connect.file = {};
   if (d.id === "jcz" && connect.usb) connect.usb = { ids: [{ vid: "0x9588", pid: "0x9899" }] };
   const start = m.link && connect[m.link] ? m.link : Object.keys(connect)[0];
   const json: Json = {

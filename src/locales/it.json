@@ -792,6 +792,7 @@
  "PiLight closed with unsaved changes to {files} (autosaved {when}). Recover them?": "PiLight si è chiuso con modifiche non salvate a {files} (salvataggio automatico {when}). Recuperarle?",
  "PiLight Help": "Aiuto di PiLight",
  "PiLight Panels": "Pannelli di PiLight",
+ "PiLight saves each job as the laser's own file. Copy it to a USB stick and start it at the laser's panel.": "PiLight salva ogni lavoro come file proprio del laser. Copialo su una chiavetta USB e avvialo dal pannello del laser.",
  "PiLight shows the new language when it starts again.": "PiLight mostra la nuova lingua al prossimo avvio.",
  "PiLight's own icons. Click one to replace it with an SVG file: it's kept in a new icon set, “My icons”.": "Le icone di PiLight. Cliccane una per sostituirla con un file SVG: viene salvata in un nuovo set di icone, “Le mie icone”.",
  "PiLight's sheet, printed at 100 %: the most exact": "Il foglio di PiLight, stampato al 100 %: il più preciso",

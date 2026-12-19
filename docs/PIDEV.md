@@ -83,7 +83,7 @@ Everything is optional unless marked **required**. Units: mm, mm/s, %, kHz, ns, 
   },
 
   "driver": {                                  // required: which PiLight driver, and that driver's own settings
-    "id": "jcz",                               // grbl | xtool-v2 | xtool-d | jcz | bsl | ruida
+    "id": "jcz",                               // grbl | xtool-v2 | xtool-d | jcz | bsl | ruida | topwisdom
     "minDriverVersion": 1,                     // refuse to load on a PiLight whose driver is older
     "settings": { … }                          // checked against the driver's schema (§6)
   },
@@ -203,6 +203,7 @@ Drivers stay code in PiLight, so a device file can't add new behaviour on its ow
 | `jcz` | `maxRate` (top travel speed, mm/min, for time estimates), `fieldSize`, `galvo2IsX`, axis `reverse` / `scale`, `offset` / `angle`, delays, jump speeds, `frameSpeed`, `maxSpeed`, `tickle`, `fpk`, red-dot settings |
 | `bsl` | the same galvo block as `jcz`, plus `pwm` |
 | `ruida` | `maxRate`, `accel`, `homeOnConnect`, and its options: `jobStart` (`panel`: Start stores the job and the laser's panel starts it; `run`: the laser runs it as it arrives) and `magic` (`auto`, or the controller's scrambling key as two hex digits). CO2 gantries on the network; a prototype |
+| `topwisdom` | `maxRate`, `accel`. CO2 gantries with a TopWisdom controller. PiLight saves `.out` files for a USB stick and can't connect (`connect`: `file` only); a prototype |
 
 ### 6.2 Custom layer fields
 

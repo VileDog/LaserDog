@@ -40,7 +40,7 @@ pub fn read5(b: &[u8]) -> i64 {
     b.iter().take(5).fold(0u64, |a, &x| (a << 7) | (x & 0x7F) as u64) as u32 as i32 as i64
 }
 
-fn rel2(v: i64) -> [u8; 2] {
+pub(crate) fn rel2(v: i64) -> [u8; 2] {
     let v = v as u16 & 0x3FFF;
     [(v >> 7) as u8, v as u8 & 0x7F]
 }
@@ -55,7 +55,7 @@ fn power2(p: f64) -> [u8; 2] {
     [(v >> 7) as u8, v as u8 & 0x7F]
 }
 
-const fn um(mm: f64) -> f64 {
+pub(crate) const fn um(mm: f64) -> f64 {
     mm * 1000.0
 }
 
@@ -71,15 +71,17 @@ pub enum Work {
     ScanY,
 }
 
-struct Part {
-    work: Work,
+pub(crate) struct Part {
+    pub work: Work,
     /// µm/s
-    speed: i64,
-    power: f64,
-    air: bool,
-    color: u32,
+    pub speed: i64,
+    pub power: f64,
+    pub air: bool,
+    /// rows run both ways
+    pub two_way: bool,
+    pub color: u32,
     /// machine µm, laser on
-    moves: Vec<(i64, i64, bool)>,
+    pub moves: Vec<(i64, i64, bool)>,
 }
 
 fn color_bgr(hex: &str) -> u32 {
@@ -136,15 +138,17 @@ fn work_of(sec: &Section, from: (f64, f64)) -> Vec<(usize, Work)> {
     if out.is_empty() || out.len() > 2 * sec.layer.passes.max(1) as usize + 2 { cut } else { out }
 }
 
-fn parts(job: &Job, m: &Machine) -> Result<Vec<Part>, String> {
+/// The job as stretches at one speed and power. `laser` names the controller in what the user is told: TopWisdom's
+/// files (`crate::topwisdom_job`) are made of the same parts.
+pub(crate) fn parts(job: &Job, m: &Machine, laser: &str) -> Result<Vec<Part>, String> {
     let mut out: Vec<Part> = Vec::new();
     let mut pos = (job.start.x, job.start.y);
     for sec in &job.sections {
         if sec.depth.abs() > 1e-9 {
-            return Err(format!("Layer '{}' moves the focus (Z offset or step). PiLight can't move the Z of a Ruida yet: set them to 0.", sec.layer.name));
+            return Err(format!("Layer '{}' moves the focus (Z offset or step). PiLight can't move the Z of a {laser} yet: set them to 0.", sec.layer.name));
         }
         if sec.layer.mode == LayerMode::Image && sec.layer.dither == Dither::Grayscale {
-            return Err(format!("Layer '{}' is a grayscale picture, which changes the power as it goes. PiLight can't do that on a Ruida yet: pick a dither instead.", sec.layer.name));
+            return Err(format!("Layer '{}' is a grayscale picture, which changes the power as it goes. PiLight can't do that on a {laser} yet: pick a dither instead.", sec.layer.name));
         }
         let air = sec.layer.air_assist;
         let color = color_bgr(&sec.layer.color);
@@ -172,9 +176,9 @@ fn parts(job: &Job, m: &Machine) -> Result<Vec<Part>, String> {
                 }
                 if !cur.as_ref().is_some_and(|c| c.speed == speed && (c.power - mv.power).abs() < 1e-6) {
                     out.extend(cur.take());
-                    cur = Some(Part { work, speed, power: mv.power, air, color, moves: Vec::new() });
+                    cur = Some(Part { work, speed, power: mv.power, air, two_way: sec.layer.bidir, color, moves: Vec::new() });
                     if out.len() >= MAX_PARTS {
-                        return Err(format!("This job changes power or speed more than {MAX_PARTS} times, too many for a Ruida job. Use fewer layers with their own settings."));
+                        return Err(format!("This job changes power or speed more than {MAX_PARTS} times, too many for a {laser} job. Use fewer layers with their own settings."));
                     }
                 }
                 let c = cur.as_mut().unwrap();
@@ -204,16 +208,16 @@ fn parts(job: &Job, m: &Machine) -> Result<Vec<Part>, String> {
 }
 
 #[derive(Clone, Copy)]
-struct Box_ {
-    x0: i64,
-    y0: i64,
-    x1: i64,
-    y1: i64,
+pub(crate) struct Box_ {
+    pub x0: i64,
+    pub y0: i64,
+    pub x1: i64,
+    pub y1: i64,
 }
 
 impl Box_ {
-    const EMPTY: Box_ = Box_ { x0: i64::MAX, y0: i64::MAX, x1: i64::MIN, y1: i64::MIN };
-    fn add(&mut self, x: i64, y: i64) {
+    pub const EMPTY: Box_ = Box_ { x0: i64::MAX, y0: i64::MAX, x1: i64::MIN, y1: i64::MIN };
+    pub fn add(&mut self, x: i64, y: i64) {
         self.x0 = self.x0.min(x);
         self.y0 = self.y0.min(y);
         self.x1 = self.x1.max(x);
@@ -229,22 +233,24 @@ impl Box_ {
 
 // ------------------------------------------------------------------ writing
 
-struct Out(Vec<u8>);
+/// The commands so far. Both controllers have the same eight moves, under different numbers: absolute, both axes, X
+/// only, Y only, with the laser off from `.1[0]` and on from `.1[1]`.
+pub(crate) struct Out(pub Vec<u8>, pub [u8; 2]);
 
 impl Out {
-    fn c(&mut self, b: &[u8]) -> &mut Self {
+    pub fn c(&mut self, b: &[u8]) -> &mut Self {
         self.0.extend_from_slice(b);
         self
     }
-    fn xy(&mut self, cmd: &[u8], x: i64, y: i64) -> &mut Self {
+    pub fn xy(&mut self, cmd: &[u8], x: i64, y: i64) -> &mut Self {
         self.c(cmd).c(&num5(x)).c(&num5(y))
     }
-    fn mv(&mut self, from: Option<(i64, i64)>, x: i64, y: i64, on: bool) {
+    pub fn mv(&mut self, from: Option<(i64, i64)>, x: i64, y: i64, on: bool) {
         let d = from.map(|(a, b)| (x - a, y - b));
         match d {
             Some((0, 0)) => {}
             Some((dx, dy)) if dx.abs() <= REL_MAX && dy.abs() <= REL_MAX => {
-                let base = if on { 0xA8 } else { 0x88 };
+                let base = self.1[on as usize];
                 if dy == 0 {
                     self.c(&[base + 2]).c(&rel2(dx));
                 } else if dx == 0 {
@@ -254,7 +260,7 @@ impl Out {
                 }
             }
             _ => {
-                self.xy(&[if on { 0xA8 } else { 0x88 }], x, y);
+                self.xy(&[self.1[on as usize]], x, y);
             }
         }
     }
@@ -262,7 +268,7 @@ impl Out {
 
 /// The job's commands, not scrambled.
 pub fn commands(job: &Job, m: &Machine) -> Result<Vec<u8>, String> {
-    let mut parts = parts(job, m)?;
+    let mut parts = parts(job, m, "Ruida")?;
     let boxes: Vec<Box_> = parts.iter().map(|p| Box_::of(&p.moves)).collect();
     let all = boxes.iter().fold(Box_::EMPTY, |mut a, b| {
         a.add(b.x0, b.y0);
@@ -281,7 +287,7 @@ pub fn commands(job: &Job, m: &Machine) -> Result<Vec<u8>, String> {
             p.moves.push((x, y, false));
         }
     }
-    let mut o = Out(Vec::with_capacity(parts.iter().map(|p| p.moves.len() * 5).sum::<usize>() + 2048));
+    let mut o = Out(Vec::with_capacity(parts.iter().map(|p| p.moves.len() * 5).sum::<usize>() + 2048), [0x88, 0xA8]);
     // absolute positions, from the controller's own zero
     o.c(&[0xD8, 0x10]).c(&[0xE6, 0x01]);
     o.c(&[0xF0]).c(&[0xF1, 0x02, 0x00]).c(&[0xD8, 0x00]);

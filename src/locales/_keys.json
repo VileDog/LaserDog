@@ -792,6 +792,7 @@
  "PiLight closed with unsaved changes to {files} (autosaved {when}). Recover them?",
  "PiLight Help",
  "PiLight Panels",
+ "PiLight saves each job as the laser's own file. Copy it to a USB stick and start it at the laser's panel.",
  "PiLight shows the new language when it starts again.",
  "PiLight's own icons. Click one to replace it with an SVG file: it's kept in a new icon set, “My icons”.",
  "PiLight's sheet, printed at 100 %: the most exact",

@@ -82,6 +82,12 @@ same laser as before, for every power. Where the data came from:
 - Lens sizes are not all confirmed. Field calibration (Laser Settings ▸ Advanced) corrects them, and a manufacturer's EZCAD
   files load in Add Laser.
 
+## TopWisdom
+
+- TopWisdom CO2 laser (2026-12-19): the `.out` job file was worked out only by saving our own drawings with AutoLaser
+  V3.5.4 and comparing the files (`crates/core/src/topwisdom_job.rs`). Origin at the rear right, as AutoLaser's default
+  machine. The work area is a common size, for the user to change. Never run on a real one.
+
 ## Lens files (`lens/*.json`)
 
 A lens file holds the manufacturer's lens corrections (`.cor`, read into `{unitsPerMm, dx, dy}` as `jcz::CorTable`),

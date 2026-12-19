@@ -4,7 +4,7 @@ import { api } from "../api";
 import { getState, setState, toast } from "../store";
 import type { Machine } from "../types";
 import { galvoCard } from "../caps";
-import { simulating } from "../connKinds";
+import { savesOnly, simulating } from "../connKinds";
 import { disconnectLaser } from "./laser";
 
 // ---------------------------------------------------------------- bug reports
@@ -29,7 +29,7 @@ export function openSetupChecklist() {
  *  laser (just added), or the one picked in the Laser pane, or none yet. `runBy`: go straight to testing PiLight. */
 export function openLaserTest(m?: Machine, runBy?: "pilight") {
   const s = getState();
-  const now = s.machine && !s.machine.virtualLaser && !s.machine.fileOnly ? { ...s.machine, connKind: s.connKind, address: s.address } : null;
+  const now = s.machine && !s.machine.virtualLaser && !savesOnly(s.machine) ? { ...s.machine, connKind: s.connKind, address: s.address } : null;
   // the test is of the laser itself
   if (simulating(s)) return toast("Press Stop Simulating in the Laser panel first, then test the laser itself.", "info");
   if (s.connected && m && s.machine?.id !== m.id) disconnectLaser();

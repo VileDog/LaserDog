@@ -1,0 +1,13 @@
+{
+  "pidev": 1,
+  "id": "com.topwisdom.co2",
+  "version": "1.0.0",
+  "manufacturer": "TopWisdom",
+  "model": "CO2 laser",
+  "author": "PiLight",
+  "app": "AutoLaser",
+  "about": "For a CO2 laser whose controller is a TopWisdom (TL and TX series), used with AutoLaser. PiLight doesn't connect to it: it saves each job as an .out file for you to carry to the laser on a USB stick. In our tests its files matched AutoLaser's own, but no job from PiLight has run on a real TopWisdom yet. Run the first one at low power on scrap, with a hand near the laser's stop button. The job starts from the origin you set at the laser's panel, wherever the design is on the work area. Set the work area to your laser's own.",
+  "laser": { "kind": "co2", "motion": "gantry", "watts": [40, 60, 80, 100, 130, 150], "workArea": { "x": 900, "y": 600, "origin": "rearRight" } },
+  "driver": { "id": "topwisdom" },
+  "connect": { "start": "file", "file": { "extension": "out" } }
+}

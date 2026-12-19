@@ -247,7 +247,7 @@ export interface Doc {
 }
 
 export type LaserKind = "diode" | "co2" | "fiber" | "mopa" | "uv";
-export type Controller = "grbl" | "bjjcz" | "bsl" | "ruida" | "xtool";
+export type Controller = "grbl" | "bjjcz" | "bsl" | "ruida" | "topwisdom" | "xtool";
 
 /** One galvo mirror: direction, scale (%) and distortion corrections (1 = none). */
 export interface GalvoAxis {

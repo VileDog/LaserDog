@@ -380,6 +380,22 @@ export const DRIVERS: DriverDescriptor[] = [
     },
     settings: { maxRate: n(1, undefined, "Top travel speed, mm/min (time estimates)"), accel: n(1), homeOnConnect: b() },
   },
+  {
+    // TopWisdom controllers (crates/core/src/topwisdom_job.rs): jobs saved as .out files for a USB stick, worked out from
+    // files AutoLaser saved (2026-12-19). Never run on a real one. PiLight can't connect to them.
+    id: "topwisdom", version: 1, name: "TopWisdom", controller: "topwisdom", label: "TopWisdom", makerApp: "AutoLaser",
+    note: "TopWisdom support is untested: no job from PiLight has run on one yet. Stay at the laser, and try a small job at low power on scrap first. The job starts from the origin you set at the laser's panel, not from where the design is on the work area.",
+    motion: ["gantry"], kinds: ["co2"], links: ["file"],
+    baseByKind: { co2: "co2-topwisdom" },
+    caps: { noRotary: true },
+    connect: { kinds: [["file", "Save job file"]], links: {} },
+    layerFields: {
+      default: ["speed", "power", "passes", "interval", "scanAngle", "overscan", "bidir", "dither", "airAssist", "tabs", "overcut", "leadIn", "perforate"],
+      optional: [],
+      limits: { power: { min: 0, max: 100 }, speed: { min: 0.1, max: 2000 } },
+    },
+    settings: { maxRate: n(1, undefined, "Top travel speed, mm/min (time estimates)"), accel: n(1) },
+  },
 ];
 
 /** A laser's full set of driver options: the driver's defaults, its profile's values, then the device's own. */
@@ -401,6 +417,7 @@ export function driverOf(m: { controller?: string; family?: string } | null | un
     case "bjjcz": return driverById("jcz");
     case "bsl": return driverById("bsl");
     case "ruida": return driverById("ruida");
+    case "topwisdom": return driverById("topwisdom");
     case "xtool": return driverById(m.family === "xtool-d" ? "xtool-d" : m.family === "xtool-s1" ? "xtool-s1" : "xtool-v2");
     default: return undefined;
   }

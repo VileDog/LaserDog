@@ -17,7 +17,7 @@ import { DEFAULT_SETTINGS, entryId } from "../lib/library";
 import { LIGHTBURN_EXTENSIONS, addVendor, loadVendors, readLightBurnFile, removeVendorModel, type Vendor } from "../lib/lbvendor";
 import type { LbDevice } from "../lib/lbdev";
 import { machineFromDollars, parseDollars } from "../lib/grblSettings";
-import { LINK_LABEL, USB_ADDRESS, familyFor, fitsFound, isIp, isUsbAddress, linkOf, linksFor, type LinkKind } from "../lib/connKinds";
+import { LINK_LABEL, USB_ADDRESS, connKindsFor, familyFor, fitsFound, isIp, isUsbAddress, linkOf, linksFor, ownJobFile, savesOnly, type LinkKind } from "../lib/connKinds";
 import { capsFor } from "../lib/caps";
 import { tabForNewLaser } from "../lib/tabs";
 import { driverOf } from "../lib/pidev/drivers";
@@ -132,7 +132,7 @@ export function AddLaserWizard() {
     else if (materialCount) toast(`Added “${m.name}” with ${materialCount} material setting${materialCount === 1 ? "" : "s"} in the Material Library.`);
     else toast(extra.length ? `Added “${m.name}” (now selected) and ${extra.map((x) => `“${x}”`).join(", ")}.` : `Added “${m.name}”. It's now the selected laser.`);
     if (trial) return void simulateLaser();
-    if (testAfter && !m.virtualLaser && !m.fileOnly) openLaserTest(m, "pilight");
+    if (testAfter && !m.virtualLaser && !savesOnly(m)) openLaserTest(m, "pilight");
   };
   const steps = trial ? ["How", "Laser", "Name"] : path === "find" ? ["How", "Find", "Name"] : ["How", "Laser", "Connection", "Name"];
   const at = step === "choose" ? 0 : step === "name" ? steps.length - 1 : step === "connect" ? 2 : 1;
@@ -182,7 +182,7 @@ export function AddLaserWizard() {
             <div className="wiz-form">
               <p className="wiz-lead">Which laser? The test takes five short steps.</p>
               <div className="wiz-trouble">
-                {machines.filter((x) => !x.virtualLaser && !x.fileOnly).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })).map((x) => (
+                {machines.filter((x) => !x.virtualLaser && !savesOnly(x)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })).map((x) => (
                   <button key={x.id} className="btn" onClick={() => { setState({ addLaserOpen: false }); openLaserTest(x); }}>{x.name}</button>
                 ))}
                 <button className="btn" onClick={() => { setTestAfter(true); setPath("model"); go("model"); }}>It isn't added yet: add it first</button>
@@ -253,7 +253,7 @@ function Summary({ m }: { m: Machine }) {
   // a real laser starts with the placeholder connection "virtual": until a link is picked, say so
   const conn = Object.keys(links).length && !Object.values(links).includes(m.connKind ?? "virtual") && m.connKind !== "file" ? "Not chosen yet"
     : m.connKind === "virtual" || !m.connKind ? "Virtual Laser"
-    : m.connKind === "file" ? driverOf(m)?.id === "ruida" ? "Saves a job file" : "Saves a G-code file"
+    : m.connKind === "file" ? ownJobFile(m) ? "Saves a job file" : "Saves a G-code file"
     : m.connKind === "serial" ? `USB ${m.address || "(port chosen when connecting)"}`
     // "usb" isn't an address to show: PiLight finds the laser on its cable
     : isUsbAddress(m.address) ? "USB (found when connecting)"
@@ -806,7 +806,7 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
   useEffect(() => {
     if (!auto) return; // Laser Settings changes nothing by itself
     const ls = Object.keys(links) as LinkKind[];
-    if (!ls.length) up({ connKind: m.fileOnly ? "file" : "virtual", link: undefined, address: "" });
+    if (!ls.length) up({ connKind: connKindsFor(m)[0][0], link: undefined, address: "" });
     else if (ls.length === 1 && !link) {
       // nothing to ask: take the only connection (a port is still picked below for USB serial)
       const l = ls[0], kind = links[l]!;
@@ -824,7 +824,9 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
     return (
       <div className="wiz-form">
         {m.connKind === "file"
-          ? <p className="wiz-lead">PiLight saves each job as a G-code file, with the laser's own start and end code, for you to send with {m.maker ? `${m.maker}'s` : "the manufacturer's"} app or copy to the laser.</p>
+          ? ownJobFile(m)
+            ? <p className="wiz-lead">PiLight can't connect to this laser. It saves each job as the laser's own file, for you to carry to the laser on a USB stick.</p>
+            : <p className="wiz-lead">PiLight saves each job as a G-code file, with the laser's own start and end code, for you to send with {m.maker ? `${m.maker}'s` : "the manufacturer's"} app or copy to the laser.</p>
           : <p className="wiz-lead">This laser shows its jobs burning in the Virtual Laser window.</p>}
         <Summary m={m} />
       </div>
