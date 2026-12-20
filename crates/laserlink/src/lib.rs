@@ -8,6 +8,7 @@ pub mod readable;
 pub mod recorder;
 pub mod redact;
 pub mod serialports;
+pub mod serialwrite;
 pub mod usbscan;
 
 /// The operating system and its version, for bug reports ("macOS 26.2", "Windows 11 (10.0.26100)", "Ubuntu 24.04 LTS").

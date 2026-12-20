@@ -141,7 +141,8 @@ impl<R: Runtime> Session<R> for Grbl {
                 break;
             }
             let l = self.manual.pop_front().unwrap();
-            if self.link.write_all(format!("{l}\n").as_bytes()).is_err() {
+            if let Err(e) = self.link.write_all(format!("{l}\n").as_bytes()) {
+                h.console("error", format!("Connection lost: {e}"));
                 return Next::Quit;
             }
             h.console("tx", l.clone());
@@ -152,7 +153,8 @@ impl<R: Runtime> Session<R> for Grbl {
             if used(&self.inflight) + l.len() + 1 > flow.rx_limit && !self.inflight.is_empty() {
                 break;
             }
-            if self.link.write_all(format!("{l}\n").as_bytes()).is_err() {
+            if let Err(e) = self.link.write_all(format!("{l}\n").as_bytes()) {
+                h.console("error", format!("Connection lost: {e}"));
                 return Next::Quit;
             }
             self.inflight.push_back((l.len() + 1, Some(self.job_idx), Instant::now()));
@@ -162,7 +164,8 @@ impl<R: Runtime> Session<R> for Grbl {
 
         // ---- status polling
         if flow.poll_status && self.last_poll.elapsed() > Duration::from_millis(150) {
-            if self.link.write_all(b"?").is_err() {
+            if let Err(e) = self.link.write_all(b"?") {
+                h.console("error", format!("Connection lost: {e}"));
                 return Next::Quit;
             }
             self.last_poll = Instant::now();
