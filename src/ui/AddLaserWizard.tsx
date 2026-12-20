@@ -29,12 +29,13 @@ import { LaserDeviceEditor } from "./LaserDeviceEditor";
 import { LaserTree } from "./LaserTree";
 import { devicesMatching, matchCatalog, reportsAs, type Match, type Seen } from "../lib/pidev/match";
 import { fmtLen, fmtSizeU } from "../lib/units";
+import { isPlasma, newPlasmaCutter } from "../lib/plasma";
 
 type Path = "find" | "model" | "custom";
 type Step = "choose" | Path | "trouble" | "connect" | "name";
 type Found = Awaited<ReturnType<typeof api.findLasers>>[number];
 
-const KIND_BASE: Record<LaserKind, string> = { diode: "diode-10w", co2: "co2-60w", fiber: "fiber-30w", mopa: "mopa-60w", uv: "uv-5w" };
+const KIND_BASE: Record<LaserKind, string> = { diode: "diode-10w", co2: "co2-60w", fiber: "fiber-30w", mopa: "mopa-60w", uv: "uv-5w", plasma: "diode-10w" };
 const ico = (d: string) => (
   <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
 );
@@ -46,6 +47,7 @@ const PATHS: [Path, string, string, ReactNode][] = [
 
 // the two badges under the ways of adding a laser
 const VIRTUAL_ICON = ico("M3 4h18v12H3zM8 20h8M12 16v4M12 7l3 1.5v3L12 13l-3-1.5v-3zM12 10v3M9 8.5l3 1.5 3-1.5");
+const PLASMA_ICON = ico("M8 2h8v5l-2.5 4h-3L8 7zM12 11v6M3 17h6M15 17h6M9.5 20l-1 2M14.5 20l1 2M12 20v2");
 const STOP_ICON = ico("M8.2 2h7.6L22 8.2v7.6L15.8 22H8.2L2 15.8V8.2zM12 7v6M12 16.5v.5");
 
 export function AddLaserWizard() {
@@ -165,6 +167,11 @@ export function AddLaserWizard() {
                   <b>{tr("I don't have a laser yet")}</b>
                   <span>{tr("Pick one you'd like to try. PiLight simulates it, with your jobs burning in a 3D window.")}</span>
                 </button>
+                <button className="wiz-path" onClick={() => { setTrial(false); ready(newPlasmaCutter(base("diode-10w")), true); }}>
+                  {PLASMA_ICON}
+                  <b>{tr("Plasma cutter")}</b>
+                  <span>{tr("A torch on a GRBL board. PiLight saves the G-code file, and you run it with your usual program.")}</span>
+                </button>
                 <button className="wiz-path stop" onClick={() => {
                   setTrial(false);
                   go("trouble");
@@ -245,7 +252,7 @@ export function AddLaserWizard() {
 
 /** What the laser will be set up as. */
 function Summary({ m }: { m: Machine }) {
-  const kind = { diode: "Diode", co2: "CO2", fiber: "Fiber", mopa: "MOPA", uv: "UV" }[m.kind];
+  const kind = { diode: "Diode", co2: "CO2", fiber: "Fiber", mopa: "MOPA", uv: "UV", plasma: tr("Plasma") }[m.kind];
   const link = linkOf(m);
   const links = linksFor(m);
   // a real laser starts with the placeholder connection "virtual": until a link is picked, say so
@@ -259,7 +266,7 @@ function Summary({ m }: { m: Machine }) {
   const extras = [m.autoFocus && "auto focus", m.camera && "camera", m.homeOnConnect && tr("homes when connected"), m.zAxis && "motorized Z"].filter(Boolean);
   return (
     <div className="wiz-summary">
-      <div><span>{tr("Laser")}</span>{kind} {m.watts} W · {m.motion === "galvo" ? "galvo" : "gantry"}</div>
+      <div><span>{tr("Laser")}</span>{isPlasma(m) ? kind : <>{kind} {m.watts} W · {m.motion === "galvo" ? "galvo" : "gantry"}</>}</div>
       <div><span>{tr("Work area")}</span>{fmtSizeU(m.bedW, m.bedH, getState().units)}{m.maxHeight ? (" " + tr("· {maxHeight} tall", { maxHeight: String(fmtLen(m.maxHeight, getState().units)) })) : ""}</div>
       <div><span>{tr("Controller")}</span>{driverOf(m)?.label ?? tr("Unknown")}</div>
       <div><span>{tr("Connection")}</span>{conn}</div>

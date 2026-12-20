@@ -106,6 +106,10 @@ impl RotaryMap {
 }
 
 pub fn emit_gcode(job: &Job, m: &Machine, dialect: &Dialect, arc_count: &mut usize) -> String {
+    // a torch is never left to S0 between cuts, whatever the board
+    if crate::plasma::is_plasma(m) {
+        return crate::plasma::emit(job, m);
+    }
     let mut out = String::with_capacity(job.sections.iter().map(|s| s.moves.len() * 24).sum::<usize>() + 512);
     let blocks = &m.gcode;
     for l in crate::machine::GcodeBlocks::lines(&blocks.header) {

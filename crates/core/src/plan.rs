@@ -62,7 +62,7 @@ pub(crate) struct Builder {
     pub(crate) moves: Vec<Mv>,
     /// what this section has before `moves`
     before: Moves,
-    pos: Pt,
+    pub(crate) pos: Pt,
     rapid_feed: f64,
     /// whether this section has moved to its start yet: each section begins with a laser-off move, even to where the
     /// beam should already be. The head may be anywhere when a job starts, and a driver may leave out the section
@@ -78,13 +78,18 @@ impl Builder {
     pub(crate) fn at(pos: Pt, placed: bool, rapid_feed: f64) -> Self {
         Builder { pos, placed, rapid_feed, ..Default::default() }
     }
-    fn rapid(&mut self, p: Pt) {
+    pub(crate) fn rapid(&mut self, p: Pt) {
         if self.placed && p.dist(self.pos) < 1e-6 {
             return;
         }
         self.placed = true;
         self.moves.push(Mv { x: p.x, y: p.y, power: 0.0, feed: self.rapid_feed, rapid: true });
         self.pos = p;
+    }
+    /// A way in that's always a move of its own, even from where the last cut ended: a torch pierces there.
+    pub(crate) fn pierce(&mut self, p: Pt) {
+        self.placed = false;
+        self.rapid(p);
     }
     pub(crate) fn cut(&mut self, p: Pt, power: f64, feed: f64) {
         if p.dist(self.pos) < 1e-9 {
@@ -271,6 +276,15 @@ fn plan_layers(
             .map(|p| p.resolved(CURVE_TOL))
             .filter(|p| p.pts.len() >= 2 && area.reaches(&path_bbox(p)))
             .collect();
+        if crate::plasma::is_plasma(machine) {
+            crate::plasma::check(layer, &items, machine)?;
+            crate::plasma::plan(b, &paths, layer, notes);
+            let moves = b.take_section();
+            if !moves.is_empty() {
+                sections.push(Section { layer: layer.clone(), moves, depth: 0.0, repeat: 1 });
+            }
+            continue;
+        }
         let paths = if crate::kerf::applies(layer) {
             let (moved, said) = crate::kerf::compensate(&paths, layer);
             notes.extend(said);

@@ -33,7 +33,7 @@ import type { Pt } from "../lib/types";
 import { useKeyTip } from "./keyTip";
 import { t } from "../lib/i18n";
 
-const KIND_LABEL: Record<string, string> = { diode: t("Diode"), co2: "CO2", fiber: t("Fiber"), mopa: "MOPA", uv: "UV" };
+const KIND_LABEL: Record<string, string> = { diode: t("Diode"), co2: "CO2", fiber: t("Fiber"), mopa: "MOPA", uv: "UV", plasma: t("Plasma") };
 
 export function fmtTime(s: number) {
   if (!isFinite(s)) return "—";
@@ -278,7 +278,7 @@ export function LaserPane() {
               <span className={`badge k-${machine.kind}`}>{KIND_LABEL[machine.kind]}</span>
               <span>{machine.motion === "galvo" ? t("Galvo") : t("Gantry")}</span>
               <span>{fmtSizeU(machine.bedW, machine.bedH, units)}</span>
-              <span>{machine.watts} W</span>
+              {machine.kind !== "plasma" && <span>{machine.watts} W</span>}
               {sim && <span className="sim-tag" title={t("Simulated: nothing burns")}>{t("Simulated")}</span>}
               <span className={`conn-dot ${connected ? "on" : ""}`}>{connected ? status?.state ?? t("Connected") : t("Offline")}</span>
             </div>
