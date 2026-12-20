@@ -4,13 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { autoK1, calibrate, type CameraCalib } from "../lib/camera";
 import { findSquares, squareLayout } from "../lib/camSquares";
-import { addAlignSquares, removeAlignSquares } from "../lib/alignSquares";
+import { startJob, stopLaser } from "../lib/actions";
+import { SQUARES_LAYER } from "../lib/alignSquares";
 import { CAMERA_SIZES, NET, PHOTO, XTOOL_CAM, cameraError, cameraSize, closeCamera, freshFrame, openDeviceId, setCameraSize, grabFrame, isNet, isStill, netUrl, snapNet, lastBlobs, listCameras, surveyXtool, loadPhoto, openCamera, refreshXtool, saveCalibs, snapXtool, sourceElement, updateOverlay } from "../lib/cameraRuntime";
 import { X1_SURVEY_V, x1CalibAt, x1ModelFromBlobs, x1Place, x1Predict } from "../lib/xcamAlign";
 import { capsFor } from "../lib/caps";
 import { Num, PopSelect } from "./fields";
-import { getState, setState, toast, useStore } from "../lib/store";
-import type { Pt } from "../lib/types";
+import { commit, getState, setState, toast, useStore } from "../lib/store";
+import type { Layer, Pt } from "../lib/types";
+import { BurnFields } from "./CalibrateDialog";
 import { Toggle } from "./fields";
 import { bedUpY } from "../lib/coords";
 import { fmtLenU } from "../lib/units";
@@ -40,7 +42,11 @@ export function CameraAlign() {
   const [clicks, setClicks] = useState<Pt[]>([]);
   const [k1, setK1] = useState(0);
   const [autoLens, setAutoLens] = useState(true);
-  const [removeMarks, setRemoveMarks] = useState(true);
+  // the squares, on the Calibrate dialog's page (its Camera tab puts them there)
+  const squares = useStore((s) => s.doc.layers.find((l) => l.name === SQUARES_LAYER));
+  const connected = useStore((s) => s.connected);
+  const running = useStore((s) => !!s.progress?.running);
+  const progress = useStore((s) => (s.progress?.running && s.progress.total ? Math.floor((100 * s.progress.acked) / s.progress.total) : 0));
   const live = useRef<HTMLDivElement>(null);
   const pic = useRef<HTMLCanvasElement>(null);
   const [hover, setHover] = useState<Pt | null>(null);
@@ -104,7 +110,14 @@ export function CameraAlign() {
   }, [frame, clicks]);
 
   if (!openState || !machine) return null;
-  const close = () => setState({ cameraAlignOpen: false });
+  const close = () => {
+    if (getState().progress?.running) return toast(t("A job is running. Stop it first, then close."), "info");
+    setState({ cameraAlignOpen: false });
+  };
+  const setLayer = (patch: Partial<Layer>) => {
+    const doc = getState().doc;
+    commit({ ...doc, layers: doc.layers.map((l) => (l.name === SQUARES_LAYER ? { ...l, ...patch } : l)) });
+  };
 
   const useCamera = async (id: string) => {
     setErr("");
@@ -307,7 +320,6 @@ export function CameraAlign() {
     };
     setState((s) => ({ cameraCalibs: { ...s.cameraCalibs, [machine.id]: calib }, cameraOverlay: true }));
     saveCalibs();
-    if (removeMarks) removeAlignSquares();
     updateOverlay();
     const u = getState().units, d = u === "in" ? 4 : 2;
     toast(t("Camera aligned — accuracy {rmsMm} (worst square {maxMm}).", { rmsMm: String(fmtLenU(result.rmsMm, u, d)), maxMm: String(fmtLenU(result.maxMm, u, d)) }));
@@ -327,7 +339,7 @@ export function CameraAlign() {
               <span key={s} className={s === step ? "on" : ""}>{i + 1}. {{ source: t("Camera"), marks: t("Engrave squares"), click: t("Find squares"), result: t("Check") }[s]}</span>
             ))}
           </div>}
-          <button className="icon-btn" onClick={close}>✕</button>
+          <button className="icon-btn" disabled={running} onClick={close}>✕</button>
         </header>
         <div className="align-body">
           {step === "source" && (
@@ -389,8 +401,19 @@ export function CameraAlign() {
           {step === "marks" && (
             <div className="marks-help">
               <p><b>1.</b>{" "}{t("Lay a letter sheet (8.5 × 11 in) of black scratch paper landscape, close to the middle of the bed, and focus the laser on it.")}</p>
-              <p><b>2.</b>{" "}{t("Add the alignment squares and engrave")}{" "}<i>{t("only")}</i>{" "}{t("that layer (switch the other layers' output off). Change its power and speed first if they don't suit your laser.")}</p>
-              <button className="btn primary" onClick={() => { addAlignSquares(machine); toast(t("Added 9 alignment squares on their own layer: Start the job to engrave them.")); }}>{t("Add alignment squares to the design")}</button>
+              <p><b>2.</b>{" "}{t("Check the settings suit your laser, then engrave the nine squares.")}</p>
+              {squares && (
+                <div className="calibrate-settings">
+                  <BurnFields m={machine} layer={squares} setLayer={setLayer} />
+                  <Num label={t("DPI")} value={Math.round(25.4 / squares.interval)} min={25} max={1000} step={10} digits={0} onChange={(v) => setLayer({ interval: 25.4 / v })} />
+                </div>
+              )}
+              <div className="row">
+                {running
+                  ? <><button className="btn" onClick={() => stopLaser()}>{t("Stop")}</button><span className="spinner" />{progress} %</>
+                  : <button className="btn go" disabled={!connected || !squares} onClick={() => startJob()}>{t("Run")}</button>}
+                {!connected && <span className="muted-text">{t("Connect to the laser first, then calibrate it.")}</span>}
+              </div>
               <p className="muted-text">{t("Already engraved the squares? Skip straight to the next step. PiLight finds them in the picture by itself.")}</p>
               <svg viewBox={`0 0 ${machine.bedW} ${machine.bedH}`} className="bed-mini">
                 <rect width={machine.bedW} height={machine.bedH} style={{ fill: "var(--bed)", stroke: "var(--grid-major)" }} />
@@ -436,14 +459,13 @@ export function CameraAlign() {
                   </label>
                 )}
                 {autoLens && <div className="muted-text">{t("Lens correction found:")}{" "}{result.k.toFixed(3)}</div>}
-                <Toggle label={t("Remove the alignment squares from the design")} value={removeMarks} onChange={setRemoveMarks} />
               </div>
             )
           )}
           {err && <div className="warning">⚠ {err}</div>}
         </div>
         <footer>
-          {step !== "source" && <button className="btn" onClick={() => setStep(step === "result" ? "click" : step === "click" ? "marks" : "source")}>{t("Back")}</button>}
+          {step !== "source" && <button className="btn" disabled={running} onClick={() => setStep(step === "result" ? "click" : step === "click" ? "marks" : "source")}>{t("Back")}</button>}
           <span className="spacer" />
           {step === "source" && device === XTOOL_CAM && !!profile && (
             <>
@@ -452,7 +474,7 @@ export function CameraAlign() {
             </>
           )}
           {step === "source" && device !== XTOOL_CAM && <button className="btn primary" disabled={!sourceElement() || snapping} onClick={() => setStep("marks")}>{t("Next")}</button>}
-          {step === "marks" && <button className="btn primary" disabled={snapping} onClick={capture}>{snapping ? <><span className="spinner" />{t("Taking a photo…")}</> : t("Squares are engraved — take picture")}</button>}
+          {step === "marks" && <button className="btn primary" disabled={snapping || running} onClick={capture}>{snapping ? <><span className="spinner" />{t("Taking a photo…")}</> : t("Squares are engraved — take picture")}</button>}
           {step === "click" && (
             <>
               {device !== PHOTO && <button className="btn" disabled={snapping} onClick={capture}>{snapping ? <><span className="spinner" />{t("Taking a photo…")}</> : t("Retake")}</button>}

@@ -2,7 +2,7 @@
 // first setting for black scratch paper; on the Calibrate dialog's own page, removed again when it closes.
 import { workArea } from "./workArea";
 import { rotarySteps } from "./rotarySteps";
-import { commit, getState, makeLayer, newId } from "./store";
+import { getState, makeLayer, newId } from "./store";
 import { squareBurn, squareLayout, squarePaths } from "./camSquares";
 import type { Doc, Item, Layer, Machine } from "./types";
 
@@ -31,20 +31,12 @@ export function withSquares(m: Machine): Doc {
   return { ...doc, layers, items: [...doc.items.filter((i) => i.layerId !== layer.id), ...squareItems(m, layer.id)] };
 }
 
-/** Put the squares in the current design (CameraAlign: a camera over the bed) and make their layer current. */
-export function addAlignSquares(m: Machine) {
+/** Calibrate ▸ Camera's own page: the squares and nothing else (a leftover page may still hold a ruler square). */
+export function withOnlySquares(m: Machine): Doc {
   const doc = withSquares(m);
-  commit(doc, { activeLayerId: doc.layers.find((l) => l.name === SQUARES_LAYER)!.id });
+  const layer = doc.layers.find((l) => l.name === SQUARES_LAYER)!;
+  return { ...doc, layers: [layer], items: doc.items.filter((i) => i.layerId === layer.id) };
 }
-
-/** Take the squares out of the design again. */
-export function removeAlignSquares() {
-  const doc = getState().doc;
-  const gone = new Set(doc.layers.filter((l) => l.name === SQUARES_LAYER || OLD_LAYERS.includes(l.name)).map((l) => l.id));
-  if (gone.size) commit({ ...doc, layers: doc.layers.filter((l) => !gone.has(l.id)), items: doc.items.filter((i) => !gone.has(i.layerId)) });
-}
-
-const OLD_LAYERS = ["Camera alignment targets", "Camera alignment marks"];
 
 // ---- the ruler test (gantries without a camera that can measure the burn; the user, 2026-12-08): one outlined square
 // in the bed's middle, measured with a ruler, gives Scale X / Y

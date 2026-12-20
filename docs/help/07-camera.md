@@ -77,16 +77,15 @@ For a camera you've added, open **Tools ▸ Calibrate Laser… ▸ Camera** and 
    pick a photo taken from straight above. For a camera on the network, choose **Network camera…**, type the web
    address of its picture and press **Take a picture**. Press **Next**.
 2. **Engrave squares**: lay a letter sheet (8.5 × 11 in) of black scratch paper landscape, close to the middle of the
-   bed, and focus the laser on it. Press **Add alignment squares to the design**: nine squares go on a layer of
-   their own, "Alignment squares". Engrave only that layer: switch the other layers' output off, change the layer's
-   power and speed first if they don't suit your laser, and press **Start**. When they're done, press
+   bed, and focus the laser on it. Change the speed and power if they don't suit your laser, then press
+   **Run**. PiLight engraves nine small squares; your own design isn't touched. When they're done, press
    **Squares are engraved — take picture**.
 3. **Find squares**: PiLight finds the squares in the picture by itself. If it can't, click the centre of each
    square in order, as the window asks (a magnifier helps you hit the middle). **Undo last** takes back a click and
    **Retake** takes a new picture. Then press **Check alignment**.
 4. **Check**: the window shows how accurate the fit is (excellent, good or poor). Leave
-   **Correct lens distortion automatically** on unless you know better. Choose whether to
-   **Remove the alignment squares from the design**, then press **Save alignment**.
+   **Correct lens distortion automatically** on unless you know better, then press
+   **Save alignment**.
 
 > **Note:** The camera must not move after you line it up. Line it up again if you bump it or change the lid
 > height.

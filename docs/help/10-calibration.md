@@ -232,14 +232,13 @@ up with where the laser burns, so photos on the canvas show exactly where things
 
 1. Press **Align the camera…** (or **Align again…**). The **Align camera** window opens.
 2. Pick the camera over your laser, or **Use a photo of the bed…** taken from directly above. Press **Next**.
-3. Lay a letter sheet of black scratch paper landscape near the middle of the bed and focus on it. Press **Add
-   alignment squares to the design**, then engrave only that layer (switch the other layers' output off). Change its
-   power and speed first if they don't suit your laser.
+3. Lay a letter sheet of black scratch paper landscape near the middle of the bed and focus on it. Change the
+   speed and power if they don't suit your laser, then press **Run**. PiLight engraves nine small squares.
 4. Press **Squares are engraved — take picture**. PiLight finds the squares by itself. If it needs help, click the
    centre of each square in turn as it asks.
 5. Press **Check alignment**. PiLight shows the accuracy (average and worst square). Leave **Correct lens distortion
    automatically** on unless the fit is poor.
-6. Press **Save alignment**. **Remove the alignment squares from the design** tidies them away.
+6. Press **Save alignment**. Your own design isn't touched.
 
 The camera must not move after this. Align again if you bump it or change the lid height.
 

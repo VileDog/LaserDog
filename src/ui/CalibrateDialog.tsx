@@ -16,11 +16,11 @@ import { useEffect, useRef, useState } from "react";
 import { addPage, allPages, commit, getState, removePage, setState, switchPage, toast, useStore } from "../lib/store";
 import { capsFor, galvoCard, linkCaps } from "../lib/caps";
 import { findSquares, laserCorrection, squareLayout } from "../lib/camSquares";
-import { ROTARY_LAYER, RULER_LAYER, SQUARES_LAYER, rotaryCorrected, rotaryFix, rotaryLayer, rotarySide, rulerLayer, rulerScale, rulerSide, squaresLayer, withRotarySquare, scaleSides, withRulerSquare, withScaleSquares, withSquares } from "../lib/alignSquares";
+import { ROTARY_LAYER, RULER_LAYER, SQUARES_LAYER, rotaryCorrected, rotaryFix, rotaryLayer, rotarySide, rulerLayer, rulerScale, rulerSide, squaresLayer, withRotarySquare, scaleSides, withRulerSquare, withScaleSquares, withOnlySquares, withSquares } from "../lib/alignSquares";
 import * as cam from "../lib/cameraRuntime";
 import { saveMachine } from "../lib/machineSettings";
 import { layerFieldsFor } from "../lib/pidev/layerFields";
-import { frameJob, setFlatJobs, startJob, stopLaser } from "../lib/actions";
+import { frameJob, setFlatJobs, setJobsOnBed, startJob, stopLaser } from "../lib/actions";
 import { api } from "../lib/api";
 import { burnScales, flat, forgetBurn, lensResult, rememberBurn, scaleResult, scalesOf, squaresRatio, type SquareRead } from "../lib/galvoCal";
 import { fmtLenU } from "../lib/units";
@@ -138,7 +138,7 @@ export function CalibrateDialog() {
           {cur === "lens" && <LensTab m={m} />}
           {cur === "redDot" && <RedDotAlign m={m} set={saveGalvo} />}
           {cur === "timing" && <DelayTest m={m} set={saveGalvo} />}
-          {cur === "camera" && <CameraTab hasCalib={!!calib} rms={calib?.rmsMm} />}
+          {cur === "camera" && <CameraTab m={m} page={page} hasCalib={!!calib} rms={calib?.rmsMm} />}
           {cur === "rotary" && <RotaryTab m={m} page={page} />}
           {cur === "rotaryLine" && <RotaryLineTab m={m} />}
         </div>
@@ -795,7 +795,7 @@ function RotaryLineTab({ m }: { m: Machine }) {
 
 /** A calibration burn's laser settings, as the layer pane has them for this laser (the user, 2026-12-10): Speed,
  *  then Power, Frequency and Q-Pulse where the laser's layers have them (no Power on the Omni 1). */
-function BurnFields({ m, layer, setLayer }: { m: Machine; layer: Layer; setLayer: (p: Partial<Layer>) => void }) {
+export function BurnFields({ m, layer, setLayer }: { m: Machine; layer: Layer; setLayer: (p: Partial<Layer>) => void }) {
   const f = layerFieldsFor(m);
   const r = f.range;
   return (
@@ -936,8 +936,14 @@ function LensTab({ m }: { m: Machine }) {
 
 // ---------------------------------------------------------------- a camera over the bed
 
-function CameraTab({ hasCalib, rms }: { hasCalib: boolean; rms?: number }) {
+function CameraTab({ m, page, hasCalib, rms }: { m: Machine; page: PageRef; hasCalib: boolean; rms?: number }) {
   const units = useStore((s) => s.units);
+  // the squares go on the dialog's own page, for Align camera's Run (issue 62: that window covers the Job pane's Start,
+  // so there was no way to run them)
+  useCalibrationPage(page, () => squaresLayer(m));
+  useFlatJobs();
+  useEffect(() => { setJobsOnBed(true); return () => setJobsOnBed(false); }, []);
+  useEffect(() => { commit(withOnlySquares(m), { selection: [] }); }, []);
   return (
     <div className="calibrate-camera">
       <MenuIcon id="tools.calibrate" size={28} />

@@ -52,17 +52,20 @@ export function setFlatJobs(on: boolean) { flatJobs = on; }
  *  Ortur, 2026-12-16). The laser's own Start From stays as it is. */
 let jobsHere = false;
 export function setJobsHere(on: boolean) { jobsHere = on; }
-const startMode = (m: Machine | null) => (jobsHere ? "current" : m?.startFrom?.mode);
+/** Lining up a camera over the bed: its squares have to go exactly where they're drawn, whatever Start From says. */
+let jobsOnBed = false;
+export function setJobsOnBed(on: boolean) { jobsOnBed = on; }
+const startMode = (m: Machine | null) => (jobsOnBed ? "absolute" : jobsHere ? "current" : m?.startFrom?.mode);
 function placedMachine(given0: Machine): Machine {
   const given = flatJobs && given0.rotary?.enabled ? { ...given0, rotary: { ...given0.rotary, enabled: false } } : given0;
   // the manufacturer's pages' G-code, with this laser's values (docs/PIDEV.md §11.6)
   const sends = pageSendsFor(given);
   const m = sends.length ? { ...given, pageSends: sends } : given;
-  const sf: Machine["startFrom"] = jobsHere ? { ...m.startFrom, mode: "current", anchor: 6 } : m.startFrom;
+  const sf: Machine["startFrom"] = jobsOnBed ? { ...m.startFrom, mode: "absolute" } : jobsHere ? { ...m.startFrom, mode: "current", anchor: 6 } : m.startFrom;
   const st = getState().status;
   // a user origin doesn't move the job with the head, but the head goes back where it was afterwards
   if (sf?.mode === "user" && getState().connected && st?.hasPos) return { ...m, startFrom: { ...sf, headX: st.x, headY: st.y, headKnown: true } };
-  if (sf?.mode !== "current") return m;
+  if (sf?.mode !== "current") return sf === m.startFrom ? m : { ...m, startFrom: sf };
   if (!getState().connected || !st?.hasPos) return { ...m, startFrom: { ...sf, mode: "absolute" } };
   return { ...m, startFrom: { ...sf, headX: st.x, headY: st.y, headKnown: true } };
 }
@@ -74,7 +77,7 @@ function withinRanges<D extends Pick<import("../types").Doc, "layers" | "items">
   return layers === doc.layers || layers.every((l, i) => l === doc.layers[i]) ? doc : { ...doc, layers };
 }
 
-const headKey = (m: Machine) => (m.startFrom?.headKnown ? `${m.startFrom.mode}:${m.startFrom.headX.toFixed(2)},${m.startFrom.headY.toFixed(2)}` : "") + (flatJobs ? ":flat" : "");
+const headKey = (m: Machine) => (m.startFrom?.headKnown ? `${m.startFrom.mode}:${m.startFrom.headX.toFixed(2)},${m.startFrom.headY.toFixed(2)}` : "") + (flatJobs ? ":flat" : "") + (jobsOnBed ? ":bed" : "");
 
 export async function generateNow() {
   const s = getState();
