@@ -57,6 +57,29 @@ core in a native desktop app (Tauri 2).
 
 ## What's new
 
+### 0.32.0
+
+- **USB lasers on Windows no longer stop partway:** if the USB port was busy for a moment, PiLight could lose the laser in the
+  middle of a job. It now waits for the port, and says why if the connection is really lost.
+- **More than 70 new lasers** in **Add a Laser**: whole ranges from Aeon Laser, iKier, OMTech, Thunder Laser, Monport, Cloudray and
+  Sculpfun, plus the Mecpow X1. The ComMarker B6 and Omni 1 (70 mm lens), Cloudray MP-60 MOPA, Creality Falcon2, Mecpow X1,
+  NEJE 3 Pro and Sculpfun V5 (150 mm lens) are marked as working.
+- **Run only what's selected:** turn on **Selected only** in the Job panel to frame, run or save just the shapes you've selected.
+- **Text on a path keeps its path:** the path hides by itself and is never engraved. The button beside the text shows it
+  again, so you can change its shape, the offset or the side while the text follows.
+- **Tidier Laser Settings:** a new **Machine** tab holds the connection and the controller, and the tabs are shorter.
+- **Lens calibration in one place:** on galvo lasers, load, save or remove the correction file and PiLight's own calibration
+  together, in **Laser Settings ▸ Advanced**. A calibration is now always used when there is one. If you had switched
+  yours off, remove it there, or it's used again.
+- **Double-click a .pilight file** to open it in PiLight, on the Mac and Windows.
+- **Camera alignment has its own Run button:** engrave the nine squares straight from the **Align camera** window.
+- **AI assistants can add pictures** to your design.
+- **Also:** a drawing cursor that shows on any work area color, side panels that never cut off their tabs, **Setup Checklist…** in the
+  Help menu, and a laser search that also finds lasers at 460800 baud.
+
+The Windows USB fix, loading and saving a lens calibration, and the Run button for camera alignment haven't been tried on a real
+laser yet. Nor have the new lasers marked **unverified**. Stay at the laser, and start with a small job at low power.
+
 ### 0.31.0
 
 - **Photos in the Material Library:** keep pictures of your results with each setting, with notes, so you can see what a
@@ -764,7 +787,7 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
 | ComMarker COX (BSL galvo) | USB | ✓ Jobs, framing, auto focus |
 | ComMarker Omni 1 (JCZ / EZCAD galvo) | USB | ✓ Jobs, framing, lens corrections, field calibration |
 | Fiber, MOPA and UV galvos on JCZ (EZCAD2) or BSL cards: ComMarker, Monport, Cloudray, OMTech, Thunder Laser, Gweike, AtomStack M4, Mecpow X1, Sculpfun G20, G60, V5 and V12 | USB | Connect, frame and burn (✓ ComMarker B6 and B6 MOPA, ComMarker Omni X, Gweike G2 30 W, Mecpow X1, Sculpfun V5). MOPA lasers on BSL cards haven't been tried yet: start low, on scrap |
-| GRBL diode lasers: about 160 models from Atomstack, Creality, iKier, Longer, NEJE, Ortur, Sculpfun, TwoTrees and others | USB, network | ✓ (Ortur Aufero 2, Longer Nano, Sculpfun, Creality Falcon A1, AlgoLaser Delta 22 W, Acmer P1 (20 W), TwoTrees TTS-55 Pro, OMTech K40 with a GRBL board); the rest use the same GRBL driver |
+| GRBL diode lasers: about 170 models from Atomstack, Creality, iKier, Longer, NEJE, Ortur, Sculpfun, TwoTrees and others | USB, network | ✓ (Ortur Aufero 2, Longer Nano, Sculpfun, Creality Falcon A1, AlgoLaser Delta 22 W, Acmer P1 (20 W), TwoTrees TTS-55 Pro, OMTech K40 with a GRBL board); the rest use the same GRBL driver |
 | CO2 lasers on a Ruida controller | Network (Ethernet), USB, or an `.rd` file on a USB stick | ✓ Cuts and engraves (owners' reports: Monport Effi9S, OMTech SH-G350). Framing and Current Position may not work right yet. Start stores the job on the laser and you start it at its panel. No grayscale pictures, motorized Z or rotary yet |
 | xTool D1 / D1 Pro, S1 | Wi-Fi, USB | S1: an owner connected, homed and framed over USB; the jog buttons didn't move it, and no burn has been reported yet. D1: built, not yet tried on the laser |
 | xTool F2 Ultra | Wi-Fi, USB | ✓ Jobs, framing, camera, auto focus |
