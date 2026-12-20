@@ -55,12 +55,15 @@ The Windows version is new: it runs, but it hasn't been tried with many lasers y
 ### Linux
 
 The Linux version is new too, and hasn't been tried with many lasers yet. It's for Ubuntu 22.04, Linux Mint 21, Debian 12
-and anything newer, on a 64-bit Intel or AMD computer.
+and anything newer, on a 64-bit Intel or AMD computer, and for a Raspberry Pi 4 or 5 or another 64-bit ARM computer.
 
 - **Ubuntu, Debian, Mint:** download `PiLight_<version>_amd64.deb` and install it in a terminal with
   `sudo apt install ./PiLight_<version>_amd64.deb`
 - **Other distributions:** download `PiLight_<version>_amd64.AppImage`, make it executable with
   `chmod +x PiLight_<version>_amd64.AppImage`, and run it.
+- **Raspberry Pi and other 64-bit ARM computers:** download `PiLight_<version>_arm64.deb` and install it with
+  `sudo apt install ./PiLight_<version>_arm64.deb` (a Raspberry Pi 4 or 5 needs the 64-bit Raspberry Pi OS, 12 or
+  newer). Other ARM systems: `PiLight_<version>_aarch64.AppImage`. On a Pi 4 the 3D view takes a few seconds to open.
 - **USB lasers:** to let PiLight use a laser on a USB cable, add yourself to the `dialout` group once with
   `sudo usermod -aG dialout $USER`, then log out and back in.
 

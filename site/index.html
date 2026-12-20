@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PiLight - Freedom to Create</title>
-<meta name="description" content="PiLight: laser design and control for diode, CO2, fiber, MOPA and UV lasers. Free for macOS, Windows and Linux.">
+<meta name="description" content="PiLight: laser design and control for diode, CO2, fiber, MOPA and UV lasers. Free for macOS, Windows, Linux and Raspberry Pi.">
 <link rel="canonical" href="https://pilight.app/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="PiLight">
 <meta property="og:title" content="PiLight - Freedom to Create">
-<meta property="og:description" content="PiLight: laser design and control for diode, CO2, fiber, MOPA and UV lasers. Free for macOS, Windows and Linux.">
+<meta property="og:description" content="PiLight: laser design and control for diode, CO2, fiber, MOPA and UV lasers. Free for macOS, Windows, Linux and Raspberry Pi.">
 <meta property="og:url" content="https://pilight.app/">
 <meta property="og:image" content="https://pilight.app/video/pilight-promo.jpg">
 <meta property="og:image:width" content="1920">
@@ -42,13 +42,13 @@
   .tag { font-size: 20px; color: var(--weak); margin: 0 auto; max-width: 640px; }
   .dl-title { margin: 22px 0 0; font-weight: 600; font-size: 15px; color: var(--weak); text-transform: uppercase;
     letter-spacing: 0.6px; }
-  /* two by two (Mac and Windows, then the two Linux files), so no button is left alone on a row; one row of four on a
-     wide window, one column on phones */
+  /* two by two (Mac and Windows, the two Linux files, the two Raspberry Pi files), so no button is left alone on a
+     row; two rows of three on a wide window, one column on phones */
   .downloads { display: grid; grid-template-columns: repeat(2, minmax(0, 320px)); gap: 12px; justify-content: center;
     margin: 14px 0 8px; }
   @media (max-width: 560px) { .downloads { grid-template-columns: minmax(0, 360px); } }
-  /* a wide window: one row of four, a little wider than the text column */
-  @media (min-width: 1220px) { .downloads { grid-template-columns: repeat(4, 280px); } }
+  /* a wide window: two rows of three */
+  @media (min-width: 1000px) { .downloads { grid-template-columns: repeat(3, 300px); } }
   .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px 20px;
     border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
     text-decoration: none; font-weight: 600; }
@@ -92,6 +92,8 @@
       <a class="btn" data-os="win" data-file="PiLight_{v}_x64-setup.zip" href="#" download><span>⬇ Download for Windows</span><small>Windows 10 and 11, 64-bit · .zip</small></a>
       <a class="btn" data-os="linux" data-file="PiLight_{v}_amd64.deb" href="#" download><span>⬇ Download for Linux</span><small>Ubuntu, Debian, Mint · .deb</small></a>
       <a class="btn" data-os="linux" data-file="PiLight_{v}_amd64.AppImage" href="#" download><span>⬇ Download for Linux</span><small>Other distributions · AppImage</small></a>
+      <a class="btn" data-os="pi" data-file="PiLight_{v}_arm64.deb" href="#" download><span>⬇ Download for Raspberry Pi</span><small>Pi 4 and 5, 64-bit · .deb</small></a>
+      <a class="btn" data-os="pi" data-file="PiLight_{v}_aarch64.AppImage" href="#" download><span>⬇ Download for ARM Linux</span><small>Other ARM systems · AppImage</small></a>
     </div>
     <p class="version" id="version">Free. <a href="#" id="all">All versions and release notes</a> · <a href="help/index.html">Help and user guide</a> · <a href="mission.html">Our mission</a> · <a href="help/driver-guide.html">Driver guide for manufacturers</a></p>
   </header>
@@ -136,8 +138,8 @@
     <div class="card"><h3>Keeps your laser's settings safe</h3><p>Back up a laser's settings and calibration to a file,
       and restore them on any computer.</p></div>
     <div class="card"><h3>Your language</h3><p>English, Deutsch, Español, Français, 简体中文, and more to come.</p></div>
-    <div class="card"><h3>Mac, Windows and Linux</h3><p>One app on all three, with in-app updates. A current Linux
-      version, where LightBurn's has stopped at 1.7.</p></div>
+    <div class="card"><h3>Mac, Windows, Linux and Raspberry Pi</h3><p>One app on all of them, with in-app updates on Mac
+      and Windows. A current Linux version, where LightBurn's has stopped at 1.7, and one for the Raspberry Pi.</p></div>
     <div class="card"><h3>AI assistants welcome</h3><p>Assistants that speak MCP can work on the design and prepare
       the job, but only you can start the laser.</p></div>
     <div class="card"><h3>Yours to arrange</h3><p>Themes, a color editor, icon sets, toolbars and panels you can drag
@@ -162,6 +164,10 @@
       <code>sudo apt install ./PiLight_*.deb</code>. Other distributions: make the AppImage executable with
       <code>chmod +x PiLight_*.AppImage</code> and run it. To use a laser on a USB cable, add yourself to the
       <code>dialout</code> group once with <code>sudo usermod -aG dialout $USER</code>, then log out and back in.</p></div>
+    <div class="card"><h3>Raspberry Pi</h3><p>For a Raspberry Pi 4 or 5 with the 64-bit Raspberry Pi OS (12 or newer),
+      and other 64-bit ARM computers. Install the .deb with <code>sudo apt install ./PiLight_*_arm64.deb</code>, then
+      find PiLight in the menu. USB lasers need the <code>dialout</code> group, as on Linux. New: not yet tried with a
+      laser, so tell us how it goes.</p></div>
   </div>
 
   <h2>Help make PiLight better</h2>
@@ -196,7 +202,8 @@ pointAt(current.dataset.tag);
 
 // put the visitor's own system first
 const ua = navigator.userAgent;
-const os = /Mac/.test(ua) ? "mac" : /Win/.test(ua) ? "win" : /Linux|X11/.test(ua) ? "linux" : "";
+const os = /Android|iPhone|iPad/.test(ua) ? "" : /Mac/.test(ua) ? "mac" : /Win/.test(ua) ? "win"
+  : /aarch64|arm/i.test(ua) ? "pi" : /Linux|X11/.test(ua) ? "linux" : "";
 const first = buttons.find((b) => b.dataset.os === os);
 if (first) { first.classList.add("main"); first.parentNode.prepend(first); }
 
