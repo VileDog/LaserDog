@@ -37,9 +37,17 @@ export const DEFAULT_LAYOUT: DockLayout = {
   bottom: { tabs: ["laser", "job", "move", "rotary", "history"], active: "laser" },
   floating: [],
   split: 0.82, // the top group gets about four fifths
-  width: 360,
+  width: 380,
   detached: false,
 };
+
+const NARROWEST = 260, WIDEST = 560;
+/** The narrowest the dock can be with every tab showing (measured in Dock.tsx: it depends on the tabs open and the
+ *  language). With more tabs than fit the widest dock, they scroll. */
+let tabsWidth = NARROWEST;
+export const setTabsWidth = (w: number) => (tabsWidth = Math.min(WIDEST, Math.max(NARROWEST, Math.ceil(w))));
+/** How wide the dock is: as the user left it, but never clipping its tabs. */
+export const dockWidth = (d: DockLayout) => Math.max(d.width, tabsWidth);
 
 const KEY = "pilight.dock";
 const clone = (d: DockLayout): DockLayout => JSON.parse(JSON.stringify(d));
@@ -60,7 +68,7 @@ export function sanitize(raw: unknown): DockLayout {
     ? r.floating.filter((f) => f && ok(f.id)).map((f) => ({ id: f.id, x: +f.x || 80, y: +f.y || 80, w: Math.max(220, +f.w || 320), h: Math.max(160, +f.h || 360) }))
     : [];
   if (typeof r.split === "number") d.split = Math.min(0.85, Math.max(0.15, r.split));
-  if (typeof r.width === "number") d.width = Math.min(560, Math.max(260, r.width));
+  if (typeof r.width === "number") d.width = Math.min(WIDEST, Math.max(NARROWEST, r.width));
   d.detached = r.detached === true;
   return d;
 }
@@ -162,7 +170,7 @@ export const activate = (where: Where, id: PaneId) => update((d) => void (d[wher
 export const setDetached = (on: boolean) => { if (layout.detached !== on) update((d) => void (d.detached = on)); };
 export const resetLayout = () => set(clone(DEFAULT_LAYOUT));
 export const setSplit = (split: number, persist = false) => update((d) => void (d.split = Math.min(0.85, Math.max(0.15, split))), persist);
-export const setWidth = (width: number, persist = false) => update((d) => void (d.width = Math.min(560, Math.max(260, width))), persist);
+export const setWidth = (width: number, persist = false) => update((d) => void (d.width = Math.min(WIDEST, Math.max(tabsWidth, width))), persist);
 export const moveFloat = (id: PaneId, patch: Partial<Float>, persist = false) =>
   update((d) => {
     const f = d.floating.find((x) => x.id === id);

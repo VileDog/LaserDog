@@ -11,7 +11,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Menu } from "@tauri-apps/api/menu";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
-  PANES, PANE_IDS, activate, closePane, dockPane, floatPane, getLayout, moveFloat, openPanes, placeOf, raiseFloat, resetLayout, saveLayout,
+  PANES, PANE_IDS, activate, closePane, dockPane, dockWidth, setTabsWidth, floatPane, getLayout, moveFloat, openPanes, placeOf, raiseFloat, resetLayout, saveLayout,
   setDetached, setDrag, setSplit, setWidth, useDock, useDrag, type Drag, type Float, type PaneId, type Where,
 } from "../lib/dock";
 import { WinContext, learnPlaces, onScreen, openPanels, panelsWin, placeIn, popupMenu, useWin, type PageWindow } from "../lib/panelsWindow";
@@ -234,6 +234,26 @@ export function DockSidebar() {
     bottom.querySelectorAll(".dock-body > *").forEach((el) => ro.observe(el));
     return () => ro.disconnect();
   }, [d, topN, botN, win]);
+  // wide enough that no tab (or the buttons after them) is cut off: the empty part between them is all that gives
+  const [tabsMin, setTabsMin] = useState(0);
+  useLayoutEffect(() => {
+    const strips = [...(ref.current?.querySelectorAll<HTMLElement>(".dock-tabs") ?? [])];
+    const measure = () => {
+      const need = strips.map((s) => {
+        const parts = ([...s.children] as HTMLElement[]).filter((c) => !c.classList.contains("dock-caret"));
+        const gaps = parts.length - 1 + 4; // .dock-tabs: 1 px between them, 4 px at the end
+        return parts.reduce((w, c) => w + (c.classList.contains("spacer") ? 12 : c.getBoundingClientRect().width), gaps);
+      });
+      setTabsMin(setTabsWidth(Math.max(0, ...need) + 1)); // + 1: the dock's own edge
+    };
+    measure();
+    const ro = new win.ResizeObserver(measure); // the text's size can change (a font that loads, the theme)
+    strips.forEach((s) => s.querySelectorAll(".dock-tab").forEach((x) => ro.observe(x)));
+    return () => ro.disconnect();
+  }, [d, win]);
+  useEffect(() => {
+    if (win !== window && tabsMin) void invoke("set_panels_min_width", { width: tabsMin }).catch(() => {});
+  }, [tabsMin, win]);
   // an empty half shrinks to its tab strip; the other takes the room
   const [gt, gb] = topN && botN ? [d.split, 1 - d.split] : topN ? [1, 0] : botN ? [0, 1] : [0.5, 0.5];
   const splitDown = (e: React.MouseEvent) => {
@@ -245,7 +265,7 @@ export function DockSidebar() {
     track(e, (ev) => setWidth(right - ev.clientX), saveLayout);
   };
   return (
-    <aside className={`sidebar dock${win === window ? "" : " own"}`} ref={ref} style={win === window ? { width: d.width } : undefined}>
+    <aside className={`sidebar dock${win === window ? "" : " own"}`} ref={ref} style={win === window ? { width: d.width, minWidth: tabsMin || undefined } : undefined}>
       {win === window && <div className="dock-resize" title={t("Drag to resize")} onMouseDown={widthDown} />}
       <DockGroup where="top" grow={gt} first />
       {topN > 0 && botN > 0 && <div className="dock-split" title={t("Drag to resize")} onMouseDown={splitDown} />}
@@ -336,7 +356,7 @@ export function PanelsWindow() {
   useEffect(() => {
     if (!detached) return;
     const h = document.querySelector(".tab-body")?.clientHeight ?? window.innerHeight;
-    const close = openPanels({ w: getLayout().width, h }, t("PiLight Panels"), (root, win) => setPage(root && win ? { root, win } : null), () => {
+    const close = openPanels({ w: dockWidth(getLayout()), h }, t("PiLight Panels"), (root, win) => setPage(root && win ? { root, win } : null), () => {
       setDetached(false);
       toast("The panels couldn't be moved to their own window.", "error");
     });

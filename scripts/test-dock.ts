@@ -10,7 +10,7 @@ const kept: Record<string, string> = {};
 // an older version's layout: nothing about a window in it
 kept["pilight.dock"] = JSON.stringify({ top: { tabs: ["layers"], active: "layers" }, bottom: { tabs: ["laser", "job"], active: "job" }, floating: [], split: 0.5, width: 400 });
 
-const { closePane, dockPane, getLayout, openPanes, placeOf, resetLayout, setDetached, showPane } = await import("../src/lib/dock");
+const { closePane, dockPane, getLayout, dockWidth, openPanes, placeOf, resetLayout, setDetached, setTabsWidth, setWidth, showPane } = await import("../src/lib/dock");
 
 let failed = 0;
 let checks = 0;
@@ -45,6 +45,16 @@ check(openPanes(getLayout()).includes("rotary") && !openPanes(getLayout()).inclu
 setDetached(true);
 resetLayout();
 check(!getLayout().detached, "Reset Panel Layout puts them back in the main window");
+
+// the dock is never narrower than its tabs need (the user, 2026-12-20)
+setWidth(300);
+check(dockWidth(getLayout()) === 300, "narrowed while the tabs fit");
+setTabsWidth(395.2);
+check(dockWidth(getLayout()) === 396, "a dock left too narrow widens to show its tabs");
+setWidth(300);
+check(getLayout().width === 396, "and can't be dragged narrower");
+setTabsWidth(900);
+check(dockWidth(getLayout()) === 560, "with too many tabs it stops at the widest");
 
 console.log(failed ? `${failed} of ${checks} dock checks failed` : `${checks} dock checks passed`);
 process.exit(failed ? 1 : 0);

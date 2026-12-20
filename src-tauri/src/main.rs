@@ -891,7 +891,7 @@ fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
             }
             let b = tauri::WebviewWindowBuilder::new(&handle, "panels", tauri::WebviewUrl::External(url))
                 .title("PiLight Panels")
-                .inner_size(360.0, 900.0)
+                .inner_size(380.0, 900.0)
                 .window_features(features)
                 // a click there works at once when the main window has the keyboard, and the other way round (tauri.conf.json)
                 .accept_first_mouse(true)
@@ -930,6 +930,20 @@ fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
     #[cfg(not(target_os = "linux"))]
     let _ = main;
     Ok(())
+}
+
+/// The panels' window is never narrower than its tabs need (Dock.tsx measures them).
+#[tauri::command]
+fn set_panels_min_width(app: AppHandle, width: f64) {
+    let Some(w) = app.get_webview_window("panels") else { return };
+    let _ = w.set_min_size(Some(tauri::LogicalSize::new(width, 360.0)));
+    // a new minimum doesn't widen a window that's already narrower
+    if let (Ok(s), Ok(k)) = (w.inner_size(), w.scale_factor()) {
+        let s = s.to_logical::<f64>(k);
+        if s.width + 0.5 < width {
+            let _ = w.set_size(tauri::LogicalSize::new(width, s.height));
+        }
+    }
 }
 
 /// The panels are back in the main window: theirs goes.
@@ -1763,6 +1777,7 @@ fn main() {
             open_sim_window,
             set_sim_visible,
             close_panels_window,
+            set_panels_min_width,
             place_panels_window,
             reset_main_window,
             min_overscan,
