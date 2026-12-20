@@ -2,6 +2,7 @@
 // what's selected. With it on and nothing selected nothing runs, rather than everything. It's never saved: each tab
 // starts with it off.
 import type { AppState } from "./store";
+import { withoutShownPaths } from "./pathText";
 import { expandSubLayers } from "./subLayers";
 import type { Doc, Item } from "./types";
 
@@ -23,6 +24,7 @@ const keys = new WeakMap<string[], string>();
 /** The design as the job takes it. What's left out goes along (`leftOut`), so a job started from the head or a user
  *  origin puts the selected shapes where the whole design would have (`plan::plan_holding`). */
 export function runDoc(doc: Doc, s: Choice): Doc & { leftOut?: Item[] } {
+  doc = withoutShownPaths(doc);
   if (!runsSelected(s)) return doc;
   const chosen = new Set(s.selection);
   const run = expandSubLayers({ ...doc, items: doc.items.filter((i) => chosen.has(i.id)) });

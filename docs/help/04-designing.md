@@ -228,7 +228,7 @@ New text starts with the font, height, bold and italic settings from **Preferenc
 
 ### Text settings
 
-A selected text shows a small **Aa** badge at its top-right corner. Click it for the text's settings, which apply to
+A selected text shows a small **A** button at its top-right corner. Click it for the text's settings, which apply to
 the whole text:
 
 - **Font**: pick from the fonts on your computer, with a search box. If a project uses a font that isn't installed,
@@ -243,11 +243,11 @@ the whole text:
 
 Resizing a text with its handles changes its size setting to match.
 
-<!-- screenshot: a selected text with the Aa badge open showing Font, Size, Style, Letter spacing and Line spacing -->
+<!-- screenshot: a selected text with the A badge open showing Font, Size, Style, Letter spacing and Line spacing -->
 
 ### Variable text
 
-The **Aa** badge also has **Variable text**: codes you can put in a text that change from job to job. Click a code to
+The **A** button also has **Variable text**: codes you can put in a text that change from job to job. Click a code to
 add it:
 
 - `{n}`: a serial number (`{n:4}` pads it to 4 digits, such as 0042). **Next serial** and **Step** set the numbers.
@@ -265,14 +265,22 @@ You can lay text along a curve, such as round a circle:
 2. Select both.
 3. Click {{tools.textOnPath}} **Put text on path** on the **Shape Tools** toolbar, or right-click and choose **Put Text on Path**.
 
-The shape stays where it is; delete it or put it on a layer that doesn't burn if you only want the text. To adjust
-the text, right-click it and choose **Edit Text on Path…**:
+The shape is now the text's path. It's hidden and isn't engraved, but PiLight keeps it with the text, and shows it as a
+dotted line while the text is selected. If you want the shape engraved too, duplicate it first.
+
+A selected text on a path has two small buttons at its top-right corner. **A** has the text's own settings, and
+double-clicking the text lets you type in it. The {{tools.textOnPath}} button below it is for the path. Click it to show
+the path: move it, resize it, or double-click it to change its nodes, and the text follows. Click the button again, press
+**Esc** or select something else to hide the path again.
+
+While the path is shown, a small window beside it has these settings:
 
 - **Slide**: moves the text along the curve.
+- **Offset**: the gap between the curve and the bottom of the letters.
 - **Letter spacing**: extra space between letters.
-- **Distance**: the gap between the curve and the bottom of the letters.
-- **Other side**: puts the text on the other side of the curve (on a circle: inside, along the bottom).
-- **Straighten (take off the path)** puts it back on a straight line.
+- **Flip to other side**: puts the text on the other side of the curve (on a circle: inside, along the bottom).
+- **Remove Path**: makes the text straight again. The path becomes a shape of its own. (Deleting the path while it's
+  shown also makes the text straight.)
 
 ### Turning text into plain outlines
 
@@ -767,7 +775,7 @@ On an object (right-clicking something that isn't selected selects it first):
 - **Arrange**: the align commands, **Center on Work Area**, **Flip Horizontal**, **Flip Vertical**, **Rotate 90°**
   and **Nest Parts…**.
 - **Move to Layer**.
-- Depending on what's selected: **Edit Nodes**, **Edit Text on Path…**, **Edit Barcode…**, **Put Text on Path**,
+- Depending on what's selected: **Edit Nodes**, **Edit Path**, **Remove Path**, **Edit Barcode…**, **Put Text on Path**,
   **Mask Image to Shape**, the three **Trace** commands and **Remove Mask**.
 - **Shape Tools**: **Weld / Union**, **Subtract**, **Intersect**, **Exclude**, **Combine**, **Break Apart**,
   **Auto-join** and **Delete Duplicates**.

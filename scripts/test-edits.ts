@@ -884,6 +884,49 @@ function check(ok: unknown, what: string) {
     check(cat(gone) === "Shop,-,-,-" && gone.length === 4 && !("category" in gone[1]), "art: removing one keeps its designs");
   }
 
+  // a text on a path keeps the path, hidden (the user, 2026-12-19)
+  {
+    const P = await import("../src/lib/pathText");
+    const G = await import("../src/lib/geom");
+    const S = await import("../src/lib/store");
+    const { runDoc } = await import("../src/lib/runOnly");
+    await import("../src/lib/actions");
+    const spec = { type: "ellipse", x: 0, y: 0, w: 40, h: 40, radius: 0, sides: 0, inner: 0 } as any;
+    const circle = { kind: "vector", id: "c", layerId: "a", name: "Circle", shape: spec, paths: G.shapePaths(spec), groupId: "g" } as any;
+    const shape = P.keptShape(circle);
+    check(!shape.groupId && shape.shape === spec, "path text: the shape is kept as it was, out of its group");
+    const letter = [{ advance: 4, paths: [{ closed: true, pts: [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: -5 }] }] }];
+    const text = { kind: "vector", id: "t", layerId: "a", name: "T", paths: [{ closed: true, pts: [{ x: 18, y: 0 }, { x: 22, y: 0 }, { x: 22, y: -5 }] }],
+      text: { content: "A", font: "Arial", size: 5, bold: false, italic: false, onPath: { guide: P.guideOf(shape), offset: 0, spacing: 1, lift: 2, flip: false, shape } } } as any;
+    const of = (d: any) => d.items.find((i: any) => i.id === "t");
+    const moved = G.translate(text, 10, 5) as any;
+    check(moved.text.onPath.shape.shape.x === 10 && moved.text.onPath.shape.shape.type === "ellipse" && moved.text.onPath.guide.pts[0].x === text.text.onPath.guide.pts[0].x + 10, "path text: moved, its circle goes along and stays a circle");
+    const big = G.scaleAbout(text, 0, 0, 2, 2) as any;
+    check(big.text.size === 10 && big.text.onPath.lift === 4 && big.text.onPath.shape.shape.w === 80, "path text: resized, its settings and circle follow");
+
+    const doc = { layers: [{ id: "a", name: "A", mode: "line", enabled: true }], items: [text] } as any;
+    const path = P.pathItem(text, "p", doc);
+    const shown = { ...doc, items: [{ ...text, text: { ...text.text, onPath: { ...text.text.onPath, shape: path, shown: "p" } } }, path] };
+    check(P.followPaths(shown, ["p"], () => letter) === shown, "path text: nothing changes until the path does");
+    check(runDoc(shown, { selectedOnly: false } as any).items.length === 1, "path text: the path never runs");
+    const dragged = { ...shown, items: shown.items.map((i: any) => (i.id === "p" ? G.translate(i, 100, 0) : i)) };
+    const followed = P.followPaths(dragged, ["p"], () => letter);
+    check(Math.abs(G.itemBox(of(followed)).minX - 118) < 0.5 && followed.items.length === 2, "path text: the text follows the path as it's dragged");
+    check(P.followPaths(dragged, ["p"], () => null) === dragged, "path text: it waits for its letters");
+    const folded = P.followPaths(followed, [], () => letter);
+    check(folded.items.length === 1 && !of(folded).text.onPath.shown && of(folded).text.onPath.shape.shape.x === 100, "path text: select something else and the path is hidden again");
+    check(P.followPaths(dragged, ["t"], () => letter).items.length === 1 && G.itemBox(of(P.followPaths(dragged, ["t"], () => letter))).minX > 117, "path text: changed and left at once, it still follows");
+    const old = { ...text, text: { ...text.text, onPath: { ...text.text.onPath, shape: undefined } } };
+    check(P.pathItem(old, "q", doc).paths[0].pts.length === text.text.onPath.guide.pts.length, "path text: one from before has its line to edit");
+    check(P.pathItem(text, "q", { ...doc, layers: [{ ...doc.layers[0], id: "b" }] } as any).layerId === "a", "path text: a layer that's gone gives the text's");
+
+    // in the app's own design
+    S.setState({ doc: shown, selection: ["p"], inGroup: null } as never);
+    check(S.getState().doc === shown, "path text: shown while it's selected");
+    S.setState({ selection: ["t"] });
+    check(S.getState().doc.items.length === 1, "path text: hidden when the text is");
+  }
+
   console.log(failed ? `${failed} of ${checks} edit checks failed.` : `All ${checks} edit checks passed.`);
   process.exit(failed ? 1 : 0);
 })();

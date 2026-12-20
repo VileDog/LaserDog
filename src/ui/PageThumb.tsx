@@ -3,6 +3,7 @@
 import { inBurnOrder } from "../lib/store";
 import { memo } from "react";
 import { imageCache } from "../lib/actions";
+import { withoutShownPaths } from "../lib/pathText";
 import type { Doc } from "../lib/types";
 
 export const PageThumb = memo(function PageThumb({ doc, bedW, bedH, size = 34 }: { doc: Doc; bedW: number; bedH: number; size?: number }) {
@@ -14,7 +15,7 @@ export const PageThumb = memo(function PageThumb({ doc, bedW, bedH, size = 34 }:
   return (
     <svg className="page-thumb" width={w} height={h} viewBox={`0 0 ${bedW} ${bedH}`} preserveAspectRatio="xMidYMid meet">
       <rect x={0} y={0} width={bedW} height={bedH} fill="#f4f1ea" />
-      {inBurnOrder(doc).map((it) => {
+      {inBurnOrder(withoutShownPaths(doc)).map((it) => {
         const l = layers.get(it.layerId);
         if (l?.hidden) return null;
         if (it.kind === "image") {

@@ -11,7 +11,7 @@ import ICONS from "../lib/icons.json";
 import { getState, selectedItems, setState } from "../lib/store";
 import {
   breakAtNode, convertToBitmap, deleteNodes, deleteSegments, insertNodeAt, joinEnds, parseKey, segmentsSelected, setNodeKind, setSegmentKind, simplifyNodes, smoothSelection, toggleClosed,
-  clearBooleanPreview, previewBoolean, fitsLayer, handleMenu, isCompound, removeMask, maskImage, maskPair, moveSelectionToLayer, pasteHasContent, putTextOnPath, selectedGroup, textAndGuide, traceSelection, withGroups,
+  clearBooleanPreview, previewBoolean, fitsLayer, handleMenu, isCompound, removeMask, maskImage, maskPair, moveSelectionToLayer, pasteHasContent, putTextOnPath, editTextPath, takeTextOffPath, selectedGroup, textAndGuide, traceSelection, withGroups,
 } from "../lib/actions";
 import { nodesOf } from "../lib/bezier";
 import type { Item } from "../lib/types";
@@ -160,14 +160,12 @@ export async function showCanvasMenu(hit: Item | null) {
     // what this particular selection can do
     const ek = sel.length === 1 ? editKind(sel[0]) : null;
     const one = sel.length === 1 ? sel[0] : null;
-    // plain text: typed by double-clicking it, settings on its "Aa" badge; not node-edited
+    // plain text: typed by double-clicking it, settings on its "A" badge; not node-edited
     const isText = one?.kind === "vector" && !!one.text;
     const onPath = one?.kind === "vector" && !!one.text?.onPath;
     // no Shape Settings… here (the user, 2026-12-08)
-    if (ek && ek !== "shape" && one && (!isText || onPath)) {
-      const label = ek === "barcode" ? t("Edit Barcode…") : t("Edit Text on Path…");
-      items.push({ text: label, action: () => setState({ editItemId: one.id }) });
-    }
+    if (ek === "barcode" && one) items.push({ text: t("Edit Barcode…"), action: () => setState({ editItemId: one.id }) });
+    if (onPath) items.push({ text: t("Edit Path"), action: () => editTextPath(one.id), ...ic("tools.textOnPath") }, { text: t("Remove Path"), action: () => takeTextOffPath(one.id) });
     if (sel.length === 1 && vectors.length === 1 && !isText) items.push({ text: t("Edit Nodes"), action: () => setState({ tool: "node" }), ...ic("tools.node") });
     if (textAndGuide(sel)) items.push({ text: t("Put Text on Path"), action: () => putTextOnPath(), ...ic("tools.textOnPath") });
     if (maskPair(sel)) items.push({ text: t("Mask Image to Shape"), action: () => maskImage(), ...ic("tools.mask") });

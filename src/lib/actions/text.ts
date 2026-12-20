@@ -5,10 +5,11 @@ import { getPrefs } from "../prefs";
 import { api } from "../api";
 import { itemBox, turnPaths, unionBox, uprightText } from "../geom";
 import { mapNode } from "../bezier";
-import { addItems, getState, layerFor, newId, selectedItems, setState, toast, updateItems } from "../store";
+import { addItems, commit, getState, layerFor, newId, selectedItems, setState, subscribeStore, toast, updateItems } from "../store";
+import { followPaths, guideOf, isPathText, keptShape, pathItem, type PathText } from "../pathText";
 import { layoutOnPath, layoutText, type Glyph } from "../textPath";
 import { advance, defaultVars, expand } from "../variableText";
-import type { BarKind, BarcodeSpec, BBox, Item, Path, TextSpec, VectorItem } from "../types";
+import type { BarKind, BarcodeSpec, BBox, Doc, Item, Path, TextSpec, VectorItem } from "../types";
 import { align, flip } from "./arrange";
 import { plain } from "./shapes";
 
@@ -213,6 +214,12 @@ export async function editText(id: string, spec: TextSpec) {
 async function renderText(id: string, spec: TextSpec) {
   const it = getState().doc.items.find((i) => i.id === id);
   if (!it || it.kind !== "vector") return;
+  const now = await rendered(it, spec);
+  updateItems([id], (o) => ({ ...(o as VectorItem), ...now }));
+}
+
+/** A text's outlines, settings and name with other settings */
+async function rendered(it: VectorItem, spec: TextSpec): Promise<Pick<VectorItem, "paths" | "text" | "name">> {
   // a turned text is re-drawn upright and turned back about the same point, so it stays put
   const { rotation: _r, ...plainSpec } = spec;
   const up = uprightText(it);
@@ -221,7 +228,7 @@ async function renderText(id: string, spec: TextSpec) {
   const flat = keepAnchor(await textToPaths(plainSpec, b.minX, b.minY), b, plainSpec);
   const paths = turnPaths(flat, up.cx, up.cy, up.deg);
   const text: TextSpec = turned ? { ...plainSpec, rotation: turned } : plainSpec;
-  updateItems([id], (o) => ({ ...(o as VectorItem), paths, text, name: `Text “${spec.content.slice(0, 16)}”` }));
+  return { paths, text, name: `Text “${spec.content.slice(0, 16)}”` };
 }
 
 /**
@@ -285,34 +292,81 @@ export async function editBarcode(id: string, spec: BarcodeSpec) {
 
 // ---------------------------------------------------------------- text on a path
 
-const pathLength = (p: Path) => p.pts.reduce((t, q, i) => (i ? t + Math.hypot(q.x - p.pts[i - 1].x, q.y - p.pts[i - 1].y) : 0), 0);
-
-/** The selected text item and the curve it would follow, if the selection is exactly that pair. */
+/** The selected text item and the shape it would follow, if the selection is exactly that pair. */
 export function textAndGuide(items: Item[] = selectedItems()) {
   if (items.length !== 2) return null;
   const text = items.find((i): i is VectorItem => i.kind === "vector" && !!i.text);
-  const other = items.find((i) => i !== text);
-  if (!text || !other || other.kind !== "vector" || !other.paths.length) return null;
-  const guide = other.paths.reduce((a, b) => (pathLength(b) > pathLength(a) ? b : a));
-  return { text, guide };
+  const shape = items.find((i) => i !== text);
+  if (!text || !shape || shape.kind !== "vector" || !shape.paths.length) return null;
+  return { text, shape };
 }
 
-/** Lay the selected text along the other selected shape (the shape stays; hide or delete it after). */
+/** Lay the selected text along the other selected shape, which goes along inside the text (pathText.ts). */
 export async function putTextOnPath() {
   const pair = textAndGuide();
   if (!pair) return toast(tr("Select one text item and the shape it should follow."), "error");
-  const spec: TextSpec = {
-    ...pair.text.text!,
-    onPath: { guide: { closed: pair.guide.closed, pts: pair.guide.pts.map((q) => ({ ...q })) }, offset: 0, spacing: 0, lift: 0, flip: false },
-  };
-  await editText(pair.text.id, spec);
-  setState({ selection: [pair.text.id] });
+  const { text, shape } = pair;
+  const spec: TextSpec = { ...text.text!, onPath: { guide: guideOf(shape), offset: 0, spacing: 0, lift: 0, flip: false, shape: keptShape(shape) } };
+  await swapText(text, spec, [shape.id], isPathText(text) ? oldShape(text) : []);
 }
 
-/** Back to straight text, at the top-left of where it was. */
-export async function takeTextOffPath(id: string) {
+/** Back to straight text, at the top-left of where it was. Its path is an object of its own again, unless `keep` is off. */
+export async function takeTextOffPath(id: string, keep = true) {
   const it = getState().doc.items.find((i) => i.id === id);
-  if (!it || it.kind !== "vector" || !it.text?.onPath) return;
-  const { onPath: _off, ...spec } = it.text;
-  await editText(id, spec);
+  if (!isPathText(it)) return;
+  const { onPath, ...spec } = it.text;
+  await swapText(it, spec, onPath.shown ? [onPath.shown] : [], keep ? oldShape(it) : []);
 }
+
+/** The shape a text hides, to go back in the design (none for a text put on a path before they were kept) */
+const oldShape = (it: PathText) => (it.text.onPath.shape ? [pathItem(it, newId(), getState().doc)] : []);
+
+/** Change a text's settings, and take objects out of the design or put some in before it, as one step to undo. */
+async function swapText(it: VectorItem, spec: TextSpec, out: string[], add: VectorItem[]) {
+  try {
+    const now = await rendered(it, spec);
+    const { doc } = getState();
+    commit({ ...doc, items: doc.items.flatMap((o) => (o.id === it.id ? [...add, { ...(o as VectorItem), ...now }] : out.includes(o.id) ? [] : [o])) }, { selection: [it.id], tool: "select" });
+  } catch (e) {
+    toast(String(e), "error");
+  }
+}
+
+/** Put a text's path in the design to be edited; the text follows it, and it's hidden again when something else is selected. */
+export function editTextPath(id: string) {
+  const { doc } = getState();
+  const it = doc.items.find((i) => i.id === id);
+  if (!isPathText(it) || it.text.onPath.shown) return;
+  void lettersFor(it); // so the text follows as soon as it can
+  const path = pathItem(it, newId(), doc);
+  const text: VectorItem = { ...it, text: { ...it.text, onPath: { ...it.text.onPath, shape: path, shown: path.id } } };
+  // not a step to undo: nothing has changed yet
+  setState({ doc: { ...doc, items: doc.items.flatMap((i) => (i.id === id ? [text, path] : [i])) }, selection: [path.id], tool: "select" });
+}
+
+/** The letters of the texts whose paths are being edited, by what they depend on (null while they're being made) */
+const letters = new Map<string, Glyph[] | null>();
+const lettersKey = ({ text: s }: PathText) => JSON.stringify([expand(s.content, getState().doc.vars ?? defaultVars()), s.font, s.size, s.bold, s.italic]);
+async function lettersFor(it: PathText) {
+  const key = lettersKey(it);
+  if (letters.has(key)) return;
+  if (letters.size > 20) letters.clear();
+  letters.set(key, null);
+  letters.set(key, await glyphsFor({ ...it.text, content: expand(it.text.content, getState().doc.vars ?? defaultVars()) }).catch(() => []));
+  seen = null;
+  follow(); // what waited for them
+}
+
+// texts follow their paths, whatever changes them
+let seen: [Doc, string[]] | null = null;
+function follow() {
+  const { doc, selection } = getState();
+  if (seen?.[0] === doc && seen[1] === selection) return;
+  seen = [doc, selection];
+  const next = followPaths(doc, selection, (it) => {
+    void lettersFor(it);
+    return letters.get(lettersKey(it)) ?? null;
+  });
+  if (next !== doc) setState({ doc: next });
+}
+subscribeStore(follow);

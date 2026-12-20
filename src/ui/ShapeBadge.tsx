@@ -1,4 +1,4 @@
-// A small edit badge at the top-right corner of a selected shape, like the "Aa" badge on text (the user,
+// A small edit badge at the top-right corner of a selected shape, like the "A" badge on text (the user,
 // 2026-12-10). Click it for what that shape can change: corner radius, sides / points / teeth / scallops / turns,
 // and its own size ratio (a star's inner radius, a gear's root depth, an arrow's shaft width…), in a pop-up over
 // the design. Shapes with nothing to change (an ellipse, a heart) get no badge.
@@ -48,7 +48,7 @@ export function ShapeBadge({ view }: { view: View }) {
   if (!fields) return null;
   const b = itemBox(it);
   if (![b.minX, b.minY, b.maxX, b.maxY].every(isFinite)) return null;
-  // just outside the top-right corner, clear of the corner handle (where text has its "Aa")
+  // just outside the top-right corner, clear of the corner handle (where text has its "A")
   const left = b.maxX * view.scale + view.ox + 8;
   const top = b.minY * view.scale + view.oy - 26;
   return (

@@ -97,7 +97,8 @@ export function mapItem(it: Item, f: (p: Pt) => Pt): Item {
   // text on a path carries its guide along, so it can be re-laid after a move / rotate
   if (rest.text?.onPath) {
     const g = rest.text.onPath.guide;
-    rest.text = { ...rest.text, onPath: { ...rest.text.onPath, guide: { ...g, pts: g.pts.map(f), ...(g.nodes ? { nodes: g.nodes.map((n) => mapNode(n, f)) } : {}) } } };
+    const { shape } = rest.text.onPath;
+    rest.text = { ...rest.text, onPath: { ...rest.text.onPath, ...(shape ? { shape: mapItem(shape, f) as VectorItem } : {}), guide: { ...g, pts: g.pts.map(f), ...(g.nodes ? { nodes: g.nodes.map((n) => mapNode(n, f)) } : {}) } } };
   }
   return { ...rest, paths: it.paths.map((p) => ({ ...p, pts: p.pts.map(f), ...(p.nodes ? { nodes: p.nodes.map((n) => mapNode(n, f)) } : {}) })) };
 }
@@ -105,7 +106,14 @@ export function mapItem(it: Item, f: (p: Pt) => Pt): Item {
 export function translate(it: Item, dx: number, dy: number): Item {
   const out = mapItem(it, (p) => ({ x: p.x + dx, y: p.y + dy }));
   if (it.kind === "vector" && it.shape && out.kind === "vector") out.shape = { ...it.shape, x: it.shape.x + dx, y: it.shape.y + dy };
-  return out;
+  return withPathShape(out, it, (s) => translate(s, dx, dy));
+}
+
+/** A text on a path moved or resized: the shape kept with it too, so a circle stays a circle and not an outline. */
+function withPathShape(out: Item, was: Item, f: (shape: VectorItem) => Item): Item {
+  const shape = was.kind === "vector" ? was.text?.onPath?.shape : undefined;
+  if (!shape || out.kind !== "vector" || !out.text?.onPath) return out;
+  return { ...out, text: { ...out.text, onPath: { ...out.text.onPath, shape: f(shape) as VectorItem } } };
 }
 
 export function scaleAbout(it: Item, ox: number, oy: number, sx: number, sy: number): Item {
@@ -122,6 +130,11 @@ export function scaleAbout(it: Item, ox: number, oy: number, sx: number, sy: num
   if (m.kind === "vector" && m.text && !m.text.onPath && sx > 0 && sy > 0) {
     const t = m.text;
     return { ...m, text: { ...t, size: t.size * sy, ...(t.letterSpacing ? { letterSpacing: t.letterSpacing * (t.orientation === "vertical" ? sy : sx) } : {}) } };
+  }
+  if (m.kind === "vector" && m.text?.onPath && sx > 0 && sy > 0) {
+    const o = m.text.onPath;
+    const text = { ...m.text, size: m.text.size * sy, onPath: { ...o, offset: o.offset * sx, spacing: o.spacing * sx, lift: o.lift * sy } };
+    return withPathShape({ ...m, text }, it, (s) => scaleAbout(s, ox, oy, sx, sy));
   }
   return m;
 }

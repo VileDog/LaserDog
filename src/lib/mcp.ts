@@ -4,6 +4,7 @@
 // Every change is a normal edit: on the canvas straight away, and undoable.
 // Assistants never start the laser: there's no tool for it, and Rust refuses anything that
 // could fire the beam while a tool runs (moving the head only if the user allows it).
+import { withoutShownPaths } from "./pathText";
 import { simulating } from "./connKinds";
 import { workArea } from "./workArea";
 import { canClean, findLayer as findLayerOrSub, fullName, isSubKey, splitKey, subKey } from "./subLayers";
@@ -261,9 +262,10 @@ async function renderDesign(a: Args): Promise<Result> {
   g.strokeStyle = "#8a9099";
   g.strokeRect(0.5, 0.5, W - 1, H - 1);
   const sel = new Set(s.selection);
+  const { items } = withoutShownPaths(s.doc);
   for (const l of s.doc.layers) {
     if (l.hidden) continue;
-    for (const it of s.doc.items) {
+    for (const it of items) {
       if (it.layerId !== l.id || (a.selected_only && !sel.has(it.id))) continue;
       if (it.kind === "image") {
         g.save();

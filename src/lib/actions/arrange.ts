@@ -7,6 +7,8 @@ import { t } from "../i18n";
 import { imageToWorld, itemBox, mapItem, rotateAbout, translate, unionBox, shapePaths } from "../geom";
 import { anchorPoint } from "../anchor";
 import { addItems, commit, finishEdit, getState, layerFor, newId, selectedItems, setState, toast, updateItems } from "../store";
+import { isPathText } from "../pathText";
+import { takeTextOffPath } from "./text";
 import { alongPathPlacements, type AlongPath } from "../textPath";
 import type { ImageItem, Item, Layer, Path, ShapeSpec, VectorItem } from "../types";
 import { autoGroupId, freshGroups, isIn, noGroups, objectsOf, pathTo, popGroup, pushGroup, takeOut, unitOf } from "../groups";
@@ -17,6 +19,9 @@ import { imageCache } from "./importing";
 export function deleteSelection() {
   const sel = new Set(getState().selection);
   if (!sel.size) return;
+  // the path of a text, put out to be edited: without it the text is straight again
+  const onIt = getState().doc.items.find((i) => isPathText(i) && !!i.text.onPath.shown && sel.has(i.text.onPath.shown));
+  if (onIt) return void takeTextOffPath(onIt.id, false);
   commit({ ...getState().doc, items: getState().doc.items.filter((i) => !sel.has(i.id)) }, { selection: [] });
 }
 

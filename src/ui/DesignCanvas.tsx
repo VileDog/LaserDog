@@ -15,7 +15,7 @@ const mac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
 import { useThemeSeq } from "../lib/themes";
 import { showCanvasMenu, showNodeMenu } from "./contextMenu";
 import { TextInPlace } from "./TextInPlace";
-import { TextBadge } from "./TextBadge";
+import { PathBadge, TextBadge } from "./TextBadge";
 import { ShapeBadge } from "./ShapeBadge";
 import { ImageBadge } from "./ImageBadge";
 import { t } from "../lib/i18n";
@@ -29,6 +29,7 @@ export function measureText(a: Pt, b: Pt, u: Units) {
 }
 import { addItems, commit, getState, inBurnOrder, packedPiece, packedPreview, packedSheets, pickable, shown, isNodeTool, layerFor, newId, preview, pushHistory, setState, toast as toastMsg, useStore } from "../lib/store";
 import { jobOrigin } from "../lib/frame";
+import { shownPaths, withoutShownPaths } from "../lib/pathText";
 import { closestOnSeg, distSeg, hitDist, imageCorners, itemBox, touchesBox, pathSpec, rotateAbout, scaleAbout, shapePath, shapePaths, translate, unionBox } from "../lib/geom";
 import { addTangentCircle, canMeasureHeight, measureMaterial, stopTangentCircles, tangentAt } from "../lib/actions";
 import { imageLook, pruneLooks, seeThrough } from "../lib/imageLook";
@@ -86,7 +87,7 @@ export function DesignCanvas() {
   // the head marker shows whenever the laser says where its head is (the user, 2026-12-17; only during a job before
   // that), but while a job runs only on the page it was started from
   const headHere = useStore((s) => !s.progress?.running || s.jobPageId === s.pageId);
-  const origin = useMemo(() => (machine ? jobOrigin(doc, machine) : null), [doc, machine]);
+  const origin = useMemo(() => (machine ? jobOrigin(withoutShownPaths(doc), machine) : null), [doc, machine]);
   const ownFocus = useStore((s) => canMeasureHeight(s));
   const heightTarget = useStore((s) => s.heightTarget);
   const measuring = useStore((s) => s.measuring);
@@ -454,11 +455,12 @@ export function DesignCanvas() {
     const fading = new Set(bp && !bp.keep ? bp.ids : []);
     const layers = new Map(doc.layers.map((l) => [l.id, l]));
     pruneLooks(new Set(doc.items.map((i) => i.id)));
-    const outline = (l: Layer | undefined) => {
+    const textPaths = shownPaths(doc);
+    const outline = (l: Layer | undefined, it: Item) => {
       ctx.strokeStyle = l?.color ?? "#888";
       ctx.lineWidth = 1.25;
-      // tool layers (never burned) draw dashed so they read as guides
-      if (l?.mode === "tool") ctx.setLineDash([5, 4]);
+      // what never runs draws dashed, so it reads as a guide: tool layers, and a text's path being edited
+      if (l?.mode === "tool" || textPaths.has(it.id)) ctx.setLineDash([5, 4]);
       ctx.stroke();
       ctx.setLineDash([]);
     };
@@ -523,11 +525,11 @@ export function DesignCanvas() {
         ctx.restore();
       } else {
         trace(it);
-        if (l?.mode === "fill" || l?.mode === "image") {
+        if ((l?.mode === "fill" || l?.mode === "image") && !textPaths.has(it.id)) {
           ctx.fillStyle = color + "55";
           ctx.fill("evenodd");
         }
-        outline(l);
+        outline(l, it);
       }
     }
     for (let i = 0; i < lastImage; i++) {
@@ -538,7 +540,7 @@ export function DesignCanvas() {
       if (!ordered.some((o, j) => j > i && o.kind === "image" && !layers.get(o.layerId)?.hidden && overlaps(itemBox(o), b))) continue;
       ctx.globalAlpha = (l && !l.enabled ? 0.3 : 1) * (fading.has(it.id) || outside.has(it.id) ? 0.25 : 1);
       trace(it);
-      outline(l);
+      outline(l, it);
     }
     ctx.globalAlpha = 1;
 
@@ -574,7 +576,7 @@ export function DesignCanvas() {
         ctx.lineWidth = 5;
         ctx.stroke();
         ctx.globalAlpha = l && !l.enabled ? 0.3 : 1;
-        if (it.kind === "vector") outline(l);
+        if (it.kind === "vector") outline(l, it);
       }
       ctx.restore();
     }
@@ -647,6 +649,19 @@ export function DesignCanvas() {
 
     // selection
     const selItems = drawn.items.filter((i) => picked.has(i.id));
+    // the hidden path of a selected text (pathText.ts)
+    const along = selItems.length === 1 && selItems[0].kind === "vector" ? selItems[0].text?.onPath : undefined;
+    if (along && along.guide.pts.length > 1) {
+      ctx.strokeStyle = col("--accent");
+      ctx.globalAlpha = 0.6;
+      ctx.setLineDash([2, 4]);
+      ctx.beginPath();
+      along.guide.pts.forEach((q, i) => { const v = toPx(q); if (i === 0) ctx.moveTo(v.x, v.y); else ctx.lineTo(v.x, v.y); });
+      if (along.guide.closed) ctx.closePath();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
     const b = unionBox(selItems);
     if (b && !nodeTool) {
       const a = toPx({ x: b.minX, y: b.minY });
@@ -1617,6 +1632,7 @@ export function DesignCanvas() {
     return () => off.forEach((f) => f());
   }, []);
 
+  const editsPath = sel.length === 1 && shownPaths(doc).has(sel[0]);
   const onCorner = drag.current?.kind === "corner" || (tool === "select" && !drag.current && !!cursor && !!cornerAt(cursor));
   const cursorStyle = onCorner ? "pointer" : (ownFocus && picking) || looking ? CROSS_CURSOR : tool === "pan" || spaceDown.current ? "grab" : tool === "select" ? "default" : tool === "eraser" ? "none" : tool === "nodeCut" ? SCISSORS_CURSOR : CROSS_CURSOR;
 
@@ -1671,6 +1687,7 @@ export function DesignCanvas() {
       {packing && <div className="canvas-busy" role="status"><span className="spinner" />{typeof packing === "number" ? t("Packing page {n}…", { n: packing }) : t("Packing the parts…")}</div>}
       <TextInPlace view={view} />
       {!packed && <TextBadge view={view} />}
+      {!packed && <PathBadge view={view} />}
       {!packed && <ShapeBadge view={view} />}
       {!packed && <ImageBadge view={view} />}
       <div className="canvas-foot">
@@ -1680,6 +1697,7 @@ export function DesignCanvas() {
 
         {tool === "eraser" && <span> · {t("swipe over shapes to erase them · {size} wide · {key} + scroll = bigger or smaller · Shift = straight · Esc to finish", { size: fmtLenU(eraserPx / view.scale, units), key: isMac ? "⌘" : "Ctrl" })}</span>}
         {inGroup && tool === "select" && !onCorner && <span> · {t("editing a group · Esc to leave")}</span>}
+        {tool === "select" && !onCorner && editsPath && <span> · {t("editing a text's path, which isn't engraved · double-click for its nodes · Esc to finish")}</span>}
         {onCorner && <span> · {t("drag inward to round this corner · Alt = fine")}</span>}
         {tool === "freehand" && <span> · {t("press and draw · let go to finish · end on the ring to join or close")}</span>}
         {tool === "pen" && <span> · {t("click = corner · click-drag = smooth curve · click the first node to close · Esc, Enter or double-click to finish")}</span>}

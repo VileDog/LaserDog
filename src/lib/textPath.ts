@@ -6,7 +6,7 @@
 // guide's direction there. "Above" the guide is the left-hand side when you
 // walk along it — for a clockwise circle (as drawn on screen) that's outside.
 // Pure functions only, so they can be tested in node.
-import type { Path, Pt } from "./types";
+import type { Path, Pt, VectorItem } from "./types";
 
 export interface OnPath {
   /** the guide curve, design mm (kept with the text so it can be re-laid) */
@@ -19,6 +19,10 @@ export interface OnPath {
   lift: number;
   /** run the other way along the guide: on a circle, text on the inside at the bottom */
   flip: boolean;
+  /** the shape the guide came from, hidden here (src/lib/pathText.ts) */
+  shape?: VectorItem;
+  /** the shape is in the design just now, as the object with this id, to be edited */
+  shown?: string;
 }
 
 export interface Glyph {
