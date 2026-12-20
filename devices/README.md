@@ -18,7 +18,7 @@ same laser as before, for every power. Where the data came from:
   GRBL-compatible firmware (GRBL 1.1, Ortur OLF, ESP32 / MKS DLC32 GRBL) from manufacturers' manuals and LightBurn's
   GRBL device pages. The work area the laser reports (`$130` / `$131`) wins when found.
 - Left out on purpose:
-  - galvos (AtomStack P2, Sculpfun G9);
+  - galvos (AtomStack P2);
   - CO2 machines on Ruida;
   - proprietary systems (LaserPecker, FLUX, Emblaser, Snapmaker 2.0 / Artisan);
   - CNC laser modules;
@@ -38,6 +38,13 @@ same laser as before, for every power. Where the data came from:
     powers and top speed are from Sculpfun's product page; that lens hasn't been tried.
   - Cloudray MP-60 MOPA: an owner's laser test (connect, frame, run, stop), 2026-12-20.
 - AlgoLaser Pixi (2026-12-19): work area and powers from AlgoLaser's site. The 15 W infrared Pixi isn't included.
+- Sculpfun C2, E1 Pro, G20, G60 and V12 (2026-12-20): powers, work areas and lenses from Sculpfun's product pages and
+  G60 manual. The G20's mirrors (galvo 2 reversed) and frequency range are from the LightBurn guide on Sculpfun's wiki,
+  which says it's for all its galvos, so the G60 uses the same mirrors. The V12 shares the V5's manual, so it uses the
+  V5's mirrors and frequencies (also on the wiki). BSL card: LightBurn lists it for the V5 and G9; the others run on the
+  same Sculpfun software and weren't confirmed. The C2 and E1 Pro count as verified with the other Sculpfun diodes. The
+  E1 and E1 Pro come with a camera. The G9 (blue and infrared) is left out until the level that picks blue is known: the
+  wrong one fires the invisible beam.
 - Artilume T1 (2026-12-19): from an owner's shared settings and the manufacturer's manual (3 W and 7 W). An owner set
   theirs up with these settings and confirmed it works (the user, 2026-12-19). 12 W and infrared modules couldn't be
   confirmed for the T1, so they aren't included.

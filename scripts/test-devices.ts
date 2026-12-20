@@ -873,6 +873,18 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   ok(fromCatalog(profiles, "Sculpfun", b, 5)!.galvo!.galvo2IsX, "and the same mirror moves X with the 70 mm lens");
 }
 
+// the rest of Sculpfun's range (2026-12-20)
+{
+  const ms = LASER_CATALOG.find((c) => c.maker === "Sculpfun")!.models;
+  const of = (name: string) => ms.filter((x) => x.model === name || x.model.startsWith(`${name} (`) || x.model.startsWith(`${name},`));
+  const set = (x: (typeof ms)[number]) => fromCatalog(profiles, "Sculpfun", x, x.powers[0] ?? 5)!;
+  for (const n of ["G20", "G60 MOPA", "V12"]) {
+    ok(of(n).length > 0 && of(n).every((x) => !x.verified && set(x).controller === "bsl" && set(x).motion === "galvo"), `Sculpfun ${n}: BSL galvo, unverified`);
+  }
+  ok(set(of("G20")[0]).galvo!.galvo2.reverse && !set(of("G20")[0]).galvo!.galvo2IsX && set(of("V12")[0]).galvo!.galvo2IsX, "Sculpfun's own mirror settings: G20 and V12");
+  ok(["C2", "E1 Pro"].every((n) => of(n).length === 1 && of(n)[0].verified && set(of(n)[0]).controller === "grbl") && !!set(of("E1 Pro")[0]).camera, "Sculpfun C2 and E1 Pro: GRBL; the E1 Pro with its camera");
+}
+
 // TopWisdom lasers (a prototype, 2026-12-19): nothing to connect to, jobs saved as .out files
 {
   const r = LASER_CATALOG.find((c) => c.maker === "TopWisdom")!.models;

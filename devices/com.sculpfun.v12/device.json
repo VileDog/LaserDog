@@ -1,0 +1,60 @@
+{
+  "pidev": 1,
+  "id": "com.sculpfun.v12",
+  "version": "1.0.0",
+  "manufacturer": "Sculpfun",
+  "model": "V12",
+  "author": "PiLight",
+  "about": "UV galvo on a BSL card. Not tried with PiLight yet: frame first to check nothing comes out mirrored, then start low, on scrap.",
+  "laser": {
+    "kind": "uv",
+    "motion": "galvo",
+    "watts": [
+      12
+    ]
+  },
+  "driver": {
+    "id": "bsl",
+    "settings": {
+      "galvo2IsX": true
+    }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {}
+  },
+  "layerFields": {
+    "ranges": {
+      "frequency": {
+        "min": 30,
+        "max": 100
+      },
+      "speed": {
+        "max": 10000
+      }
+    }
+  },
+  "variants": [
+    {
+      "id": "200",
+      "label": "200 mm lens",
+      "default": true,
+      "set": {
+        "laser.workArea": {
+          "x": 200,
+          "y": 200
+        }
+      }
+    },
+    {
+      "id": "70",
+      "label": "70 mm lens",
+      "set": {
+        "laser.workArea": {
+          "x": 70,
+          "y": 70
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "pidev": 1,
+  "id": "com.sculpfun.g20",
+  "version": "1.0.0",
+  "manufacturer": "Sculpfun",
+  "model": "G20",
+  "author": "PiLight",
+  "about": "Fiber galvo on a BSL card. Not tried with PiLight yet: frame first to check nothing comes out mirrored, then start low, on scrap.",
+  "laser": {
+    "kind": "fiber",
+    "motion": "galvo",
+    "watts": [
+      20
+    ],
+    "workArea": {
+      "x": 150,
+      "y": 150
+    }
+  },
+  "driver": {
+    "id": "bsl",
+    "settings": {
+      "galvo1": {
+        "reverse": false,
+        "scale": 100,
+        "bulge": 1,
+        "skew": 1,
+        "trapezoid": 1
+      },
+      "galvo2": {
+        "reverse": true,
+        "scale": 100,
+        "bulge": 1,
+        "skew": 1,
+        "trapezoid": 1
+      }
+    }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {}
+  },
+  "layerFields": {
+    "ranges": {
+      "frequency": {
+        "min": 20,
+        "max": 80
+      },
+      "speed": {
+        "max": 10000
+      }
+    }
+  }
+}
