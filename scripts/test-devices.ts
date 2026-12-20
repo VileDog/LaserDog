@@ -923,6 +923,17 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   ok(of("Aurora").length === 12 && of("Aurora").filter((x) => set(x).bedW === 200).length === 4, "Thunder Aurora: each with its three lenses");
 }
 
+// Aeon Laser (2026-12-20)
+{
+  const ms = LASER_CATALOG.find((c) => c.maker === "Aeon Laser")!.models;
+  const set = (x: (typeof ms)[number]) => fromCatalog(profiles, "Aeon Laser", x, x.powers[0] ?? 50)!;
+  const co2 = ms.filter((x) => !x.model.startsWith("Pulsar"));
+  ok(co2.length === 18 && co2.every((x) => !x.verified && set(x).controller === "ruida" && set(x).kind === "co2" && set(x).origin === "rearRight"), "Aeon Mira and Nova: 18 sizes, Ruida, from the rear right, unverified");
+  ok(co2.filter((x) => x.model.startsWith("Mira S RF")).every((x) => set(x).maxRate === 210000), "Aeon Mira S RF: 3500 mm/s");
+  const uv = ms.find((x) => x.model.startsWith("Pulsar UV"))!;
+  ok(!uv.verified && set(uv).controller === "bjjcz" && set(uv).kind === "uv" && set(uv).bedW === 110, "Aeon Pulsar UV: JCZ, 110 mm");
+}
+
 // TopWisdom lasers (a prototype, 2026-12-19): nothing to connect to, jobs saved as .out files
 {
   const r = LASER_CATALOG.find((c) => c.maker === "TopWisdom")!.models;

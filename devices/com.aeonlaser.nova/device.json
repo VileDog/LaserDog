@@ -1,0 +1,47 @@
+{
+  "pidev": 1,
+  "id": "com.aeonlaser.nova",
+  "version": "1.0.0",
+  "manufacturer": "Aeon Laser",
+  "model": "Nova",
+  "author": "PiLight",
+  "about": "CO2 laser on a Ruida controller, with zero at the rear right. Not tried with PiLight yet. Start stores the job; press Start on the laser's own panel. Framing and starting from the current position may not work right yet: check where a job will land before you start it, and begin at low power.",
+  "laser": { "kind": "co2", "motion": "gantry" },
+  "driver": {
+    "id": "ruida",
+    "settings": { "maxRate": 72000 }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "ethernet": {},
+    "wifi": {}
+  },
+  "variants": [
+    {
+      "id": "7",
+      "label": "Nova 7",
+      "default": true,
+      "set": {
+        "laser.watts": [40, 60, 90],
+        "laser.workArea": { "x": 700, "y": 500, "origin": "rearRight" }
+      }
+    },
+    {
+      "id": "10",
+      "label": "Nova 10",
+      "set": {
+        "laser.watts": [80, 60, 100],
+        "laser.workArea": { "x": 1000, "y": 700, "origin": "rearRight" }
+      }
+    },
+    {
+      "id": "14",
+      "label": "Nova 14",
+      "set": {
+        "laser.watts": [100, 60, 80, 130, 150],
+        "laser.workArea": { "x": 1400, "y": 900, "origin": "rearRight" }
+      }
+    }
+  ]
+}

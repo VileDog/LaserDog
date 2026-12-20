@@ -1,0 +1,47 @@
+{
+  "pidev": 1,
+  "id": "com.aeonlaser.mira",
+  "version": "1.0.0",
+  "manufacturer": "Aeon Laser",
+  "model": "Mira",
+  "author": "PiLight",
+  "about": "CO2 laser on a Ruida controller, with zero at the rear right. Not tried with PiLight yet. Start stores the job; press Start on the laser's own panel. Framing and starting from the current position may not work right yet: check where a job will land before you start it, and begin at low power. Some older Mira 7s have a Trocen controller instead: this entry isn't for those.",
+  "laser": { "kind": "co2", "motion": "gantry" },
+  "driver": {
+    "id": "ruida",
+    "settings": { "maxRate": 72000 }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "ethernet": {},
+    "wifi": {}
+  },
+  "variants": [
+    {
+      "id": "5",
+      "label": "Mira 5",
+      "default": true,
+      "set": {
+        "laser.watts": [40, 60],
+        "laser.workArea": { "x": 500, "y": 300, "origin": "rearRight" }
+      }
+    },
+    {
+      "id": "7",
+      "label": "Mira 7",
+      "set": {
+        "laser.watts": [60, 80, 30],
+        "laser.workArea": { "x": 700, "y": 450, "origin": "rearRight" }
+      }
+    },
+    {
+      "id": "9",
+      "label": "Mira 9",
+      "set": {
+        "laser.watts": [80, 60, 100, 30, 50],
+        "laser.workArea": { "x": 900, "y": 600, "origin": "rearRight" }
+      }
+    }
+  ]
+}

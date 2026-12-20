@@ -1,0 +1,51 @@
+{
+  "pidev": 1,
+  "id": "com.aeonlaser.mira-s-rf",
+  "version": "1.0.0",
+  "manufacturer": "Aeon Laser",
+  "model": "Mira S RF",
+  "author": "PiLight",
+  "about": "CO2 laser on a Ruida controller, with zero at the rear right. Not tried with PiLight yet. Start stores the job; press Start on the laser's own panel. Framing and starting from the current position may not work right yet: check where a job will land before you start it, and begin at low power.",
+  "laser": {
+    "kind": "co2",
+    "motion": "gantry",
+    "features": { "camera": true }
+  },
+  "driver": {
+    "id": "ruida",
+    "settings": { "maxRate": 210000 }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "ethernet": {},
+    "wifi": {}
+  },
+  "variants": [
+    {
+      "id": "5",
+      "label": "Mira 5S RF",
+      "default": true,
+      "set": {
+        "laser.watts": [30, 60],
+        "laser.workArea": { "x": 500, "y": 300, "origin": "rearRight" }
+      }
+    },
+    {
+      "id": "7",
+      "label": "Mira 7S RF",
+      "set": {
+        "laser.watts": [30, 60],
+        "laser.workArea": { "x": 700, "y": 500, "origin": "rearRight" }
+      }
+    },
+    {
+      "id": "9",
+      "label": "Mira 9S RF",
+      "set": {
+        "laser.watts": [60, 30],
+        "laser.workArea": { "x": 900, "y": 600, "origin": "rearRight" }
+      }
+    }
+  ]
+}

@@ -136,6 +136,16 @@ same laser as before, for every power. Where the data came from:
   controller picks one isn't known), CO2 Galvo Marker (CO2 on an EZCAD2 card, which PiLight doesn't drive yet).
 - Aurora lenses: 110, 150 (standard) and 200 mm, from thunderlaser.com.
 
+- Aeon Mira, Mira S, Mira S RF, Mira X, Nova and Nova S / Elite (2026-12-20): powers, work areas and speeds from
+  aeonlaser.net, aeonlaser.com and resellers; the Nova 7's 90 W and Nova 14's 130 W from owners. Controller: Aeon's US
+  distributor and a Canadian reseller tell LightBurn users to pick Ruida with the origin at the rear right, and owners name
+  Ruida for the Mira and Nova. The S and X models come with RDWorks, Ruida's own program. One owner's Mira 7 has a Trocen AWC708S.
+  None tried. Left out: Super Nova (a glass and an RF tube behind a switching mirror: PiLight can't choose the tube yet).
+
+## Aeon galvos
+
+- Pulsar UV (2026-12-20): 10 W, 110 mm, EZCAD2, from aeonlaser.us. Left out: Pulsar MOPA (three-axis, card not known).
+
 ## OMTech, other
 
 - K40+ (2026-12-20): owners' console logs show GRBL 1.1h, and they set the origin at the rear left. Not tried.
