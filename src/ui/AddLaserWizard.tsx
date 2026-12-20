@@ -254,7 +254,7 @@ function Summary({ m }: { m: Machine }) {
     : m.connKind === "file" ? ownJobFile(m) ? tr("Saves a job file") : tr("Saves a G-code file")
     : m.connKind === "serial" ? `USB ${m.address || tr("(port chosen when connecting)")}`
     // "usb" isn't an address to show: PiLight finds the laser on its cable
-    : isUsbAddress(m.address) ? tr("USB (found when connecting)")
+    : m.connKind === "usb-galvo" || isUsbAddress(m.address) ? tr("USB (found when connecting)")
     : `${link ? LINK_LABEL[link] : "Network"} ${m.address || tr("(no IP address yet)")}`;
   const extras = [m.autoFocus && "auto focus", m.camera && "camera", m.homeOnConnect && tr("homes when connected"), m.zAxis && "motorized Z"].filter(Boolean);
   return (

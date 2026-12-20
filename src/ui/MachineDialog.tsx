@@ -659,16 +659,13 @@ function GalvoTab({ m, up }: DeviceTabProps) {
     const setA = (p: Partial<GalvoAxis>) => set({ [k]: { ...a, ...p } });
     const isX = (k === "galvo2") === g.galvo2IsX;
     return (
-      <section>
-        <h3>{label}{" "}{t("· moves")}{" "}{isX ? "X" : "Y"}</h3>
+      <div className="galvo-axis">
+        <h4>{label}{" "}{t("· moves")}{" "}{isX ? "X" : "Y"}</h4>
         <Toggle label={t("Reverse direction")} value={a.reverse} onChange={(reverse) => setA({ reverse })} />
         <div className="grid2">
           <Num label={t(t("Scale"))} unit="%" value={a.scale} min={1} step={0.1} digits={3} onChange={(scale) => setA({ scale })} hint={t("Burns too big: lower it. Tools ▸ Calibrate Laser… sets it, from the Scale or the Galvo lens test")} />
-          <Num label={t(t("Bulge"))} value={a.bulge} min={0.5} max={1.5} step={0.001} digits={4} onChange={(bulge) => setA({ bulge })} hint={t(t("Barrel / pincushion correction (1 = none). Kept, not used: see below Galvo 2"))} />
-          <Num label={t(t("Skew"))} value={a.skew} min={0.5} max={1.5} step={0.001} digits={4} onChange={(skew) => setA({ skew })} hint={t("1 = none. Kept, not used: see below Galvo 2")} />
-          <Num label={t(t("Trapezoid"))} value={a.trapezoid} min={0.5} max={1.5} step={0.001} digits={4} onChange={(trapezoid) => setA({ trapezoid })} hint={t("1 = none. Kept, not used: see below Galvo 2")} />
         </div>
-      </section>
+      </div>
     );
   };
   const jcz = capsFor(m).corFile;
@@ -683,7 +680,7 @@ function GalvoTab({ m, up }: DeviceTabProps) {
       <div className="prefs-col">
         <div className="muted-text">{t("Advanced settings for the scan head and laser source. PiLight fills them in when you add a known laser or import a LightBurn device file: most people never need to look here.")}</div>
         <div className="row">
-          <span className="muted-text" style={{ flex: 1 }}>{t("New laser? Set the scale, calibrate the field, align the red dot and test the timing, in that order (Tools ▸ Calibrate Laser…).")}</span>
+          <span className="muted-text" style={{ flex: 1 }}>{t("New laser? Calibrate the field, align the red dot, test the timing, then set the scale, in that order (Tools ▸ Calibrate Laser…).")}</span>
           <button className="btn small" onClick={() => setChecks(true)}>{t("Setup checklist…")}</button>
         </div>
         {checks && <ChecklistDialog m={m} open={openTool} onClose={() => setChecks(false)} />}
@@ -693,10 +690,6 @@ function GalvoTab({ m, up }: DeviceTabProps) {
             <Num label={t("Offset X")} unit="mm" value={g.offsetX} step={0.1} onChange={(offsetX) => set({ offsetX })} />
             <Num label={t("Offset Y")} unit="mm" value={g.offsetY} step={0.1} onChange={(offsetY) => set({ offsetY })} />
             <Num label={t("Rotation")} unit="°" value={g.angle} step={0.1} onChange={(angle) => set({ angle })} />
-          </div>
-          <div className="field">
-            <span className="field-label">{t("Mirror that moves X")}</span>
-            <Segmented<"1" | "2"> value={g.galvo2IsX ? "2" : "1"} onChange={(v) => set({ galvo2IsX: v === "2" })} options={[["1", t("Galvo 1")], ["2", t("Galvo 2")]]} />
           </div>
           {jcz && (
             <>
@@ -720,12 +713,16 @@ function GalvoTab({ m, up }: DeviceTabProps) {
           )}
         </section>
         <FieldCalibration m={m} up={up} />
-        {axis("galvo1", "Galvo 1")}
-        {axis("galvo2", "Galvo 2")}
-        <div className="muted-text">
-          Bulge, Skew and Trapezoid are kept from the manufacturer's settings, but PiLight doesn't use them: the Galvo lens test
-          measures the whole field and corrects those errors in the field calibration instead.
-        </div>
+        {/* which mirror moves X and both mirrors' own settings, in one panel (the user, 2026-12-20) */}
+        <section>
+          <h3>{t("Galvo mirrors")}</h3>
+          <div className="field">
+            <span className="field-label">{t("Mirror that moves X")}</span>
+            <Segmented<"1" | "2"> value={g.galvo2IsX ? "2" : "1"} onChange={(v) => set({ galvo2IsX: v === "2" })} options={[["1", t("Galvo 1")], ["2", t("Galvo 2")]]} />
+          </div>
+          {axis("galvo1", t("Galvo 1"))}
+          {axis("galvo2", t("Galvo 2"))}
+        </section>
       </div>
       <div className="prefs-col">
         <section>

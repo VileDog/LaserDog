@@ -1,0 +1,17 @@
+{
+  "pidev": 1,
+  "id": "com.monport.ga-fiber",
+  "version": "1.0.0",
+  "manufacturer": "Monport",
+  "model": "GA (GA20 / GA30 / GA50)",
+  "author": "PiLight",
+  "about": "Fiber galvo on a BSL card. Not tried with PiLight yet: start low, on scrap.",
+  "laser": {"kind": "fiber", "motion": "galvo"},
+  "driver": {"id": "bsl"},
+  "connect": {"start": "usb", "usb": {}},
+  "variants": [
+    {"id": "20", "label": "20 W, 110 mm lens", "default": true, "set": {"laser.watts": [20], "laser.workArea": {"x": 110, "y": 110}, "corrections.lens": {"fieldSize": 110}, "layerFields.ranges": {"frequency": {"min": 29, "max": 60}}}},
+    {"id": "30", "label": "30 W, 150 mm lens", "set": {"laser.watts": [30], "laser.workArea": {"x": 150, "y": 150}, "corrections.lens": {"fieldSize": 150}, "layerFields.ranges": {"frequency": {"min": 30, "max": 60}}}},
+    {"id": "50", "label": "50 W, 200 mm lens", "set": {"laser.watts": [50], "laser.workArea": {"x": 200, "y": 200}, "corrections.lens": {"fieldSize": 200}, "layerFields.ranges": {"frequency": {"min": 45, "max": 170}}}}
+  ]
+}

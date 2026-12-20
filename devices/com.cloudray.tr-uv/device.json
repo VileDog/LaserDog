@@ -1,0 +1,14 @@
+{
+  "pidev": 1,
+  "id": "com.cloudray.tr-uv",
+  "version": "1.0.0",
+  "manufacturer": "Cloudray",
+  "model": "TR / UV-P (5, 10 and 15 W)",
+  "author": "PiLight",
+  "about": "UV galvo on a BSL card, water cooled. PiLight marks surfaces with it; it doesn't engrave inside crystal. Not tried with PiLight yet: start low, on scrap.",
+  "laser": {"kind": "uv", "motion": "galvo", "watts": [5, 10, 15], "workArea": {"x": 200, "y": 200}},
+  "driver": {"id": "bsl"},
+  "connect": {"start": "usb", "usb": {}},
+  "layerFields": {"ranges": {"frequency": {"min": 40, "max": 200}}},
+  "corrections": {"lens": {"fieldSize": 200}}
+}

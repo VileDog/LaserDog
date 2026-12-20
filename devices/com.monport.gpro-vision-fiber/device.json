@@ -1,0 +1,13 @@
+{
+  "pidev": 1,
+  "id": "com.monport.gpro-vision-fiber",
+  "version": "1.0.0",
+  "manufacturer": "Monport",
+  "model": "GPro Vision 50",
+  "author": "PiLight",
+  "about": "Fiber galvo, most likely on a BSL card. Monport's manual doesn't name the card, but its USB driver is the one Monport's BSL lasers use. Not tried with PiLight yet: start low, on scrap.",
+  "laser": {"kind": "fiber", "motion": "galvo", "watts": [50], "workArea": {"x": 200, "y": 200}},
+  "driver": {"id": "bsl"},
+  "connect": {"start": "usb", "usb": {}},
+  "corrections": {"lens": {"fieldSize": 200}}
+}

@@ -22,7 +22,7 @@ import { saveMachine } from "../lib/machineSettings";
 import { layerFieldsFor } from "../lib/pidev/layerFields";
 import { frameJob, setFlatJobs, setJobsOnBed, startJob, stopLaser } from "../lib/actions";
 import { api } from "../lib/api";
-import { burnScales, flat, forgetBurn, lensResult, rememberBurn, scaleResult, scalesOf, squaresRatio, type SquareRead } from "../lib/galvoCal";
+import { burnScales, flat, forgetBurn, lensResult, markScaled, rememberBurn, scaleResult, scalesOf, squaresRatio, type SquareRead } from "../lib/galvoCal";
 import { fmtLenU } from "../lib/units";
 import { t } from "../lib/i18n";
 import { Num } from "./fields";
@@ -45,15 +45,17 @@ function cameraKind(m: Machine, hasCalib: boolean): "field" | "x1" | "other" | "
 }
 
 /** Which tabs a laser gets. */
-function tabsFor(m: Machine, hasCalib: boolean): Tab[] {
+export function tabsFor(m: Machine, hasCalib: boolean): Tab[] {
   const c = cameraKind(m, hasCalib);
   const tabs: Tab[] = [];
   if (m.motion === "gantry" && (c === "field" || c === "x1")) tabs.push("position");
   // a gantry with no camera that measures the burn: a square and a ruler (the user, 2026-12-08)
   else if (m.motion === "gantry") tabs.push("ruler");
-  if (galvoCard(m)) tabs.push("ruler", "lens", "redDot");
+  if (galvoCard(m)) tabs.push("lens", "redDot");
   // a laser-timing test needs a card PiLight sends delays to
   if (m.controller === "bjjcz" || m.controller === "bsl") tabs.push("timing");
+  // the galvo's Scale comes last: the lens test sets the size too (the user, 2026-12-20)
+  if (galvoCard(m)) tabs.push("ruler");
   if (c === "other") tabs.push("camera");
   // the rotary's scale round the object, while the rotary is on (galvos only where the driver turns one)
   if (m.rotary.enabled && rotaryFix(m) && (m.motion !== "galvo" || capsFor(m).galvoRotary)) tabs.push("rotary");
@@ -522,6 +524,7 @@ function GalvoScaleTab({ m, page }: { m: Machine; page: PageRef }) {
     const mm = getState().machine!;
     const galvo = scaleResult(mm, { ...DEFAULT_GALVO, ...mm.galvo }, burned, 1 / x.ratio, 1 / y.ratio);
     saveMachine({ ...mm, galvo });
+    markScaled(mm.id, true);
     setSaved(true);
     toast(t("Scale saved: Galvo 1 {a} %, Galvo 2 {b} %.", { a: galvo.galvo1.scale.toFixed(2), b: galvo.galvo2.scale.toFixed(2) }));
   };
@@ -567,7 +570,7 @@ function GalvoScaleTab({ m, page }: { m: Machine; page: PageRef }) {
       ) : ok && (
         <div className="align-result">
           {odd.length > 0 && (
-            <div className="warning">{t("The squares don't agree: measure {sizes} again. If that's right, the field isn't even: save this, then do Galvo lens.", { sizes: sides.filter((s) => odd.includes(s)).map(len).join(", ") })}</div>
+            <div className="warning">{t("The squares don't agree: measure {sizes} again. If that's right, the field isn't even: do Galvo lens again, then this test.", { sizes: sides.filter((s) => odd.includes(s)).map(len).join(", ") })}</div>
           )}
           <table>
             <thead><tr><th>{t("Scale")}</th><th>{t("Burned with")}</th><th>{t("Measured")}</th></tr></thead>
@@ -586,7 +589,7 @@ function GalvoScaleTab({ m, page }: { m: Machine; page: PageRef }) {
       <ScalePicture m={m} sides={sides} />
       <CalSteps steps={steps}>
         {!connected && <p className="muted-text">{t("Connect to the laser to burn the squares.")}</p>}
-        <p className="muted-text">{t("This sets the size only. Galvo lens also corrects bowed or uneven lines, and sets the size again.")}</p>
+        <p className="muted-text">{t("Do this last. It sets the size only; Galvo lens corrects bowed or uneven lines, but sets the size again.")}</p>
       </CalSteps>
     </div>
   );
@@ -926,6 +929,7 @@ function LensTab({ m }: { m: Machine }) {
         rememberBurn("lens", mm.id, burned);
         // a Scale burn from before says nothing about the field as it is now
         forgetBurn("scale", mm.id);
+        markScaled(mm.id, false);
         const galvo = lensResult(mm, g, correction, burned);
         saveMachine({ ...mm, galvo });
         toast(t("Lens calibration saved. Scale: Galvo 1 {a} %, Galvo 2 {b} %.", { a: galvo.galvo1.scale.toFixed(2), b: galvo.galvo2.scale.toFixed(2) }));

@@ -1,12 +1,13 @@
 {
   "pidev": 1,
   "id": "com.commarker.b6",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "manufacturer": "ComMarker",
   "model": "B6",
   "author": "PiLight",
   "app": "ComMarker Studio",
-  "about": "Fiber galvo on a JCZ (EZCAD) card. Power, frequency and Q-pulse are sent from each layer as you set them. Not tried on one of these yet: once you've run it, say how it went (Laser Settings ▸ Test OK…).",
+  "about": "Fiber galvo on a JCZ (EZCAD) card. Power and frequency are sent from each layer as you set them. It has the same hardware as the B6 MOPA, which has engraved with PiLight. PiLight can't move its motorized height or auto focus yet. Comes set up with ComMarker's own lens corrections.",
+  "verified": true,
   "laser": {
     "kind": "fiber",
     "motion": "galvo",
@@ -40,8 +41,18 @@
           "x": 150,
           "y": 150
         },
+        "driver.settings": {
+          "galvo2IsX": true,
+          "frameSpeed": 3000
+        },
         "corrections.lens": {
-          "fieldSize": 150
+          "fieldSize": 170,
+          "cor": "lens/150.json"
+        },
+        "layerFields.ranges": {
+          "speed": {
+            "max": 10000
+          }
         }
       }
     }

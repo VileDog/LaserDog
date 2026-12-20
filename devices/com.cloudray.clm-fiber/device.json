@@ -1,0 +1,18 @@
+{
+  "pidev": 1,
+  "id": "com.cloudray.clm-fiber",
+  "version": "1.0.0",
+  "manufacturer": "Cloudray",
+  "model": "CLM30F / CLM50F",
+  "author": "PiLight",
+  "about": "Fiber galvo on a JCZ (EZCAD) card. Pick the lens yours came with. Not tried with PiLight yet: start low, on scrap.",
+  "laser": {"kind": "fiber", "motion": "galvo", "watts": [30, 50]},
+  "driver": {"id": "jcz"},
+  "connect": {"start": "usb", "usb": {"ids": [{"vid": "0x9588", "pid": "0x9899"}]}},
+  "variants": [
+    {"id": "110", "label": "110 mm lens", "default": true, "set": {"laser.workArea": {"x": 110, "y": 110}, "corrections.lens": {"fieldSize": 110}}},
+    {"id": "175", "label": "175 mm lens", "set": {"laser.workArea": {"x": 175, "y": 175}, "corrections.lens": {"fieldSize": 175}}},
+    {"id": "200", "label": "200 mm lens", "set": {"laser.workArea": {"x": 200, "y": 200}, "corrections.lens": {"fieldSize": 200}}},
+    {"id": "300", "label": "300 mm lens", "set": {"laser.workArea": {"x": 300, "y": 300}, "corrections.lens": {"fieldSize": 300}}}
+  ]
+}

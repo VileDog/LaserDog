@@ -1,0 +1,16 @@
+{
+  "pidev": 1,
+  "id": "com.monport.gm-pro-uv",
+  "version": "1.0.0",
+  "manufacturer": "Monport",
+  "model": "GM Pro UV (UV6 / UV10)",
+  "author": "PiLight",
+  "about": "UV galvo, water cooled, most likely on a BSL card. Monport's manual doesn't name the card, but its USB driver is the one Monport's BSL lasers use. Not tried with PiLight yet: start low, on scrap.",
+  "laser": {"kind": "uv", "motion": "galvo", "watts": [6, 10]},
+  "driver": {"id": "bsl"},
+  "connect": {"start": "usb", "usb": {}},
+  "variants": [
+    {"id": "150", "label": "150 mm lens", "default": true, "set": {"laser.workArea": {"x": 150, "y": 150}, "corrections.lens": {"fieldSize": 150}}},
+    {"id": "70", "label": "70 mm lens", "set": {"laser.workArea": {"x": 70, "y": 70}, "corrections.lens": {"fieldSize": 70}}}
+  ]
+}

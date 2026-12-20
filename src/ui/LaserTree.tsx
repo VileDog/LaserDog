@@ -16,6 +16,9 @@ export function entriesOf(models: CatalogModel[]): { name: string; items: number
   return entries;
 }
 
+/** The version a click on the model picks: its device's default, or the first shown. */
+export const firstOf = (models: CatalogModel[], items: number[]): number => items.find((i) => models[i].first) ?? items[0];
+
 const words = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean);
 const hit = (ws: string[], text: string) => { const t = text.toLowerCase(); return ws.every((w) => t.includes(w)); };
 
@@ -52,7 +55,7 @@ export function LaserTree({ makers, maker, mi, onPick, height = 260, startFolded
   useEffect(() => {
     if (!ws.length || !shown.length) return;
     if (shown.some(({ mk, es }) => mk.maker === maker && es.some((e) => e.items.includes(mi)))) return;
-    onPick(shown[0].mk.maker, shown[0].es[0].items[0]);
+    onPick(shown[0].mk.maker, firstOf(shown[0].mk.models, shown[0].es[0].items));
   }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggle = (m: string) => setOpen((o) => { const n = new Set(o); if (n.has(m)) n.delete(m); else n.add(m); return n; });
   const count = (mk: CatalogMaker) => entriesOf(mk.models).length;
@@ -74,7 +77,7 @@ export function LaserTree({ makers, maker, mi, onPick, height = 260, startFolded
                 return (
                   <div key={e.name}>
                     <button ref={sel ? picked : undefined} className={`laser-tree-model${sel ? " picked" : ""}${here ? " has-pick" : ""}`}
-                      onClick={() => onPick(mk.maker, here ? mi : e.items[0])}>
+                      onClick={() => onPick(mk.maker, here ? mi : firstOf(mk.models, e.items))}>
                       {e.name}{e.unverified && <span className="laser-tree-tag">{UNVERIFIED}</span>}
                       {e.versions > 1 && <span className="muted-text"> · {e.versions}{" "}{tr("versions")}</span>}
                     </button>

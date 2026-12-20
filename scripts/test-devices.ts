@@ -13,7 +13,9 @@ import { join, relative } from "node:path";
 import { LASER_CATALOG, addDevice, devicePort, fromCatalog, removeDevice, type CatalogMaker, type CatalogModel } from "../src/lib/laserCatalog";
 import { devicesMatching, matchCatalog } from "../src/lib/pidev/match";
 import { pickSerialPort, socketOf } from "../src/lib/serialPorts";
-import { entriesOf } from "../src/ui/LaserTree";
+import { tabsFor } from "../src/ui/CalibrateDialog";
+import { checklistSteps, seenDone } from "../src/ui/SetupChecklist";
+import { entriesOf, firstOf } from "../src/ui/LaserTree";
 import { heldToRanges, layerFieldsFor } from "../src/lib/pidev/layerFields";
 import { blankDevice, deviceFromMachine, nextVersion, suggestId, zipPidev } from "../src/lib/pidev/write";
 import { DRIVERS, driverById, driverFields, driverOf, driverOptions, ownDriver } from "../src/lib/pidev/drivers";
@@ -830,6 +832,37 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   ok(fitsFound(m, found.connKind) && !fitsFound(profiles[0], "ruida"), "a Ruida found on the network fits a Ruida laser only");
 }
 
+// Monport's range, from its manuals (2026-12-20): each on the right controller
+{
+  const on = (d: string) => LASER_CATALOG.find((c) => c.maker === "Monport")!.models.filter((x) => driverOf(fromCatalog(profiles, "Monport", x, x.powers[0])!)?.id === d);
+  const made = (name: string, w: number) => fromCatalog(profiles, "Monport", LASER_CATALOG.find((c) => c.maker === "Monport")!.models.find((x) => x.model.startsWith(name))!, w)!;
+  ok(on("ruida").length === 7 && on("topwisdom").length === 2 && on("ruida").filter((x) => x.verified).length === 1, "Monport: 7 on Ruida (only the Effi9S verified), 2 on TopWisdom");
+  const r = made("Reno45", 45), e = made("Effi16S", 150), g = made("GT (GT20 / GT30 / GT50) (50 W", 50);
+  ok(r.controller === "grbl" && r.origin === "rearRight" && !!r.homeOnConnect && r.bedW === 400 && r.kind === "co2", "the Reno45 is GRBL, from the rear right, and homes");
+  ok(e.bedW === 1600 && e.bedH === 1000 && e.origin === "rearRight" && e.watts === 150, "the Effi16S is 1600 x 1000");
+  ok(g.controller === "bsl" && g.galvo?.fieldSize === 200 && g.bedW === 200, "the GT50 has its 200 mm lens");
+}
+
+// Cloudray's galvos (2026-12-20): most on JCZ cards, the MP Neo and TR on BSL
+{
+  const all = LASER_CATALOG.find((c) => c.maker === "Cloudray")!.models.map((x) => ({ name: x.model, m: fromCatalog(profiles, "Cloudray", x, x.powers[0])! }));
+  const wrong = all.filter(({ name, m }) => (m.controller === "bsl") !== /^(MP Neo|TR)/.test(name) || (m.controller !== "bsl" && m.controller !== "bjjcz")).map((x) => x.name);
+  ok(all.length >= 20 && !wrong.length, `Cloudray: BSL for the MP Neo and TR, JCZ for the rest (${wrong.join(", ")})`);
+  const pick = (maker: string, name: string) => { const ms = LASER_CATALOG.find((c) => c.maker === maker)!.models; return ms[firstOf(ms, entriesOf(ms).find((e) => e.name.startsWith(name))!.items)].variant; };
+  ok(pick("Cloudray", "MP Neo") === "200 mm lens" && pick("Cloudray", "GM (") === "200 mm lens" && pick("ComMarker", "Titan 1") === "110 mm lens", "picking a model picks its device's default version, not the first in the list");
+}
+
+// a galvo's Scale comes after its other calibrations: the lens test sets the size too (the user, 2026-12-20)
+{
+  const g = fromCatalog(profiles, "ComMarker", LASER_CATALOG.find((c) => c.maker === "ComMarker")!.models.find((x) => x.model.startsWith("B4 ("))!, 20)!;
+  ok(same(checklistSteps(g).map((x) => x.id), ["field", "redDot", "timing", "scale"]), "the setup checklist of a galvo ends with the scale");
+  const tabs = tabsFor(g, false);
+  ok(same(tabs.slice(0, 4), ["lens", "redDot", "timing", "ruler"]), `Calibrate Laser on a galvo: Scale after the rest (${tabs.join(", ")})`);
+  const none = { library: { entries: [] }, cameraCalibs: {} };
+  const cal = { ...g, galvo: { ...g.galvo!, correction: { date: "2026-12-20" } as never } };
+  ok(!!seenDone(cal, none).field && !seenDone(cal, none).scale, "a lens calibration alone doesn't tick the scale off");
+}
+
 // TopWisdom lasers (a prototype, 2026-12-19): nothing to connect to, jobs saved as .out files
 {
   const r = LASER_CATALOG.find((c) => c.maker === "TopWisdom")!.models;
@@ -1072,6 +1105,14 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   ok(cox.zAxis && cox.galvo?.zStepsPerMm === 800 && layerFieldsFor(cox).has("zStep"), "COX: steps Z down in a job, 800 steps per mm");
   const b6 = { ...find("ComMarker", "B6"), zAxis: true };
   ok(!layerFieldsFor(b6).has("zStep") && !layerFieldsFor(b6).has("zOffset"), "a JCZ galvo doesn't show Z fields that would do nothing");
+  // the B6 is the B6 MOPA's hardware (the user, 2026-12-20): verified, with the same mirrors and lens
+  {
+    const ms = LASER_CATALOG.find((c) => c.maker === "ComMarker")!.models;
+    const of = (f: (x: string) => boolean) => ms.find((x) => f(x.model) && x.verified)!;
+    const p = of((x) => x.startsWith("B6") && !x.includes("MOPA")), q = of((x) => x.startsWith("B6 MOPA"));
+    const [a, b] = [p, q].map((x) => fromCatalog(profiles, "ComMarker", x, 20)!);
+    ok(a.galvo!.galvo2IsX && a.galvo!.fieldSize === 170 && !!a.galvo!.cor && same(a.galvo!.cor, b.galvo!.cor), "the B6 has the B6 MOPA's mirrors and lens corrections");
+  }
   // a COX added before 1.1.2 takes both on the update
   const now = updateFromDevice(profiles, { ...cox, deviceBase: undefined } as Machine)!.machine;
   const base = { ...now.deviceBase! };

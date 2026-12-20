@@ -967,6 +967,8 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .prefs-tabs button:not(.on):hover { color: var(--text); background: var(--panel-2); }
 .prefs-tabs button.on { background: var(--inset); border-bottom-color: var(--inset); }
 .prefs-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.galvo-axis { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+.galvo-axis h4 { margin: 0; font-size: 12px; font-weight: 600; }
 .prefs-body section { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .mcp-snippet { margin: 0; padding: 6px 8px; background: var(--inset); border: 1px solid var(--line); border-radius: 6px; font-size: 11px; white-space: pre-wrap; word-break: break-all; user-select: text; }
 .prefs-body h3 { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }

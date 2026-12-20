@@ -1,0 +1,14 @@
+{
+  "pidev": 1,
+  "id": "com.cloudray.uv-10",
+  "version": "1.0.0",
+  "manufacturer": "Cloudray",
+  "model": "UV-10",
+  "author": "PiLight",
+  "about": "UV galvo on a JCZ (EZCAD) card. Water cooled. Not tried with PiLight yet: start low, on scrap.",
+  "laser": {"kind": "uv", "motion": "galvo", "watts": [10], "workArea": {"x": 200, "y": 200}},
+  "driver": {"id": "jcz"},
+  "connect": {"start": "usb", "usb": {"ids": [{"vid": "0x9588", "pid": "0x9899"}]}},
+  "layerFields": {"hide": ["power"], "ranges": {"frequency": {"min": 40, "max": 200}}},
+  "corrections": {"lens": {"fieldSize": 200}}
+}

@@ -1,0 +1,13 @@
+{
+  "pidev": 1,
+  "id": "com.monport.reno45-pro",
+  "version": "1.0.0",
+  "manufacturer": "Monport",
+  "model": "Reno45 Pro / Pro Vision / SE",
+  "author": "PiLight",
+  "app": "AutoLaser",
+  "about": "45 W desktop CO2 laser on a TopWisdom controller. PiLight can't connect to it: it saves each job as an .out file, which you carry to the laser on a USB stick. No job from PiLight has run on a TopWisdom controller yet, so run the first one at low power on scrap, with a hand near the stop button. The job starts from the origin you set at the laser's panel, wherever the design is on the work area.",
+  "laser": {"kind": "co2", "motion": "gantry", "watts": [45], "workArea": {"x": 400, "y": 300, "origin": "rearRight"}},
+  "driver": {"id": "topwisdom", "settings": {"maxRate": 36000}},
+  "connect": {"start": "file", "file": {"extension": "out"}}
+}

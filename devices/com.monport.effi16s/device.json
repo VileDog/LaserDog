@@ -1,0 +1,12 @@
+{
+  "pidev": 1,
+  "id": "com.monport.effi16s",
+  "version": "1.0.0",
+  "manufacturer": "Monport",
+  "model": "Effi16S",
+  "author": "PiLight",
+  "about": "150 W CO2 laser. Monport supplies RDWorks with it, so it runs on a Ruida controller. Start stores the job; press Start on the laser's own panel. Framing and starting from the current position may not work right yet: check where a job will land before you start it. Not tried with PiLight yet: start at low power on scrap.",
+  "laser": {"kind": "co2", "motion": "gantry", "watts": [150], "workArea": {"x": 1600, "y": 1000, "origin": "rearRight"}},
+  "driver": {"id": "ruida", "settings": {"maxRate": 84000}},
+  "connect": {"start": "ethernet", "ethernet": {}, "wifi": {}, "usb": {}}
+}

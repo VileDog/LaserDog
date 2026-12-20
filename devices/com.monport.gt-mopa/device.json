@@ -1,0 +1,13 @@
+{
+  "pidev": 1,
+  "id": "com.monport.gt-mopa",
+  "version": "1.0.0",
+  "manufacturer": "Monport",
+  "model": "GT MOPA (GT30 to GT200)",
+  "author": "PiLight",
+  "about": "MOPA galvo on a BSL card. Not tried with PiLight yet: start low, on scrap.",
+  "laser": {"kind": "mopa", "motion": "galvo", "watts": [30, 60, 80, 100, 200], "workArea": {"x": 175, "y": 175}},
+  "driver": {"id": "bsl"},
+  "connect": {"start": "usb", "usb": {}},
+  "corrections": {"lens": {"fieldSize": 175}}
+}

@@ -33,6 +33,7 @@ same laser as before, for every power. Where the data came from:
   - Longer Nano / Nano Pro: the user's, 2026-12-05.
   - Every Sculpfun diode laser: the user's S30 covers the family (2026-12-05).
   - Mecpow X3 Pro and X5, Longer Ray5 mini / miniS, AlgoLaser Pixi (3 W): confirmed by owners, 2026-12-18 and 19.
+  - Cloudray MP-60 MOPA: an owner's laser test (connect, frame, run, stop), 2026-12-20.
 - AlgoLaser Pixi (2026-12-19): work area and powers from AlgoLaser's site. The 15 W infrared Pixi isn't included.
 - Artilume T1 (2026-12-19): from an owner's shared settings and the manufacturer's manual (3 W and 7 W). An owner set
   theirs up with these settings and confirmed it works (the user, 2026-12-19). 12 W and infrared modules couldn't be
@@ -82,6 +83,30 @@ same laser as before, for every power. Where the data came from:
 - Lens sizes are not all confirmed. Field calibration (Laser Settings ▸ Advanced) corrects them, and a manufacturer's EZCAD
   files load in Add Laser.
 
+- Monport GA, GM Pro, GT, GPro Vision, GM UV, GM Pro UV and X3 (2026-12-20): powers, lens sizes and frequency ranges from
+  Monport's own user manuals. The manuals of the GA, GM Pro, GT, GM UV and X3 name BslAppSimple, so a BSL card. The GPro
+  Vision and GM Pro UV come with SapphireMark instead; their manuals install the same Cypress USB driver, so BSL is the
+  likely card, not confirmed. Left out: GA MINI and AutoForge XPro (card not known), and the older GQ, GM and GPro
+  (owners report both JCZ and BSL cards). None tried.
+
+- Cloudray QS-50, GM, CLM30F / CLM50F, CLM60F, UV-10, MP Neo and TR / UV-P (2026-12-20): cards from LightBurn's hardware
+  list, lens sizes, powers and frequencies from Cloudray's product pages, QS manual and shop listings (the CLMs'). Not all
+  are JCZ: the MP Neo's USB stick has BslApp and BSL's driver, the TR's has RayCraft and the same driver. The UV-10 is JCZ
+  because Cloudray's page says EZCAD2. The older MP-60 on a JCZ card is the one an owner ran. Left out: EC-30 and EC-60 (CO2
+  on a JCZ card, which the JCZ driver doesn't do), GM-2.5D-100 (EZCAD3), the 5 W crystal engraver (Cloudray's own program,
+  no LightBurn), FM1 and FM1 Pro (power and lens not found). None of the new ones tried.
+
+## Ruida
+
+- Monport Effi7, Effi10S, Effi13S, Effi16S, 60W and Onyx 55W (2026-12-20): work areas and speeds from Monport's manual (Effi
+  S series) and product pages (the Onyx's from reviews). Monport names the Effi7's controller (KT332N); the others come with
+  RDWorks, Ruida's own program (LightBurn's hardware list has the Onyx on an RDC-6422S). X from the right, as the Effi9S, which an owner has run. None of these tried.
+
+## Monport Reno
+
+- Reno45 and Reno65 (2026-12-20): GRBL at 115200 baud, origin rear right, homed on connecting, from Monport's quick start
+  guide. The Pro, Pro Vision and SE come with AutoLaser, so they're on a TopWisdom: saved files only. None tried.
+
 ## TopWisdom
 
 - TopWisdom CO2 laser (2026-12-19): the `.out` job file was worked out only by saving our own drawings with AutoLaser
@@ -109,6 +134,8 @@ it shows as needing redoing.
   made for a 170 mm field, as its `markcfg7` FIELDSIZE says; the work area is 150 × 150 from EZCAD.CFG. The markcfg7
   values are its driver settings: 1–4000 kHz, galvo 2 is X, red light 3000 mm/s, up to 10000 mm/s, tickle and first
   pulse killer on.
+- **ComMarker B6, 150 mm lens** (2026-12-20): verified because it's the same hardware as the B6 MOPA (the user). It has
+  the B6 MOPA's lens corrections, field, galvo 2 is X, red light and top speed, but not the settings for its MOPA source.
 - **ComMarker Titan 1, 110 and 200 mm lenses** (2026-12-05): `jcz110.cor` and `jcz200.cor` from ComMarker's Titan 1
   EZCAD folders (from the user). They were made for 122.5 and 220 mm fields; the work areas are 110 and 200 from
   EZCAD.CFG. The markcfg7 values are the same as the B6's. The 300 mm lens has no files.

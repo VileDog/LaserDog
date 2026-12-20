@@ -195,16 +195,16 @@ and turns the object between them. See [Engraving round things](08-rotary.md).
 laser or import a LightBurn device file; most people never need to change them. Besides the lens, timing and red dot
 sections above, it has:
 
-- **Field:** **Offset X**, **Offset Y** and **Rotation** of the whole field, and **Mirror that moves X** (**Galvo 1** or
-  **Galvo 2**).
-- **Galvo 1** and **Galvo 2:** **Reverse direction**, **Scale**, **Bulge**, **Skew** and **Trapezoid** for each mirror.
+- **Field:** **Offset X**, **Offset Y** and **Rotation** of the whole field.
+- **Galvo mirrors:** **Mirror that moves X** (**Galvo 1** or **Galvo 2**), then for each mirror
+  **Reverse direction** and **Scale**.
   The [Scale](10-calibration.md#scale-on-a-galvo) and [Galvo lens](10-calibration.md#galvo-lens) calibrations set
-  **Scale**. PiLight keeps Bulge, Skew and Trapezoid from the manufacturer's settings but doesn't use them: the lens
-  calibration measures and corrects those errors itself.
+  **Scale**. Bowed or skewed lines are corrected over the whole field by the Galvo lens calibration, or on JCZ cards by a
+  lens corrections (`.cor`) file.
 - **Laser source:** frequency range, fiber source extras (tickle, first pulse killer) where your source has them.
 - **Red dot:** the pointer's **Offset X**, **Offset Y**, **Scale X** and **Scale Y**, set by the
   [Red dot](10-calibration.md#red-dot) calibration.
-- **Setup checklist…:** for a new laser, the order to calibrate in: the scale, the field, the red dot, then the timing. Each step
+- **Setup checklist…:** for a new laser, the order to calibrate in: the field, the red dot, the timing, then the scale. Each step
   opens the right tab of Calibrate Laser…. **Help ▸ Set Up My Laser…** opens it too.
 
 > **Note:** If a burn comes out mirrored, check **Reverse direction** and **Mirror that moves X** here, then frame to

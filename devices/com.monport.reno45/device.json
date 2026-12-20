@@ -1,0 +1,12 @@
+{
+  "pidev": 1,
+  "id": "com.monport.reno45",
+  "version": "1.0.0",
+  "manufacturer": "Monport",
+  "model": "Reno45",
+  "author": "PiLight",
+  "about": "45 W desktop CO2 laser on a GRBL board, over USB. It homes to the rear right when it connects. Focus by hand with the magnetic focus aid. The Pro, Pro Vision and SE models have another controller: pick Reno45 Pro for those. Not tried with PiLight yet: start at low power on scrap.",
+  "laser": {"kind": "co2", "motion": "gantry", "watts": [45], "workArea": {"x": 400, "y": 300, "origin": "rearRight"}},
+  "driver": {"id": "grbl", "settings": {"homeOnConnect": true, "maxRate": 30000}},
+  "connect": {"start": "usb", "usb": {}}
+}

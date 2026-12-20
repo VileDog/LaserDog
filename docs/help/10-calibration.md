@@ -30,15 +30,15 @@ Tests that burn on a flat bed always burn with the rotary off, even if it's swit
 | --- | --- | --- |
 | **Position and scale** | Gantry lasers with a camera that can measure the bed (field cameras, the xTool X1) | **Offset X / Y** and **Scale X / Y** |
 | **Scale** | Other gantry lasers | **Scale X / Y** |
-| **Scale** | Galvo lasers on JCZ (EZCAD) and BSL cards | Each mirror's **Scale** |
-| **Galvo lens** | The same galvo lasers | A correction for the whole field, and each mirror's **Scale** |
+| **Galvo lens** | Galvo lasers on JCZ (EZCAD) and BSL cards | A correction for the whole field, and each mirror's **Scale** |
 | **Red dot** | The same galvo lasers | The red pointer's offset and scale |
 | **Laser timing** | The same galvo lasers | Laser on, laser off and corner delays |
+| **Scale** | The same galvo lasers | Each mirror's **Scale** |
 | **Rotary** | Any laser with the rotary switched on (galvos whose card can turn one) | The rotary's steps per rotation |
 | **Camera** | Lasers with a camera mounted over the bed | Lines the camera up with the burn |
 
-For a new galvo laser, calibrate in this order: the scale, the lens, the red dot, then the timing. **Help ▸ Set Up My
-Laser…** opens a checklist that takes you through them.
+For a new galvo laser, calibrate in this order: the lens, the red dot, the timing, then the scale. The scale
+comes last because the lens calibration sets the size too. **Help ▸ Set Up My Laser…** opens a checklist that takes you through them.
 
 ## Position and scale
 
@@ -78,27 +78,6 @@ A reading more than 10 % from the square's size is refused as a likely misread: 
 A ruler can only measure size, not where the laser burns on the bed, so this tab doesn't set an offset. **Scale X**,
 **Scale Y**, **Offset X** and **Offset Y** are also in **Laser Settings ▸ Machine & Work Area** if you want to type
 them yourself.
-
-## Scale on a galvo
-
-For galvo lasers on JCZ and BSL cards. PiLight burns three squares of known sizes, one inside the other, and you measure
-them.
-
-1. Lay a flat piece of scrap under the lens, bigger than the size shown, and focus. **Frame** shows where the squares
-   go; press **Stop Frame** when the scrap is in place.
-2. Check the **Speed** and **Power** (and **Frequency** or **Q-Pulse** where your laser has them) and press **Run**.
-3. Measure the squares with a steel ruler or calipers, from the middle of one line to the middle of the other: the
-   **Width (left to right)** and the **Height (front to back)**. The biggest square counts most. You can leave out any
-   you can't measure.
-4. Check the table and press **Save Calibration**. It sets **Scale** for **Galvo 1** and **Galvo 2** in **Laser
-   Settings ▸ Advanced**.
-
-Run the test again to check: the squares should now measure what they say.
-
-If one square doesn't agree with the others, PiLight says so. Measure it again. If the reading is right, the laser's
-size isn't the same all over the field: save the scale, then do [Galvo lens](#galvo-lens), which corrects that.
-
-The squares burn with the lens calibration you have, if any, and saving keeps it.
 
 ## Galvo lens
 
@@ -204,6 +183,27 @@ For galvo lasers on JCZ and BSL cards. It finds delays that make lines start and
 4. Press **Use These** to save the values you picked.
 
 If the best square in a row is at the end, run the test again: the new grid centers on the value you just saved.
+
+## Scale on a galvo
+
+For galvo lasers on JCZ and BSL cards. PiLight burns three squares of known sizes, one inside the other, and you measure
+them.
+
+1. Lay a flat piece of scrap under the lens, bigger than the size shown, and focus. **Frame** shows where the squares
+   go; press **Stop Frame** when the scrap is in place.
+2. Check the **Speed** and **Power** (and **Frequency** or **Q-Pulse** where your laser has them) and press **Run**.
+3. Measure the squares with a steel ruler or calipers, from the middle of one line to the middle of the other: the
+   **Width (left to right)** and the **Height (front to back)**. The biggest square counts most. You can leave out any
+   you can't measure.
+4. Check the table and press **Save Calibration**. It sets **Scale** for **Galvo 1** and **Galvo 2** in **Laser
+   Settings ▸ Advanced**.
+
+Run the test again to check: the squares should now measure what they say.
+
+If one square doesn't agree with the others, PiLight says so. Measure it again. If the reading is right, the laser's
+size isn't the same all over the field: do [Galvo lens](#galvo-lens) again, which corrects that, then this test.
+
+The squares burn with the lens calibration you have, if any, and saving keeps it.
 
 ## Rotary
 

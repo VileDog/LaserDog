@@ -1,0 +1,14 @@
+{
+  "pidev": 1,
+  "id": "com.cloudray.qs-50",
+  "version": "1.0.0",
+  "manufacturer": "Cloudray",
+  "model": "QS-50",
+  "author": "PiLight",
+  "about": "Fiber galvo on a JCZ (EZCAD) card. Not tried with PiLight yet: start low, on scrap.",
+  "laser": {"kind": "fiber", "motion": "galvo", "watts": [50], "workArea": {"x": 200, "y": 200}},
+  "driver": {"id": "jcz"},
+  "connect": {"start": "usb", "usb": {"ids": [{"vid": "0x9588", "pid": "0x9899"}]}},
+  "layerFields": {"ranges": {"frequency": {"min": 50, "max": 100}}},
+  "corrections": {"lens": {"fieldSize": 200}}
+}

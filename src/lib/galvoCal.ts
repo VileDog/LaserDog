@@ -92,6 +92,15 @@ export function forgetBurn(test: "lens" | "scale", id: string) {
   try { localStorage.removeItem(burnKey(test, id)); } catch { /* nothing kept */ }
 }
 
+/** Whether the Scale test has been saved since the last lens calibration (the setup checklist's tick). */
+const scaledKey = (id: string) => `pilight.scaled.${id}`;
+export function markScaled(id: string, on: boolean) {
+  try { if (on) localStorage.setItem(scaledKey(id), "1"); else localStorage.removeItem(scaledKey(id)); } catch { /* the user can tick it */ }
+}
+export function wasScaled(id: string): boolean {
+  try { return localStorage.getItem(scaledKey(id)) === "1"; } catch { return false; }
+}
+
 /** The galvo settings with a lens test's result in them: its overall size goes into the two mirrors' Scale, where it can
  *  be seen, and the correction keeps the rest (bowing, squareness, unevenness). Together they aim exactly where the
  *  whole correction did at the burn's Scale (`Field::units_f` in bsl.rs: correction, offset, turn, then each mirror's scale). */

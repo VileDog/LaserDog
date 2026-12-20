@@ -1,0 +1,14 @@
+{
+  "pidev": 1,
+  "id": "com.monport.x3-200w",
+  "version": "1.0.0",
+  "manufacturer": "Monport",
+  "model": "X3 200W (large format)",
+  "author": "PiLight",
+  "about": "MOPA galvo on a BSL card, with a 600 mm field. You focus it by hand. Not tried with PiLight yet: start low, on scrap.",
+  "laser": {"kind": "mopa", "motion": "galvo", "watts": [200], "workArea": {"x": 600, "y": 600}},
+  "driver": {"id": "bsl"},
+  "connect": {"start": "usb", "usb": {}},
+  "layerFields": {"ranges": {"speed": {"max": 5000}}},
+  "corrections": {"lens": {"fieldSize": 600}}
+}

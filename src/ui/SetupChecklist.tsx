@@ -1,6 +1,6 @@
 // Setup checklist: the things to do once with a new laser, in order, each with what to look for, a button that opens
 // the tool, a tick (dated) and a note.
-// - Galvo-card lasers (JCZ, BSL): scale, field calibration, red dot, laser timing. It lives in Laser Settings ▸ Advanced
+// - Galvo-card lasers (JCZ, BSL): field calibration, red dot, laser timing, then scale. It lives in Laser Settings ▸ Advanced
 //   ("Setup checklist…"); its buttons open Calibrate Laser… at the matching tab (hiding the list meanwhile).
 // - Every other laser: the laser test, focus, a material test, the camera. Help ▸ Set Up My Laser… for the laser
 //   picked in the Laser panel; it's drawn in the window (not a portal) before the tools' own dialogs, so they open over it.
@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import type { Machine } from "../lib/types";
 import { capsFor, galvoCard } from "../lib/caps";
+import { wasScaled } from "../lib/galvoCal";
 import { setState, useStore } from "../lib/store";
 import { focusLaser, materialTest, openLaserTest } from "../lib/actions";
 
@@ -44,11 +45,6 @@ export function checklistSteps(m: Machine): Step[] {
   if (galvoCard(m)) {
     const s: Step[] = [
       {
-        id: "scale", title: t("Scale"), button: t("Measure…"),
-        how: t("Burn three squares of known size and measure them with a ruler or calipers."),
-        look: t("Burned again, the squares measure what they should."),
-      },
-      {
         id: "field", title: t("Field calibration"), button: t("Calibrate…"),
         how: t("Print the sheet at 100 % (not “fit to page”), burn the dots on it, measure and add a photo, a scan or ruler lengths."),
         look: t("The dots land near the circles; after saving, a square burned at the edge of the field measures right."),
@@ -65,6 +61,12 @@ export function checklistSteps(m: Machine): Step[] {
         how: t("Burn the grid of squares, then click the cleanest square in each row and press Use These."),
         look: t("The short line marks the top-left square; the squares in a row look different from each other."),
       });
+    // last: the field calibration sets the size too (the user, 2026-12-20)
+    s.push({
+      id: "scale", title: t("Scale"), button: t("Measure…"),
+      how: t("Burn three squares of known size and measure them with a ruler or calipers."),
+      look: t("Burned again, the squares measure what they should."),
+    });
     return s;
   }
   const c = capsFor(m);
@@ -101,7 +103,7 @@ export function checklistSteps(m: Machine): Step[] {
 export function seenDone(m: Machine, s: { library: { entries: { machineId: string; tested: boolean; source: string }[] }; cameraCalibs: Record<string, unknown> }): Partial<Record<CheckId, string>> {
   const out: Partial<Record<CheckId, string>> = {};
   const g = m.galvo;
-  if (g && galvoCard(m) && (g.correction || g.galvo1?.scale !== 100 || g.galvo2?.scale !== 100)) out.scale = g.correction ? "measured by the field calibration" : "scale set";
+  if (g && galvoCard(m) && (g.correction ? wasScaled(m.id) : g.galvo1?.scale !== 100 || g.galvo2?.scale !== 100)) out.scale = "scale set";
   if (g?.correction) out.field = `calibrated ${g.correction.date}`;
   if (g && (g.redDotOffsetX || g.redDotOffsetY || (g.redDotScaleX && g.redDotScaleX !== 1) || (g.redDotScaleY && g.redDotScaleY !== 1))) out.redDot = t("offset or scale set");
   if (m.worksSent) out.test = t("you said it works");

@@ -31,6 +31,8 @@ export interface CatalogModel {
   group?: string;
   /** what tells this version apart within its group ("150 mm lens") */
   variant?: string;
+  /** the version picked first (its device file's `default`) */
+  first?: boolean;
   /** xTool V2 models measured on a real machine: camera targets, red dot, Measure */
   xtool?: XtoolProfile;
   /** the manufacturer's own Laser Settings pages (deviceTabs.ts) */

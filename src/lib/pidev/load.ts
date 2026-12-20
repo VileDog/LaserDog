@@ -498,7 +498,7 @@ function toModel(dev: Device, variant: Json | null, j: Json): CatalogModel {
     ...(j.about ? { note: j.about } : {}),
     ...(j.verified ? { verified: true } : {}),
     ...(makerMaterials ? { makerMaterials } : {}),
-    ...(variant ? { group: j.model, variant: variant.label } : {}),
+    ...(variant ? { group: j.model, variant: variant.label, ...(variant.default ? { first: true } : {}) } : {}),
     ...(xtool ? { xtool } : {}),
     ...(Array.isArray(j.settingsPages) && j.settingsPages.length ? { pages: j.settingsPages } : {}),
     ...(pictureOf(dev, j.image) ? { image: pictureOf(dev, j.image) } : {}),
