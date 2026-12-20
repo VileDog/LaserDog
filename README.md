@@ -59,7 +59,7 @@ core in a native desktop app (Tauri 2).
 
 ### 0.32.0
 
-- **USB lasers on Windows no longer stop partway:** if the USB port was busy for a moment, PiLight could lose the laser in the
+- **A fix for USB dropouts on Windows:** if the USB port was busy for a moment, PiLight could lose the laser in the
   middle of a job. It now waits for the port, and says why if the connection is really lost.
 - **More than 70 new lasers** in **Add a Laser**: whole ranges from Aeon Laser, iKier, OMTech, Thunder Laser, Monport, Cloudray and
   Sculpfun, plus the Mecpow X1. The ComMarker B6 and Omni 1 (70 mm lens), Cloudray MP-60 MOPA, Creality Falcon2, Mecpow X1,
