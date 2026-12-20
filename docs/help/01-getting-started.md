@@ -185,7 +185,7 @@ The **Help** menu has more:
 - **PiLight Help** opens these help pages in your browser. You need to be online.
 - **Test My Laser…** is a short checklist: connect, frame, run, pause and stop a small square. You can send the result to
   PiLight's developer.
-- **Set Up My Laser…** is a checklist of the things to do once with a new laser.
+- **Setup Checklist…** lists the things to do once with a new laser.
 - **Using an AI Assistant** explains how to let an AI assistant help you design in PiLight.
 - **Report a Problem…**, **Suggest a Feature…** and **Send Feedback…** let you tell us what you found.
 

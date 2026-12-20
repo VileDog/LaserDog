@@ -38,7 +38,7 @@ Tests that burn on a flat bed always burn with the rotary off, even if it's swit
 | **Camera** | Lasers with a camera mounted over the bed | Lines the camera up with the burn |
 
 For a new galvo laser, calibrate in this order: the lens, the red dot, the timing, then the scale. The scale
-comes last because the lens calibration sets the size too. **Help ▸ Set Up My Laser…** opens a checklist that takes you through them.
+comes last because the lens calibration sets the size too. **Help ▸ Setup Checklist…** takes you through them.
 
 ## Position and scale
 
@@ -140,14 +140,14 @@ PiLight shows how far the dots landed from where they should without calibration
 and how much too wide or tall the field burned. Press **Save Calibration**.
 
 The overall size goes into **Scale** for **Galvo 1** and **Galvo 2** in **Laser Settings ▸ Advanced**. The rest (bowing,
-squareness and unevenness) is kept in the field calibration.
+squareness and unevenness) is kept in the lens calibration.
 
-The calibration then appears in **Laser Settings ▸ Advanced ▸ Field calibration**, where you can switch it off, remove
-it, or (JCZ cards) save it as a `.cor` file for other software. See
-[Lens field and lens corrections](09-galvo-lasers.md#lens-field-and-lens-corrections).
+The calibration then appears in **Laser Settings ▸ Advanced ▸ Lens calibration**, where you can remove it or (JCZ cards)
+save it as a `.cor` file, to load again later or for other software. See
+[Field lens and lens calibration](09-galvo-lasers.md#field-lens-and-lens-calibration).
 
-> **Note:** If you later change the field settings in **Laser Settings ▸ Advanced** (offsets, rotation, mirrors, lens
-> field or lens corrections), that page tells you to calibrate again.
+> **Note:** If you later change the field settings in **Laser Settings ▸ Advanced** (field lens, offsets, rotation or
+> mirrors), that page tells you to calibrate again.
 
 ## Red dot
 
@@ -262,9 +262,9 @@ PiLight tells you what went wrong in the dialog. The usual causes and fixes:
 - **Check the DPI** (Flatbed scan): type the resolution the scan was made at, and make sure the scan covers the whole burn.
 - **More than 10 % (Scale on a gantry), half or double (Scale on a galvo) or four times (Rotary) off**: that's more likely a misread than the laser. Measure again, middle of line to middle of line, in mm.
 
-If a calibration made things worse, you can undo it: switch off or **Remove** the field calibration in **Laser
-Settings ▸ Advanced**, press **Reset** on the Red dot tab, or type the old values back into Laser Settings. Switching
-off or removing a field calibration leaves each mirror's **Scale** as it was set (100 % is no change).
+If a calibration made things worse, you can undo it: **Remove** the lens calibration in **Laser Settings ▸
+Advanced** (on JCZ cards, load the manufacturer's `.cor` file again after that, if your laser had one), press **Reset** on the Red dot tab, or type the old values back into Laser Settings. Removing a
+lens calibration leaves each mirror's **Scale** as it was set (100 % is no change).
 
 ## See also
 

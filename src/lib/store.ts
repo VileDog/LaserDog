@@ -155,7 +155,7 @@ export interface AppState {
    *  `runBy` skips the question what should run the laser */
   laserTest: { machine: Machine | null; runBy?: "pilight" } | null;
   materialTestOpen: boolean;
-  /** Help ▸ Set Up My Laser… (galvo-card lasers: in Laser Settings ▸ Advanced) */
+  /** Help ▸ Setup Checklist… (galvo-card lasers: in Laser Settings ▸ Advanced) */
   setupOpen: boolean;
   /** Tools ▸ Offset Shapes… dialog */
   offsetOpen: boolean;

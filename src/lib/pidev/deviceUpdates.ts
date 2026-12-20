@@ -252,7 +252,7 @@ const LABELS: Record<string, string> = {
   sMax: t("Max power value"), spot: t("Beam spot"), kind: t("Laser"), motion: t("Motion"), controller: t("Controller"), baud: t("USB speed"),
   zAxis: t("Motorized Z"), zReverse: t("Reverse Z"), maxHeight: t("Max height"), autoFocus: t("Auto focus"), camera: t("Camera"),
   homeOnConnect: t("Home when connected"), homeFirst: t("Home first"), dynamicPower: t("Dynamic power"), arcFitting: t("Arcs"),
-  fixedPower: t("Fixed power"), "galvo.fieldSize": t("Lens field"), "galvo.cor": t("Lens corrections"),
+  fixedPower: t("Fixed power"), "galvo.fieldSize": t("Field lens"), "galvo.cor": t("Lens corrections"),
   "galvo.correction": t("Field calibration"), "galvo.frameSpeed": t("Frame speed"), "galvo.jumpSpeed": t("Jump speed"),
   "galvo.maxSpeed": t("Top marking speed"), "galvo.minFreqKhz": t("Lowest frequency"), "galvo.maxFreqKhz": t("Highest frequency"),
   "galvo.galvo2IsX": t("Galvo 2 is X"), "galvo.galvo1": t("Galvo 1"), "galvo.galvo2": t("Galvo 2"), "galvo.fpk": t("First pulse killer"), "galvo.tickle": t("Tickle"), "galvo.zStepsPerMm": t("Z steps per mm"),

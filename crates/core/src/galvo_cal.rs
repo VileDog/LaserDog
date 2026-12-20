@@ -31,7 +31,7 @@ fn mono(u: f64, v: f64) -> [f64; TERMS] {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct FieldCorrection {
-    /// in use (the Advanced tab can switch it off without forgetting it)
+    /// not looked at any more: a calibration is always used (the user, 2026-12-20). Still written, for older PiLights
     pub on: bool,
     /// half the calibrated area, mm (the polynomial works in −1…1 over it)
     pub hx: f64,
@@ -60,7 +60,7 @@ pub struct FieldCorrection {
 
 impl FieldCorrection {
     pub fn usable(&self) -> bool {
-        self.on && self.px.len() == TERMS && self.py.len() == TERMS && self.hx > 0.0 && self.hy > 0.0
+        self.px.len() == TERMS && self.py.len() == TERMS && self.hx > 0.0 && self.hy > 0.0
     }
 
     /// The point to send (mm from the field center) so the laser lands on `(x, y)`.
@@ -1702,8 +1702,9 @@ mod tests {
             }
         }
         assert!(worst < 0.08, "worst {worst}");
-        let off = FieldCorrection { on: false, ..corr };
-        assert_eq!(off.apply(10.0, -20.0), (10.0, -20.0));
+        // one an older PiLight had switched off is used too
+        let off = FieldCorrection { on: false, ..corr.clone() };
+        assert_eq!(off.apply(10.0, -20.0), corr.apply(10.0, -20.0));
         // a ruler reading far from what was asked is questioned
         assert!(landed(&layout, &read, 100.0, None).is_err());
     }

@@ -604,7 +604,10 @@ impl CorTable {
 /// into where PiLight aims. It assumes the other program has the same field settings (offset, turn, mirror order,
 /// directions, scale) as this laser in PiLight. Beyond the calibrated area the correction's edge shift carries on.
 pub fn cor_with_calibration(m: &Machine) -> Result<CorTable, String> {
-    let c = m.galvo.correction.as_ref().filter(|c| c.usable()).ok_or("This laser has no field calibration in use.")?;
+    let Some(c) = m.galvo.correction.as_ref().filter(|c| c.usable()) else {
+        // only a correction file: saved as it is
+        return m.galvo.cor.clone().ok_or_else(|| "This laser has no lens calibration to save.".into());
+    };
     let k = units_per_mm(m);
     let mut plain_m = m.clone();
     plain_m.galvo.correction = None;
@@ -961,8 +964,8 @@ mod tests {
             let from_mid = |u: u16| u as f64 - 32768.0 - shift;
             assert!((from_mid(cal.0) - 1.1 * from_mid(plain.0)).abs() < 2.0, "{cor:?} {plain:?} {cal:?}", cor = cor.is_some());
             assert_eq!(cal.1, plain.1);
-            // switched off in the Advanced tab: as before
-            m.galvo.correction.as_mut().unwrap().on = false;
+            // removed in the Advanced tab: as before
+            m.galvo.correction = None;
             assert_eq!(at(&m), plain);
         }
         // with a calibration, long lines are cut finer so they bend with it
@@ -1038,7 +1041,9 @@ mod tests {
         }
         // and with the manufacturer's table loaded too, both go into the one file
         let old = CorTable { units_per_mm: units_per_mm(&m), dx: vec![100; COR_N * COR_N], dy: vec![-40; COR_N * COR_N] };
-        m.galvo.cor = Some(old);
+        m.galvo.cor = Some(old.clone());
+        // a correction file by itself is saved as it is
+        assert_eq!(cor_with_calibration(&Machine { galvo: crate::machine::GalvoSettings { correction: None, ..m.galvo.clone() }, ..m.clone() }).unwrap(), old);
         plain.galvo.cor = Some(cor_with_calibration(&m).unwrap());
         let p = (60.0, 90.0);
         let (a, b) = (to_units(&f(&m), &m, p), to_units(&f(&plain), &plain, p));

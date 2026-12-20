@@ -114,7 +114,7 @@ own tab. See [Try it with the Virtual Laser](01-getting-started.md#try-it-with-t
 ### After you press Add Laser
 
 The new laser is picked in the **Laser** panel, ready to connect. To check that it works with PiLight, use
-[Test My Laser](#test-my-laser). For the things to do once with a new laser, see [Set Up My Laser](#set-up-my-laser).
+[Test My Laser](#test-my-laser). For the things to do once with a new laser, see [Setup Checklist](#setup-checklist).
 
 If your laser comes in other versions (another lens, say), PiLight offers to add those as lasers too, with the same
 connection, so you can switch between them in the **Laser** panel.
@@ -281,9 +281,9 @@ shows the manufacturer's value; press it to go back to that. When a newer device
   M5**, and **Jobs are saved as files** for lasers that take a file rather than a live connection. Leave the boxes
   empty for PiLight's usual output.
 - **Advanced** (galvo lasers on a JCZ or BSL card): the scan head and laser source. PiLight fills these in when you
-  add a known laser or import a LightBurn device file, so most people never need them. Here you'll find the lens
-  corrections, the field calibration, speeds and jumps, laser timing, the laser source and the red dot, plus the
-  **Setup checklist…** button.
+  add a known laser or import a LightBurn device file, so most people never need them. Here you'll find the field lens, the
+  lens calibration, speeds and jumps, laser timing, the laser source and the red dot, plus the
+  **Setup Checklist…** button.
 - Some lasers have pages of the manufacturer's own settings as extra tabs.
 
 The rotary attachment has a pane of its own (**View ▸ Rotary**): see [Engraving round things](08-rotary.md). For the camera, see [Using a camera](07-camera.md).
@@ -369,9 +369,9 @@ its first page, before anything runs. You can still test the laser with PiLight 
 recording, and your email (optional), go only to PiLight's developer. The passwords, serial numbers and Wi-Fi details
 PiLight recognizes are blanked out first. To look at it yourself or send it another way, press **Save as a file…**.
 
-## Set Up My Laser
+## Setup Checklist
 
-**Help ▸ Set Up My Laser…** shows the things to do once with a new laser, in order, for the laser picked in the
+**Help ▸ Setup Checklist…** shows the things to do once with a new laser, in order, for the laser picked in the
 **Laser** panel. Each item has a button that opens the right tool, what to look for, a tick and a note for what you
 saw. PiLight ticks some by itself when it can tell they're done.
 
@@ -384,7 +384,7 @@ For most lasers:
    the Material Library.
 4. **Camera**, if the laser has one: line up the camera picture with the bed.
 
-For galvo lasers on a JCZ or BSL card the list is in Laser Settings ▸ **Advanced** (**Setup checklist…**), and the
+For galvo lasers on a JCZ or BSL card the list is in Laser Settings ▸ **Advanced** (**Setup Checklist…**), and the
 menu item opens it there:
 
 1. **Field calibration**: burn dots on a printed sheet and measure them, so designs land where they should across

@@ -334,7 +334,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&item(app, "help.assistant", &tr("Using an AI Assistant"), None)?)
         .separator()
         .item(&item(app, "help.connection", &tr("Test My Laser…"), None)?)
-        .item(&item(app, "help.setup", &tr("Set Up My Laser…"), None)?)
+        .item(&item(app, "help.setup", &tr("Setup Checklist…"), None)?)
         .separator()
         .item(&item(app, "help.report", &tr("Report a Problem…"), None)?)
         .item(&item(app, "help.suggest", &tr("Suggest a Feature…"), None)?)

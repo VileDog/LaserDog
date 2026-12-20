@@ -314,6 +314,7 @@ export interface GalvoSettings {
 
 /** A galvo field correction: mm from the field center, design orientation (see galvo_cal.rs). */
 export interface FieldCorrection {
+  /** not looked at any more: a calibration is always used */
   on: boolean;
   hx: number;
   hy: number;

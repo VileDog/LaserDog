@@ -580,10 +580,10 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .prefs-stack { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
 .prefs-stack > .prefs-body { grid-area: 1 / 1; }
 .prefs-stack > .prefs-body.hidden { visibility: hidden; pointer-events: none; }
-/* Machine, and Work Area & Motion, in three columns (the user, 2026-12-07), like Preferences; two, then one, on narrow windows */
-.machine-dialog .prefs-body:is(.tab-machine, .tab-motion) { grid-template-columns: 1fr 1fr 1fr; }
-@media (max-width: 1120px) { .machine-dialog .prefs-body:is(.tab-machine, .tab-motion) { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 760px) { .machine-dialog .prefs-body:is(.tab-machine, .tab-motion) { grid-template-columns: 1fr; } }
+/* PiLight's own tabs, but for G-code, in three columns (the user, 2026-12-07), like Preferences; two, then one, on narrow windows */
+.machine-dialog .prefs-body:is(.tab-machine, .tab-motion, .tab-advanced) { grid-template-columns: 1fr 1fr 1fr; }
+@media (max-width: 1120px) { .machine-dialog .prefs-body:is(.tab-machine, .tab-motion, .tab-advanced) { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 760px) { .machine-dialog .prefs-body:is(.tab-machine, .tab-motion, .tab-advanced) { grid-template-columns: 1fr; } }
 .machine-body { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; overflow: auto; }
 .machine-body .mini-title { margin-top: 4px; }
 .machine-actions { margin-top: 2px; gap: 6px; }
@@ -968,6 +968,10 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .prefs-tabs button.on { background: var(--inset); border-bottom-color: var(--inset); }
 .prefs-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .galvo-axis { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+/* the lens size when a correction file sets it: level with the box beside it */
+.field-lens { display: flex; align-items: center; min-height: 30px; }
+/* level with the Scale box beside it */
+.galvo-reverse { align-self: end; display: flex; align-items: center; min-height: 30px; }
 .galvo-axis h4 { margin: 0; font-size: 12px; font-weight: 600; }
 .prefs-body section { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .mcp-snippet { margin: 0; padding: 6px 8px; background: var(--inset); border: 1px solid var(--line); border-radius: 6px; font-size: 11px; white-space: pre-wrap; word-break: break-all; user-select: text; }

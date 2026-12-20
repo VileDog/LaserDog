@@ -88,7 +88,7 @@ The small button left of **Frame** switches between the outline round what burns
 If the red frame and the burn don't line up, align them in **Tools ▸ Calibrate Laser… ▸ Red dot** (see
 [Red dot](10-calibration.md#red-dot)).
 
-## Lens field and lens corrections
+## Field lens and lens calibration
 
 A flat-field lens never maps the mirrors' angles onto the material perfectly: designs can come out slightly too big or
 small, not quite square, or bowed toward the edges. There are two ways to correct this, and they work together.
@@ -96,20 +96,21 @@ small, not quite square, or bowed toward the edges. There are two ways to correc
 **The manufacturer's lens correction file (JCZ cards).** Lasers on a JCZ (EZCAD) card come with EZCAD files on a USB
 stick or as a download, including a `.cor` lens correction file for each lens. Models in PiLight's list often come set
 up already. To load one yourself, open **Laser Settings…** (**⌘⇧,**, Ctrl+Shift+, on Windows and Linux) ▸ **Advanced**
-▸ **Lens corrections** ▸ **Choose…**. The file also sets the **Lens field**, the lens's full reach, which can be bigger
-than the work area. Without a file, you can type the **Lens field** yourself (0 means the work area's width).
+▸ **Lens calibration** ▸ **Load…**. The file also sets the **Field lens**, the lens's full reach, which can be bigger
+than the work area. Without a file, you can type the **Field lens** yourself (0 means the work area's width).
 
 **PiLight's own lens calibration.** **Tools ▸ Calibrate Laser… ▸ Galvo lens** burns a grid of dots, measures where
 they landed from a photo, a scan or a ruler, and corrects the whole field in PiLight. It goes on top of the
 manufacturer's file, if there is one. See [Galvo lens](10-calibration.md#galvo-lens).
 
-Once you've made one, **Laser Settings ▸ Advanced ▸ Field calibration** shows it:
+**Laser Settings ▸ Advanced ▸ Lens calibration** shows both. Whatever is there is always used:
 
-- **Use the field calibration** switches it on or off.
-- **Remove** deletes it. Each mirror's **Scale**, which the calibration also set, stays.
-- **Save as .cor…** (JCZ cards) saves the calibration, plus the manufacturer's corrections if loaded, as one lens
-  correction file for EZCAD or LightBurn on the same laser. It's only right if that program has the same field
-  settings as PiLight, **Scale** included.
+- **Load…** (JCZ cards) reads a `.cor` file. It replaces the file and the calibration that were there.
+- **Save…** (JCZ cards) saves everything there as one `.cor` file, to load again later or to use in EZCAD or LightBurn
+  on the same laser. It's only right with the same field settings as when it was saved, **Scale** included.
+- **Remove** clears both the file and the calibration. Each mirror's **Scale**, which the calibration also set, stays.
+
+Loading and removing count once you press **Save** in Laser Settings; **Cancel** leaves the laser as it was.
 
 If you change the field settings on that page after calibrating, it tells you to calibrate again.
 
@@ -195,7 +196,7 @@ and turns the object between them. See [Engraving round things](08-rotary.md).
 laser or import a LightBurn device file; most people never need to change them. Besides the lens, timing and red dot
 sections above, it has:
 
-- **Field:** **Offset X**, **Offset Y** and **Rotation** of the whole field.
+- **Field:** the **Field lens** (JCZ cards), then **Rotation**, **Offset X** and **Offset Y** of the whole field.
 - **Galvo mirrors:** **Mirror that moves X** (**Galvo 1** or **Galvo 2**), then for each mirror
   **Reverse direction** and **Scale**.
   The [Scale](10-calibration.md#scale-on-a-galvo) and [Galvo lens](10-calibration.md#galvo-lens) calibrations set
@@ -204,8 +205,8 @@ sections above, it has:
 - **Laser source:** frequency range, fiber source extras (tickle, first pulse killer) where your source has them.
 - **Red dot:** the pointer's **Offset X**, **Offset Y**, **Scale X** and **Scale Y**, set by the
   [Red dot](10-calibration.md#red-dot) calibration.
-- **Setup checklist…:** for a new laser, the order to calibrate in: the field, the red dot, the timing, then the scale. Each step
-  opens the right tab of Calibrate Laser…. **Help ▸ Set Up My Laser…** opens it too.
+- **Setup Checklist…:** for a new laser, the order to calibrate in: the field, the red dot, the timing, then the scale. Each step
+  opens the right tab of Calibrate Laser…. **Help ▸ Setup Checklist…** opens it too.
 
 > **Note:** If a burn comes out mirrored, check **Reverse direction** and **Mirror that moves X** here, then frame to
 > check before burning again.
