@@ -1,0 +1,39 @@
+{
+  "pidev": 1,
+  "id": "com.thunderlaser.odin",
+  "version": "1.0.0",
+  "manufacturer": "Thunder Laser",
+  "model": "Odin",
+  "author": "PiLight",
+  "about": "CO2 laser on a Ruida controller, with zero at the rear left. Not tried with PiLight yet. Start stores the job; press Start on the laser's own panel. Framing and starting from the current position may not work right yet: check where a job will land before you start it, and begin at low power.",
+  "laser": { "kind": "co2", "motion": "gantry" },
+  "driver": {
+    "id": "ruida",
+    "settings": { "maxRate": 120000 }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "ethernet": {},
+    "wifi": {}
+  },
+  "variants": [
+    {
+      "id": "22",
+      "label": "Odin 22",
+      "default": true,
+      "set": {
+        "laser.watts": [30, 55],
+        "laser.workArea": { "x": 559, "y": 381, "origin": "rearLeft" }
+      }
+    },
+    {
+      "id": "32",
+      "label": "Odin 32",
+      "set": {
+        "laser.watts": [55, 30],
+        "laser.workArea": { "x": 813, "y": 508, "origin": "rearLeft" }
+      }
+    }
+  ]
+}

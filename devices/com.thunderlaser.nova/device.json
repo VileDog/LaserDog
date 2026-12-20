@@ -1,0 +1,55 @@
+{
+  "pidev": 1,
+  "id": "com.thunderlaser.nova",
+  "version": "1.0.0",
+  "manufacturer": "Thunder Laser",
+  "model": "Nova",
+  "author": "PiLight",
+  "about": "CO2 laser on a Ruida controller, with zero at the rear left. Not tried with PiLight yet. Start stores the job; press Start on the laser's own panel. Framing and starting from the current position may not work right yet: check where a job will land before you start it, and begin at low power.",
+  "laser": { "kind": "co2", "motion": "gantry" },
+  "driver": {
+    "id": "ruida",
+    "settings": { "maxRate": 60000 }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "ethernet": {},
+    "wifi": {}
+  },
+  "variants": [
+    {
+      "id": "24",
+      "label": "Nova 24",
+      "default": true,
+      "set": {
+        "laser.watts": [40],
+        "laser.workArea": { "x": 600, "y": 400, "origin": "rearLeft" }
+      }
+    },
+    {
+      "id": "35",
+      "label": "Nova 35",
+      "set": {
+        "laser.watts": [80, 100],
+        "laser.workArea": { "x": 900, "y": 600, "origin": "rearLeft" }
+      }
+    },
+    {
+      "id": "51",
+      "label": "Nova 51",
+      "set": {
+        "laser.watts": [100, 130],
+        "laser.workArea": { "x": 1300, "y": 900, "origin": "rearLeft" }
+      }
+    },
+    {
+      "id": "63",
+      "label": "Nova 63",
+      "set": {
+        "laser.watts": [130],
+        "laser.workArea": { "x": 1600, "y": 1000, "origin": "rearLeft" }
+      }
+    }
+  ]
+}

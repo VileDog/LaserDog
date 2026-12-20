@@ -126,6 +126,16 @@ same laser as before, for every power. Where the data came from:
   each. None of these tried. Left out: Pro 3655 Hybrid (metal cutting head), Pro Flying Galvo and K60 (controller not
   known).
 
+- Thunder Laser Bolt, Odin, Nova, Nova Plus, Nova Pro and Titan (2026-12-20): powers, work areas and speeds from
+  thunderlaser.com and, for the Odin and the Bolt Pro 22 / 32, thunderlaser.ca and the Odin manual. The Nova 35's 100
+  W and the Nova 51's 130 W are from owners. Controller: the Odin manual names Ruida and says zero is always at the
+  top left; owners name Ruida for the Nova (RDC6442G), Nova Plus, Bolt (RDC6442G) and Bolt Pro, and set a Nova's
+  origin at the top left. The Nova Pro and Titan come with RDWorks, Ruida's own program, and the rear left zero is
+  assumed for them and the Bolt. LightBurn's manual says the Titan's controller starts from the user origin when told
+  to start from the current position. None tried. Left out: Titan Pro (a CO2 and a MOPA laser on one head: how the
+  controller picks one isn't known), CO2 Galvo Marker (CO2 on an EZCAD2 card, which PiLight doesn't drive yet).
+- Aurora lenses: 110, 150 (standard) and 200 mm, from thunderlaser.com.
+
 ## OMTech, other
 
 - K40+ (2026-12-20): owners' console logs show GRBL 1.1h, and they set the origin at the rear left. Not tried.

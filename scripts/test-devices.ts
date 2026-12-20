@@ -910,6 +910,19 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   }
 }
 
+// Thunder Laser's CO2 range (2026-12-20)
+{
+  const ms = LASER_CATALOG.find((c) => c.maker === "Thunder Laser")!.models;
+  const of = (name: string) => ms.filter((x) => x.model.startsWith(name));
+  const set = (x: (typeof ms)[number]) => fromCatalog(profiles, "Thunder Laser", x, x.powers[0] ?? 50)!;
+  for (const [n, count, speed] of [["Bolt", 5, 2000], ["Odin", 2, 2000], ["Nova", 11, 0], ["Titan", 3, 3000]] as const) {
+    const got = of(n);
+    ok(got.length === count && got.every((x) => !x.verified && set(x).controller === "ruida" && set(x).kind === "co2" && set(x).origin === "rearLeft"), `Thunder ${n}: ${count} sizes, Ruida, from the rear left, unverified`);
+    if (speed) ok(got.every((x) => set(x).maxRate === speed * 60), `Thunder ${n}: ${speed} mm/s`);
+  }
+  ok(of("Aurora").length === 12 && of("Aurora").filter((x) => set(x).bedW === 200).length === 4, "Thunder Aurora: each with its three lenses");
+}
+
 // TopWisdom lasers (a prototype, 2026-12-19): nothing to connect to, jobs saved as .out files
 {
   const r = LASER_CATALOG.find((c) => c.maker === "TopWisdom")!.models;
