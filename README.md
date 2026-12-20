@@ -830,6 +830,11 @@ npm run virtual-laser  # standalone virtual GRBL laser on 127.0.0.1:2323
 `virtual-laser` options: `--host 0.0.0.0` (allow LAN clients), `--port 2323`, `--bed 400x400`, `--speed 10` (sim multiplier), `--max-rate 6000`.
 Point any GRBL sender (LightBurn's GRBL device over network, UGS, CNCjs) at it to test without hardware.
 
+**Antivirus on Windows:** building makes small helper programs (`build_script_build.exe`) under `target\`. They're new and
+unsigned, so antivirus software such as Kaspersky may block or quarantine them, and the build can then fail. They aren't
+part of PiLight or its installer. If the blocked file is one of those, restore it or build again. If it keeps happening,
+exclude only the project's `target` folder, never the whole drive, and leave the antivirus on.
+
 A virtual xTool D1 for testing the Wi-Fi workflow without hardware:
 
 ```bash
