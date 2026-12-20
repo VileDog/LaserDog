@@ -28,6 +28,7 @@
     "test-edits": "esbuild scripts/test-edits.ts --bundle --platform=node --format=esm --outfile=target/test-edits.mjs --log-level=warning && node target/test-edits.mjs",
     "test-laser-test": "esbuild scripts/test-laser-test.ts --bundle --platform=node --format=esm --outfile=target/test-laser-test.mjs --log-level=warning && node target/test-laser-test.mjs",
     "test-kept": "esbuild scripts/test-kept.ts --bundle --platform=node --format=esm --outfile=target/test-kept.mjs --log-level=warning && node target/test-kept.mjs",
+    "test-scam": "node --test scripts/test-scam-comments.mjs",
     "build-plugins": "cargo build -q --release --target wasm32-unknown-unknown --manifest-path plugins/sample-stream/Cargo.toml && cp plugins/sample-stream/target/wasm32-unknown-unknown/release/sample_stream.wasm plugins/sample-stream/plugin.wasm"
   },
   "dependencies": {

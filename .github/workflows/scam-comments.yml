@@ -1,7 +1,9 @@
-# Deletes comments that tell people to run a downloaded script (scripts/scam-comments.mjs), and leaves a
-# warning for those who got the comment by email.
+# Removes comments and new issues that tell people to run a downloaded script, and fake fixes to download
+# (scripts/scam-comments.mjs), and leaves a warning for those who got them by email.
 name: Scam comments
 on:
+  issues:
+    types: [opened, edited]
   issue_comment:
     types: [created, edited]
   pull_request_review_comment:
