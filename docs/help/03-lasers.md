@@ -19,8 +19,8 @@ your laser uses decides how it connects and which settings you see.
 - **Ruida CO2 lasers (first version).** Many CO2 lasers have a Ruida controller (RDC6442, RDC6445 and others).
   PiLight connects to them by Ethernet or the laser's USB cable, or saves the job as an `.rd` file to carry to the
   laser on a USB stick. Ethernet is the steadier of the two for big jobs. Over USB PiLight can't find the controller's
-  key by itself: most use 88, and if yours doesn't answer, choose its key in **Laser Settings ▸ Machine & Work
-  Area ▸ Controller key**. It has cut and engraved on real Ruida lasers over Ethernet and USB, but **Frame** and
+  key by itself: most use 88, and if yours doesn't answer, choose its key in **Laser Settings ▸ Machine ▸
+  Controller key**. It has cut and engraved on real Ruida lasers over Ethernet and USB, but **Frame** and
   **Current Position** may not work right yet: check where a job will land, and start with a small job at low power.
   In the list it's **Ruida ▸ CO2 laser**, or your own model if it's there (such as the Monport Effi series, OMTech
   SH-G350 or Polar 350).
@@ -105,7 +105,7 @@ choosing it sets **The laser**'s type to match (Ruida drives CO2 lasers).
 
 Choose **I don't have a laser yet**, then pick a laser you'd like to try, such as the one you're thinking of buying or
 have on order. PiLight adds it and simulates it straight away: its jobs burn in the Virtual Laser window, with that
-laser's work area and power. When the real one arrives, set how it connects in **Laser Settings… ▸ Machine & Work Area ▸
+laser's work area and power. When the real one arrives, set how it connects in **Laser Settings… ▸ Machine ▸
 Connection** and click **Connect**.
 
 Any laser on your list can be simulated, with **View ▸ Virtual Laser**. To run several at once, give each its
@@ -157,7 +157,7 @@ You can still press **Next without testing** and connect later.
 ### Changing the connection later
 
 The connection belongs to the laser. To change it, disconnect, then open Laser Settings: the **Connection** section
-on the **Machine & Work Area** tab is the same as the wizard's step.
+on the **Machine** tab is the same as the wizard's step.
 
 ## Connecting and disconnecting
 
@@ -195,7 +195,11 @@ Windows and Linux (**Ctrl+Shift+,**). Press **Save** to keep your changes or **C
 Lasers added from PiLight's list already have the right values. Most people only change the name, the connection
 and the features. Speeds show in mm/s; you can choose inches and per-minute speeds in Preferences.
 
-<!-- screenshot: Laser Settings, Machine & Work Area tab -->
+The **Machine** tab says what the laser is and how PiLight talks to it: **Machine**, **Features**, **Connection**,
+**Controller** and **Manufacturer's settings**. **Work Area & Motion** says where it can go and how it moves: **Work
+area**, **Motion & power** and **Z axis**.
+
+<!-- screenshot: Laser Settings, Machine tab -->
 
 ### Machine
 
@@ -205,14 +209,40 @@ and the features. Speeds show in mm/s; you can choose inches and per-minute spee
 - **Controller**: the board that runs the laser.
 - **Laser power**: the laser's output in watts. It's used when simulating and for reference.
 
-### Motion & power
+### Features
 
-- **Max power value**: the number the controller takes as 100 % power. On GRBL this is setting $30, often 1000 or 255.
-  If it's wrong, every layer burns at the wrong power.
-- **Max speed**: used for travel moves and time estimates.
-- **Acceleration**: used for time estimates.
-- **Beam spot**: how wide a burned line is. Used when simulating and for the default line spacing when
-  engraving.
+Only the switches that apply to your laser are shown.
+
+- **Auto focus**: the laser can find its own focus. A **Focus** button appears next to **Frame** when it's connected
+  over USB. Lasers that measure the material themselves say so here instead.
+- **Camera**: the laser has a built-in or add-on camera (a webcam) for placing designs. It turns on the camera
+  buttons in the **Job** panel. Lasers with a camera of their own show "Camera: Internal".
+- **Home when connected**: PiLight sends the head to its home corner as soon as it connects. This needs *limit
+  switches*, small switches that tell the controller where the edges are.
+- **Laser automatically connects**: see [Connecting and disconnecting](#connecting-and-disconnecting).
+
+### Connection and Controller
+
+**Connection** is how the laser connects (see [Connection types](#connection-types)), with the port and **Speed (baud)**
+for a laser on USB. Disconnect the laser to change it.
+
+**Controller** settings appear for GRBL lasers:
+
+- **Dynamic power (M4)**: power follows speed through corners, so corners don't burn darker. Best for engraving.
+  Off means constant power (M3).
+- **Arcs as G2/G3**: sends curves as arcs. Smaller files and smoother curves on controllers that handle arcs well.
+- **Read from controller ($$)**: while connected, reads the work area, max power, speed and acceleration from the
+  controller and fills them in.
+- **Frame with the laser**: framing traces the outline with a faint beam you can see, rather than with the laser off.
+  Set the power beside it (5 % at most; 1–2 % is usually enough). It can mark some materials, so keep it as low as
+  still shows.
+
+For other lasers the driver handles its own connection settings.
+
+### Manufacturer's settings
+
+A laser set up from a device file lists any values you've changed from the manufacturer's. The **↺** button beside each
+shows the manufacturer's value; press it to go back to that. When a newer device file arrives, it updates everything you haven't changed.
 
 ### Work area
 
@@ -228,48 +258,21 @@ and the features. Speeds show in mm/s; you can choose inches and per-minute spee
   **Start from** set to **Absolute**: with **Current position** or **User origin** the head goes back to where it was.
   On Ruida lasers it's off until you turn it on.
 
+### Motion & power
+
+- **Max power value**: the number the controller takes as 100 % power. On GRBL this is setting $30, often 1000 or 255.
+  If it's wrong, every layer burns at the wrong power.
+- **Max speed**: used for travel moves and time estimates.
+- **Acceleration**: used for time estimates.
+- **Beam spot**: how wide a burned line is. Used when simulating and for the default line spacing when
+  engraving.
+
 ### Z axis
 
 - **Motorized Z (head or bed)**: switch on if a motor can move the head or the bed up and down. Layers can then set a
   focus offset and step down on each pass. Moves are relative to wherever focus is when the job starts.
 - **Reverse Z**: switch on if going deeper into the material is +Z on this laser (the bed moves up) rather than −Z.
 - **Max height (optional)**: the tallest object that fits under the head. Leave 0 if it doesn't matter.
-
-### Connection and Controller
-
-**Connection** is how the laser connects (see [Connection types](#connection-types)). Disconnect the laser to change
-it.
-
-**Controller** settings appear for GRBL lasers:
-
-- **Baud rate**: the USB speed.
-- **Dynamic power (M4)**: power follows speed through corners, so corners don't burn darker. Best for engraving.
-  Off means constant power (M3).
-- **Arcs as G2/G3**: sends curves as arcs. Smaller files and smoother curves on controllers that handle arcs well.
-- **Read from controller ($$)**: while connected, reads the work area, max power, speed and acceleration from the
-  controller and fills them in.
-- **Frame with the laser**: framing traces the outline with a faint beam you can see, rather than with the laser off.
-  Set the power beside it (5 % at most; 1–2 % is usually enough). It can mark some materials, so keep it as low as
-  still shows.
-
-For other lasers the driver handles its own connection settings.
-
-### Features
-
-Only the switches that apply to your laser are shown.
-
-- **Auto focus**: the laser can find its own focus. A **Focus** button appears next to **Frame** when it's connected
-  over USB. Lasers that measure the material themselves say so here instead.
-- **Camera**: the laser has a built-in or add-on camera (a webcam) for placing designs. It turns on the camera
-  buttons in the **Job** panel. Lasers with a camera of their own show "Camera: Internal".
-- **Home when connected**: PiLight sends the head to its home corner as soon as it connects. This needs *limit
-  switches*, small switches that tell the controller where the edges are.
-- **Laser automatically connects**: see [Connecting and disconnecting](#connecting-and-disconnecting).
-
-### Manufacturer's settings
-
-A laser set up from a device file lists any values you've changed from the manufacturer's, with **Use manufacturer's**
-beside each to go back. When a newer device file arrives, it updates everything you haven't changed.
 
 ### Other tabs
 

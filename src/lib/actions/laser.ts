@@ -221,7 +221,7 @@ async function tryConnect(): Promise<string> {
   const link = realLink(s);
   if (link.connKind === "file") return void exportMachineFile(), "";
   // a network laser whose address was never set: nothing to try
-  if (!link.address && linkOf({ ...s.machine, ...link }) !== "usb") return t("It has no network address yet. Set it in Laser Settings ▸ Machine & Work Area ▸ Connection.");
+  if (!link.address && linkOf({ ...s.machine, ...link }) !== "usb") return t("It has no network address yet. Set it in Laser Settings ▸ Machine ▸ Connection.");
   try {
     let address = link.address;
     if (link.connKind === "serial") {

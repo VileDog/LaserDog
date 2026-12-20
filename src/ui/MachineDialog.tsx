@@ -205,8 +205,8 @@ function FinishPosition({ m, up }: DeviceTabProps) {
   );
 }
 
+/** What the laser is and how PiLight talks to it (the user, 2026-12-20). */
 function MachinePage({ m, up }: DeviceTabProps) {
-  const su = useSpeedUnit();
   const prefs = usePrefs();
   return (
     <>
@@ -225,15 +225,40 @@ function MachinePage({ m, up }: DeviceTabProps) {
           </div>
         </section>
         <section>
-          <h3>{t("Motion & power")}</h3>
-          <div className="grid2">
-            <Num label={t("Max power value")} value={m.sMax} min={1} step={1} onChange={(sMax) => up({ sMax: Math.round(sMax) })} hint={t("The S value that means 100 % — GRBL's $30 (often 1000, or 255)")} />
-            <Num label={t("Max speed")} unit="mm/s" speedUnit={su} value={m.maxRate / 60} min={0.1} step={1} onChange={(v) => up({ maxRate: v * 60 })} hint={t("Used for travel moves and time estimates (GRBL's $110/$111)")} />
-            <Num label={t("Acceleration")} value={m.accel} min={1} step={100} onChange={(accel) => up({ accel })} hint={t("mm/s² — for time estimates ($120/$121)")} />
-            <Num label={t("Beam spot")} unit="mm" value={m.spot} min={0.01} step={0.01} onChange={(spot) => up({ spot })} hint={t("Burned line width, for simulating and default line intervals")} />
-          </div>
+          <h3>{t("Features")}</h3>
+          {/* only switches that change something on this laser */}
+          {capsFor(m).autoFocusSetting ? (
+            <Toggle label={t("Auto focus")} value={!!m.autoFocus} onChange={(autoFocus) => up({ autoFocus })} hint={t("The laser can find its own focus: a Focus button appears next to Frame when it's connected over USB")} />
+          ) : capsFor(m).measure !== "none" ? (
+            <div className="feature-note muted-text">{t("Measures the material and focuses itself (Measure, in the Laser pane)")}</div>
+          ) : null}
+          {capsFor(m).camera !== "none" ? (
+            <div className="feature-note muted-text">{t("Camera: Internal")}</div>
+          ) : (
+            <Toggle label={t("Camera")} value={!!m.camera} onChange={(camera) => up({ camera })} hint={t("It has a built-in or add-on camera (a webcam) for placing designs: turns on the camera buttons in the Job pane")} />
+          )}
+          <Toggle label={t("Home when connected")} value={!!m.homeOnConnect} onChange={(homeOnConnect) => up({ homeOnConnect, homeChosen: true })} hint={t("PiLight homes the head as soon as it connects (needs limit switches)")} />
+          <Toggle label={t("Laser automatically connects")} value={prefs.autoConnect} onChange={(autoConnect) => setPrefs({ ...getPrefs(), autoConnect })} hint={t("When PiLight opens and when you switch lasers in the Laser pane. One setting for all your lasers")} />
+          {m.maker && !m.device && <div className="muted-text">{m.maker} {m.model}</div>}
         </section>
       </div>
+      <div className="prefs-col">
+        <ConnectionSection m={m} up={up} />
+      </div>
+      <div className="prefs-col">
+        <ControllerSection m={m} up={up} />
+        <DriverChoices m={m} up={up} />
+        <MakerValues m={m} up={up} />
+      </div>
+    </>
+  );
+}
+
+/** Where it can go, and how it moves. */
+function MotionPage({ m, up }: DeviceTabProps) {
+  const su = useSpeedUnit();
+  return (
+    <>
       <div className="prefs-col">
         <section>
           <h3>{t("Work area")}</h3>
@@ -259,6 +284,19 @@ function MachinePage({ m, up }: DeviceTabProps) {
           )}
           <FinishPosition m={m} up={up} />
         </section>
+      </div>
+      <div className="prefs-col">
+        <section>
+          <h3>{t("Motion & power")}</h3>
+          <div className="grid2">
+            <Num label={t("Max power value")} value={m.sMax} min={1} step={1} onChange={(sMax) => up({ sMax: Math.round(sMax) })} hint={t("The S value that means 100 % — GRBL's $30 (often 1000, or 255)")} />
+            <Num label={t("Max speed")} unit="mm/s" speedUnit={su} value={m.maxRate / 60} min={0.1} step={1} onChange={(v) => up({ maxRate: v * 60 })} hint={t("Used for travel moves and time estimates (GRBL's $110/$111)")} />
+            <Num label={t("Acceleration")} value={m.accel} min={1} step={100} onChange={(accel) => up({ accel })} hint={t("mm/s² — for time estimates ($120/$121)")} />
+            <Num label={t("Beam spot")} unit="mm" value={m.spot} min={0.01} step={0.01} onChange={(spot) => up({ spot })} hint={t("Burned line width, for simulating and default line intervals")} />
+          </div>
+        </section>
+      </div>
+      <div className="prefs-col">
         <section>
           <h3>{t("Z axis")}</h3>
           <div className="row">
@@ -288,28 +326,6 @@ function MachinePage({ m, up }: DeviceTabProps) {
             <Num label={t("Output on during jobs")} value={m.galvo.jobOutput ?? -1} min={-1} max={31} step={1} onChange={(v) => up({ galvo: { ...m.galvo!, jobOutput: Math.round(v) } })} hint={t("A card output, counted from 0, switched on when a job starts and off when it ends or stops, such as the exhaust fan's. −1 = not used. On the Mecpow X1: 3")} />
           </section>
         )}
-        <ControllerSection m={m} up={up} />
-        <DriverChoices m={m} up={up} />
-      </div>
-      <div className="prefs-col">
-        <section>
-          <h3>{t("Features")}</h3>
-          {/* only switches that change something on this laser */}
-          {capsFor(m).autoFocusSetting ? (
-            <Toggle label={t("Auto focus")} value={!!m.autoFocus} onChange={(autoFocus) => up({ autoFocus })} hint={t("The laser can find its own focus: a Focus button appears next to Frame when it's connected over USB")} />
-          ) : capsFor(m).measure !== "none" ? (
-            <div className="feature-note muted-text">{t("Measures the material and focuses itself (Measure, in the Laser pane)")}</div>
-          ) : null}
-          {capsFor(m).camera !== "none" ? (
-            <div className="feature-note muted-text">{t("Camera: Internal")}</div>
-          ) : (
-            <Toggle label={t("Camera")} value={!!m.camera} onChange={(camera) => up({ camera })} hint={t("It has a built-in or add-on camera (a webcam) for placing designs: turns on the camera buttons in the Job pane")} />
-          )}
-          <Toggle label={t("Home when connected")} value={!!m.homeOnConnect} onChange={(homeOnConnect) => up({ homeOnConnect, homeChosen: true })} hint={t("PiLight homes the head as soon as it connects (needs limit switches)")} />
-          <Toggle label={t("Laser automatically connects")} value={prefs.autoConnect} onChange={(autoConnect) => setPrefs({ ...getPrefs(), autoConnect })} hint={t("When PiLight opens and when you switch lasers in the Laser pane. One setting for all your lasers")} />
-          {m.maker && !m.device && <div className="muted-text">{m.maker} {m.model}</div>}
-        </section>
-        <MakerValues m={m} up={up} />
       </div>
     </>
   );
@@ -353,15 +369,17 @@ function MakerValues({ m, up }: DeviceTabProps) {
         {m.maker} {m.model}{t(", from its device file (version")}{" "}{m.device.version}).
         {changes.length ? (" " + t("You've changed these; a newer device file leaves them as you set them:")) : (" " + t("Everything is as the manufacturer gives it; a newer device file brings its new values."))}
       </div>
-      {changes.map((c) => (
-        <div key={c.path} className="row maker-value">
-          <span title={t("Yours: {v}", { v: String(valueText(c.path, c.mine)) })}>
-            <b>{c.label}</b>: {valueText(c.path, c.mine)} <span className="muted-text">{t("(manufacturer's:")}{" "}{valueText(c.path, c.maker)})</span>
-          </span>
-          <span className="spacer" />
-          <button className="btn small" onClick={() => up(withMakerValue(catalog(), m, c.path))}>{t("Use manufacturer's")}</button>
+      {/* one line each, or a few changes make the tab scroll (the user, 2026-12-20): the button says what it puts back */}
+      {changes.length > 0 && (
+        <div className="maker-values">
+          {changes.map((c) => (
+            <div key={c.path} className="row maker-value">
+              <span className="maker-mine" title={`${c.label}: ${valueText(c.path, c.mine)}`}><b>{c.label}</b>: {valueText(c.path, c.mine)}</span>
+              <button className="btn small" title={t("Use manufacturer's: {v}", { v: valueText(c.path, c.maker) })} onClick={() => up(withMakerValue(catalog(), m, c.path))}>↺ {valueText(c.path, c.maker)}</button>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
       {changes.length > 1 && (
         <button className="btn" onClick={() => up(withMakerValue(catalog(), m))}>{t("Use all the manufacturer's settings")}</button>
       )}
@@ -378,10 +396,12 @@ function MakerValues({ m, up }: DeviceTabProps) {
   );
 }
 
+const choicesOf = (m: Machine) => Object.entries(driverOf(m)?.options ?? {}).filter(([, o]) => o.user);
+
 /** The driver's options the user may choose (a Ruida's: how Start works, the controller's key). */
 function DriverChoices({ m, up }: DeviceTabProps) {
   const d = driverOf(m);
-  const shown = Object.entries(d?.options ?? {}).filter(([, o]) => o.user);
+  const shown = choicesOf(m);
   if (!d || !shown.length) return null;
   return (
     <section>
@@ -394,7 +414,21 @@ function DriverChoices({ m, up }: DeviceTabProps) {
   );
 }
 
-/** The connection side of the controller, and reading GRBL's own settings into the fields. */
+/** How the laser connects: set when it was added, changed here (the Laser pane only says which). */
+function ConnectionSection({ m, up }: DeviceTabProps) {
+  const connected = useStore((s) => s.connected);
+  return (
+    <section>
+      <h3>{t("Connection")}</h3>
+      {connected
+        ? <div className="muted-text">{t("Disconnect the laser to change how it connects.")}</div>
+        : <ConnectStep m={m} up={up} onTested={() => {}} auto={false} />}
+    </section>
+  );
+}
+
+/** The controller's own settings, and reading GRBL's into the fields. The USB speed is with the port, in Connection
+ *  (the user, 2026-12-20: it was in both). */
 function ControllerSection({ m, up }: DeviceTabProps) {
   const connected = useStore((s) => s.connected);
   const sim = useStore(simulating);
@@ -417,48 +451,36 @@ function ControllerSection({ m, up }: DeviceTabProps) {
       setReading(false);
     }
   };
+  // nothing of its own to say, and the driver's choices are right below (a Ruida)
+  if (!grbl && !m.virtualLaser && choicesOf(m).length) return null;
   return (
-      <>
-        {/* how the laser connects: set when it was added, changed here (the Laser pane only says which) */}
-        <section>
-          <h3>{t("Connection")}</h3>
-          {connected
-            ? <div className="muted-text">{t("Disconnect the laser to change how it connects.")}</div>
-            : <ConnectStep m={m} up={up} onTested={() => {}} auto={false} />}
-        </section>
-        <section>
-          <h3>{t("Controller")}</h3>
-          {!grbl && <div className="muted-text">{t("This machine's driver handles its own connection settings.")}</div>}
-          {grbl && (
-            <>
-              <div className="grid2">
-                <Select<string> label={t("Baud rate")} value={String(m.baud)} onChange={(b) => up({ baud: Number(b) })} options={[["115200", "115200"], ["250000", "250000"], ["57600", "57600"], ["9600", "9600"]]} />
-                <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingTop: 14 }}>
-                  <Toggle label={t("Dynamic power (M4)")} value={m.dynamicPower} onChange={(dynamicPower) => up({ dynamicPower })} hint={t("Power follows speed through corners — best for engraving. Off = constant power (M3)")} />
-                  <Toggle label={t("Arcs as G2/G3")} value={m.arcFitting} onChange={(arcFitting) => up({ arcFitting })} hint={t("Smaller files and smoother curves on controllers that handle arcs well")} />
-                </div>
-              </div>
-              <div className="row">
-                <button className="btn small" disabled={!connected || sim || reading} onClick={readController} title={t("Send $$ and fill in the work area, max power, speed and acceleration")}>
-                  {reading ? t("Reading…") : t("Read from controller ($$)")}
-                </button>
-                {(!connected || sim) && <span className="muted-text">{t("Connect to the laser first.")}</span>}
-              </div>
-            </>
-          )}
-          {/* GRBL lasers and the virtual laser (a GRBL simulation) */}
-          {(grbl || m.virtualLaser) && (
-            // the checkbox with its power (% of full) right beside it, no label, greyed while off: it's never more than 5 (the user)
-            <div className="frame-low">
-              <Toggle label={t("Frame with the laser")} value={!!m.frameLowPower} onChange={(frameLowPower) => up({ frameLowPower })} hint={t("Frame traces the outline with a faint beam you can see on the material, rather than with the laser off. It can mark some materials: keep the power as low as still shows")} />
-              <Num label="" unit="%" disabled={!m.frameLowPower} value={framePowerPct(m)} min={0.1} max={FRAME_POWER_MAX} step={0.1} onChange={(framePower) => up({ framePower })} hint={t("Power while framing, {FRAME_POWER_MAX} % at most. 1–2 % is usually enough to see", { FRAME_POWER_MAX: String(FRAME_POWER_MAX) })} />
-            </div>
-          )}
-          {notes.map((n, i) => (
-            <div key={i} className={i === 0 ? "muted-text" : "warning"}>{n}</div>
-          ))}
-        </section>
-      </>
+    <section>
+      <h3>{t("Controller")}</h3>
+      {!grbl && <div className="muted-text">{t("This machine's driver handles its own connection settings.")}</div>}
+      {grbl && (
+        <>
+          <Toggle label={t("Dynamic power (M4)")} value={m.dynamicPower} onChange={(dynamicPower) => up({ dynamicPower })} hint={t("Power follows speed through corners — best for engraving. Off = constant power (M3)")} />
+          <Toggle label={t("Arcs as G2/G3")} value={m.arcFitting} onChange={(arcFitting) => up({ arcFitting })} hint={t("Smaller files and smoother curves on controllers that handle arcs well")} />
+          <div className="row">
+            <button className="btn small" disabled={!connected || sim || reading} onClick={readController} title={t("Send $$ and fill in the work area, max power, speed and acceleration")}>
+              {reading ? t("Reading…") : t("Read from controller ($$)")}
+            </button>
+            {(!connected || sim) && <span className="muted-text">{t("Connect to the laser first.")}</span>}
+          </div>
+        </>
+      )}
+      {/* GRBL lasers and the virtual laser (a GRBL simulation) */}
+      {(grbl || m.virtualLaser) && (
+        // the checkbox with its power (% of full) right beside it, no label, greyed while off: it's never more than 5 (the user)
+        <div className="frame-low">
+          <Toggle label={t("Frame with the laser")} value={!!m.frameLowPower} onChange={(frameLowPower) => up({ frameLowPower })} hint={t("Frame traces the outline with a faint beam you can see on the material, rather than with the laser off. It can mark some materials: keep the power as low as still shows")} />
+          <Num label="" unit="%" disabled={!m.frameLowPower} value={framePowerPct(m)} min={0.1} max={FRAME_POWER_MAX} step={0.1} onChange={(framePower) => up({ framePower })} hint={t("Power while framing, {FRAME_POWER_MAX} % at most. 1–2 % is usually enough to see", { FRAME_POWER_MAX: String(FRAME_POWER_MAX) })} />
+        </div>
+      )}
+      {notes.map((n, i) => (
+        <div key={i} className={i === 0 ? "muted-text" : "warning"}>{n}</div>
+      ))}
+    </section>
   );
 }
 
@@ -513,7 +535,8 @@ const makerTab = (page: MakerPage, order: number): DeviceTab => ({
 });
 
 // PiLight's own tabs
-registerDeviceTab({ id: "machine", label: t("Machine & Work Area"), order: 10, showFor: () => true, Page: MachinePage });
+registerDeviceTab({ id: "machine", label: t("Machine"), order: 10, showFor: () => true, Page: MachinePage });
+registerDeviceTab({ id: "motion", label: t("Work Area & Motion"), order: 20, showFor: () => true, Page: MotionPage });
 registerDeviceTab({ id: "gcode", label: t("G-code"), order: 30, showFor: (m) => capsFor(m).gcodeJobs, Page: GcodeTab });
 registerDeviceTab({ id: "advanced", label: t("Advanced"), order: 40, showFor: galvoCard, Page: GalvoTab });
 

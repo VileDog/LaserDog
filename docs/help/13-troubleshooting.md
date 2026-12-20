@@ -20,7 +20,7 @@ Then look at what PiLight said:
   laser's USB card … Is … still connected to it?"**: another program has the laser. Quit it (check it isn't still
   running in the background), then connect again.
 - **"Could not connect to …"** (a network laser): PiLight couldn't reach the address. Check the laser's IP address on
-  its screen or in its app, and enter it in **Laser Settings… ▸ Machine & Work Area ▸ Connection**. Disconnect first:
+  its screen or in its app, and enter it in **Laser Settings… ▸ Machine ▸ Connection**. Disconnect first:
   the connection can't be changed while PiLight is connected.
 - **"No route to host (os error 65)"** on a Mac, or a Mac that can't find a laser other computers can: macOS may be
   keeping PiLight off your network. Open **System Settings ▸ Privacy & Security ▸ Local Network** and turn PiLight on.
@@ -28,7 +28,7 @@ Then look at what PiLight said:
   and click **Allow** when macOS asks. This is separate from the firewall. If that's not it, check that the laser is on
   and its address is right.
 - **"No IP address yet"**: the laser connects over the network but PiLight doesn't know its address yet. Add it in
-  **Laser Settings… ▸ Machine & Work Area ▸ Connection**.
+  **Laser Settings… ▸ Machine ▸ Connection**.
 - **"The laser's USB network is there …, but it didn't answer"**: switch the laser off and on, and try again.
 - **"The laser is busy …"**: the laser is running or holding a job. Stop it or let it finish, then try again.
 - Some lasers show a prompt or ask for a button press the first time PiLight connects. Answer it straight away: it
@@ -49,7 +49,7 @@ GRBL lasers (a common type of controller board) report alarms in the **Console**
 - **"Hard limit triggered — position lost, re-home"**: the head hit a limit switch. Home the laser (the ⌂ **Home** button in
   the **Move** panel) before you go on.
 - **"Move would exceed the work area (soft limit)"**: part of the job is outside the work area the laser allows. Move
-  the design in, and check **Width** and **Height** in **Laser Settings… ▸ Machine & Work Area**.
+  the design in, and check **Width** and **Height** in **Laser Settings… ▸ Work Area & Motion**.
 - **"Reset while moving — position may be lost, re-home"**: home the laser before the next job.
 - **"Homing failed"**: the head didn't find its home switches. Check nothing blocks the head, and that the laser has
   limit switches.
@@ -88,7 +88,7 @@ Work through these in order.
 1. **Check where the job starts.** In the Laser panel, **Start from** sets where the job is placed: **Absolute**
    (where it is on the design), **Current position** (at the head) or **User origin** (at an origin you set). With
    Current position or User origin, the small grid beside it picks which point of the design lands there.
-2. **Mirrored or upside down?** Open **Laser Settings… ▸ Machine & Work Area** and check **Origin (where X0 Y0 is)**:
+2. **Mirrored or upside down?** Open **Laser Settings… ▸ Work Area & Motion** and check **Origin (where X0 Y0 is)**:
    **Rear left**, **Rear right**, **Front left** or **Center**. It must match the corner your laser's home is in.
 3. **Check the work area.** **Width** and **Height** in the same place must match your laser's real work area.
 4. **Calibrate.** Connect the laser, then choose **Tools ▸ Calibrate Laser…**. It shows only the tests that suit your
@@ -101,7 +101,7 @@ Work through these in order.
    - **Red dot** (galvo lasers): lines the red pointer up with the beam, so a frame shows exactly where the job will
      burn.
 
-You can also set the numbers yourself in **Laser Settings… ▸ Machine & Work Area**: **Offset X** and **Offset Y** move
+You can also set the numbers yourself in **Laser Settings… ▸ Work Area & Motion**: **Offset X** and **Offset Y** move
 everything the laser burns (a burn 1 mm too far right needs −1), and **Scale X** and **Scale Y** stretch it (a 100 mm
 line that burns 98 mm long needs +2.04 %).
 
@@ -120,7 +120,7 @@ The right settings depend on the laser, the material and the focus.
 - **Find the best settings with a test.** **Tools ▸ Material Test…** burns a grid of small squares at different speeds
   and powers on a piece of scrap. Pick the square you like and use its settings, and save them in your material library
   (**Tools ▸ Material Library…**) for next time.
-- **Faint at every power on a GRBL laser?** Check **Max power value** in **Laser Settings… ▸ Machine & Work Area**. It's
+- **Faint at every power on a GRBL laser?** Check **Max power value** in **Laser Settings… ▸ Work Area & Motion**. It's
   the number the controller takes as full power (GRBL's `$30`, often 1000 or 255). If it's set higher than your
   controller's, every burn is weaker than the layer says. With the laser connected, **Read from controller ($$)** fills
   it in.

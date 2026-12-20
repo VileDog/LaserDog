@@ -76,7 +76,7 @@ For gantry lasers without a camera that can measure the burn. You burn one squar
 A reading more than 10 % from the square's size is refused as a likely misread: measure again.
 
 A ruler can only measure size, not where the laser burns on the bed, so this tab doesn't set an offset. **Scale X**,
-**Scale Y**, **Offset X** and **Offset Y** are also in **Laser Settings ▸ Machine & Work Area** if you want to type
+**Scale Y**, **Offset X** and **Offset Y** are also in **Laser Settings ▸ Work Area & Motion** if you want to type
 them yourself.
 
 ## Galvo lens
