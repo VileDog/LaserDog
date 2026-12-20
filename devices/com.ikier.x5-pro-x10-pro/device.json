@@ -1,0 +1,30 @@
+{
+  "pidev": 1,
+  "id": "com.ikier.x5-pro-x10-pro",
+  "version": "1.0.0",
+  "manufacturer": "IKIER",
+  "model": "X5 Pro / X10 Pro",
+  "author": "PiLight",
+  "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
+  "laser": {
+    "kind": "diode",
+    "motion": "gantry",
+    "watts": [
+      5,
+      10
+    ],
+    "workArea": {
+      "x": 410,
+      "y": 380
+    }
+  },
+  "driver": {
+    "id": "grbl"
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "wifi": {},
+    "ethernet": {}
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "pidev": 1,
+  "id": "com.ikier.k1-pro-1064",
+  "version": "1.0.0",
+  "manufacturer": "IKIER",
+  "model": "K1 Pro 1064 nm",
+  "author": "PiLight",
+  "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
+  "laser": {
+    "kind": "fiber",
+    "motion": "gantry",
+    "watts": [
+      20
+    ],
+    "workArea": {
+      "x": 410,
+      "y": 410
+    }
+  },
+  "driver": {
+    "id": "grbl"
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "wifi": {},
+    "ethernet": {}
+  }
+}

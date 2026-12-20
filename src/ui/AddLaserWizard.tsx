@@ -937,7 +937,7 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
               <PopSelect
                 value={String(m.baud)}
                 onChange={(v) => up({ baud: +v })}
-                options={[...new Set([115200, 57600, 230400, 250000, 921600, 500000, 1000000, 9600, m.baud])].map((b) => ({ value: String(b), label: b.toLocaleString(), detail: b === 115200 ? tr("most lasers") : undefined }))}
+                options={[...new Set([115200, 57600, 230400, 250000, 460800, 921600, 500000, 1000000, 9600, m.baud])].map((b) => ({ value: String(b), label: b.toLocaleString(), detail: b === 115200 ? tr("most lasers") : undefined }))}
               />
             </label>
           )}

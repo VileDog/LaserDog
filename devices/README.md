@@ -45,6 +45,12 @@ same laser as before, for every power. Where the data came from:
   same Sculpfun software and weren't confirmed. The C2 and E1 Pro count as verified with the other Sculpfun diodes. The
   E1 and E1 Pro come with a camera. The G9 (blue and infrared) is left out until the level that picks blue is known: the
   wrong one fires the invisible beam.
+- iKier (2026-12-20): powers and work areas from iKier's shop and wiki.ikier.com. The wiki's LightBurn guides give GRBL at
+  460800 baud for the Flex, Flex Pro, K2 Pro and Master. The screenshots
+  are partly shared between models: the K2 Pro's shows a top power of S100, the Flex's and Master's S1000, and all have
+  the origin at the front left (the laser's own `$30` wins when PiLight reads it). The wiki gives the K2 Pro 500 × 300 mm in one place and
+  500 × 320 in another; the smaller is used. The K40 / K70 Max and X5 / X10 Pro match Atomstack's lasers of the same
+  names. The NOVA (fiber and blue galvo) is left out: its controller isn't documented.
 - Artilume T1 (2026-12-19): from an owner's shared settings and the manufacturer's manual (3 W and 7 W). An owner set
   theirs up with these settings and confirmed it works (the user, 2026-12-19). 12 W and infrared modules couldn't be
   confirmed for the T1, so they aren't included.

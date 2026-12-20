@@ -1,12 +1,12 @@
 {
   "pidev": 1,
   "id": "com.ikier.k1-k1-pro-k1-pro-max-k1-ultra",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "IKIER",
   "model": "K1 / K1 Pro / K1 Pro Max / K1 Ultra",
   "author": "PiLight",
   "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
-  "laser": { "kind": "diode", "motion": "gantry", "watts": [], "workArea": { "x": 410, "y": 410 } },
+  "laser": { "kind": "diode", "motion": "gantry", "watts": [12, 24, 36, 48, 70], "workArea": { "x": 410, "y": 410 } },
   "driver": { "id": "grbl" },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }
 }

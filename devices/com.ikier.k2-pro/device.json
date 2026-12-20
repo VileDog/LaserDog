@@ -1,0 +1,36 @@
+{
+  "pidev": 1,
+  "id": "com.ikier.k2-pro",
+  "version": "1.0.0",
+  "manufacturer": "IKIER",
+  "model": "K2 Pro",
+  "author": "PiLight",
+  "about": "GRBL laser. PiLight reads its work area from the laser when it connects. Its USB speed is 460800 baud (PiLight sets that).",
+  "laser": {
+    "kind": "diode",
+    "motion": "gantry",
+    "watts": [
+      55
+    ],
+    "workArea": {
+      "x": 500,
+      "y": 300
+    },
+    "features": {
+      "camera": true
+    }
+  },
+  "driver": {
+    "id": "grbl",
+    "settings": {
+      "baud": 460800,
+      "sMax": 100
+    }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "wifi": {},
+    "ethernet": {}
+  }
+}

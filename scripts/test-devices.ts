@@ -885,6 +885,15 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   ok(["C2", "E1 Pro"].every((n) => of(n).length === 1 && of(n)[0].verified && set(of(n)[0]).controller === "grbl") && !!set(of("E1 Pro")[0]).camera, "Sculpfun C2 and E1 Pro: GRBL; the E1 Pro with its camera");
 }
 
+// iKier's range (2026-12-20), from its wiki
+{
+  const ms = LASER_CATALOG.find((c) => c.maker === "IKIER")!.models;
+  const set = (name: string) => { const x = ms.find((y) => y.model === name)!; return fromCatalog(profiles, "IKIER", x, x.powers[0] ?? 0)!; };
+  ok(ms.length === 8 && ms.every((x) => !x.verified && set(x.model).controller === "grbl"), "iKier: eight entries, all GRBL and unverified");
+  ok(["Flex", "Flex Pro", "K2 Pro", "Master"].every((n) => set(n).baud === 460800) && set("K40 Max / K70 Max").baud === 115200, "iKier: the newer ones at 460800 baud");
+  ok(set("Master").kind === "co2" && set("Master").sMax === 1000 && set("K2 Pro").sMax === 100 && set("Flex").sMax === 1000 && set("Master").camera, "iKier: the K2 Pro's power goes to S100, the others' to S1000; the Master is CO2, with a camera");
+}
+
 // TopWisdom lasers (a prototype, 2026-12-19): nothing to connect to, jobs saved as .out files
 {
   const r = LASER_CATALOG.find((c) => c.maker === "TopWisdom")!.models;

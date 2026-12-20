@@ -1,0 +1,35 @@
+{
+  "pidev": 1,
+  "id": "com.ikier.master",
+  "version": "1.0.0",
+  "manufacturer": "IKIER",
+  "model": "Master",
+  "author": "PiLight",
+  "about": "GRBL laser. PiLight reads its work area from the laser when it connects. Its USB speed is 460800 baud (PiLight sets that). These settings are for its CO2 tube, not the optional infrared module.",
+  "laser": {
+    "kind": "co2",
+    "motion": "gantry",
+    "watts": [
+      50
+    ],
+    "workArea": {
+      "x": 500,
+      "y": 300
+    },
+    "features": {
+      "camera": true
+    }
+  },
+  "driver": {
+    "id": "grbl",
+    "settings": {
+      "baud": 460800
+    }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "wifi": {},
+    "ethernet": {}
+  }
+}
