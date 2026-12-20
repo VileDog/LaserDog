@@ -8,6 +8,7 @@ import { addPage, allPages, commit, getState, makeLayer, newId, removePage, setS
 import { PARAM_INFO, planTest, testName, type TestSpec } from "../materialTest";
 import type { Item, Layer, TextSpec } from "../types";
 import { getPrefs } from "../prefs";
+import { sansFont } from "../fonts";
 import { speedUnitFor } from "../units";
 import { textToPaths } from "./text";
 
@@ -41,7 +42,7 @@ export async function buildTest(spec: TestSpec, first: number): Promise<{ layers
     layers.push(lab);
     for (const t of plan.labels) {
       try {
-        const ts: TextSpec = { content: t.text, font: "Helvetica", size: spec.labelSize, bold: true, italic: false };
+        const ts: TextSpec = { content: t.text, font: sansFont(), size: spec.labelSize, bold: true, italic: false };
         items.push({ kind: "vector", id: newId(), layerId: lab.id, name: `Label ${t.text}`, paths: await textToPaths(ts, t.x, t.y), groupId: gid });
       } catch {
         /* a missing label isn't worth failing the test for */
