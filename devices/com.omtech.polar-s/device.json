@@ -1,0 +1,26 @@
+{
+  "pidev": 1,
+  "id": "com.omtech.polar-s",
+  "version": "1.0.0",
+  "manufacturer": "OMTech",
+  "model": "Polar S",
+  "author": "PiLight",
+  "about": "55 W CO2 laser on a Ruida controller. Not tried with PiLight yet. Zero is set at the rear right, where OMTech's lasers usually home: if yours goes to the rear left, change the origin in Laser Settings. Start stores the job; press Start on the laser's own panel. Framing and starting from the current position may not work right yet: check where a job will land before you start it, and begin at low power.",
+  "laser": {
+    "kind": "co2",
+    "motion": "gantry",
+    "watts": [55],
+    "workArea": { "x": 600, "y": 305, "origin": "rearRight" },
+    "features": { "camera": true }
+  },
+  "driver": {
+    "id": "ruida",
+    "settings": { "maxRate": 60000 }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "ethernet": {},
+    "wifi": {}
+  }
+}

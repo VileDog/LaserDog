@@ -1,0 +1,52 @@
+{
+  "pidev": 1,
+  "id": "com.omtech.galvo-compact",
+  "version": "1.0.0",
+  "manufacturer": "OMTech",
+  "model": "Galvo Compact (20 / 30 / 50 W)",
+  "author": "PiLight",
+  "about": "Fiber galvo on a JCZ (EZCAD2) card. Power, frequency and Q-pulse are sent from each layer as you set them. Not tried with PiLight yet: start low, on scrap.",
+  "laser": { "kind": "fiber", "motion": "galvo" },
+  "driver": { "id": "jcz" },
+  "connect": {
+    "start": "usb",
+    "usb": {
+      "ids": [
+        { "vid": "0x9588", "pid": "0x9899" }
+      ]
+    }
+  },
+  "variants": [
+    {
+      "id": "20-110",
+      "label": "20 W, 110 mm lens",
+      "default": true,
+      "set": {
+        "laser.watts": [20],
+        "laser.workArea": { "x": 110, "y": 110 },
+        "corrections.lens": { "fieldSize": 110 },
+        "layerFields.ranges": {
+          "frequency": { "min": 30, "max": 60 }
+        }
+      }
+    },
+    {
+      "id": "30-150",
+      "label": "30 W, 150 mm lens",
+      "set": {
+        "laser.watts": [30],
+        "laser.workArea": { "x": 150, "y": 150 },
+        "corrections.lens": { "fieldSize": 150 }
+      }
+    },
+    {
+      "id": "50-150",
+      "label": "50 W, 150 mm lens",
+      "set": {
+        "laser.watts": [50],
+        "laser.workArea": { "x": 150, "y": 150 },
+        "corrections.lens": { "fieldSize": 150 }
+      }
+    }
+  ]
+}

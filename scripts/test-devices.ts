@@ -894,6 +894,22 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   ok(set("Master").kind === "co2" && set("Master").sMax === 1000 && set("K2 Pro").sMax === 100 && set("Flex").sMax === 1000 && set("Master").camera, "iKier: the K2 Pro's power goes to S100, the others' to S1000; the Master is CO2, with a camera");
 }
 
+// OMTech's range (2026-12-20)
+{
+  const ms = LASER_CATALOG.find((c) => c.maker === "OMTech")!.models;
+  const of = (name: string) => ms.filter((x) => x.model.startsWith(name));
+  const set = (x: (typeof ms)[number]) => fromCatalog(profiles, "OMTech", x, x.powers[0] ?? 50)!;
+  for (const n of ["Polar Lite", "Polar S", "Polar 2", "Maker", "Pronto", "Pro 2440", "Pro 3655", "Pro Quantum"]) {
+    ok(of(n).length > 0 && of(n).every((x) => !x.verified && set(x).controller === "ruida" && set(x).kind === "co2" && set(x).origin === "rearRight"), `OMTech ${n}: Ruida, from the rear right, unverified`);
+  }
+  ok(of("Pronto U1").length === 4 && of("Pronto U1").map((x) => set(x).bedW).join() === "900,1000,1300,1600", "OMTech Pronto U1: four sizes");
+  ok(set(of("Polar S")[0]).maxRate === 60000 && !!set(of("Polar S")[0]).camera, "OMTech Polar S: 1000 mm/s, with its camera");
+  ok(set(of("K40+")[0]).controller === "grbl" && set(of("K40+")[0]).origin === "rearLeft", "OMTech K40+: GRBL, from the rear left");
+  for (const [n, kind] of [["Galvo Split", "fiber"], ["Galvo Compact", "fiber"], ["MOPA Split", "mopa"], ["MOPA Compact", "mopa"], ["MOPA 20 W", "mopa"]]) {
+    ok(of(n).length > 0 && of(n).every((x) => !x.verified && set(x).controller === "bjjcz" && set(x).kind === kind), `OMTech ${n}: JCZ ${kind}, unverified`);
+  }
+}
+
 // TopWisdom lasers (a prototype, 2026-12-19): nothing to connect to, jobs saved as .out files
 {
   const r = LASER_CATALOG.find((c) => c.maker === "TopWisdom")!.models;

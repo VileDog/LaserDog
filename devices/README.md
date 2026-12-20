@@ -118,6 +118,22 @@ same laser as before, for every power. Where the data came from:
   S series) and product pages (the Onyx's from reviews). Monport names the Effi7's controller (KT332N); the others come with
   RDWorks, Ruida's own program (LightBurn's hardware list has the Onyx on an RDC-6422S). X from the right, as the Effi9S, which an owner has run. None of these tried.
 
+- OMTech Polar Lite, Polar S, Polar 2, Maker, Pronto, Pronto U1, Pro 2440, Pro 3655 and Pro Quantum (2026-12-20): powers,
+  work areas and speeds from OMTech's product pages (the Polar 2's work area and speeds, and the Quantum's work area, from
+  resellers and reviews). OMTech or owners name Ruida for the Polar Lite (KT332N), Polar S (RD8445), Pronto 35 (KT332N),
+  Maker MF1624, AF2028 / MF2028, AF2435 and AF3555, Pro 2440 and Quantum (8845); the others come with RDWorks, Ruida's own program. Origin
+  at the rear right, as owners of a Polar and a 2440 describe and as the SH-G350 an owner has run; not confirmed for
+  each. None of these tried. Left out: Pro 3655 Hybrid (metal cutting head), Pro Flying Galvo and K60 (controller not
+  known).
+
+## OMTech, other
+
+- K40+ (2026-12-20): owners' console logs show GRBL 1.1h, and they set the origin at the rear left. Not tried.
+- Galvo Split and Compact, MOPA Split and Compact (2026-12-20): powers, lenses and frequencies from OMTech's product pages,
+  which name EZCAD2; an owner reports a BJJCZ card. The autofocus MOPA's page gives 175 mm, so it's no longer 150. None
+  tried. Left out: M2S (its own kind of GRBL for a galvo; how it sets the pulse isn't known), G3 and Solis Duo (controller
+  not known).
+
 ## Monport Reno
 
 - Reno45 and Reno65 (2026-12-20): GRBL at 115200 baud, origin rear right, homed on connecting, from Monport's quick start

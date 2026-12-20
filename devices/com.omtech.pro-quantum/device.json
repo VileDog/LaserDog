@@ -1,0 +1,26 @@
+{
+  "pidev": 1,
+  "id": "com.omtech.pro-quantum",
+  "version": "1.0.0",
+  "manufacturer": "OMTech",
+  "model": "Pro Quantum",
+  "author": "PiLight",
+  "about": "60 W CO2 laser on a Ruida controller. Not tried with PiLight yet. Zero is set at the rear right, where OMTech's lasers usually home: if yours goes to the rear left, change the origin in Laser Settings. Start stores the job; press Start on the laser's own panel. Framing and starting from the current position may not work right yet: check where a job will land before you start it, and begin at low power. It has a newer Ruida (8845) than the ones PiLight has run on.",
+  "laser": {
+    "kind": "co2",
+    "motion": "gantry",
+    "watts": [60],
+    "workArea": { "x": 1000, "y": 600, "origin": "rearRight" },
+    "features": { "camera": true }
+  },
+  "driver": {
+    "id": "ruida",
+    "settings": { "maxRate": 252000 }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "ethernet": {},
+    "wifi": {}
+  }
+}

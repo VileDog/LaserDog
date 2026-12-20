@@ -1,0 +1,47 @@
+{
+  "pidev": 1,
+  "id": "com.omtech.mopa-split",
+  "version": "1.0.0",
+  "manufacturer": "OMTech",
+  "model": "MOPA Split (20 to 100 W)",
+  "author": "PiLight",
+  "about": "MOPA galvo on a JCZ (EZCAD2) card. Power, frequency and pulse width are sent from each layer as you set them. Not tried with PiLight yet: start low, on scrap.",
+  "laser": {
+    "kind": "mopa",
+    "motion": "galvo",
+    "watts": [20, 30, 60, 80, 100]
+  },
+  "driver": { "id": "jcz" },
+  "connect": {
+    "start": "usb",
+    "usb": {
+      "ids": [
+        { "vid": "0x9588", "pid": "0x9899" }
+      ]
+    }
+  },
+  "layerFields": {
+    "ranges": {
+      "frequency": { "min": 1, "max": 4000 }
+    }
+  },
+  "variants": [
+    {
+      "id": "175",
+      "label": "175 mm lens",
+      "default": true,
+      "set": {
+        "laser.workArea": { "x": 175, "y": 175 },
+        "corrections.lens": { "fieldSize": 175 }
+      }
+    },
+    {
+      "id": "110",
+      "label": "110 mm lens",
+      "set": {
+        "laser.workArea": { "x": 110, "y": 110 },
+        "corrections.lens": { "fieldSize": 110 }
+      }
+    }
+  ]
+}
