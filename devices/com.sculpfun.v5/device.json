@@ -1,0 +1,36 @@
+{
+  "pidev": 1,
+  "id": "com.sculpfun.v5",
+  "version": "1.0.0",
+  "manufacturer": "Sculpfun",
+  "model": "V5",
+  "author": "PiLight",
+  "about": "UV galvo on a BSL card. Run Tools ▸ Calibrate Laser… once to get sizes exact.",
+  "laser": { "kind": "uv", "motion": "galvo", "watts": [5] },
+  "driver": { "id": "bsl", "settings": { "galvo2IsX": true } },
+  "connect": { "start": "usb", "usb": {} },
+  "layerFields": { "ranges": { "frequency": { "min": 30, "max": 100 }, "speed": { "max": 10000 } } },
+  "variants": [
+    {
+      "id": "150",
+      "label": "150 mm lens",
+      "default": true,
+      "set": {
+        "verified": true,
+        "laser.workArea": { "x": 150, "y": 150 },
+        "driver.settings": {
+          "laserOffDelay": 150,
+          "polygonDelay": 130,
+          "galvo1": { "reverse": false, "scale": 91, "bulge": 1, "skew": 1, "trapezoid": 1 },
+          "galvo2": { "reverse": false, "scale": 91, "bulge": 1, "skew": 1, "trapezoid": 1 }
+        }
+      }
+    },
+    {
+      "id": "70",
+      "label": "70 mm lens",
+      "about": "UV galvo on a BSL card. It works with the 150 mm lens; this lens hasn't been tried with PiLight yet. Run Tools ▸ Calibrate Laser… once to get sizes exact.",
+      "set": { "laser.workArea": { "x": 70, "y": 70 } }
+    }
+  ]
+}

@@ -33,6 +33,9 @@ same laser as before, for every power. Where the data came from:
   - Longer Nano / Nano Pro: the user's, 2026-12-05.
   - Every Sculpfun diode laser: the user's S30 covers the family (2026-12-05).
   - Mecpow X3 Pro and X5, Longer Ray5 mini / miniS, AlgoLaser Pixi (3 W): confirmed by owners, 2026-12-18 and 19.
+  - Sculpfun V5, 150 mm lens: an owner's shared settings and confirmation (2026-12-20). Its mirror scale (about 91 %) and
+    delays are theirs, rounded; what belongs to that one laser (field calibration, red dot) is left out. The 70 mm lens,
+    powers and top speed are from Sculpfun's product page; that lens hasn't been tried.
   - Cloudray MP-60 MOPA: an owner's laser test (connect, frame, run, stop), 2026-12-20.
 - AlgoLaser Pixi (2026-12-19): work area and powers from AlgoLaser's site. The 15 W infrared Pixi isn't included.
 - Artilume T1 (2026-12-19): from an owner's shared settings and the manufacturer's manual (3 W and 7 W). An owner set

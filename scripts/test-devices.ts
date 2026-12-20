@@ -863,6 +863,16 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   ok(!!seenDone(cal, none).field && !seenDone(cal, none).scale, "a lens calibration alone doesn't tick the scale off");
 }
 
+// the Sculpfun V5: a UV galvo among the GRBL Sculpfuns, its 150 mm lens confirmed by an owner (2026-12-20)
+{
+  const v = LASER_CATALOG.find((c) => c.maker === "Sculpfun")!.models.filter((x) => x.model.startsWith("V5"));
+  const [a, b] = ["150", "70"].map((l) => v.find((x) => x.model.includes(l))!);
+  const m = fromCatalog(profiles, "Sculpfun", a, 5)!;
+  ok(v.length === 2 && a.verified && !b.verified && !!a.first && !b.first, "Sculpfun V5: the 150 mm lens verified and picked first");
+  ok(m.controller === "bsl" && m.kind === "uv" && m.bedW === 150 && m.galvo!.galvo1.scale === 91 && m.galvo!.galvo2.scale === 91 && m.galvo!.galvo2IsX && m.galvo!.maxSpeed === 10000, "Sculpfun V5: the owner's mirrors and scale");
+  ok(fromCatalog(profiles, "Sculpfun", b, 5)!.galvo!.galvo2IsX, "and the same mirror moves X with the 70 mm lens");
+}
+
 // TopWisdom lasers (a prototype, 2026-12-19): nothing to connect to, jobs saved as .out files
 {
   const r = LASER_CATALOG.find((c) => c.maker === "TopWisdom")!.models;
