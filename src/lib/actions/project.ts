@@ -329,6 +329,20 @@ export async function openRecent(path: string) {
   await openProjectFile(path);
 }
 
+/** Project files double-clicked or dropped on PiLight's icon (Rust open_files.rs): each in its own tab, or the tab that
+ *  already has it. From the start on, once last time's tabs are back. */
+export function openWaitingFiles() {
+  opening = opening.then(async () => {
+    for (const path of await invoke<string[]>("take_open_files")) {
+      const tab = getState().tabs.find((id) => inTab(id, () => getState().projectPath === path));
+      if (tab) switchTab(tab);
+      else await openRecent(path);
+    }
+  }).catch(() => {});
+}
+/** one file after another, also when more come in meanwhile */
+let opening = Promise.resolve();
+
 async function openProjectFile(path: string) {
   // into the tab in front if it's empty, else a new tab (laser tabs); held in front while it loads
   if (!tabForOpening()) return toast(t("Wait until the job has gone to the laser, then open the project."), "info");

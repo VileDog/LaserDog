@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "fileAssociations": [
+      {
+        "ext": [
+          "pilight"
+        ],
+        "name": "PiLight Project",
+        "role": "Editor",
+        "rank": "Owner",
+        "contentTypes": [
+          "com.stevemakeseverything.pilight.project"
+        ],
+        "exportedType": {
+          "identifier": "com.stevemakeseverything.pilight.project",
+          "conformsTo": [
+            "public.data",
+            "public.content"
+          ]
+        }
+      }
+    ]
+  }
+}

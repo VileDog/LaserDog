@@ -203,6 +203,8 @@ export const events = {
   learn: (f: (m: { dots: DotSeen[]; error: string | null; bedV: number }, session: number) => void) => listenLaser<{ dots: DotSeen[]; error: string | null; bedV: number }>("xtool-learn", f),
   height: (f: (h: { height: number | null; ok: boolean }, session: number) => void) => listenLaser<{ height: number | null; ok: boolean }>("xtool-height", f),
   menu: (f: (id: string) => void) => listen<string>("menu", (e) => f(e.payload)),
+  /** project files were double-clicked: they wait in Rust (open_files.rs) */
+  openFiles: (f: () => void) => listen("open-files", () => f()),
 };
 
 export type { UnlistenFn };

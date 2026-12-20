@@ -354,6 +354,9 @@ your list.
 | Save | **File ▸ Save Project** (**⌘S** / Ctrl+S) |
 | Save under a new name or place | **File ▸ Save Project As…** (**⇧⌘S** / Ctrl+Shift+S) |
 
+On a Mac or Windows PC you can also double-click a **.pilight** file: PiLight starts and opens it. If PiLight is already
+running, the project opens there, or PiLight shows the tab that already has it.
+
 **Open Project…** opens PiLight projects and LightBurn projects (**.lbrn2** and **.lbrn**). A LightBurn project
 opens as a new, unsaved design; save it to keep it as a PiLight project. If the tab in front is empty, the project
 opens there; otherwise it opens in a new tab.

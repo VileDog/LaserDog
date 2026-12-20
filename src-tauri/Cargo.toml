@@ -35,6 +35,8 @@ getrandom = "0.2"
 # macOS 27 hides menu item pictures unless the app asks for them (menu_images.rs)
 # a BSL galvo card on Cypress's CyUSB3 driver (cyusb3.rs); already in the build through other crates
 [target.'cfg(target_os = "windows")'.dependencies]
+# a file double-clicked while PiLight runs goes to that PiLight (open_files.rs)
+tauri-plugin-single-instance = "2"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Registry", "Win32_System_Threading", "Win32_Security"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]

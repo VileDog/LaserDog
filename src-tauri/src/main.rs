@@ -17,6 +17,7 @@ mod jcz_session;
 mod galvo_cal_cmd;
 mod menu;
 mod menu_images;
+mod open_files;
 mod menu_hover;
 mod session;
 mod connect;
@@ -372,6 +373,9 @@ fn set_language(app: tauri::AppHandle, strings: std::collections::HashMap<String
 fn restart_app(app: tauri::AppHandle) {
     // restarting from a command skips the exit event
     end_all_sessions(&app.state::<AppState>());
+    // or the new PiLight would find this one still there and leave it to open the files
+    #[cfg(target_os = "windows")]
+    tauri_plugin_single_instance::destroy(&app);
     app.restart();
 }
 
@@ -1619,8 +1623,13 @@ fn main() {
     menu_images::force_visible();
     // no Start Dictation / Emoji & Symbols in the Edit menu
     menu_images::hide_dictation_and_emoji();
-    tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
+    open_files::from_start();
+    let app = tauri::Builder::default();
+    // Windows starts another PiLight for each double-clicked file: the one running takes it instead (the Mac does this
+    // itself). First, so nothing else of the second copy starts.
+    #[cfg(target_os = "windows")]
+    let app = app.plugin(tauri_plugin_single_instance::init(|app, args, cwd| open_files::from_second(app, args, cwd)));
+    app.plugin(tauri_plugin_dialog::init())
         // windows reopen where they were, at the size they were (saved in the app data folder on close);
         // not whether they're showing: the Virtual Laser window opens only when it's needed
         .plugin(
@@ -1862,10 +1871,16 @@ fn main() {
             xtool_camera_snap,
             xtool_look_at,
             xtool_camera_learn,
+            open_files::take_open_files,
         ])
         .build(tauri::generate_context!())
         .expect("error while running PiLight")
         .run(|app, e| {
+            // project files double-clicked or dropped on the icon
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &e {
+                open_files::add(app, urls.iter().filter_map(|u| u.to_file_path().ok()).collect());
+            }
             // however PiLight quits (its window, ⌘Q, an update), no laser is left running from it
             if let tauri::RunEvent::Exit = e {
                 end_all_sessions(&app.state::<AppState>());

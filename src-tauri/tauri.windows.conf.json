@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "fileAssociations": [
+      {
+        "ext": [
+          "pilight"
+        ],
+        "name": "PiLight Project",
+        "description": "PiLight Project",
+        "role": "Editor"
+      }
+    ]
+  }
+}

@@ -8,7 +8,7 @@ import { accelFromEvent, commandForKey, effectiveKeys, isWindows, oncePerPress, 
 import { runKey } from "./lib/runOnly";
 import { getState, inBackground, inTab, log, setState, tabOfSession, toast as showToast, useStore, type Tool } from "./lib/store";
 import {
-  copySelection, cutSelection, generateNow, refreshVariableText, initSeries, autosaveTick, offerRecovery, requestClose, handleMenu, runCommand, importFile, pasteClipboard,
+  copySelection, cutSelection, generateNow, refreshVariableText, initSeries, autosaveTick, offerRecovery, openWaitingFiles, requestClose, handleMenu, runCommand, importFile, pasteClipboard,
 } from "./lib/actions";
 import { DesignCanvas } from "./ui/DesignCanvas";
 import { LaserTabs } from "./ui/LaserTabs";
@@ -139,7 +139,11 @@ export default function App() {
         // laser devices the user installed join the list; then lasers set up from devices take newer versions' values
         import("./lib/pidev/installed").then(async (d) => { await d.loadInstalledDevices(); d.updateLasersFromDevices(); }).catch(() => {});
         // machines are known now, so a recovered project can pick its own
-        offerRecovery();
+        // then the files PiLight was opened with, and any double-clicked later
+        offerRecovery().catch(() => {}).then(() => {
+          tabsBack = true;
+          openWaitingFiles();
+        });
         // no lasers yet: set one up first; otherwise the welcome, if it's due
         if (!ms.length) setState({ addLaserOpen: true });
         else if (shouldWelcome()) setState({ helpOpen: "start" });
@@ -147,6 +151,8 @@ export default function App() {
         if (ms.length) autoConnect();
       }),
     );
+    let tabsBack = false;
+    const unOpen = events.openFiles(() => { if (tabsBack) openWaitingFiles(); });
     // the close button asks before throwing unsaved work away
     const unClose = getCurrentWindow().onCloseRequested((e) => {
       e.preventDefault();
@@ -318,6 +324,7 @@ export default function App() {
       unSim();
       unMcp();
       unClose.then((u) => u());
+      unOpen.then((u) => u());
       unListen();
       unPanels();
     };
