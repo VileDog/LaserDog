@@ -74,7 +74,7 @@ export function AssistantHelp() {
             <h3>{t("What it can do")}</h3>
             <ul>
               <li>{t("See the design, its layers and their settings, your material library, the laser's status, and a picture of the design to check its own work.")}</li>
-              <li>{t("Add artwork, shapes and text; move, size, turn, group, weld, offset, array and nest them; delete them.")}</li>
+              <li>{t("Add artwork, pictures, shapes and text; move, size, turn, group, weld, offset, array and nest them; delete them.")}</li>
               <li>{t("Add layers and change their settings, or apply a material from your library.")}</li>
               <li>{t("Prepare the job: running time, size and any warnings. Save the project.")}</li>
               <li>{t("If you allow it: home the laser, jog the head, frame the job and turn the rotary, all with the laser off.")}</li>

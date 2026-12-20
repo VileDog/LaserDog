@@ -281,7 +281,7 @@
  "Add a sub-layer to the selected layer: another pass over its objects with its own settings, run after it": "为所选图层添加子图层：用自己的设置再走一遍它的对象，在它之后运行",
  "Add a version": "添加版本",
  "add an MCP server that runs": "添加一个 MCP 服务器，运行",
- "Add artwork, shapes and text; move, size, turn, group, weld, offset, array and nest them; delete them.": "添加图稿、形状和文字；移动、缩放、旋转、编组、焊接、偏移、阵列和排版；删除。",
+ "Add artwork, pictures, shapes and text; move, size, turn, group, weld, offset, array and nest them; delete them.": "添加图稿、图片、形状和文字；移动、缩放、旋转、编组、焊接、偏移、阵列和排版；删除。",
  "Add as a Copy": "添加为副本",
  "Add It": "添加",
  "Add Laser": "添加激光器",

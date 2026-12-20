@@ -63,7 +63,8 @@ function toGray(dataUrl: string): Promise<string> {
   });
 }
 
-const mimeFor = (name: string) => {
+/** A picture file's type, by its name (undefined: not a picture PiLight reads). */
+export const pictureType = (name: string): string | undefined => {
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
   return ({ png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", bmp: "image/bmp", gif: "image/gif", tif: "image/tiff", tiff: "image/tiff", webp: "image/webp" } as Record<string, string>)[ext];
 };
@@ -73,8 +74,6 @@ const mimeFor = (name: string) => {
 export async function importFile(path: string) {
   const name = path.split(/[\\/]/).pop() || path;
   const ext = name.split(".").pop()?.toLowerCase();
-  const m = getState().machine;
-  const { w: bedW, h: bedH } = workArea(m);
   try {
     if (ext === "lbrn" || ext === "lbrn2") return await importLightBurn(path);
     // a laser device file dropped on the window installs it, after checking it and showing what it adds
@@ -101,27 +100,33 @@ export async function importFile(path: string) {
       placeVector(name, [{ label: "", r: await api.importVector(path) }]);
       return;
     }
-    const mime = mimeFor(name);
+    const mime = pictureType(name);
     if (!mime) return toast(t("Can't import .{ext} files (supported: SVG, DXF, PDF, AI, LightBurn projects and bitmaps).", { ext: String(ext) }), "error");
-    const b64 = await api.readB64(path);
-    const info = await api.importImage(b64);
-    await cacheImage(info.id, `data:${mime};base64,${b64}`);
-    // sized at the Preferences resolution (254 dpi = 0.1 mm per pixel); optionally shrunk to fit 60 % of the bed
-    const mmPerPx = 25.4 / getPrefs().imageDpi;
-    let w = info.w * mmPerPx, h = info.h * mmPerPx;
-    const k = getPrefs().fitImports ? Math.min(1, (bedW * 0.6) / w, (bedH * 0.6) / h) : 1;
-    w *= k; h *= k;
-    const it: ImageItem = {
-      kind: "image", id: newId(), layerId: layerFor("image"), name, imageId: info.id,
-      x: (bedW - w) / 2, y: (bedH - h) / 2, w, h, brightness: 0, contrast: 0, gamma: 1, invert: false,
-      // Preferences ▸ Workspace ▸ Imported images: its own center anchor, else the current one (addItems)
-      ...(getPrefs().centerAnchorOnImport ? { anchor: [0.5, 0.5] as [number, number] } : {}),
-    };
-    addItems([it]);
-    toast(t("Imported {name} ({w}×{h} px)", { name: String(name), w: String(info.w), h: String(info.h) }));
+    const { item, px } = await pictureItem(name, await api.readB64(path), mime);
+    addItems([item]);
+    toast(t("Imported {name} ({w}×{h} px)", { name: String(name), w: String(px.w), h: String(px.h) }));
   } catch (e) {
     toast(String(e), "error");
   }
+}
+
+/** A picture (base64 of its file) as an object in the middle of the work area, at its usual size; not in the design yet. */
+export async function pictureItem(name: string, b64: string, mime: string, layerId?: string): Promise<{ item: ImageItem; px: { w: number; h: number } }> {
+  const { w: bedW, h: bedH } = workArea(getState().machine);
+  const info = await api.importImage(b64);
+  await cacheImage(info.id, `data:${mime};base64,${b64}`);
+  // sized at the Preferences resolution (254 dpi = 0.1 mm per pixel); optionally shrunk to fit 60 % of the bed
+  const mmPerPx = 25.4 / getPrefs().imageDpi;
+  let w = info.w * mmPerPx, h = info.h * mmPerPx;
+  const k = getPrefs().fitImports ? Math.min(1, (bedW * 0.6) / w, (bedH * 0.6) / h) : 1;
+  w *= k; h *= k;
+  const item: ImageItem = {
+    kind: "image", id: newId(), layerId: layerId ?? layerFor("image"), name, imageId: info.id,
+    x: (bedW - w) / 2, y: (bedH - h) / 2, w, h, brightness: 0, contrast: 0, gamma: 1, invert: false,
+    // Preferences ▸ Workspace ▸ Imported images: its own center anchor, else the current one (addItems)
+    ...(getPrefs().centerAnchorOnImport ? { anchor: [0.5, 0.5] as [number, number] } : {}),
+  };
+  return { item, px: info };
 }
 
 /** Add an SVG's elements: an object each, all in one group (the user, 2026-12-18), so one Ungroup, or Enter Group, gets

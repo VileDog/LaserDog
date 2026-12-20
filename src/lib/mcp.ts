@@ -25,7 +25,7 @@ import { applyEntry } from "./libraryActions";
 import { systemFonts } from "../ui/FontPicker";
 import {
   booleanSelection, editText, fitsLayer, frameJob, generateNow, gridArray, imageCache, nestSelection, nestSettings,
-  offsetSelection, rotaryLine, rotaryTest, saveProject, textToPaths, withGroups,
+  offsetSelection, pictureItem, pictureType, rotaryLine, rotaryTest, saveProject, textToPaths, withGroups,
 } from "./actions";
 import { popGroup, pushGroup } from "./groups";
 import type { BBox, Item, Layer, ShapeSpec, SubLayer, TextSpec, VectorItem } from "./types";
@@ -131,6 +131,28 @@ function layerForNew(id: unknown, mode: "line" | "fill"): string {
   const l = findLayer(id);
   if (l.mode === "image") throw new Error(`Layer ${l.name} is for pictures; pick a line or engrave layer.`);
   return l.id;
+}
+
+/** A picture from an assistant: a file on this computer, or the file's contents as base64. */
+async function readPicture(a: Args): Promise<{ name: string; b64: string; mime: string }> {
+  const types = "PNG, JPG, BMP, GIF, TIFF or WebP";
+  if ((a.path == null) === (a.data == null)) throw new Error("Give either path or data.");
+  if (a.data != null) {
+    const b64 = String(a.data).replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
+    const start = b64.slice(0, 16);
+    const mime = start.startsWith("iVBOR") ? "image/png" : start.startsWith("/9j/") ? "image/jpeg" : start.startsWith("R0lG") ? "image/gif"
+      : start.startsWith("UklG") ? "image/webp" : start.startsWith("Qk") ? "image/bmp" : /^(SUkq|TU0A)/.test(start) ? "image/tiff" : null;
+    if (!mime) throw new Error(`data must be a ${types} file as base64.`);
+    return { name: "Picture", b64, mime };
+  }
+  const path = String(a.path);
+  // a network path could make Windows sign in to someone else's server
+  if (/^[\\/]{2}/.test(path)) throw new Error("Pictures on a network path can't be added: copy the file to this computer first.");
+  if (!/^(\/|[A-Za-z]:[\\/])/.test(path)) throw new Error("Give the picture's full path.");
+  const name = path.split(/[\\/]/).pop()!;
+  const mime = pictureType(name);
+  if (!mime) throw new Error(`That isn't a picture PiLight can read (${types}).`);
+  return { name, b64: await api.readB64(path), mime };
 }
 
 /** Moves so the box's top-left (or center) is at x, y; a missing coordinate stays. */
@@ -407,6 +429,22 @@ const HANDLERS: Record<string, (a: Args) => Result | Promise<Result>> = {
     if (dx || dy) it = translate(it, dx, dy);
     addItems([it]);
     return { id: it.id, box: boxOut(itemBox(it)), ...(r.skipped ? { skipped: `${r.skipped} text/image element(s) skipped` } : {}) };
+  },
+
+  add_picture: async (a) => {
+    const layer = a.layer_id == null ? undefined : findLayer(a.layer_id);
+    if (layer && layer.mode !== "image") throw new Error(`Layer ${layer.name} isn't for pictures; pick an image layer, or leave layer_id out.`);
+    for (const k of ["width", "height"]) if (a[k] != null && num(a[k], k) <= 0) throw new Error(`${k} must be above 0.`);
+    const p = await readPicture(a);
+    const { item, px } = await pictureItem(a.name || p.name, p.b64, p.mime, layer?.id);
+    const w = a.width ?? (a.height ? (item.w * a.height) / item.h : item.w);
+    const h = a.height ?? (item.h * w) / item.w;
+    // resized about its middle, so it stays centered when no place is asked for
+    let it: Item = { ...item, x: item.x + (item.w - w) / 2, y: item.y + (item.h - h) / 2, w, h };
+    const [dx, dy] = placeDelta(itemBox(it), a);
+    if (dx || dy) it = translate(it, dx, dy);
+    addItems([it]);
+    return { id: it.id, layer_id: it.layerId, pixels: px.w + " × " + px.h, box: boxOut(itemBox(it)) };
   },
 
   add_shape: (a) => {

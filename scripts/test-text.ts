@@ -4,6 +4,8 @@
 // for: the canvas records each fillText, and tracing a picture gives back its frame. Run with `npm run test-text`.
 type Drawn = { ch: string; x: number; y: number; align: string };
 let drawn: Drawn[] = [];
+const PNG = "iVBORw0KGgo=";
+const read: string[] = [];
 const fontPx = (font: string) => Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? 10);
 function fakeCanvas() {
   const ctx: any = {
@@ -25,9 +27,13 @@ function fakeCanvas() {
 const invoke = async (cmd: string, a: any) => {
   if (cmd === "trace_png") return [{ closed: true, pts: [{ x: a.x, y: a.y }, { x: a.x + a.w, y: a.y }, { x: a.x + a.w, y: a.y + a.h }, { x: a.x, y: a.y + a.h }] }];
   if (cmd === "fit_curves") return a.paths;
+  if (cmd === "read_file_b64") { read.push(a.path); return PNG; }
+  if (cmd === "import_image") return { id: "img1", w: 400, h: 200 };
   return null;
 };
 Object.assign(globalThis, {
+  // pictures never load here: they're kept as they came
+  Image: class { onerror?: () => void; set src(_: string) { setTimeout(() => this.onerror?.()); } },
   document: { createElement: () => fakeCanvas() },
   window: Object.assign(globalThis, {
     __TAURI_INTERNALS__: { invoke, transformCallback: () => 1, metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } } },
@@ -101,6 +107,27 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
     check(item(id).text.orientation === undefined, "edit_text turns it back to horizontal");
     await runTool("edit_text", { id, size: 12 });
     check(item(id).text.orientation === undefined && item(id).text.size === 12, "edit_text without orientation leaves it alone");
+  }
+
+  // pictures: placed and sized as asked, only on image layers, only from a full path on this computer
+  {
+    const before = S.getState().doc.items.length;
+    const r = (await runTool("add_picture", { path: "/tmp/a b.png", x: 5, y: 7, width: 40 })) as { id: string; layer_id: string };
+    const p = item(r.id);
+    check(read.join() === "/tmp/a b.png" && p.kind === "image" && p.name === "a b.png", "add_picture reads the file");
+    check(near(p.x, 5) && near(p.y, 7) && near(p.w, 40) && near(p.h, 20), "add_picture places it and keeps its proportions");
+    check(S.getState().doc.layers.find((l) => l.id === r.layer_id)?.mode === "image", "add_picture uses an image layer");
+    const q = item(((await runTool("add_picture", { data: "data:image/png;base64," + PNG, x: 50, y: 60, anchor: "center", width: 30, height: 30 })) as { id: string }).id);
+    check(near(q.x, 35) && near(q.y, 45) && near(q.w, 30) && near(q.h, 30) && read.length === 1, "add_picture takes data, centered, both sizes");
+    check(S.getState().doc.items.length === before + 2, "one object each");
+    const line = S.getState().doc.layers.find((l) => l.mode !== "image")!;
+    const bad: [Record<string, unknown>, string][] = [
+      [{}, "nothing given"], [{ path: "/a.png", data: PNG }, "both given"], [{ path: "a.png" }, "not a full path"], [{ path: "/etc/passwd" }, "not a picture"],
+      [{ path: "\\\\server\\share\\a.png" }, "a network path"], [{ path: "//server/share/a.png" }, "a network path with slashes"], [{ data: "aGVsbG8=" }, "data that isn't a picture"],
+      [{ path: "/a.png", layer_id: line.id }, "a layer that isn't for pictures"], [{ path: "/a.png", width: 0 }, "no width"],
+    ];
+    for (const [args, what] of bad) check(await runTool("add_picture", args).then(() => false, () => true), `add_picture refuses ${what}`);
+    check(read.length === 1 && S.getState().doc.items.length === before + 2, "what's refused isn't read or added");
   }
 
   // the tool list offers it on both tools

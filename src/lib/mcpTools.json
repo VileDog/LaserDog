@@ -166,6 +166,55 @@
     }
   },
   {
+    "name": "add_picture",
+    "title": "Add picture",
+    "description": "Add a picture (PNG, JPG, BMP, GIF, TIFF or WebP) on an image layer, to be engraved. Give path for a file on this computer, or data for a small one. Pictures engrave in gray: dark is engraved, white and transparent areas aren't. For a relief on a galvo laser, add a depth map (black deepest, white the surface) and set its layer's dither to slices.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Full path of the picture on the computer PiLight runs on"
+        },
+        "data": {
+          "type": "string",
+          "description": "The picture file as base64, instead of path"
+        },
+        "x": {
+          "type": "number",
+          "description": "mm from the left of the work area (default: in the middle)"
+        },
+        "y": {
+          "type": "number",
+          "description": "mm from the top of the work area (default: in the middle)"
+        },
+        "anchor": {
+          "type": "string",
+          "enum": [
+            "top-left",
+            "center"
+          ],
+          "description": "What x, y place (default top-left)"
+        },
+        "width": {
+          "type": "number",
+          "description": "Width, mm (keeps the proportions unless height is given too)"
+        },
+        "height": {
+          "type": "number",
+          "description": "Height, mm"
+        },
+        "layer_id": {
+          "type": "string",
+          "description": "An image layer (default: the current one, or a new one if there's none)"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  {
     "name": "add_shape",
     "title": "Add a shape",
     "description": "Add a rectangle, ellipse, polygon or star that stays editable. x, y is its top-left corner unless anchor is center.",
