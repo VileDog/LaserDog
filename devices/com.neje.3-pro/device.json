@@ -1,11 +1,12 @@
 {
   "pidev": 1,
   "id": "com.neje.3-pro",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "NEJE",
   "model": "3 Pro",
   "author": "PiLight",
   "about": "GRBL laser. PiLight reads its work area from the laser when it connects. Switch it to GRBL mode first (NEJE's app can switch it away from GRBL).",
+  "verified": true,
   "laser": { "kind": "diode", "motion": "gantry", "watts": [], "workArea": { "x": 400, "y": 410 } },
   "driver": { "id": "grbl" },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }

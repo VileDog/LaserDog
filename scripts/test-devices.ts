@@ -193,7 +193,7 @@ const oldRules = (m: Machine) => {
     power: !m.fixedPower,
     frequency: jcz || galvo,
     qPulse: jcz || (galvo && (m.kind === "mopa" || (m.kind === "uv" && m.controller !== "xtool"))),
-    laserSource: twoSources,
+    laserSource: (twoSources) || (m.controller === "bsl" && (m.galvo?.sourceOutput ?? -1) >= 0),
     airLevel: m.controller === "xtool" && m.family === "xtool-v2" && m.motion === "gantry",
     zOffset: !!m.zAxis,
     zStep: !!m.zAxis,
@@ -932,6 +932,17 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   ok(co2.filter((x) => x.model.startsWith("Mira S RF")).every((x) => set(x).maxRate === 210000), "Aeon Mira S RF: 3500 mm/s");
   const uv = ms.find((x) => x.model.startsWith("Pulsar UV"))!;
   ok(!uv.verified && set(uv).controller === "bjjcz" && set(uv).kind === "uv" && set(uv).bedW === 110, "Aeon Pulsar UV: JCZ, 110 mm");
+}
+
+// the Mecpow X1: blue and infrared in one galvo, as two owners run it (2026-12-20)
+{
+  const x = LASER_CATALOG.find((c) => c.maker === "Mecpow")!.models.find((q) => q.model === "X1")!;
+  const m = fromCatalog(profiles, "Mecpow", x, 10)!;
+  const g = m.galvo!;
+  ok(!!x.verified && m.controller === "bsl" && m.kind === "fiber" && m.bedW === 105 && m.bedH === 105, "Mecpow X1: a verified BSL galvo, 105 × 105");
+  ok(g.sourceOutput === 2 && g.sourceHigh === true && g.jobOutput === 3 && g.irScale1 === 89.58 && g.irScale2 === 89.87, "Mecpow X1: which output picks the source, and the fan's");
+  ok(g.galvo1.reverse && g.galvo1.scale === 93.97 && !g.galvo2.reverse && g.galvo2.scale === 92.55 && g.maxFreqKhz === 30, "Mecpow X1: its mirrors and frequencies");
+  ok(layerFieldsFor(m).has("laserSource"), "Mecpow X1: each layer picks blue or infrared");
 }
 
 // TopWisdom lasers (a prototype, 2026-12-19): nothing to connect to, jobs saved as .out files

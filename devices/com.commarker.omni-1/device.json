@@ -1,7 +1,7 @@
 {
   "pidev": 1,
   "id": "com.commarker.omni-1",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "manufacturer": "ComMarker",
   "model": "Omni 1",
   "author": "PiLight",
@@ -53,6 +53,7 @@
       "label": "70 mm lens",
       "default": true,
       "about": "UV galvo on a JCZ (EZCAD) card. Comes set up with ComMarker's lens corrections. Run Field calibration in Laser Settings ▸ Advanced to make it exact for your laser.",
+      "verified": true,
       "set": {
         "laser.workArea": {
           "x": 70,
