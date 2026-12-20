@@ -507,7 +507,7 @@
  "Borders and dividers": "Ränder und Trennlinien",
  "Both": "Beide",
  "Both nodes must be ends of open paths.": "Beide Knoten müssen Enden offener Pfade sein.",
- "Both take five short steps: connect, frame, run, pause and stop a 20 mm square. Then you can send the result to PiLight's developer.": "Beide bestehen aus fünf kurzen Schritten: verbinden, umfahren, ausführen, pausieren und stoppen eines 20-mm-Quadrats. Danach können Sie das Ergebnis an den Entwickler von PiLight senden.",
+ "Both take up to five short steps: connect, frame, run, pause and stop a 20 mm square. Then you can send the result to PiLight's developer.": "Beide bestehen aus bis zu fünf kurzen Schritten: verbinden, umfahren, ausführen, pausieren und stoppen eines 20-mm-Quadrats. Danach können Sie das Ergebnis an den Entwickler von PiLight senden.",
  "Bottom": "Unten",
  "Bottom edge": "Untere Kante",
  "Bottom Edge": "Unterkante",

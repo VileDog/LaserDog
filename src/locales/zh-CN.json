@@ -507,7 +507,7 @@
  "Borders and dividers": "边框和分隔线",
  "Both": "两侧",
  "Both nodes must be ends of open paths.": "两个节点都必须是开放路径的端点。",
- "Both take five short steps: connect, frame, run, pause and stop a 20 mm square. Then you can send the result to PiLight's developer.": "两者都只有五个简短步骤：连接、走边框、运行、暂停和停止一个 20 毫米方块。之后可以把结果发送给 PiLight 的开发者。",
+ "Both take up to five short steps: connect, frame, run, pause and stop a 20 mm square. Then you can send the result to PiLight's developer.": "两者最多有五个简短步骤：连接、走边框、运行、暂停和停止一个 20 毫米方块。之后可以把结果发送给 PiLight 的开发者。",
  "Bottom": "底部",
  "Bottom edge": "下边",
  "Bottom Edge": "底边",

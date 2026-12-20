@@ -507,7 +507,7 @@
  "Borders and dividers",
  "Both",
  "Both nodes must be ends of open paths.",
- "Both take five short steps: connect, frame, run, pause and stop a 20 mm square. Then you can send the result to PiLight's developer.",
+ "Both take up to five short steps: connect, frame, run, pause and stop a 20 mm square. Then you can send the result to PiLight's developer.",
  "Bottom",
  "Bottom edge",
  "Bottom Edge",

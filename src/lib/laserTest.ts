@@ -1,7 +1,7 @@
 // Laser test (ui/LaserTestWizard.tsx): which steps it has, and how a laser's own app can be recorded. No UI here.
 import { t as tr } from "./i18n";
 import type { NetLaser, UsbLaser } from "./api";
-import { capsFor } from "./caps";
+import { capsFor, linkCaps } from "./caps";
 import { isIp, isUsbAddress } from "./connKinds";
 import type { Machine } from "./types";
 
@@ -28,6 +28,11 @@ export const STEPS = [
   { id: "pause", title: tr("Run it, pause, resume"), mark: "Pause and resume" },
   { id: "stop", title: tr("Run it, stop partway"), mark: "Stop" },
 ] as const;
+
+/** The steps of PiLight's own test of this laser: no pausing where PiLight can't pause it, or the test says it failed
+ *  (a galvo, issue 90). A recording of another app has them all. */
+export const stepsFor = (m: Machine | null | undefined, mine: boolean) =>
+  STEPS.filter((x) => !(mine && x.id === "pause" && linkCaps({ machine: m, connKind: m?.connKind }).noPause));
 
 /** PiLight's laser as something to record; null while its address isn't known (it has to be found or typed). */
 export function targetOf(m: Machine): Target | null {

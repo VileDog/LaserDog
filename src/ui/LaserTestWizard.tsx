@@ -15,7 +15,7 @@ import { addPage, getState, makeLayer, newId, removePage, setState, switchPage, 
 import type { Doc, Machine, VectorItem } from "../lib/types";
 import { makerAppFor } from "../lib/laserCatalog";
 import { capsFor } from "../lib/caps";
-import { STEPS, appFor, cantRecord, leastBytes, startArgs, targetOf, targetsFound, wayFor, type Os, type Target } from "../lib/laserTest";
+import { appFor, cantRecord, leastBytes, startArgs, stepsFor, targetOf, targetsFound, wayFor, type Os, type Target } from "../lib/laserTest";
 import { Num } from "./fields";
 
 const OS: Os = typeof navigator === "undefined" || /Mac/.test(navigator.platform) ? "mac" : /Win/.test(navigator.platform) ? "windows" : "linux";
@@ -77,6 +77,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
   useEffect(() => { api.canSendReports().then(setCanSend).catch(() => {}); }, []);
 
   const mine = s.by === "pilight";
+  const steps = stepsFor(machine, mine);
   const target: Target | null = s.typed ? { kind: s.kind, name: "", address: s.address.trim(), baud: 0 } : s.target;
   const app = s.app === "Another app" ? s.other.trim() || tr("your laser app") : s.app;
   const way = target ? wayFor(target, s.listen) : "bridge";
@@ -167,7 +168,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
   useEffect(() => { if (runBy && machine) choose(runBy); }, []);
 
   const begin = async (at: number) => {
-    const st = STEPS[at];
+    const st = steps[at];
     const p: Partial<State> = { at, quiet: false, failing: false, stopping: false, comment: "", seen: [], page: "steps" };
     if (mine) {
       mark(`=== Step ${at + 1}: ${st.title} ===`);
@@ -208,11 +209,11 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
     const had = results[at];
     let bytes = 0;
     if (mine) {
-      mark(`answer for ${STEPS[at].title}: ${a}${comment ? ` (${comment})` : ""}`);
+      mark(`answer for ${steps[at].title}: ${a}${comment ? ` (${comment})` : ""}`);
       // a frame still tracing (galvos go on until stopped) ends with its step; a skipped or failed run too
       // (not a laser that already stands still: on GRBL a Stop is a reset)
       const l = getState();
-      if (l.progress?.running || l.framing || (STEPS[at].id === "frame" && l.status?.state !== "Idle")) await stopLaser().catch(() => {});
+      if (l.progress?.running || l.framing || (steps[at].id === "frame" && l.status?.state !== "Idle")) await stopLaser().catch(() => {});
     } else {
       const rec = await api.recorderStatus();
       bytes = Math.max(0, rec.bytes - from) + (had?.bytes ?? 0); // a step gone back to keeps what it had
@@ -221,7 +222,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
     const next = [...results];
     next[at] = { answer: a, comment: comment.trim(), bytes, seen: [...(had?.seen ?? []), ...seen] };
     set({ results: next });
-    if (at + 1 < STEPS.length) return begin(at + 1);
+    if (at + 1 < steps.length) return begin(at + 1);
     set({ busy: "Finishing…" });
     await finish();
   });
@@ -272,7 +273,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
       : { kind: target?.kind === "serial" ? "USB" : "Network", link: `${target?.kind === "serial" ? "USB" : "Network"}, ${s.job ? "last job" : way}` },
     steps: s.job
       ? [{ id: "job", title: tr("Last job"), answer: "worked", seen: [s.job] }]
-      : STEPS.map((x, i) => {
+      : steps.map((x, i) => {
           const r = s.results[i];
           return { id: x.id, title: x.title, answer: r?.answer ?? "skipped", comment: r?.comment, seen: mine ? r?.seen ?? [] : [r?.bytes ? `${size(r.bytes)} recorded` : "nothing recorded"] };
         }),
@@ -309,7 +310,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
       : <>{tr("change the laser's address back to")}{" "}<code>{target.address}</code>.</>}</p></div>
   );
   const button = caps.buttonStart && machine?.motion !== "galvo" && <p className="muted-text">{tr("This laser waits for you to press its own button.")}</p>;
-  const st = STEPS[s.at];
+  const st = steps[s.at];
 
   const act = (label: string, f: () => unknown) => run(label, async () => { stopped.current = false; mark(`pressed ${label}`); await f(); });
   const startBtn = <button className="btn" disabled={!connected || !!s.busy || running} onClick={() => act("Start", startJob)}>{tr("Start")}</button>;
@@ -397,7 +398,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
   };
 
   // ------------------------------------------------------------------ pages: [body, buttons]
-  const doneText = s.at + 1 < STEPS.length ? tr("Done, next step") : "Done, finish";
+  const doneText = s.at + 1 < steps.length ? tr("Done, next step") : "Done, finish";
   const bytes = (s.rec?.bytes ?? 0) - s.from;
   const laserReady = !!target && !no && !!s.model.trim() && (!s.typed || /^\d+\.\d+\.\d+\.\d+(:\d+)?$/.test(target.address)) && (s.app !== "Another app" || !!s.other.trim());
   const gap = <span className="spacer" />;
@@ -414,7 +415,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
           </button>
         </div>
         {knownNo && machine && <div className="lt-box"><p><b>{tr("Another app can't be recorded with")}{" "}{machine.name}</b></p><p>{knownNo[1]}</p></div>}
-        <p className="muted-text">{tr("Both take five short steps: connect, frame, run, pause and stop a 20 mm square. Then you can send the result to PiLight's developer.")}</p>
+        <p className="muted-text">{tr("Both take up to five short steps: connect, frame, run, pause and stop a 20 mm square. Then you can send the result to PiLight's developer.")}</p>
       </>, null],
     laser: () => [
       <>
@@ -483,7 +484,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
       <><button className="btn" disabled={!!s.busy} onClick={() => set({ page: mine ? "who" : "laser", error: "" })}>{tr("Back")}</button>{gap}<button className="btn primary" disabled={!!s.busy} onClick={start}>{s.busy || (mine ? tr("Start the test") : tr("Start recording"))}</button></>],
     steps: () => [
       <>
-        <ul className="lt-steps">{STEPS.map((x, i) => {
+        <ul className="lt-steps">{steps.map((x, i) => {
           const a = s.results[i]?.answer;
           return <li key={x.id} className={i === s.at ? "on" : ""} aria-current={i === s.at ? "step" : undefined}><span className={a === "worked" ? "ok" : a === "failed" ? "err" : ""}>{a ? { worked: "✓", failed: "✗", skipped: "–" }[a] : i + 1}</span>{x.title}</li>;
         })}</ul>
@@ -524,8 +525,8 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
         <>
           <p className="wiz-lead">{!any ? tr("Nothing was recorded") : mine ? (failed ? tr("Test finished") : tr("Your laser works with PiLight")) : s.job ? tr("Got the job") : tr("Recording finished")}</p>
           {!any ? <p className="err">{tr("PiLight never saw")}{" "}{app}{" "}{tr("talk to the laser.")}{" "}{quietHint}</p>
-            : mine ? <p>{s.results.filter((r) => r?.answer === "worked").length}{" "}{tr("of")}{" "}{STEPS.length}{" "}{tr("steps worked. Sending the result helps other people with the same laser.")}</p>
-            : !s.job && <p>{s.results.filter((r) => r && r.bytes > 0).length}{" "}{tr("of")}{" "}{STEPS.length}{" "}{tr("steps have data.")}</p>}
+            : mine ? <p>{s.results.filter((r) => r?.answer === "worked").length}{" "}{tr("of")}{" "}{steps.length}{" "}{tr("steps worked. Sending the result helps other people with the same laser.")}</p>
+            : !s.job && <p>{s.results.filter((r) => r && r.bytes > 0).length}{" "}{tr("of")}{" "}{steps.length}{" "}{tr("steps have data.")}</p>}
           {putBack}
           {any && (
             <>

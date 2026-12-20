@@ -35,8 +35,8 @@ Then look at what PiLight said:
   only waits a few seconds.
 
 Still stuck? Click **Laser won't connect? Test it…** under **Connect**, or choose **Help ▸ Test My Laser…**. It has
-five short steps: connect, frame, run, pause and stop a small square. If another app works with your laser, PiLight can
-record that app doing the same steps. At the end you can send the result to PiLight's developer (see
+up to five short steps: connect, frame, run, pause and stop a small square (no pause step on
+USB galvo lasers, which PiLight can't pause). If another app works with your laser, PiLight can record that app doing the same steps. At the end you can send the result to PiLight's developer (see
 [The laser test report](#the-laser-test-report)).
 
 > **Tip:** To check that PiLight and your design are working without a real laser, choose

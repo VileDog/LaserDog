@@ -507,7 +507,7 @@
  "Borders and dividers": "Bordes y divisores",
  "Both": "Ambos",
  "Both nodes must be ends of open paths.": "Ambos nodos deben ser extremos de trazados abiertos.",
- "Both take five short steps: connect, frame, run, pause and stop a 20 mm square. Then you can send the result to PiLight's developer.": "Ambas tienen cinco pasos cortos: conectar, recorrer el contorno, ejecutar, pausar y detener un cuadrado de 20 mm. Luego puedes enviar el resultado al desarrollador de PiLight.",
+ "Both take up to five short steps: connect, frame, run, pause and stop a 20 mm square. Then you can send the result to PiLight's developer.": "Ambas tienen hasta cinco pasos cortos: conectar, recorrer el contorno, ejecutar, pausar y detener un cuadrado de 20 mm. Luego puedes enviar el resultado al desarrollador de PiLight.",
  "Bottom": "Abajo",
  "Bottom edge": "Borde inferior",
  "Bottom Edge": "Borde inferior",
