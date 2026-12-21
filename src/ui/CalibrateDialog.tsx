@@ -28,7 +28,7 @@ import { t } from "../lib/i18n";
 import { Num } from "./fields";
 import { MenuIcon } from "./MenuIcon";
 import { GalvoCalibrate } from "./GalvoCalibrate";
-import { RedDotAlign } from "./RedDotAlign";
+import { HeadDotAlign, RedDotAlign } from "./RedDotAlign";
 import { DelayTest } from "./DelayTest";
 import { CalSteps, type CalStep } from "./CalSteps";
 import { DEFAULT_GALVO } from "./MachineDialog";
@@ -52,6 +52,8 @@ export function tabsFor(m: Machine, hasCalib: boolean): Tab[] {
   // a gantry with no camera that measures the burn: a square and a ruler (the user, 2026-12-08)
   else if (m.motion === "gantry") tabs.push("ruler");
   if (galvoCard(m)) tabs.push("lens", "redDot");
+  // a gantry's red dot or crosshair on the head: how far from the beam it shines (the user, 2026-12-20)
+  else if (m.motion === "gantry" && m.redDot?.on) tabs.push("redDot");
   // a laser-timing test needs a card PiLight sends delays to
   if (m.controller === "bjjcz" || m.controller === "bsl") tabs.push("timing");
   // the galvo's Scale comes last: the lens test sets the size too (the user, 2026-12-20)
@@ -138,7 +140,7 @@ export function CalibrateDialog() {
           {cur === "position" && <PositionTab m={m} page={page} />}
           {cur === "ruler" && (galvoCard(m) ? <GalvoScaleTab m={m} page={page} /> : <RulerTab m={m} page={page} />)}
           {cur === "lens" && <LensTab m={m} />}
-          {cur === "redDot" && <RedDotAlign m={m} set={saveGalvo} />}
+          {cur === "redDot" && (galvoCard(m) ? <RedDotAlign m={m} set={saveGalvo} /> : <HeadDotAlign m={m} />)}
           {cur === "timing" && <DelayTest m={m} set={saveGalvo} />}
           {cur === "camera" && <CameraTab m={m} page={page} hasCalib={!!calib} rms={calib?.rmsMm} />}
           {cur === "rotary" && <RotaryTab m={m} page={page} />}

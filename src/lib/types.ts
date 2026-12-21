@@ -372,6 +372,9 @@ export interface Machine {
   spot: number;
   watts: number;
   dynamicPower: boolean;
+  /** a gantry laser's red dot or crosshair pointer on the head (the user, 2026-12-20): where it shines from the beam,
+   *  design mm (+x right, +y towards the front), and whether Frame traces with it instead of the beam's spot */
+  redDot?: { on: boolean; x: number; y: number; frame: boolean };
   /** GRBL: Frame traces with the laser on at `framePower` % (off unless the user turns it on) */
   frameLowPower?: boolean;
   /** % of full power for a low-power frame (FRAME_POWER_MAX at most) */

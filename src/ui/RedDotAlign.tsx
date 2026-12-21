@@ -5,8 +5,10 @@
 import { flat } from "../lib/galvoCal";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
-import { stopLaser } from "../lib/actions";
-import { getState, makeLayer, useStore } from "../lib/store";
+import { jog, stopLaser } from "../lib/actions";
+import { isGrbl } from "../lib/macros";
+import { saveMachine } from "../lib/machineSettings";
+import { getState, makeLayer, toast, useStore } from "../lib/store";
 import type { Doc, GalvoSettings, Machine, Path } from "../lib/types";
 import { Num } from "./fields";
 import { CalSteps, type CalStep } from "./CalSteps";
@@ -174,6 +176,110 @@ export function RedDotAlign({ m, set }: { m: Machine; set: (p: Partial<RedDot>) 
         {tg.burn.map((p, i) => <polyline key={i} className="target" points={(p.closed ? [...p.pts, p.pts[0]] : p.pts).map((q) => `${q.x},${q.y}`).join(" ")} />)}
         <polyline className="red-frame" points={red.map(([x, y]) => `${x},${y}`).join(" ")} />
       </svg>
+      <CalSteps steps={steps}>
+        {!ready && <p className="muted-text">{t("Connect to this laser first (Laser panel), then come back here.")}</p>}
+        {err && <div className="warning">⚠ {err}</div>}
+      </CalSteps>
+    </div>
+  );
+}
+
+let lastCross = { power: 20, speed: 10 };
+
+/** Calibrate Laser…'s Red dot tab on a gantry laser (the user, 2026-12-20: the xTool D1, AlienCell X1…): engrave a small
+ *  cross where the head is, jog until the dot or crosshair sits on it, and the head's move back is the dot's offset
+ *  from the beam. */
+export function HeadDotAlign({ m }: { m: Machine }) {
+  const connected = useStore((s) => s.connected);
+  const id = useStore((s) => s.machine?.id);
+  const status = useStore((s) => s.status);
+  const running = useStore((s) => !!s.progress?.running);
+  const [v, setV] = useState(lastCross);
+  const setBurn = (p: Partial<typeof v>) => setV((o) => (lastCross = { ...o, ...p }));
+  const [cross, setCross] = useState<{ x: number; y: number } | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [step, setStep] = useState(1);
+  const [err, setErr] = useState("");
+  const ready = connected && id === m.id && !!status?.hasPos;
+  // PiLight engraves the cross and jogs the head itself on GRBL lasers; on others the dot is measured by hand
+  if (!isGrbl(m)) {
+    return (
+      <p className="muted-text">
+        {t("On this laser, measure it by hand: engrave a small cross, move the head until the dot sits on it, and type how far right and towards the front of the beam the dot is in Laser Settings ▸ Machine ▸ Dot offset X / Y.")}
+      </p>
+    );
+  }
+  const engrave = async () => {
+    setErr("");
+    setSaved(false);
+    const st = getState().status;
+    if (!st?.hasPos) return setErr(t("The laser hasn't reported where the head is yet. Try again in a moment."));
+    const s = Math.max(1, Math.round((m.sMax * v.power) / 100));
+    const on = `${m.dynamicPower ? "M4" : "M3"} S${s}`, f = Math.round(v.speed * 60);
+    // a 10 mm cross centered on the head, which ends where it began
+    const lines = ["G91", "M5", "G0 X-5", on, `G1 X10 F${f}`, "M5", "G0 X-5 Y-5", on, `G1 Y10 F${f}`, "M5", "G0 Y-5", "G90"];
+    try {
+      await api.frameJob(getState().session, lines.join("\n"));
+      setCross({ x: st.x, y: st.y });
+    } catch (e) {
+      setErr(String(e));
+    }
+  };
+  const save = () => {
+    const st = getState().status;
+    const mm = getState().machine;
+    if (!cross || !st?.hasPos || !mm) return;
+    const r2 = (x: number) => Math.round(x * 100) / 100;
+    // the dot is on the cross the beam engraved: it shines that far from where the beam is now
+    const x = r2(cross.x - st.x), y = r2(cross.y - st.y);
+    saveMachine({ ...mm, redDot: { frame: true, ...mm.redDot, on: true, x, y } });
+    setSaved(true);
+    toast(t("Red dot saved: {x} mm across, {y} mm front to back from the beam.", { x: String(x), y: String(y) }));
+  };
+  const feed = Math.min(m.maxRate || 3000, 1200);
+  const jb = (label: string, dx: number, dy: number) => (
+    <button className="btn small" disabled={!ready || running} onClick={() => jog(dx, dy, step, feed)}>{label}</button>
+  );
+  const steps: CalStep[] = [
+    {
+      done: !!cross,
+      title: t("Put a piece of scrap under the head, focus, and engrave a small cross where the head is"),
+      body: (
+        <>
+          <div className="row">
+            <button className="btn small go" disabled={!ready || running} onClick={engrave}>{t("Engrave the Cross")}</button>
+          </div>
+          <div className="calibrate-settings">
+            <Num label={t("Power")} unit="%" value={v.power} min={1} max={100} step={1} onChange={(power) => setBurn({ power })} />
+            <Num label={t("Speed")} unit="mm/s" value={v.speed} min={1} step={1} onChange={(speed) => setBurn({ speed })} />
+          </div>
+        </>
+      ),
+    },
+    {
+      done: saved,
+      title: t("Turn on the red dot or crosshair, move the head until it sits right on the middle of the cross, and save"),
+      body: (
+        <>
+          <div className="red-dot-pad">
+            <div className="red-dot-arrows">
+              <span />{jb("↑", 0, -1)}<span />
+              {jb("←", -1, 0)}
+              <select value={step} onChange={(e) => setStep(+e.target.value)} title={t("How far each arrow moves the head")}>
+                {[0.1, 1, 10].map((d) => <option key={d} value={d}>{d} mm</option>)}
+              </select>
+              {jb("→", 1, 0)}
+              <span />{jb("↓", 0, 1)}<span />
+            </div>
+          </div>
+          <button className="btn small go" disabled={!ready || !cross || running} onClick={save}>{t("Save: the Dot Is on the Cross")}</button>
+          {m.redDot && <div className="muted-text">{t("Now: {x} mm across, {y} mm front to back from the beam.", { x: String(m.redDot.x), y: String(m.redDot.y) })}</div>}
+        </>
+      ),
+    },
+  ];
+  return (
+    <div className="calibrate-position">
       <CalSteps steps={steps}>
         {!ready && <p className="muted-text">{t("Connect to this laser first (Laser panel), then come back here.")}</p>}
         {err && <div className="warning">⚠ {err}</div>}

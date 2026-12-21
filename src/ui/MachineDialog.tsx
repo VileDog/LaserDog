@@ -242,6 +242,18 @@ function MachinePage({ m, up }: DeviceTabProps) {
           ) : (
             <Toggle label={t("Camera")} value={!!m.camera} onChange={(camera) => up({ camera })} hint={t("It has a built-in or add-on camera (a webcam) for placing designs: turns on the camera buttons in the Job pane")} />
           )}
+          {m.motion === "gantry" && (
+            <Toggle label={t("Red dot or crosshair")} value={!!m.redDot?.on} onChange={(on) => up({ redDot: { x: 0, y: 0, frame: true, ...m.redDot, on } })} hint={t("The head has a red dot or crosshair pointer beside the beam. Tools ▸ Calibrate Laser… ▸ Red dot measures how far from the beam it shines")} />
+          )}
+          {m.motion === "gantry" && m.redDot?.on && (
+            <>
+              <div className="grid2">
+                <Num label={t("Dot offset X")} unit="mm" value={m.redDot.x} step={0.1} min={-200} max={200} onChange={(x) => up({ redDot: { ...m.redDot!, x } })} hint={t("How far right of the beam the dot shines (left is −)")} />
+                <Num label={t("Dot offset Y")} unit="mm" value={m.redDot.y} step={0.1} min={-200} max={200} onChange={(y) => up({ redDot: { ...m.redDot!, y } })} hint={t("How far towards the front of the beam the dot shines (towards the back is −)")} />
+              </div>
+              <Toggle label={t("Frame with the red dot")} value={m.redDot.frame} onChange={(frame) => up({ redDot: { ...m.redDot!, frame } })} hint={t("Frame moves the head so the dot traces the job, rather than where the beam would be. Leave the pointer on while framing")} />
+            </>
+          )}
           <Toggle label={t("Home when connected")} value={!!m.homeOnConnect} onChange={(homeOnConnect) => up({ homeOnConnect, homeChosen: true })} hint={t("PiLight homes the head as soon as it connects (needs limit switches)")} />
           <Toggle label={t("Laser automatically connects")} value={prefs.autoConnect} onChange={(autoConnect) => setPrefs({ ...getPrefs(), autoConnect })} hint={t("When PiLight opens and when you switch lasers in the Laser pane. One setting for all your lasers")} />
           {m.maker && !m.device && <div className="muted-text">{m.maker} {m.model}</div>}

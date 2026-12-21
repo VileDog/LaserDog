@@ -491,6 +491,9 @@ async function frameOutput() {
   }
 }
 
+/** Frame traces with the head's red dot (a gantry laser without a rotary on). */
+const dotFrames = (m: Machine) => m.motion === "gantry" && !!m.redDot?.on && m.redDot.frame && !(m.rotary?.enabled);
+
 /** Frame: trace the job's box or outline. `laserOff` (the AI assistant's frame) never turns the beam on, whatever
  * the laser's settings. */
 /** Frame: the tab is held in front until the frame has gone to its laser. */
@@ -572,11 +575,13 @@ async function frameJobNow(opts: { laserOff?: boolean }) {
     // Trace the loop starting at the point nearest the head, so each side is
     // drawn once and the head finishes exactly where it began (in
     // Current-position mode that point is the job's anchor — no doubled side).
+    // with the red dot: the head goes where the dot then lands on the outline (Laser Settings ▸ Red dot or crosshair)
+    const [ox, oy] = dotFrames(m) ? [m.redDot!.x, m.redDot!.y] : [0, 0];
     const loop = (
       s.frameMode === "outline" && hull && hull.length >= 3
         ? hull
         : [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]]
-    ).map(([x, y]) => tm(x, y));
+    ).map(([x, y]) => tm(x - ox, y - oy));
     let start = 0;
     if (st?.hasPos) {
       let best = Infinity;
@@ -599,7 +604,7 @@ async function frameJobNow(opts: { laserOff?: boolean }) {
   // a frame on the A axis has already turned the object back to where it began
   const back = end ? [`G0 X${end[0].toFixed(3)}${r?.enabled && r.axis === "a" ? "" : ` Y${end[1].toFixed(3)}`}`] : [];
   const sim = simulating(s); // plain GRBL, whatever the laser is
-  const laserOn = opts?.laserOff !== true && !!m.frameLowPower && isGrbl(m);
+  const laserOn = opts?.laserOff !== true && !!m.frameLowPower && isGrbl(m) && !dotFrames(m);
   const lines =
     capsFor(m).headOrigin && !sim
       ? [...(m.homeFirst ? ["M28"] : []), "G92 X0 Y0", "G90", "M5", ...moves, `G0 X0 Y0 F${f}`]
