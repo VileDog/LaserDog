@@ -294,6 +294,21 @@ for (const dr of DRIVERS)
   }
 ok(suggestId("Steve's Shop", "K40 + Ruida") === "user.steve-s-shop.k40-plus-ruida" && nextVersion("1.0.3") === "1.1.0", "ids and versions for the editor");
 
+// ---- the F1's photo comes out upside down (PiLight#104): its profile turns it, and F1s added before get it with the update
+{
+  const f1Model = () => LASER_CATALOG.find((c) => c.maker === "xTool")!.models.find((x) => x.model === "F1 / F1 Ultra")!;
+  const f1 = { ...fromCatalog(profiles, "xTool", f1Model(), 20)!, id: "laser-f1" };
+  ok(f1.options?.photoTurn === "turned", `a new F1 turns its photos (${f1.options?.photoTurn})`);
+  const f2u = fromCatalog(profiles, "xTool", LASER_CATALOG.find((c) => c.maker === "xTool")!.models.find((x) => x.model === "F2 Ultra")!, 60)!;
+  ok(f2u.options?.photoTurn === "upright", "an F2 Ultra doesn't");
+  const adopted = updateFromDevice(profiles, { ...f1, device: undefined })!.machine;
+  const { photoTurn: _t, ...before } = adopted.options!;
+  const { "options.photoTurn": _b, ...baseBefore } = adopted.deviceBase!;
+  const old: Machine = { ...adopted, options: before, device: { ...adopted.device!, version: "1.0.1" }, deviceBase: baseBefore };
+  const u = updateFromDevice(profiles, old);
+  ok(u?.machine.options?.photoTurn === "turned" && !!u?.taken.includes("options.photoTurn"), `an F1 added before 0.33 gets it too (${u?.taken.join(", ")})`);
+}
+
 // ---- the user's changes are kept apart from the device's values (§10)
 {
   const titanModel = () => LASER_CATALOG.find((c) => c.maker === "ComMarker")!.models.find((x) => x.model === "Titan 1 (110 mm lens)")!;

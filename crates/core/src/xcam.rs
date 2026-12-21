@@ -69,6 +69,16 @@ pub fn warp_grid_rect(jpg: &[u8], grid: &[(f64, f64)], (gw, gh): (usize, usize),
     Ok(buf)
 }
 
+/// A photo turned upside down (180°): for a camera that sees the field the other way round (the xTool F1, PiLight#104).
+pub fn turn_half(jpg: &[u8]) -> Result<Vec<u8>, String> {
+    let img = image::imageops::rotate180(&decode(jpg)?);
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 92)
+        .encode_image(&img)
+        .map_err(|e| format!("couldn't save the photo: {e}"))?;
+    Ok(out)
+}
+
 pub fn upright_near(jpg: &[u8]) -> Result<Vec<u8>, String> {
     let img = image::imageops::rotate270(&decode(jpg)?);
     let mut out = Vec::new();
@@ -278,5 +288,17 @@ mod tests {
         assert_eq!((up.width(), up.height()), (20, 40));
         assert!(up.get_pixel(10, 36)[0] > 200, "front should be at the bottom");
         assert!(up.get_pixel(10, 4)[0] < 50);
+    }
+
+    #[test]
+    fn half_turn_puts_the_top_left_bottom_right() {
+        // 40×20, white in the top-left corner only
+        let img = RgbImage::from_fn(40, 20, |x, y| if x < 10 && y < 5 { image::Rgb([255, 255, 255]) } else { image::Rgb([0, 0, 0]) });
+        let mut jpg = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpg, 95).encode_image(&img).unwrap();
+        let t = decode(&turn_half(&jpg).unwrap()).unwrap();
+        assert_eq!((t.width(), t.height()), (40, 20));
+        assert!(t.get_pixel(35, 18)[0] > 200, "the top-left corner should be at the bottom right");
+        assert!(t.get_pixel(4, 2)[0] < 50);
     }
 }
