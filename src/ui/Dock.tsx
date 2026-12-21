@@ -367,7 +367,7 @@ export function PanelsWindow() {
     const close = openPanels({ w: dockWidth(getLayout()), h }, t("PiLight Panels"), (root, win) => setPage(root && win ? { root, win } : null), () => {
       setDetached(false);
       toast("The panels couldn't be moved to their own window.", "error");
-    });
+    }, () => setDetached(false));
     // all of it on a screen, also where it was the last time (that screen may be gone); once more when it has settled, as
     // another screen's scale can change its size
     void invoke("place_panels_window", openAt ?? {}).catch(() => {});
