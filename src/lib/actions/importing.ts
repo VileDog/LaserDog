@@ -7,7 +7,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { translate, unionBox } from "../geom";
 import { parseSvg, type SvgElement } from "../svg";
-import { addItems, getState, layerFor, newId, setState, toast } from "../store";
+import { addItems, getState, layerFor, newId, ownImageLayer, setState, toast } from "../store";
 import type { ImageItem, VectorItem } from "../types";
 import { importLightBurn } from "./lightburn";
 import { openLaserBackup } from "./backup";
@@ -121,7 +121,7 @@ export async function pictureItem(name: string, b64: string, mime: string, layer
   const k = getPrefs().fitImports ? Math.min(1, (bedW * 0.6) / w, (bedH * 0.6) / h) : 1;
   w *= k; h *= k;
   const item: ImageItem = {
-    kind: "image", id: newId(), layerId: layerId ?? layerFor("image"), name, imageId: info.id,
+    kind: "image", id: newId(), layerId: layerId ?? (getPrefs().imageOwnLayer ? ownImageLayer() : layerFor("image")), name, imageId: info.id,
     x: (bedW - w) / 2, y: (bedH - h) / 2, w, h, brightness: 0, contrast: 0, gamma: 1, invert: false,
     // Preferences ▸ Workspace ▸ Imported images: its own center anchor, else the current one (addItems)
     ...(getPrefs().centerAnchorOnImport ? { anchor: [0.5, 0.5] as [number, number] } : {}),

@@ -3,6 +3,8 @@
 import { t } from "../lib/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { getPrefs, setPrefs } from "../lib/prefs";
+import { pickSans, setSansFont } from "../lib/fonts";
 
 const FALLBACK = ["Helvetica", "Arial", "Georgia", "Times New Roman", "Courier New", "Verdana"];
 let cache: Promise<string[]> | null = null;
@@ -11,7 +13,15 @@ let loaded: string[] | null = null;
 export function systemFonts(): Promise<string[]> {
   cache ??= invoke<string[]>("system_fonts")
     .then((l) => (loaded = l.length ? l : FALLBACK))
-    .catch(() => (loaded = FALLBACK));
+    .catch(() => (loaded = FALLBACK))
+    .then((l) => {
+      const sans = pickSans(l);
+      setSansFont(sans);
+      // the default text font, when this computer has no Helvetica: show the font that's really used
+      const pf = getPrefs();
+      if (pf.textFont === "Helvetica" && !l.includes("Helvetica") && sans !== "Helvetica") setPrefs({ ...pf, textFont: sans });
+      return l;
+    });
   return cache;
 }
 

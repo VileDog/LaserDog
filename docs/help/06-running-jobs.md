@@ -23,7 +23,7 @@ The **Laser** pane says which laser you're working with and connects to it.
 - **Laser Settings…** opens the laser's own settings: work area, origin, speeds and more. It's also in the menus:
   **PiLight ▸ Laser Settings…** on a Mac, **File ▸ Laser Settings…** on Windows and Linux, **⌘⇧,** (Ctrl+Shift+,).
 - **Connects by …** says how PiLight reaches the laser, for example "Wi-Fi · 192.168.1.42" or "USB". To change it,
-  go to **Laser Settings… ▸ Machine & Work Area ▸ Connection**.
+  go to **Laser Settings… ▸ Machine ▸ Connection**.
 - **Connect** / **Disconnect**. If PiLight can't connect, it says why and offers to simulate the laser instead or try
   again (see [The Virtual Laser](#the-virtual-laser)). While simulating, the button is **Stop Simulating**.
 - **Laser won't connect? Test it…** walks you through connecting, framing and a tiny test burn, and can send a report.
@@ -36,7 +36,7 @@ Some lasers have extra lines here:
 - Lasers that take jobs as a file rather than over a connection show **Save G-code file…** instead of **Connect**.
   See [Saving the job as a file](#saving-the-job-as-a-file).
 
-> **Tip:** With **Laser automatically connects** on (in **Laser Settings… ▸ Machine & Work Area ▸ Features**),
+> **Tip:** With **Laser automatically connects** on (in **Laser Settings… ▸ Machine ▸ Features**),
 > PiLight connects to your last laser when it opens, and picking another laser in the list disconnects the first
 > and connects the new one.
 

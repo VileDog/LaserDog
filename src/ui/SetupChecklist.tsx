@@ -1,10 +1,10 @@
 // Setup checklist: the things to do once with a new laser, in order, each with what to look for, a button that opens
 // the tool, a tick (dated) and a note.
 // - Galvo-card lasers (JCZ, BSL): field calibration, red dot, laser timing, then scale. It lives in Laser Settings ▸ Advanced
-//   ("Setup checklist…"); its buttons open Calibrate Laser… at the matching tab (hiding the list meanwhile).
-// - Every other laser: the laser test, focus, a material test, the camera. Help ▸ Set Up My Laser… for the laser
+//   ("Setup Checklist…"); its buttons open Calibrate Laser… at the matching tab (hiding the list meanwhile).
+// - Every other laser: the laser test, focus, a material test, the camera. Help ▸ Setup Checklist… for the laser
 //   picked in the Laser panel; it's drawn in the window (not a portal) before the tools' own dialogs, so they open over it.
-// Help ▸ Set Up My Laser… on a galvo-card laser opens Laser Settings at Advanced with its checklist open (`setupOpen`).
+// Help ▸ Setup Checklist… on a galvo-card laser opens Laser Settings at Advanced with its checklist open (`setupOpen`).
 // Ticks and notes are kept per laser id in setup-checks.json in the app data folder (not in the laser's settings:
 // they're the user's own record, and sharing a laser doesn't carry them).
 import { t } from "../lib/i18n";
@@ -142,7 +142,7 @@ export function ChecklistDialog({ m, open, onClose, portal = true }: { m: Machin
     <div className="modal-back" onKeyDown={(e) => e.key === "Escape" && onClose()}>
       <div className="modal setup-checks">
         <header>
-          <h2>{t("Set Up")}{" "}{m.name}</h2>
+          <h2>{t("Setup Checklist")}{": "}{m.name}</h2>
           <button className="icon-btn" onClick={onClose}>✕</button>
         </header>
         <div className="galvo-cal-text red-dot-body">

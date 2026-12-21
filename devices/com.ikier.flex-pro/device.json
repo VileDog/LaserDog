@@ -1,0 +1,33 @@
+{
+  "pidev": 1,
+  "id": "com.ikier.flex-pro",
+  "version": "1.0.0",
+  "manufacturer": "IKIER",
+  "model": "Flex Pro",
+  "author": "PiLight",
+  "about": "GRBL laser. PiLight reads its work area from the laser when it connects. Its USB speed is 460800 baud (PiLight sets that).",
+  "laser": {
+    "kind": "diode",
+    "motion": "gantry",
+    "watts": [
+      7,
+      12
+    ],
+    "workArea": {
+      "x": 110,
+      "y": 110
+    }
+  },
+  "driver": {
+    "id": "grbl",
+    "settings": {
+      "baud": 460800
+    }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "wifi": {},
+    "ethernet": {}
+  }
+}

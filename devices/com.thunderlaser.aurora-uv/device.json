@@ -1,26 +1,53 @@
 {
   "pidev": 1,
   "id": "com.thunderlaser.aurora-uv",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "manufacturer": "Thunder Laser",
   "model": "Aurora UV",
   "author": "PiLight",
   "about": "UV galvo on a JCZ (EZCAD) card. Run Field calibration in Laser Settings ▸ Advanced to make it exact. Not the Aurora 8 PRO: that one has an EZCAD3 card, which PiLight can't drive.",
-  "laser": { "kind": "uv", "motion": "galvo", "watts": [5] },
+  "laser": {
+    "kind": "uv",
+    "motion": "galvo",
+    "watts": [5]
+  },
   "driver": { "id": "jcz" },
-  "connect": { "start": "usb", "usb": { "ids": [{ "vid": "0x9588", "pid": "0x9899" }] } },
-  "layerFields": { "hide": ["power"] },
+  "connect": {
+    "start": "usb",
+    "usb": {
+      "ids": [
+        { "vid": "0x9588", "pid": "0x9899" }
+      ]
+    }
+  },
+  "layerFields": {
+    "hide": ["power"]
+  },
   "variants": [
     {
       "id": "110",
       "label": "110 mm lens",
       "default": true,
-      "set": { "laser.workArea": { "x": 110, "y": 110 }, "corrections.lens": { "fieldSize": 110 } }
+      "set": {
+        "laser.workArea": { "x": 110, "y": 110 },
+        "corrections.lens": { "fieldSize": 110 }
+      }
     },
     {
       "id": "150",
       "label": "150 mm lens",
-      "set": { "laser.workArea": { "x": 150, "y": 150 }, "corrections.lens": { "fieldSize": 150 } }
+      "set": {
+        "laser.workArea": { "x": 150, "y": 150 },
+        "corrections.lens": { "fieldSize": 150 }
+      }
+    },
+    {
+      "id": "200",
+      "label": "200 mm lens",
+      "set": {
+        "laser.workArea": { "x": 200, "y": 200 },
+        "corrections.lens": { "fieldSize": 200 }
+      }
     }
   ]
 }

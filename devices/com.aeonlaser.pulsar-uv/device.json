@@ -1,0 +1,27 @@
+{
+  "pidev": 1,
+  "id": "com.aeonlaser.pulsar-uv",
+  "version": "1.0.0",
+  "manufacturer": "Aeon Laser",
+  "model": "Pulsar UV",
+  "author": "PiLight",
+  "about": "UV galvo on a JCZ (EZCAD2) card. Not tried with PiLight yet: start low, on scrap. Run Field calibration in Laser Settings ▸ Advanced to make it exact. Not for the Pulsar MOPA.",
+  "laser": {
+    "kind": "uv",
+    "motion": "galvo",
+    "watts": [10],
+    "workArea": { "x": 110, "y": 110 }
+  },
+  "driver": { "id": "jcz" },
+  "connect": {
+    "start": "usb",
+    "usb": {
+      "ids": [
+        { "vid": "0x9588", "pid": "0x9899" }
+      ]
+    }
+  },
+  "corrections": {
+    "lens": { "fieldSize": 110 }
+  }
+}

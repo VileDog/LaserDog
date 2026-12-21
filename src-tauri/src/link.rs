@@ -94,7 +94,7 @@ impl Link for SerialLink {
         format!("serial {}", self.name)
     }
     fn write_all(&mut self, b: &[u8]) -> io::Result<()> {
-        self.port.write_all(b)
+        laserlink::serialwrite::write_patiently(&mut *self.port, b, laserlink::serialwrite::PATIENCE)
     }
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         match self.port.read(buf) {

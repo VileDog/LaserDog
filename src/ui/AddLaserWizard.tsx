@@ -944,7 +944,7 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
               <PopSelect
                 value={String(m.baud)}
                 onChange={(v) => up({ baud: +v })}
-                options={[...new Set([115200, 57600, 230400, 250000, 921600, 500000, 1000000, 9600, m.baud])].map((b) => ({ value: String(b), label: b.toLocaleString(), detail: b === 115200 ? tr("most lasers") : undefined }))}
+                options={[...new Set([115200, 57600, 230400, 250000, 460800, 921600, 500000, 1000000, 9600, m.baud])].map((b) => ({ value: String(b), label: b.toLocaleString(), detail: b === 115200 ? tr("most lasers") : undefined }))}
               />
             </label>
           )}
@@ -997,8 +997,9 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
           {!test && !canTest && <span className="muted-text">{link === "usb" ? tr("Choose the port to test it.") : tr("Enter the IP address to test it.")}</span>}
         </div>
       )}
-      <div className="muted-text">{tr("You can change this later in the Laser panel if the connection changes.")}</div>
-      <Summary m={m} />
+      {/* Laser Settings is that place, and has the rest beside it */}
+      {auto && <div className="muted-text">{tr("You can change this later in Laser Settings if the connection changes.")}</div>}
+      {auto && <Summary m={m} />}
     </div>
   );
 }

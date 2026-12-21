@@ -155,7 +155,7 @@ export interface AppState {
    *  `runBy` skips the question what should run the laser */
   laserTest: { machine: Machine | null; runBy?: "pilight" } | null;
   materialTestOpen: boolean;
-  /** Help ▸ Set Up My Laser… (galvo-card lasers: in Laser Settings ▸ Advanced) */
+  /** Help ▸ Setup Checklist… (galvo-card lasers: in Laser Settings ▸ Advanced) */
   setupOpen: boolean;
   /** Tools ▸ Offset Shapes… dialog */
   offsetOpen: boolean;
@@ -926,6 +926,18 @@ export function layerFor(mode: "line" | "fill" | "image"): string {
   if (l) return l.id;
   const nl = makeLayer(state.doc.layers.length, { color: freeLayerColor(state.doc.layers) });
   setState({ doc: { ...state.doc, layers: [...state.doc.layers, nl] } });
+  return nl.id;
+}
+
+/** An image layer of its own for a new picture (Preferences ▸ Workspace, "Put each new image on its own layer", the user,
+ *  2026-12-20, PiLight#106): an image layer with nothing on it yet, else a new one, "Image", "Image 2"… */
+export function ownImageLayer(): string {
+  const { layers, items } = state.doc;
+  const empty = layers.find((l) => l.mode === "image" && !items.some((i) => i.layerId === l.id));
+  if (empty) return empty.id;
+  const n = layers.filter((l) => l.mode === "image").length;
+  const nl = makeLayer(layers.length, { name: n ? `Image ${n + 1}` : "Image", mode: "image", speed: 150, powerMax: 50, color: freeLayerColor(layers) });
+  setState({ doc: { ...state.doc, layers: [...layers, nl] } });
   return nl.id;
 }
 

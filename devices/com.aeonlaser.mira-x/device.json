@@ -1,0 +1,51 @@
+{
+  "pidev": 1,
+  "id": "com.aeonlaser.mira-x",
+  "version": "1.0.0",
+  "manufacturer": "Aeon Laser",
+  "model": "Mira X",
+  "author": "PiLight",
+  "about": "CO2 laser on a Ruida controller, with zero at the rear right. Not tried with PiLight yet. Start stores the job; press Start on the laser's own panel. Framing and starting from the current position may not work right yet: check where a job will land before you start it, and begin at low power. For the CO2 laser only, not the fiber module you can add to a Mira X.",
+  "laser": {
+    "kind": "co2",
+    "motion": "gantry",
+    "features": { "camera": true }
+  },
+  "driver": {
+    "id": "ruida",
+    "settings": { "maxRate": 180000 }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "ethernet": {},
+    "wifi": {}
+  },
+  "variants": [
+    {
+      "id": "x",
+      "label": "Mira X",
+      "default": true,
+      "set": {
+        "laser.watts": [150],
+        "laser.workArea": { "x": 1000, "y": 600, "origin": "rearRight" }
+      }
+    },
+    {
+      "id": "6",
+      "label": "Mira 6X",
+      "set": {
+        "laser.watts": [40],
+        "laser.workArea": { "x": 600, "y": 300, "origin": "rearRight" }
+      }
+    },
+    {
+      "id": "9",
+      "label": "Mira 9X",
+      "set": {
+        "laser.watts": [75],
+        "laser.workArea": { "x": 900, "y": 450, "origin": "rearRight" }
+      }
+    }
+  ]
+}

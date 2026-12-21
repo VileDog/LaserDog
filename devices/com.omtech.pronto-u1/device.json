@@ -1,0 +1,55 @@
+{
+  "pidev": 1,
+  "id": "com.omtech.pronto-u1",
+  "version": "1.0.0",
+  "manufacturer": "OMTech",
+  "model": "Pronto U1",
+  "author": "PiLight",
+  "about": "90 to 155 W CO2 laser on a Ruida controller. Not tried with PiLight yet. Zero is set at the rear right, where OMTech's lasers usually home: if yours goes to the rear left, change the origin in Laser Settings. Start stores the job; press Start on the laser's own panel. Framing and starting from the current position may not work right yet: check where a job will land before you start it, and begin at low power.",
+  "laser": { "kind": "co2", "motion": "gantry" },
+  "driver": {
+    "id": "ruida",
+    "settings": { "maxRate": 72000 }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "ethernet": {},
+    "wifi": {}
+  },
+  "variants": [
+    {
+      "id": "40",
+      "label": "Pronto 40, 90 W",
+      "default": true,
+      "set": {
+        "laser.watts": [90],
+        "laser.workArea": { "x": 900, "y": 600, "origin": "rearRight" }
+      }
+    },
+    {
+      "id": "45",
+      "label": "Pronto 45, 105 W",
+      "set": {
+        "laser.watts": [105],
+        "laser.workArea": { "x": 1000, "y": 600, "origin": "rearRight" }
+      }
+    },
+    {
+      "id": "60",
+      "label": "Pronto 60, 135 W",
+      "set": {
+        "laser.watts": [135],
+        "laser.workArea": { "x": 1300, "y": 900, "origin": "rearRight" }
+      }
+    },
+    {
+      "id": "75",
+      "label": "Pronto 75, 155 W",
+      "set": {
+        "laser.watts": [155],
+        "laser.workArea": { "x": 1600, "y": 1000, "origin": "rearRight" }
+      }
+    }
+  ]
+}

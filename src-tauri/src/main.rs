@@ -889,13 +889,24 @@ fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
             if url.as_str() != "about:blank" || handle.get_webview_window("panels").is_some() {
                 return NewWindowResponse::Deny;
             }
+            // Windows: the web view makes the window itself. Making a PiLight window here waits for ever there (the user,
+            // 2026-12-20, PiLight#108: tearing off the panels hung PiLight); the page puts the panels back when it closes.
+            #[cfg(windows)]
+            return NewWindowResponse::Allow;
+            #[cfg(not(windows))]
+            {
             let b = tauri::WebviewWindowBuilder::new(&handle, "panels", tauri::WebviewUrl::External(url))
                 .title("PiLight Panels")
                 .inner_size(380.0, 900.0)
                 .window_features(features)
                 // a click there works at once when the main window has the keyboard, and the other way round (tauri.conf.json)
                 .accept_first_mouse(true)
-                .min_inner_size(260.0, 360.0);
+                .min_inner_size(260.0, 360.0)
+                // a panel, not a window of its own: no minimize, maximize or close buttons; the button beside + in the
+                // panels puts them back (the user, 2026-12-20)
+                .minimizable(false)
+                .maximizable(false)
+                .closable(false);
             // in front of the main window, as the Virtual Laser is (macOS: `keep_in_front`)
             #[cfg(not(target_os = "macos"))]
             let b = match handle.get_webview_window("main") {
@@ -916,6 +927,7 @@ fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
                     NewWindowResponse::Create { window }
                 }
                 Err(_) => NewWindowResponse::Deny,
+            }
             }
         });
     let main = main.build()?;

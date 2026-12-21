@@ -140,12 +140,17 @@ impl XtoolV2 {
                 Some(g) => Ok(g),
                 None => self.client.gs_camera_grid(),
             };
+            let turned = self.option("photoTurn") == "turned";
             let client = &mut self.client;
             let kept = &mut self.gs_grid;
             let res = grid.and_then(|(n, pts)| {
                 let jpg = client.gs_snap()?;
-                let field = pilight_core::xcam::warp_grid(&jpg, &pts, n, 220.0, GS_FIELD_PPM)?;
+                let mut field = pilight_core::xcam::warp_grid(&jpg, &pts, n, 220.0, GS_FIELD_PPM)?;
                 *kept = Some((n, pts));
+                // the F1's photo comes out upside down (PiLight#104)
+                if turned {
+                    field = pilight_core::xcam::turn_half(&field)?;
+                }
                 save_field(h.app, &field)
             });
             field_msg(h, res, "Photo taken ✓")

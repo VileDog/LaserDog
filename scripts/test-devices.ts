@@ -193,7 +193,7 @@ const oldRules = (m: Machine) => {
     power: !m.fixedPower,
     frequency: jcz || galvo,
     qPulse: jcz || (galvo && (m.kind === "mopa" || (m.kind === "uv" && m.controller !== "xtool"))),
-    laserSource: twoSources,
+    laserSource: (twoSources) || (m.controller === "bsl" && (m.galvo?.sourceOutput ?? -1) >= 0),
     airLevel: m.controller === "xtool" && m.family === "xtool-v2" && m.motion === "gantry",
     zOffset: !!m.zAxis,
     zStep: !!m.zAxis,
@@ -293,6 +293,21 @@ for (const dr of DRIVERS)
     if (!c.errors.length) ok(!!fromCatalog(profiles, "My Shop", deviceModels({ json: j, read: () => undefined, source: "x" }).models[0]), `a blank ${kind} device on ${dr.id} sets up a laser`);
   }
 ok(suggestId("Steve's Shop", "K40 + Ruida") === "user.steve-s-shop.k40-plus-ruida" && nextVersion("1.0.3") === "1.1.0", "ids and versions for the editor");
+
+// ---- the F1's photo comes out upside down (PiLight#104): its profile turns it, and F1s added before get it with the update
+{
+  const f1Model = () => LASER_CATALOG.find((c) => c.maker === "xTool")!.models.find((x) => x.model === "F1 / F1 Ultra")!;
+  const f1 = { ...fromCatalog(profiles, "xTool", f1Model(), 20)!, id: "laser-f1" };
+  ok(f1.options?.photoTurn === "turned", `a new F1 turns its photos (${f1.options?.photoTurn})`);
+  const f2u = fromCatalog(profiles, "xTool", LASER_CATALOG.find((c) => c.maker === "xTool")!.models.find((x) => x.model === "F2 Ultra")!, 60)!;
+  ok(f2u.options?.photoTurn === "upright", "an F2 Ultra doesn't");
+  const adopted = updateFromDevice(profiles, { ...f1, device: undefined })!.machine;
+  const { photoTurn: _t, ...before } = adopted.options!;
+  const { "options.photoTurn": _b, ...baseBefore } = adopted.deviceBase!;
+  const old: Machine = { ...adopted, options: before, device: { ...adopted.device!, version: "1.0.1" }, deviceBase: baseBefore };
+  const u = updateFromDevice(profiles, old);
+  ok(u?.machine.options?.photoTurn === "turned" && !!u?.taken.includes("options.photoTurn"), `an F1 added before 0.33 gets it too (${u?.taken.join(", ")})`);
+}
 
 // ---- the user's changes are kept apart from the device's values (§10)
 {
@@ -861,6 +876,88 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   const none = { library: { entries: [] }, cameraCalibs: {} };
   const cal = { ...g, galvo: { ...g.galvo!, correction: { date: "2026-12-20" } as never } };
   ok(!!seenDone(cal, none).field && !seenDone(cal, none).scale, "a lens calibration alone doesn't tick the scale off");
+}
+
+// the Sculpfun V5: a UV galvo among the GRBL Sculpfuns, its 150 mm lens confirmed by an owner (2026-12-20)
+{
+  const v = LASER_CATALOG.find((c) => c.maker === "Sculpfun")!.models.filter((x) => x.model.startsWith("V5"));
+  const [a, b] = ["150", "70"].map((l) => v.find((x) => x.model.includes(l))!);
+  const m = fromCatalog(profiles, "Sculpfun", a, 5)!;
+  ok(v.length === 2 && a.verified && !b.verified && !!a.first && !b.first, "Sculpfun V5: the 150 mm lens verified and picked first");
+  ok(m.controller === "bsl" && m.kind === "uv" && m.bedW === 150 && m.galvo!.galvo1.scale === 91 && m.galvo!.galvo2.scale === 91 && m.galvo!.galvo2IsX && m.galvo!.maxSpeed === 10000, "Sculpfun V5: the owner's mirrors and scale");
+  ok(fromCatalog(profiles, "Sculpfun", b, 5)!.galvo!.galvo2IsX, "and the same mirror moves X with the 70 mm lens");
+}
+
+// the rest of Sculpfun's range (2026-12-20)
+{
+  const ms = LASER_CATALOG.find((c) => c.maker === "Sculpfun")!.models;
+  const of = (name: string) => ms.filter((x) => x.model === name || x.model.startsWith(`${name} (`) || x.model.startsWith(`${name},`));
+  const set = (x: (typeof ms)[number]) => fromCatalog(profiles, "Sculpfun", x, x.powers[0] ?? 5)!;
+  for (const n of ["G20", "G60 MOPA", "V12"]) {
+    ok(of(n).length > 0 && of(n).every((x) => !x.verified && set(x).controller === "bsl" && set(x).motion === "galvo"), `Sculpfun ${n}: BSL galvo, unverified`);
+  }
+  ok(set(of("G20")[0]).galvo!.galvo2.reverse && !set(of("G20")[0]).galvo!.galvo2IsX && set(of("V12")[0]).galvo!.galvo2IsX, "Sculpfun's own mirror settings: G20 and V12");
+  ok(["C2", "E1 Pro"].every((n) => of(n).length === 1 && of(n)[0].verified && set(of(n)[0]).controller === "grbl") && !!set(of("E1 Pro")[0]).camera, "Sculpfun C2 and E1 Pro: GRBL; the E1 Pro with its camera");
+}
+
+// iKier's range (2026-12-20), from its wiki
+{
+  const ms = LASER_CATALOG.find((c) => c.maker === "IKIER")!.models;
+  const set = (name: string) => { const x = ms.find((y) => y.model === name)!; return fromCatalog(profiles, "IKIER", x, x.powers[0] ?? 0)!; };
+  ok(ms.length === 8 && ms.every((x) => !x.verified && set(x.model).controller === "grbl"), "iKier: eight entries, all GRBL and unverified");
+  ok(["Flex", "Flex Pro", "K2 Pro", "Master"].every((n) => set(n).baud === 460800) && set("K40 Max / K70 Max").baud === 115200, "iKier: the newer ones at 460800 baud");
+  ok(set("Master").kind === "co2" && set("Master").sMax === 1000 && set("K2 Pro").sMax === 100 && set("Flex").sMax === 1000 && set("Master").camera, "iKier: the K2 Pro's power goes to S100, the others' to S1000; the Master is CO2, with a camera");
+}
+
+// OMTech's range (2026-12-20)
+{
+  const ms = LASER_CATALOG.find((c) => c.maker === "OMTech")!.models;
+  const of = (name: string) => ms.filter((x) => x.model.startsWith(name));
+  const set = (x: (typeof ms)[number]) => fromCatalog(profiles, "OMTech", x, x.powers[0] ?? 50)!;
+  for (const n of ["Polar Lite", "Polar S", "Polar 2", "Maker", "Pronto", "Pro 2440", "Pro 3655", "Pro Quantum"]) {
+    ok(of(n).length > 0 && of(n).every((x) => !x.verified && set(x).controller === "ruida" && set(x).kind === "co2" && set(x).origin === "rearRight"), `OMTech ${n}: Ruida, from the rear right, unverified`);
+  }
+  ok(of("Pronto U1").length === 4 && of("Pronto U1").map((x) => set(x).bedW).join() === "900,1000,1300,1600", "OMTech Pronto U1: four sizes");
+  ok(set(of("Polar S")[0]).maxRate === 60000 && !!set(of("Polar S")[0]).camera, "OMTech Polar S: 1000 mm/s, with its camera");
+  ok(set(of("K40+")[0]).controller === "grbl" && set(of("K40+")[0]).origin === "rearLeft", "OMTech K40+: GRBL, from the rear left");
+  for (const [n, kind] of [["Galvo Split", "fiber"], ["Galvo Compact", "fiber"], ["MOPA Split", "mopa"], ["MOPA Compact", "mopa"], ["MOPA 20 W", "mopa"]]) {
+    ok(of(n).length > 0 && of(n).every((x) => !x.verified && set(x).controller === "bjjcz" && set(x).kind === kind), `OMTech ${n}: JCZ ${kind}, unverified`);
+  }
+}
+
+// Thunder Laser's CO2 range (2026-12-20)
+{
+  const ms = LASER_CATALOG.find((c) => c.maker === "Thunder Laser")!.models;
+  const of = (name: string) => ms.filter((x) => x.model.startsWith(name));
+  const set = (x: (typeof ms)[number]) => fromCatalog(profiles, "Thunder Laser", x, x.powers[0] ?? 50)!;
+  for (const [n, count, speed] of [["Bolt", 5, 2000], ["Odin", 2, 2000], ["Nova", 11, 0], ["Titan", 3, 3000]] as const) {
+    const got = of(n);
+    ok(got.length === count && got.every((x) => !x.verified && set(x).controller === "ruida" && set(x).kind === "co2" && set(x).origin === "rearLeft"), `Thunder ${n}: ${count} sizes, Ruida, from the rear left, unverified`);
+    if (speed) ok(got.every((x) => set(x).maxRate === speed * 60), `Thunder ${n}: ${speed} mm/s`);
+  }
+  ok(of("Aurora").length === 12 && of("Aurora").filter((x) => set(x).bedW === 200).length === 4, "Thunder Aurora: each with its three lenses");
+}
+
+// Aeon Laser (2026-12-20)
+{
+  const ms = LASER_CATALOG.find((c) => c.maker === "Aeon Laser")!.models;
+  const set = (x: (typeof ms)[number]) => fromCatalog(profiles, "Aeon Laser", x, x.powers[0] ?? 50)!;
+  const co2 = ms.filter((x) => !x.model.startsWith("Pulsar"));
+  ok(co2.length === 18 && co2.every((x) => !x.verified && set(x).controller === "ruida" && set(x).kind === "co2" && set(x).origin === "rearRight"), "Aeon Mira and Nova: 18 sizes, Ruida, from the rear right, unverified");
+  ok(co2.filter((x) => x.model.startsWith("Mira S RF")).every((x) => set(x).maxRate === 210000), "Aeon Mira S RF: 3500 mm/s");
+  const uv = ms.find((x) => x.model.startsWith("Pulsar UV"))!;
+  ok(!uv.verified && set(uv).controller === "bjjcz" && set(uv).kind === "uv" && set(uv).bedW === 110, "Aeon Pulsar UV: JCZ, 110 mm");
+}
+
+// the Mecpow X1: blue and infrared in one galvo, as two owners run it (2026-12-20)
+{
+  const x = LASER_CATALOG.find((c) => c.maker === "Mecpow")!.models.find((q) => q.model === "X1")!;
+  const m = fromCatalog(profiles, "Mecpow", x, 10)!;
+  const g = m.galvo!;
+  ok(!!x.verified && m.controller === "bsl" && m.kind === "fiber" && m.bedW === 105 && m.bedH === 105, "Mecpow X1: a verified BSL galvo, 105 × 105");
+  ok(g.sourceOutput === 2 && g.sourceHigh === true && g.jobOutput === 3 && g.irScale1 === 89.58 && g.irScale2 === 89.87, "Mecpow X1: which output picks the source, and the fan's");
+  ok(g.galvo1.reverse && g.galvo1.scale === 93.97 && !g.galvo2.reverse && g.galvo2.scale === 92.55 && g.maxFreqKhz === 30, "Mecpow X1: its mirrors and frequencies");
+  ok(layerFieldsFor(m).has("laserSource"), "Mecpow X1: each layer picks blue or infrared");
 }
 
 // TopWisdom lasers (a prototype, 2026-12-19): nothing to connect to, jobs saved as .out files

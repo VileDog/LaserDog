@@ -1,13 +1,13 @@
 {
   "pidev": 1,
   "id": "com.omtech.mopa-60-w-autofocus",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "manufacturer": "OMTech",
-  "model": "MOPA 60 W (autofocus)",
+  "model": "MOPA 20 W / 30 W / 60 W (autofocus)",
   "author": "PiLight",
   "about": "MOPA galvo on a JCZ (EZCAD) card. Power, frequency and Q-pulse are sent from each layer as you set them. Not tried on one of these yet: once you've run it, say how it went (Laser Settings ▸ Test OK…).",
-  "laser": { "kind": "mopa", "motion": "galvo", "watts": [60], "workArea": { "x": 150, "y": 150 } },
+  "laser": { "kind": "mopa", "motion": "galvo", "watts": [60, 30, 20], "workArea": { "x": 175, "y": 175 } },
   "driver": { "id": "jcz" },
   "connect": { "start": "usb", "usb": { "ids": [{ "vid": "0x9588", "pid": "0x9899" }] } },
-  "corrections": { "lens": { "fieldSize": 150 } }
+  "corrections": { "lens": { "fieldSize": 175 } }
 }

@@ -262,7 +262,7 @@ fn serial_bridge(l: std::net::TcpListener, lp: u16, port: &str, open: Opener, lo
                     }
                     Ok(n) => {
                         log.record(id, lp, "c2m", &buf[..n]);
-                        if to_usb.write_all(&buf[..n]).is_err() {
+                        if crate::serialwrite::write_patiently(&mut *to_usb, &buf[..n], crate::serialwrite::PATIENCE).is_err() {
                             log.info(id, lp, "couldn't write to the laser");
                             break;
                         }

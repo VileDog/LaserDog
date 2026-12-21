@@ -49,13 +49,51 @@ core in a native desktop app (Tauri 2).
   LightBurn first, so the two don't fight over the laser). If something goes wrong, use **Help ▸ Report a Problem…**; for anything else, **Help ▸ Send Feedback…**.
 - **Try it on Linux.** We're looking for volunteers to run the Linux version and tell us how it goes: installing,
   connecting a laser, and anything that feels rough. [Releases](https://github.com/stevemakeseverything/PiLight-site/releases)
-  has a `.deb` (Ubuntu 22.04, Debian 12, Mint 21 and newer) and an AppImage (other distributions); use **Help ▸ Send Feedback…** to tell us.
+  has a `.deb` (Ubuntu 22.04, Debian 12, Mint 21 and newer) and an AppImage (other distributions), and the same two
+  for a Raspberry Pi 4 or 5 and other 64-bit ARM computers; use **Help ▸ Send Feedback…** to tell us.
 - **Confirm your laser.** If your laser is marked **unverified**, try a few jobs with it. If it works, open
   **Laser Settings** and click **Test OK…** in the *Unverified laser* note at the top. You can add comments too.
 - **Make lasers?** [Add yours to PiLight](docs/DRIVER-TUTORIAL.md), step by step.
 - **We're a Community** This is a community project, so if you're a developer, or tester and want to help, reach out.  This can't be successful as a one-person show.
 
 ## What's new
+
+### 0.32.1
+
+- **Tearing off the panels no longer freezes PiLight on Windows.** On Windows the panels' window now has the usual window
+  buttons; its close button puts the panels back. On the Mac and Linux it has none: use the button beside **+** in the panels.
+- **Each new image gets its own layer,** so each can have its own settings. To put them all on one layer, turn off
+  **Preferences ▸ Workspace ▸ Imported images ▸ Put each new image on its own layer**.
+- **The xTool F1's camera photo** is now the right way up.
+- **Panels:** a tab dropped outside the window stays where it was, a panel reopened from the View menu goes back to its own
+  group, and the Layers panel can no longer be closed.
+- **Text uses a Helvetica look-alike** where Helvetica isn't installed (Arial on Windows, Liberation Sans on a Raspberry Pi).
+- The **Ortur Laser Master 2** is marked as working.
+
+The F1 photo fix hasn't been tried on a real F1.
+
+### 0.32.0
+
+- **A fix for USB dropouts on Windows:** if the USB port was busy for a moment, PiLight could lose the laser in the
+  middle of a job. It now waits for the port, and says why if the connection is really lost.
+- **More than 70 new lasers** in **Add a Laser**: whole ranges from Aeon Laser, iKier, OMTech, Thunder Laser, Monport, Cloudray and
+  Sculpfun, plus the Mecpow X1. The ComMarker B6 and Omni 1 (70 mm lens), Cloudray MP-60 MOPA, Creality Falcon2, Mecpow X1,
+  NEJE 3 Pro and Sculpfun V5 (150 mm lens) are marked as working.
+- **Run only what's selected:** turn on **Selected only** in the Job panel to frame, run or save just the shapes you've selected.
+- **Text on a path keeps its path:** the path hides by itself and is never engraved. The button beside the text shows it
+  again, so you can change its shape, the offset or the side while the text follows.
+- **Tidier Laser Settings:** a new **Machine** tab holds the connection and the controller, and the tabs are shorter.
+- **Lens calibration in one place:** on galvo lasers, load, save or remove the correction file and PiLight's own calibration
+  together, in **Laser Settings ▸ Advanced**. A calibration is now always used when there is one. If you had switched
+  yours off, remove it there, or it's used again.
+- **Double-click a .pilight file** to open it in PiLight, on the Mac and Windows.
+- **Camera alignment has its own Run button:** engrave the nine squares straight from the **Align camera** window.
+- **AI assistants can add pictures** to your design.
+- **Also:** a drawing cursor that shows on any work area color, side panels that never cut off their tabs, **Setup Checklist…** in the
+  Help menu, and a laser search that also finds lasers at 460800 baud.
+
+The Windows USB fix, loading and saving a lens calibration, and the Run button for camera alignment haven't been tried on a real
+laser yet. Nor have the new lasers marked **unverified**. Stay at the laser, and start with a small job at low power.
 
 ### 0.31.0
 
@@ -763,8 +801,8 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
 | Bambu Lab R1 | File only | PiLight writes job files; no live connection |
 | ComMarker COX (BSL galvo) | USB | ✓ Jobs, framing, auto focus |
 | ComMarker Omni 1 (JCZ / EZCAD galvo) | USB | ✓ Jobs, framing, lens corrections, field calibration |
-| Fiber, MOPA and UV galvos on JCZ (EZCAD2) or BSL cards: ComMarker, Monport, Cloudray, OMTech, Thunder Laser, Gweike, AtomStack M4 | USB | Connect, frame and burn (✓ ComMarker B6 and B6 MOPA, ComMarker Omni X, Gweike G2 30 W). MOPA lasers on BSL cards haven't been tried yet: start low, on scrap |
-| GRBL diode lasers: about 160 models from Atomstack, Creality, Longer, NEJE, Ortur, Sculpfun, TwoTrees and others | USB, network | ✓ (Ortur Aufero 2, Longer Nano, Sculpfun, Creality Falcon A1, AlgoLaser Delta 22 W, Acmer P1 (20 W), TwoTrees TTS-55 Pro, OMTech K40 with a GRBL board); the rest use the same GRBL driver |
+| Fiber, MOPA and UV galvos on JCZ (EZCAD2) or BSL cards: ComMarker, Monport, Cloudray, OMTech, Thunder Laser, Gweike, AtomStack M4, Mecpow X1, Sculpfun G20, G60, V5 and V12 | USB | Connect, frame and burn (✓ ComMarker B6 and B6 MOPA, ComMarker Omni X, Gweike G2 30 W, Mecpow X1, Sculpfun V5). MOPA lasers on BSL cards haven't been tried yet: start low, on scrap |
+| GRBL diode lasers: about 170 models from Atomstack, Creality, iKier, Longer, NEJE, Ortur, Sculpfun, TwoTrees and others | USB, network | ✓ (Ortur Aufero 2, Ortur Laser Master 2, Longer Nano, Sculpfun, Creality Falcon A1, AlgoLaser Delta 22 W, Acmer P1 (20 W), TwoTrees TTS-55 Pro, OMTech K40 with a GRBL board); the rest use the same GRBL driver |
 | CO2 lasers on a Ruida controller | Network (Ethernet), USB, or an `.rd` file on a USB stick | ✓ Cuts and engraves (owners' reports: Monport Effi9S, OMTech SH-G350). Framing and Current Position may not work right yet. Start stores the job on the laser and you start it at its panel. No grayscale pictures, motorized Z or rotary yet |
 | xTool D1 / D1 Pro, S1 | Wi-Fi, USB | S1: an owner connected, homed and framed over USB; the jog buttons didn't move it, and no burn has been reported yet. D1: built, not yet tried on the laser |
 | xTool F2 Ultra | Wi-Fi, USB | ✓ Jobs, framing, camera, auto focus |

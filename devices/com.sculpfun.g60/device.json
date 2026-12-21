@@ -1,0 +1,73 @@
+{
+  "pidev": 1,
+  "id": "com.sculpfun.g60",
+  "version": "1.0.0",
+  "manufacturer": "Sculpfun",
+  "model": "G60 MOPA",
+  "author": "PiLight",
+  "about": "MOPA galvo on a BSL card. Not tried with PiLight yet: frame first to check nothing comes out mirrored, then start low, on scrap.",
+  "laser": {
+    "kind": "mopa",
+    "motion": "galvo",
+    "watts": [
+      60
+    ]
+  },
+  "driver": {
+    "id": "bsl",
+    "settings": {
+      "galvo1": {
+        "reverse": false,
+        "scale": 100,
+        "bulge": 1,
+        "skew": 1,
+        "trapezoid": 1
+      },
+      "galvo2": {
+        "reverse": true,
+        "scale": 100,
+        "bulge": 1,
+        "skew": 1,
+        "trapezoid": 1
+      }
+    }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {}
+  },
+  "layerFields": {
+    "ranges": {
+      "frequency": {
+        "min": 1,
+        "max": 4000
+      },
+      "speed": {
+        "max": 15000
+      }
+    }
+  },
+  "variants": [
+    {
+      "id": "200",
+      "label": "200 mm lens",
+      "default": true,
+      "set": {
+        "laser.workArea": {
+          "x": 200,
+          "y": 200
+        }
+      }
+    },
+    {
+      "id": "110",
+      "label": "110 mm lens",
+      "set": {
+        "laser.workArea": {
+          "x": 110,
+          "y": 110
+        }
+      }
+    }
+  ]
+}

@@ -16,6 +16,7 @@ export const WinContext = createContext<PageWindow>(here);
 export const useWin = () => useContext(WinContext);
 
 let panels: PageWindow | null = null;
+let opened = 0;
 /** The panels' window, while it's open. */
 export const panelsWin = () => (panels && !panels.closed ? panels : null);
 /** The page the keyboard is in. */
@@ -84,11 +85,30 @@ function dress(w: PageWindow) {
     if (v == null) to.removeAttribute(a); else if (to.getAttribute(a) !== v) to.setAttribute(a, v);
   }
 }
+/** A linked style sheet's rules as text, with its own addresses written out; null if they can't be read. */
+function sheetText(el: HTMLLinkElement): string | null {
+  try {
+    const rules = el.sheet?.cssRules;
+    if (!rules) return null;
+    const base = el.href;
+    return [...rules].map((r) => r.cssText.replace(/url\((['"]?)(?!data:|https?:|#)([^'")]+)\1\)/g, (_m, q, u) => `url(${q}${new URL(u, base).href}${q})`)).join("\n");
+  } catch {
+    return null;
+  }
+}
+
 function copyStyles(w: PageWindow) {
   const old = [...w.document.head.querySelectorAll("[data-copied]")];
   for (const el of document.head.querySelectorAll<HTMLElement>("link[rel=stylesheet], style")) {
-    const c = w.document.importNode(el, true);
-    if (el instanceof HTMLLinkElement) (c as HTMLLinkElement).href = el.href; // written out: that page has no address
+    // a style sheet file is copied as its text: on Windows the panels' window is the web view's own, which can't load
+    // PiLight's files (the user, 2026-12-20: it came out unstyled)
+    let c: HTMLElement;
+    const rules = el instanceof HTMLLinkElement ? sheetText(el) : null;
+    if (rules != null) { c = w.document.createElement("style"); c.textContent = rules; }
+    else {
+      c = w.document.importNode(el, true);
+      if (el instanceof HTMLLinkElement) (c as HTMLLinkElement).href = el.href; // written out: that page has no address
+    }
     c.dataset.copied = "";
     w.document.head.append(c);
   }
@@ -97,9 +117,13 @@ function copyStyles(w: PageWindow) {
 
 /** Open the window; `ready` gets the element to draw in (again if the page is replaced), `failed` when there's no window
  *  to be had. Returns what closes it. */
-export function openPanels(size: { w: number; h: number }, title: string, ready: (root: HTMLElement | null, w: PageWindow | null) => void, failed: () => void): () => void {
+export function openPanels(size: { w: number; h: number }, title: string, ready: (root: HTMLElement | null, w: PageWindow | null) => void, failed: () => void, gone: () => void): () => void {
   const n = Math.round;
-  const w = window.open("about:blank", "panels", `popup,width=${n(size.w)},height=${n(size.h)}`) as PageWindow | null;
+  // where the panels were (on Windows the web view places the window itself; elsewhere main.rs moves it)
+  const left = window.screenX + window.outerWidth - size.w, top = window.screenY + window.outerHeight - size.h;
+  // a new name each time: on Windows, the name of a panels window that was closed stays taken, and opening it again
+  // hung PiLight (the user, 2026-12-20, PiLight#108)
+  const w = window.open("about:blank", `panels-${++opened}`, `popup,width=${n(size.w)},height=${n(size.h)},left=${n(left)},top=${n(top)}`) as PageWindow | null;
   if (!w) {
     failed();
     return () => {};
@@ -108,7 +132,9 @@ export function openPanels(size: { w: number; h: number }, title: string, ready:
   let page: Document | null = null;
   // the web view may still swap the page it opened with for another empty one: draw in the one that stays
   const look = () => {
-    if (w.closed || w.document === page && w.document.getElementById("root")) return;
+    // closed with its own close button (Windows: the web view's window, main.rs) puts the panels back
+    if (w.closed) return gone();
+    if (w.document === page && w.document.getElementById("root")) return;
     dropPage();
     const d = w.document;
     d.open();
@@ -134,7 +160,7 @@ export function openPanels(size: { w: number; h: number }, title: string, ready:
     dropPage();
     panels = null;
     ready(null, null);
-    // once React has taken the panels out of it
-    setTimeout(() => void invoke("close_panels_window").catch(() => {}), 0);
+    // once React has taken the panels out of it: PiLight's own window goes, or on Windows the web view's
+    setTimeout(() => void TauriWindow.getByLabel("panels").then((own) => (own ? invoke("close_panels_window") : w.close())).catch(() => {}), 0);
   };
 }

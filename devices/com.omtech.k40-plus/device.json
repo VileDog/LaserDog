@@ -1,0 +1,20 @@
+{
+  "pidev": 1,
+  "id": "com.omtech.k40-plus",
+  "version": "1.0.0",
+  "manufacturer": "OMTech",
+  "model": "K40+",
+  "author": "PiLight",
+  "about": "OMTech's K40+, which comes with a GRBL board and homes to the rear left. Older K40s with an M2 Nano board aren't supported. Not tried with PiLight yet: start at low power, on scrap.",
+  "laser": {
+    "kind": "co2",
+    "motion": "gantry",
+    "watts": [40, 45],
+    "workArea": { "x": 300, "y": 200, "origin": "rearLeft" }
+  },
+  "driver": { "id": "grbl" },
+  "connect": {
+    "start": "usb",
+    "usb": {}
+  }
+}

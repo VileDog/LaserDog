@@ -4,7 +4,7 @@
     python3 scripts/make-splash.py
 
 The icon's laser scene (head, beam, plate, sparks) on the icon's blue, toward the left, with the PiLight name on its
-right and "ALWAYS FREE…NOW AND FOREVER" on one line
+right and "FREEDOM TO CREATE" on one line
 under them, from the plate's left corner to the end of the name. The head sits lower than in the icon (DROP), so
 the beam is short. The blue and the rail run far past the WIDTH × HEIGHT middle, so the page can show as much of the
 sides as a wide window needs (index.html: object-fit cover; keep its height rule in step with WIDTH / HEIGHT).
@@ -45,9 +45,9 @@ NAME_RIGHT = name_x + NAME_INK_RIGHT  # the right edge of the "t" in PiLight
 rail_y = ty + (168 + DROP) * SCALE
 plate_y = ty + 760 * SCALE
 plate_left = tx + 152 * SCALE  # the plate's left corner
-# the slogan runs from the plate's left corner to the end of the name, its size in step with its length
+# the slogan runs from the plate's left corner to the end of the name, letters spaced out to fill it
 slogan_len = NAME_RIGHT - plate_left
-slogan_size = 54 * slogan_len / 1500
+slogan_size = 62 * slogan_len / 1500
 slogan_y = HEIGHT - 22
 # the name sits halfway between the rail's bottom and the slogan's top, its whole height counted (the g's tail too);
 # the ink above and below the baseline, as a share of the font size, measured with Avenir Next (inkscape --query-all)
@@ -55,7 +55,7 @@ NAME_SIZE, NAME_UP, NAME_DOWN, SLOGAN_CAP = 150, 0.819, 0.240, 0.723
 space_mid = (rail_y + 64 * SCALE + slogan_y - SLOGAN_CAP * slogan_size) / 2
 name_y = space_mid + (NAME_UP - NAME_DOWN) * NAME_SIZE / 2
 
-svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="-{WIDTH} 0 {3 * WIDTH} {HEIGHT}" width="{3 * WIDTH}" height="{HEIGHT}" role="img" aria-label="PiLight: always free, now and forever">
+svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="-{WIDTH} 0 {3 * WIDTH} {HEIGHT}" width="{3 * WIDTH}" height="{HEIGHT}" role="img" aria-label="PiLight: Freedom to Create">
   <!-- Made by scripts/make-splash.py from app-icon.svg: change the script, not this file. -->
   {defs}
   <defs>
@@ -92,9 +92,9 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="-{WIDTH} 0 {3 * WIDTH
     <!-- the name, right of the laser, in the About box's colors ("Pi" #1f4f99, the icon's blue, outlined in white
          so it shows on the blue) -->
     <text id="name" x="{name_x:.1f}" y="{name_y:.1f}" font-size="{NAME_SIZE}" font-weight="900" text-anchor="middle" letter-spacing="2" filter="url(#textGlow)"><tspan fill="#1f4f99" stroke="#ffffff" stroke-width="7" stroke-linejoin="round" paint-order="stroke">Pi</tspan><tspan fill="#ffd97d">Light</tspan></text>
-    <!-- the promise, one line from the plate's left corner to the end of the name -->
+    <!-- the slogan, one line from the plate's left corner to the end of the name -->
     <text id="slogan" x="{(plate_left + NAME_RIGHT) / 2:.1f}" y="{slogan_y}" font-size="{slogan_size:.1f}" font-weight="300" text-anchor="middle" textLength="{slogan_len:.1f}"
-          lengthAdjust="spacingAndGlyphs" fill="url(#textShade)" stroke="#ffffff" stroke-width="1.3" filter="url(#textGlow)">ALWAYS FREE…NOW AND FOREVER</text>
+          lengthAdjust="spacing" fill="url(#textShade)" stroke="#ffffff" stroke-width="1.3" filter="url(#textGlow)">FREEDOM TO CREATE</text>
   </g>
 </svg>
 '''

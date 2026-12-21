@@ -1,0 +1,51 @@
+{
+  "pidev": 1,
+  "id": "com.aeonlaser.nova-elite",
+  "version": "1.0.0",
+  "manufacturer": "Aeon Laser",
+  "model": "Nova S / Nova Elite",
+  "author": "PiLight",
+  "about": "CO2 laser on a Ruida controller, with zero at the rear right. Not tried with PiLight yet. Start stores the job; press Start on the laser's own panel. Framing and starting from the current position may not work right yet: check where a job will land before you start it, and begin at low power. Not for the Super Nova, which has two laser tubes.",
+  "laser": {
+    "kind": "co2",
+    "motion": "gantry",
+    "features": { "camera": true }
+  },
+  "driver": {
+    "id": "ruida",
+    "settings": { "maxRate": 72000 }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "ethernet": {},
+    "wifi": {}
+  },
+  "variants": [
+    {
+      "id": "10",
+      "label": "10",
+      "default": true,
+      "set": {
+        "laser.watts": [100, 90],
+        "laser.workArea": { "x": 1000, "y": 700, "origin": "rearRight" }
+      }
+    },
+    {
+      "id": "14",
+      "label": "14",
+      "set": {
+        "laser.watts": [130, 90, 100],
+        "laser.workArea": { "x": 1400, "y": 900, "origin": "rearRight" }
+      }
+    },
+    {
+      "id": "16",
+      "label": "16",
+      "set": {
+        "laser.watts": [150, 90, 100, 130],
+        "laser.workArea": { "x": 1600, "y": 1000, "origin": "rearRight" }
+      }
+    }
+  ]
+}

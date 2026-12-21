@@ -23,7 +23,7 @@ pub struct Found {
 /// Speeds lasers commonly use, most common first.
 /// USB speeds GRBL lasers use, most common first (921600: the Longer Nano; 57600 and 9600: older boards;
 /// 1000000: the Monport Mega's older firmware, WeCreat Lumos)
-pub const BAUDS: [u32; 8] = [115200, 57600, 230400, 250000, 921600, 500000, 9600, 1000000];
+pub const BAUDS: [u32; 9] = [115200, 57600, 230400, 250000, 921600, 460800, 500000, 9600, 1000000];
 
 /// The speed a laser on this port answers at: `first` (the laser's setting), then the usual ones.
 pub fn find_baud(port: &str, first: u32) -> Option<(u32, Vec<String>)> {

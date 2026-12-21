@@ -21,7 +21,7 @@ import { catalog, isCustom, newMachineId, resetMachine, saveMachine } from "../l
 import { userChanges, withMakerValue } from "../lib/pidev/deviceUpdates";
 import { editDeviceOf, saveToDevice } from "./LaserDeviceEditor";
 import { machineFromDollars } from "../lib/grblSettings";
-import type { FieldCorrection, GcodeBlocks, Controller, GalvoAxis, GalvoSettings, LaserKind, Machine } from "../lib/types";
+import type { GcodeBlocks, Controller, GalvoAxis, GalvoSettings, LaserKind, Machine } from "../lib/types";
 import { Num, Segmented, Select, Toggle, useSpeedUnit } from "./fields";
 import { getPrefs, setPrefs, usePrefs } from "../lib/prefs";
 import { ConnectStep } from "./AddLaserWizard";
@@ -40,15 +40,20 @@ export function MachineDialog() {
   const [sharing, setSharing] = useState(false);
   useEffect(() => {
     setM(draft);
-    // Help ▸ Set Up My Laser… on a galvo-card laser: straight to Advanced, where its checklist is
+    // Help ▸ Setup Checklist… on a galvo-card laser: straight to Advanced, where its checklist is
     if (draft && getState().setupOpen) setTab("advanced");
   }, [draft]);
   // Calibrate Laser… saves to the laser straight away: when it closes, take what it may have changed into the
   // settings being edited, so OK here doesn't put the old values back
   const calibrating = useStore((s) => !!s.calibrateOpen);
   const wasCalibrating = useRef(false);
+  const calBefore = useRef("null");
   useEffect(() => {
-    if (wasCalibrating.current && !calibrating) setM((cur) => (cur ? withCalibration(cur) : cur));
+    const saved = JSON.stringify(getState().machines.find((x) => x.id === draft?.id)?.galvo?.correction ?? null);
+    // the lens calibration only if a new one was made: one loaded or removed here, not saved yet, stays so
+    const made = calBefore.current !== saved;
+    if (wasCalibrating.current && !calibrating) setM((cur) => (cur ? withCalibration(cur, made) : cur));
+    if (calibrating && !wasCalibrating.current) calBefore.current = saved;
     wasCalibrating.current = calibrating;
   }, [calibrating]);
   // Edit Device… opens over this dialog, which is there again when it closes (the user, 2026-12-13). Saving the device may
@@ -207,8 +212,8 @@ function FinishPosition({ m, up }: DeviceTabProps) {
   );
 }
 
+/** What the laser is and how PiLight talks to it (the user, 2026-12-20). */
 function MachinePage({ m, up }: DeviceTabProps) {
-  const su = useSpeedUnit();
   const prefs = usePrefs();
   return (
     <>
@@ -227,15 +232,40 @@ function MachinePage({ m, up }: DeviceTabProps) {
           </div>
         </section>
         <section>
-          <h3>{t("Motion & power")}</h3>
-          <div className="grid2">
-            <Num label={t("Max power value")} value={m.sMax} min={1} step={1} onChange={(sMax) => up({ sMax: Math.round(sMax) })} hint={t("The S value that means 100 % — GRBL's $30 (often 1000, or 255)")} />
-            <Num label={t("Max speed")} unit="mm/s" speedUnit={su} value={m.maxRate / 60} min={0.1} step={1} onChange={(v) => up({ maxRate: v * 60 })} hint={t("Used for travel moves and time estimates (GRBL's $110/$111)")} />
-            <Num label={t("Acceleration")} value={m.accel} min={1} step={100} onChange={(accel) => up({ accel })} hint={t("mm/s² — for time estimates ($120/$121)")} />
-            <Num label={t("Beam spot")} unit="mm" value={m.spot} min={0.01} step={0.01} onChange={(spot) => up({ spot })} hint={t("Burned line width, for simulating and default line intervals")} />
-          </div>
+          <h3>{t("Features")}</h3>
+          {/* only switches that change something on this laser */}
+          {capsFor(m).autoFocusSetting ? (
+            <Toggle label={t("Auto focus")} value={!!m.autoFocus} onChange={(autoFocus) => up({ autoFocus })} hint={t("The laser can find its own focus: a Focus button appears next to Frame when it's connected over USB")} />
+          ) : capsFor(m).measure !== "none" ? (
+            <div className="feature-note muted-text">{t("Measures the material and focuses itself (Measure, in the Laser pane)")}</div>
+          ) : null}
+          {capsFor(m).camera !== "none" ? (
+            <div className="feature-note muted-text">{t("Camera: Internal")}</div>
+          ) : (
+            <Toggle label={t("Camera")} value={!!m.camera} onChange={(camera) => up({ camera })} hint={t("It has a built-in or add-on camera (a webcam) for placing designs: turns on the camera buttons in the Job pane")} />
+          )}
+          <Toggle label={t("Home when connected")} value={!!m.homeOnConnect} onChange={(homeOnConnect) => up({ homeOnConnect, homeChosen: true })} hint={t("PiLight homes the head as soon as it connects (needs limit switches)")} />
+          <Toggle label={t("Laser automatically connects")} value={prefs.autoConnect} onChange={(autoConnect) => setPrefs({ ...getPrefs(), autoConnect })} hint={t("When PiLight opens and when you switch lasers in the Laser pane. One setting for all your lasers")} />
+          {m.maker && !m.device && <div className="muted-text">{m.maker} {m.model}</div>}
         </section>
       </div>
+      <div className="prefs-col">
+        <ConnectionSection m={m} up={up} />
+      </div>
+      <div className="prefs-col">
+        <ControllerSection m={m} up={up} />
+        <DriverChoices m={m} up={up} />
+        <MakerValues m={m} up={up} />
+      </div>
+    </>
+  );
+}
+
+/** Where it can go, and how it moves. */
+function MotionPage({ m, up }: DeviceTabProps) {
+  const su = useSpeedUnit();
+  return (
+    <>
       <div className="prefs-col">
         <section>
           <h3>{t("Work area")}</h3>
@@ -261,6 +291,19 @@ function MachinePage({ m, up }: DeviceTabProps) {
           )}
           <FinishPosition m={m} up={up} />
         </section>
+      </div>
+      <div className="prefs-col">
+        <section>
+          <h3>{t("Motion & power")}</h3>
+          <div className="grid2">
+            <Num label={t("Max power value")} value={m.sMax} min={1} step={1} onChange={(sMax) => up({ sMax: Math.round(sMax) })} hint={t("The S value that means 100 % — GRBL's $30 (often 1000, or 255)")} />
+            <Num label={t("Max speed")} unit="mm/s" speedUnit={su} value={m.maxRate / 60} min={0.1} step={1} onChange={(v) => up({ maxRate: v * 60 })} hint={t("Used for travel moves and time estimates (GRBL's $110/$111)")} />
+            <Num label={t("Acceleration")} value={m.accel} min={1} step={100} onChange={(accel) => up({ accel })} hint={t("mm/s² — for time estimates ($120/$121)")} />
+            <Num label={t("Beam spot")} unit="mm" value={m.spot} min={0.01} step={0.01} onChange={(spot) => up({ spot })} hint={t("Burned line width, for simulating and default line intervals")} />
+          </div>
+        </section>
+      </div>
+      <div className="prefs-col">
         {isPlasma(m) && <PlasmaMachineFields m={m} up={up} />}
         {!isPlasma(m) && <section>
           <h3>{t("Z axis")}</h3>
@@ -291,28 +334,6 @@ function MachinePage({ m, up }: DeviceTabProps) {
             <Num label={t("Output on during jobs")} value={m.galvo.jobOutput ?? -1} min={-1} max={31} step={1} onChange={(v) => up({ galvo: { ...m.galvo!, jobOutput: Math.round(v) } })} hint={t("A card output, counted from 0, switched on when a job starts and off when it ends or stops, such as the exhaust fan's. −1 = not used. On the Mecpow X1: 3")} />
           </section>
         )}
-        <ControllerSection m={m} up={up} />
-        <DriverChoices m={m} up={up} />
-      </div>
-      <div className="prefs-col">
-        <section>
-          <h3>{t("Features")}</h3>
-          {/* only switches that change something on this laser */}
-          {capsFor(m).autoFocusSetting ? (
-            <Toggle label={t("Auto focus")} value={!!m.autoFocus} onChange={(autoFocus) => up({ autoFocus })} hint={t("The laser can find its own focus: a Focus button appears next to Frame when it's connected over USB")} />
-          ) : capsFor(m).measure !== "none" ? (
-            <div className="feature-note muted-text">{t("Measures the material and focuses itself (Measure, in the Laser pane)")}</div>
-          ) : null}
-          {capsFor(m).camera !== "none" ? (
-            <div className="feature-note muted-text">{t("Camera: Internal")}</div>
-          ) : (
-            <Toggle label={t("Camera")} value={!!m.camera} onChange={(camera) => up({ camera })} hint={t("It has a built-in or add-on camera (a webcam) for placing designs: turns on the camera buttons in the Job pane")} />
-          )}
-          <Toggle label={t("Home when connected")} value={!!m.homeOnConnect} onChange={(homeOnConnect) => up({ homeOnConnect, homeChosen: true })} hint={t("PiLight homes the head as soon as it connects (needs limit switches)")} />
-          <Toggle label={t("Laser automatically connects")} value={prefs.autoConnect} onChange={(autoConnect) => setPrefs({ ...getPrefs(), autoConnect })} hint={t("When PiLight opens and when you switch lasers in the Laser pane. One setting for all your lasers")} />
-          {m.maker && !m.device && <div className="muted-text">{m.maker} {m.model}</div>}
-        </section>
-        <MakerValues m={m} up={up} />
       </div>
     </>
   );
@@ -356,15 +377,17 @@ function MakerValues({ m, up }: DeviceTabProps) {
         {m.maker} {m.model}{t(", from its device file (version")}{" "}{m.device.version}).
         {changes.length ? (" " + t("You've changed these; a newer device file leaves them as you set them:")) : (" " + t("Everything is as the manufacturer gives it; a newer device file brings its new values."))}
       </div>
-      {changes.map((c) => (
-        <div key={c.path} className="row maker-value">
-          <span title={t("Yours: {v}", { v: String(valueText(c.path, c.mine)) })}>
-            <b>{c.label}</b>: {valueText(c.path, c.mine)} <span className="muted-text">{t("(manufacturer's:")}{" "}{valueText(c.path, c.maker)})</span>
-          </span>
-          <span className="spacer" />
-          <button className="btn small" onClick={() => up(withMakerValue(catalog(), m, c.path))}>{t("Use manufacturer's")}</button>
+      {/* one line each, or a few changes make the tab scroll (the user, 2026-12-20): the button says what it puts back */}
+      {changes.length > 0 && (
+        <div className="maker-values">
+          {changes.map((c) => (
+            <div key={c.path} className="row maker-value">
+              <span className="maker-mine" title={`${c.label}: ${valueText(c.path, c.mine)}`}><b>{c.label}</b>: {valueText(c.path, c.mine)}</span>
+              <button className="btn small" title={t("Use manufacturer's: {v}", { v: valueText(c.path, c.maker) })} onClick={() => up(withMakerValue(catalog(), m, c.path))}>↺ {valueText(c.path, c.maker)}</button>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
       {changes.length > 1 && (
         <button className="btn" onClick={() => up(withMakerValue(catalog(), m))}>{t("Use all the manufacturer's settings")}</button>
       )}
@@ -381,10 +404,12 @@ function MakerValues({ m, up }: DeviceTabProps) {
   );
 }
 
+const choicesOf = (m: Machine) => Object.entries(driverOf(m)?.options ?? {}).filter(([, o]) => o.user);
+
 /** The driver's options the user may choose (a Ruida's: how Start works, the controller's key). */
 function DriverChoices({ m, up }: DeviceTabProps) {
   const d = driverOf(m);
-  const shown = Object.entries(d?.options ?? {}).filter(([, o]) => o.user);
+  const shown = choicesOf(m);
   if (!d || !shown.length) return null;
   return (
     <section>
@@ -397,7 +422,21 @@ function DriverChoices({ m, up }: DeviceTabProps) {
   );
 }
 
-/** The connection side of the controller, and reading GRBL's own settings into the fields. */
+/** How the laser connects: set when it was added, changed here (the Laser pane only says which). */
+function ConnectionSection({ m, up }: DeviceTabProps) {
+  const connected = useStore((s) => s.connected);
+  return (
+    <section>
+      <h3>{t("Connection")}</h3>
+      {connected
+        ? <div className="muted-text">{t("Disconnect the laser to change how it connects.")}</div>
+        : <ConnectStep m={m} up={up} onTested={() => {}} auto={false} />}
+    </section>
+  );
+}
+
+/** The controller's own settings, and reading GRBL's into the fields. The USB speed is with the port, in Connection
+ *  (the user, 2026-12-20: it was in both). */
 function ControllerSection({ m, up }: DeviceTabProps) {
   const connected = useStore((s) => s.connected);
   const sim = useStore(simulating);
@@ -420,48 +459,36 @@ function ControllerSection({ m, up }: DeviceTabProps) {
       setReading(false);
     }
   };
+  // nothing of its own to say, and the driver's choices are right below (a Ruida)
+  if (!grbl && !m.virtualLaser && choicesOf(m).length) return null;
   return (
-      <>
-        {/* how the laser connects: set when it was added, changed here (the Laser pane only says which) */}
-        <section>
-          <h3>{t("Connection")}</h3>
-          {connected
-            ? <div className="muted-text">{t("Disconnect the laser to change how it connects.")}</div>
-            : <ConnectStep m={m} up={up} onTested={() => {}} auto={false} />}
-        </section>
-        <section>
-          <h3>{t("Controller")}</h3>
-          {!grbl && <div className="muted-text">{t("This machine's driver handles its own connection settings.")}</div>}
-          {grbl && (
-            <>
-              <div className="grid2">
-                <Select<string> label={t("Baud rate")} value={String(m.baud)} onChange={(b) => up({ baud: Number(b) })} options={[["115200", "115200"], ["250000", "250000"], ["57600", "57600"], ["9600", "9600"]]} />
-                <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingTop: 14 }}>
-                  <Toggle label={t("Dynamic power (M4)")} value={m.dynamicPower} onChange={(dynamicPower) => up({ dynamicPower })} hint={t("Power follows speed through corners — best for engraving. Off = constant power (M3)")} />
-                  <Toggle label={t("Arcs as G2/G3")} value={m.arcFitting} onChange={(arcFitting) => up({ arcFitting })} hint={t("Smaller files and smoother curves on controllers that handle arcs well")} />
-                </div>
-              </div>
-              <div className="row">
-                <button className="btn small" disabled={!connected || sim || reading} onClick={readController} title={t("Send $$ and fill in the work area, max power, speed and acceleration")}>
-                  {reading ? t("Reading…") : t("Read from controller ($$)")}
-                </button>
-                {(!connected || sim) && <span className="muted-text">{t("Connect to the laser first.")}</span>}
-              </div>
-            </>
-          )}
-          {/* GRBL lasers and the virtual laser (a GRBL simulation) */}
-          {(grbl || m.virtualLaser) && (
-            // the checkbox with its power (% of full) right beside it, no label, greyed while off: it's never more than 5 (the user)
-            <div className="frame-low">
-              <Toggle label={t("Frame with the laser")} value={!!m.frameLowPower} onChange={(frameLowPower) => up({ frameLowPower })} hint={t("Frame traces the outline with a faint beam you can see on the material, rather than with the laser off. It can mark some materials: keep the power as low as still shows")} />
-              <Num label="" unit="%" disabled={!m.frameLowPower} value={framePowerPct(m)} min={0.1} max={FRAME_POWER_MAX} step={0.1} onChange={(framePower) => up({ framePower })} hint={t("Power while framing, {FRAME_POWER_MAX} % at most. 1–2 % is usually enough to see", { FRAME_POWER_MAX: String(FRAME_POWER_MAX) })} />
-            </div>
-          )}
-          {notes.map((n, i) => (
-            <div key={i} className={i === 0 ? "muted-text" : "warning"}>{n}</div>
-          ))}
-        </section>
-      </>
+    <section>
+      <h3>{t("Controller")}</h3>
+      {!grbl && <div className="muted-text">{t("This machine's driver handles its own connection settings.")}</div>}
+      {grbl && (
+        <>
+          <Toggle label={t("Dynamic power (M4)")} value={m.dynamicPower} onChange={(dynamicPower) => up({ dynamicPower })} hint={t("Power follows speed through corners — best for engraving. Off = constant power (M3)")} />
+          <Toggle label={t("Arcs as G2/G3")} value={m.arcFitting} onChange={(arcFitting) => up({ arcFitting })} hint={t("Smaller files and smoother curves on controllers that handle arcs well")} />
+          <div className="row">
+            <button className="btn small" disabled={!connected || sim || reading} onClick={readController} title={t("Send $$ and fill in the work area, max power, speed and acceleration")}>
+              {reading ? t("Reading…") : t("Read from controller ($$)")}
+            </button>
+            {(!connected || sim) && <span className="muted-text">{t("Connect to the laser first.")}</span>}
+          </div>
+        </>
+      )}
+      {/* GRBL lasers and the virtual laser (a GRBL simulation) */}
+      {(grbl || m.virtualLaser) && (
+        // the checkbox with its power (% of full) right beside it, no label, greyed while off: it's never more than 5 (the user)
+        <div className="frame-low">
+          <Toggle label={t("Frame with the laser")} value={!!m.frameLowPower} onChange={(frameLowPower) => up({ frameLowPower })} hint={t("Frame traces the outline with a faint beam you can see on the material, rather than with the laser off. It can mark some materials: keep the power as low as still shows")} />
+          <Num label="" unit="%" disabled={!m.frameLowPower} value={framePowerPct(m)} min={0.1} max={FRAME_POWER_MAX} step={0.1} onChange={(framePower) => up({ framePower })} hint={t("Power while framing, {FRAME_POWER_MAX} % at most. 1–2 % is usually enough to see", { FRAME_POWER_MAX: String(FRAME_POWER_MAX) })} />
+        </div>
+      )}
+      {notes.map((n, i) => (
+        <div key={i} className={i === 0 ? "muted-text" : "warning"}>{n}</div>
+      ))}
+    </section>
   );
 }
 
@@ -516,7 +543,8 @@ const makerTab = (page: MakerPage, order: number): DeviceTab => ({
 });
 
 // PiLight's own tabs
-registerDeviceTab({ id: "machine", label: t("Machine & Work Area"), order: 10, showFor: () => true, Page: MachinePage });
+registerDeviceTab({ id: "machine", label: t("Machine"), order: 10, showFor: () => true, Page: MachinePage });
+registerDeviceTab({ id: "motion", label: t("Work Area & Motion"), order: 20, showFor: () => true, Page: MotionPage });
 registerDeviceTab({ id: "gcode", label: t("G-code"), order: 30, showFor: (m) => capsFor(m).gcodeJobs, Page: GcodeTab });
 registerDeviceTab({ id: "advanced", label: t("Advanced"), order: 40, showFor: galvoCard, Page: GalvoTab });
 
@@ -589,7 +617,7 @@ export const DEFAULT_GALVO: GalvoSettings = {
  * "Ports and Laser Settings" pages. A catalog entry or a LightBurn device file fills them in. */
 /** What Calibrate Laser… saves (offset and scale, the galvo's mirror scales, lens correction, red dot and delays), from the saved
  *  laser onto `m`. */
-function withCalibration(m: Machine): Machine {
+function withCalibration(m: Machine, newLens: boolean): Machine {
   const saved = getState().machines.find((x) => x.id === m.id);
   if (!saved) return m;
   const out: Machine = { ...m, offsetX: saved.offsetX, offsetY: saved.offsetY, scaleXPct: saved.scaleXPct, scaleYPct: saved.scaleYPct };
@@ -597,7 +625,7 @@ function withCalibration(m: Machine): Machine {
     const sg = saved.galvo;
     out.galvo = {
       ...DEFAULT_GALVO, ...m.galvo,
-      correction: sg.correction, redDotOffsetX: sg.redDotOffsetX, redDotOffsetY: sg.redDotOffsetY, redDotScaleX: sg.redDotScaleX,
+      correction: newLens ? sg.correction : m.galvo?.correction, redDotOffsetX: sg.redDotOffsetX, redDotOffsetY: sg.redDotOffsetY, redDotScaleX: sg.redDotScaleX,
       redDotScaleY: sg.redDotScaleY, laserOnDelay: sg.laserOnDelay, laserOffDelay: sg.laserOffDelay, polygonDelay: sg.polygonDelay,
       // the mirrors' Scale comes from the Scale and Galvo lens tests
       galvo1: { ...AXIS, ...m.galvo?.galvo1, scale: sg.galvo1?.scale ?? 100 }, galvo2: { ...AXIS, ...m.galvo?.galvo2, scale: sg.galvo2?.scale ?? 100 },
@@ -606,18 +634,20 @@ function withCalibration(m: Machine): Machine {
   return out;
 }
 
-/** Advanced tab: PiLight's own field calibration (made in Calibrate Laser…'s Galvo lens tab). */
-function FieldCalibration({ m, up }: DeviceTabProps) {
+/** Advanced tab: everything that straightens the lens, in one place (the user, 2026-12-20): a correction file (.cor, JCZ
+ *  cards) and PiLight's own calibration (Calibrate Laser… ▸ Galvo lens), which is always used when there is one. A saved file
+ *  holds both, so loading one replaces both: kept under it, the calibration would be applied twice. */
+function LensCalibration({ m, up }: DeviceTabProps) {
   const units = useStore((s) => s.units);
-  const c = m.galvo?.correction ?? null;
-  const g = { ...DEFAULT_GALVO, ...m.galvo };
-  const setC = (correction: FieldCorrection | null) => {
-    const next = { ...m, galvo: { ...g, correction } };
-    up({ galvo: next.galvo });
-    // saved straight away (not on OK): it took a burn and a photo to make
-    if (getState().machines.some((x) => x.id === m.id)) saveMachine(next);
+  const g: GalvoSettings = { ...DEFAULT_GALVO, ...m.galvo };
+  const c = g.correction ?? null;
+  const files = capsFor(m).corFile;
+  if (!files && !c) return null;
+  const load = async () => {
+    const next = await chooseCor(g);
+    if (next) up({ galvo: { ...g, cor: next.cor, fieldSize: next.fieldSize, correction: null } });
   };
-  const saveCor = async () => {
+  const save = async () => {
     const path = await saveFile({ defaultPath: `${m.name.replace(/[\\/:*?"<>|]/g, "")} field.cor`, filters: [{ name: "Lens correction", extensions: ["cor"] }] });
     if (!path) return;
     try {
@@ -627,23 +657,20 @@ function FieldCalibration({ m, up }: DeviceTabProps) {
       toast(String(e), "error");
     }
   };
-  // made in Tools ▸ Calibrate Laser… ▸ Galvo lens; this section only shows one that's been made (the user, 2026-12-08)
-  if (!c) return null;
   return (
     <section>
-      <h3>{t("Field calibration")}</h3>
-      <>
-          <Toggle label={t("Use the field calibration")} value={c.on} onChange={(on) => setC({ ...c, on })} />
-          <div className="muted-text">{t("Calibrated")}{" "}{c.date}{t(": the dots were up to")}{" "}{fmtLen(c.beforeMaxMm, units)}{" "}{t("off; now within")}{" "}{fmtLen(Math.max(c.afterMaxMm, 0.05), units)}.
-          </div>
-          {calStale(m) && <div className="galvo-cal-warn">{t("Settings on this page have changed since: calibrate again (Tools ▸ Calibrate Laser…).")}</div>}
-          <div className="row">
-            <button className="btn small" onClick={() => setC(null)}>{t("Remove")}</button>
-            {capsFor(m).corFile && c.on && (
-              <button className="btn small" onClick={saveCor} title={t("For EZCAD or LightBurn on this laser: the calibration (and the lens corrections loaded here, if any) as one lens correction file")}>{t("Save as .cor…")}</button>
-            )}
-          </div>
-      </>
+      <h3>{t("Lens calibration")}</h3>
+      {g.cor && <div className="muted-text">{t("Correction file loaded (for a {v} mm field).", { v: String(Math.round(65536 / g.cor.unitsPerMm)) })}</div>}
+      {c && (
+        <div className="muted-text">{t("Calibrated")}{" "}{c.date}{t(": the dots were up to")}{" "}{fmtLen(c.beforeMaxMm, units)}{" "}{t("off; now within")}{" "}{fmtLen(Math.max(c.afterMaxMm, 0.05), units)}.</div>
+      )}
+      {!g.cor && !c && <div className="muted-text">{t("None")}</div>}
+      {calStale(m) && <div className="galvo-cal-warn">{t("Settings on this page have changed since: calibrate again (Tools ▸ Calibrate Laser…).")}</div>}
+      <div className="row">
+        {files && <button className="btn small" onClick={load} title={t("A .cor file: from the laser's USB stick, the manufacturer's download, or saved here. It replaces the calibration this laser has now")}>{t("Load…")}</button>}
+        {files && <button className="btn small" disabled={!g.cor && !c} onClick={save} title={t("Everything here as one .cor file, to load again later, or for EZCAD or LightBurn on this laser")}>{t("Save…")}</button>}
+        <button className="btn small" disabled={!g.cor && !c} onClick={() => up({ galvo: { ...g, cor: null, correction: null } })} title={t("Clears the correction file and the calibration. Each mirror's Scale stays")}>{t("Remove")}</button>
+      </div>
     </section>
   );
 }
@@ -653,7 +680,7 @@ function GalvoTab({ m, up }: DeviceTabProps) {
   const g: GalvoSettings = { ...DEFAULT_GALVO, ...m.galvo };
   const set = (p: Partial<GalvoSettings>) => up({ galvo: { ...g, ...p } });
   const fiber = m.kind === "fiber" || m.kind === "mopa";
-  // opened from Help ▸ Set Up My Laser…
+  // opened from Help ▸ Setup Checklist…
   const [checks, setChecks] = useState(() => getState().setupOpen);
   useEffect(() => { if (getState().setupOpen) setState({ setupOpen: false }); }, []);
   const openTool = (id: CheckId) => openCalibrate(id === "field" ? "lens" : id === "scale" ? "ruler" : id === "redDot" || id === "timing" ? id : true);
@@ -664,58 +691,52 @@ function GalvoTab({ m, up }: DeviceTabProps) {
     return (
       <div className="galvo-axis">
         <h4>{label}{" "}{t("· moves")}{" "}{isX ? "X" : "Y"}</h4>
-        <Toggle label={t("Reverse direction")} value={a.reverse} onChange={(reverse) => setA({ reverse })} />
         <div className="grid2">
           <Num label={t(t("Scale"))} unit="%" value={a.scale} min={1} step={0.1} digits={3} onChange={(scale) => setA({ scale })} hint={t("Burns too big: lower it. Tools ▸ Calibrate Laser… sets it, from the Scale or the Galvo lens test")} />
+          <div className="galvo-reverse"><Toggle label={t("Reverse direction")} value={a.reverse} onChange={(reverse) => setA({ reverse })} /></div>
         </div>
       </div>
     );
   };
   const jcz = capsFor(m).corFile;
-  // JCZ (EZCAD) lasers: only the lens corrections are chosen here; the manufacturer's settings file is read
-  // when the laser is added (Add Laser, own laser), or comes with a catalog model
-  const loadCor = async () => {
-    const next = await chooseCor(g);
-    if (next) set({ cor: next.cor, fieldSize: next.fieldSize });
-  };
+  const rotation = <Num label={t("Rotation")} unit="°" value={g.angle} step={0.1} onChange={(angle) => set({ angle })} />;
   return (
     <>
       <div className="prefs-col">
-        <div className="muted-text">{t("Advanced settings for the scan head and laser source. PiLight fills them in when you add a known laser or import a LightBurn device file: most people never need to look here.")}</div>
-        <div className="row">
-          <span className="muted-text" style={{ flex: 1 }}>{t("New laser? Calibrate the field, align the red dot, test the timing, then set the scale, in that order (Tools ▸ Calibrate Laser…).")}</span>
-          <button className="btn small" onClick={() => setChecks(true)}>{t("Setup checklist…")}</button>
-        </div>
         {checks && <ChecklistDialog m={m} open={openTool} onClose={() => setChecks(false)} />}
         <section>
-          <h3>{t("Field")}</h3>
+          <div className="row">
+            <h3 style={{ flex: 1 }}>{t("Field")}</h3>
+            <button className="btn small" onClick={() => setChecks(true)} title={t("New laser? Calibrate the field, align the red dot, test the timing, then set the scale, in that order (Tools ▸ Calibrate Laser…).")}>{t("Setup Checklist…")}</button>
+          </div>
           <div className="grid2">
+            {/* first: the lens decides everything else here (the user, 2026-12-20). A correction file is made for one lens */}
+            {jcz && (g.cor ? (
+              <div className="field" title={t("Set by the correction file (as in LightBurn)")}>
+                <span className="field-label">{t("Field lens")}</span>
+                <span className="field-lens">{Math.round((65536 / g.cor.unitsPerMm) * 100) / 100} mm</span>
+              </div>
+            ) : (
+              <Num label={t("Field lens")} unit="mm" value={g.fieldSize ?? 0} min={0} step={1} onChange={(fieldSize) => set({ fieldSize })} hint={t("The lens's full reach, which can be bigger than the work area (the Omni 1's 150 mm lens: 165). 0 = the work area's width")} />
+            ))}
+            {jcz && rotation}
             <Num label={t("Offset X")} unit="mm" value={g.offsetX} step={0.1} onChange={(offsetX) => set({ offsetX })} />
             <Num label={t("Offset Y")} unit="mm" value={g.offsetY} step={0.1} onChange={(offsetY) => set({ offsetY })} />
-            <Num label={t("Rotation")} unit="°" value={g.angle} step={0.1} onChange={(angle) => set({ angle })} />
+            {!jcz && rotation}
           </div>
-          {jcz && (
-            <>
-              <div className="field">
-                <span className="field-label">{t("Lens corrections")}</span>
-                <div className="row">
-                  <span className="muted-text" style={{ flex: 1 }}>{g.cor ? t("Loaded (for a {v} mm field)", { v: String(Math.round(65536 / g.cor.unitsPerMm)) }) : t("None")}</span>
-                  <button className="btn small" onClick={loadCor} title={t("The .cor file from the laser's USB stick or the manufacturer's download")}>{t("Choose…")}</button>
-                  {g.cor && <button className="btn small" onClick={() => set({ cor: null })}>{t("Remove")}</button>}
-                </div>
-              </div>
-              {g.cor ? (
-                <div className="field">
-                  <span className="field-label">{t("Lens field")}</span>
-                  <span className="muted-text">{Math.round((65536 / g.cor.unitsPerMm) * 100) / 100}{" "}{t("mm, set by the lens corrections file (as in LightBurn)")}</span>
-                </div>
-              ) : (
-                <Num label={t("Lens field")} unit="mm" value={g.fieldSize ?? 0} min={0} step={1} onChange={(fieldSize) => set({ fieldSize })} hint={t("The lens's full reach, which can be bigger than the work area (the Omni 1's 150 mm lens: 165). 0 = the work area's width")} />
-              )}
-            </>
-          )}
         </section>
-        <FieldCalibration m={m} up={up} />
+        <LensCalibration m={m} up={up} />
+        <section>
+          <h3>{t("Red dot")}</h3>
+          <div className="grid2">
+            <Num label={t("Offset X")} unit="mm" value={g.redDotOffsetX} step={0.1} onChange={(redDotOffsetX) => set({ redDotOffsetX })} />
+            <Num label={t("Offset Y")} unit="mm" value={g.redDotOffsetY} step={0.1} onChange={(redDotOffsetY) => set({ redDotOffsetY })} />
+            <Num label={t("Scale X")} value={g.redDotScaleX} min={0.5} max={1.5} step={0.001} digits={4} onChange={(redDotScaleX) => set({ redDotScaleX })} />
+            <Num label={t("Scale Y")} value={g.redDotScaleY} min={0.5} max={1.5} step={0.001} digits={4} onChange={(redDotScaleY) => set({ redDotScaleY })} />
+          </div>
+        </section>
+      </div>
+      <div className="prefs-col">
         {/* which mirror moves X and both mirrors' own settings, in one panel (the user, 2026-12-20) */}
         <section>
           <h3>{t("Galvo mirrors")}</h3>
@@ -725,28 +746,6 @@ function GalvoTab({ m, up }: DeviceTabProps) {
           </div>
           {axis("galvo1", t("Galvo 1"))}
           {axis("galvo2", t("Galvo 2"))}
-        </section>
-      </div>
-      <div className="prefs-col">
-        <section>
-          <h3>{t("Speeds and jumps")}</h3>
-          <div className="grid2">
-            <Num label={t("Frame speed")} unit="mm/s" speedUnit={su} value={g.frameSpeed} min={1} step={100} onChange={(frameSpeed) => set({ frameSpeed })} />
-            <Num label={t("Max speed")} unit="mm/s" speedUnit={su} value={g.maxSpeed} min={1} step={100} onChange={(maxSpeed) => set({ maxSpeed })} />
-            <Num label={t("Jump speed")} unit="mm/s" speedUnit={su} value={g.jumpSpeed} min={1} step={100} onChange={(jumpSpeed) => set({ jumpSpeed })} hint={t("Laser-off moves between shapes")} />
-            <Num label={t("Jump distance limit")} unit="mm" value={g.jumpDistanceLimit} min={0} step={1} onChange={(jumpDistanceLimit) => set({ jumpDistanceLimit })} hint={t("Jumps shorter than this get the short delay, longer ones the long delay")} />
-            <Num label={t("Short jump delay")} unit="µs" value={g.minJumpDelay} min={0} step={10} onChange={(minJumpDelay) => set({ minJumpDelay })} />
-            <Num label={t("Long jump delay")} unit="µs" value={g.maxJumpDelay} min={0} step={10} onChange={(maxJumpDelay) => set({ maxJumpDelay })} />
-          </div>
-        </section>
-        <section>
-          <h3>{t("Laser timing")}</h3>
-          <div className="grid2">
-            <Num label={t("Laser on delay")} unit="µs" value={g.laserOnDelay} step={10} onChange={(laserOnDelay) => set({ laserOnDelay })} hint={t("Waits for the mirrors before firing")} />
-            <Num label={t("Laser off delay")} unit="µs" value={g.laserOffDelay} step={10} onChange={(laserOffDelay) => set({ laserOffDelay })} />
-            <Num label={t("End delay")} unit="µs" value={g.endDelay} min={0} step={10} onChange={(endDelay) => set({ endDelay })} />
-            <Num label={t("Corner delay")} unit="µs" value={g.polygonDelay} min={0} step={10} onChange={(polygonDelay) => set({ polygonDelay })} hint={t("LightBurn's “Polygon TC”: a pause at sharp corners")} />
-          </div>
         </section>
         <section>
           <h3>{t("Laser source")}</h3>
@@ -781,13 +780,26 @@ function GalvoTab({ m, up }: DeviceTabProps) {
             </>
           )}
         </section>
+      </div>
+      <div className="prefs-col">
         <section>
-          <h3>{t("Red dot")}</h3>
+          <h3>{t("Speeds and jumps")}</h3>
           <div className="grid2">
-            <Num label={t("Offset X")} unit="mm" value={g.redDotOffsetX} step={0.1} onChange={(redDotOffsetX) => set({ redDotOffsetX })} />
-            <Num label={t("Offset Y")} unit="mm" value={g.redDotOffsetY} step={0.1} onChange={(redDotOffsetY) => set({ redDotOffsetY })} />
-            <Num label={t("Scale X")} value={g.redDotScaleX} min={0.5} max={1.5} step={0.001} digits={4} onChange={(redDotScaleX) => set({ redDotScaleX })} />
-            <Num label={t("Scale Y")} value={g.redDotScaleY} min={0.5} max={1.5} step={0.001} digits={4} onChange={(redDotScaleY) => set({ redDotScaleY })} />
+            <Num label={t("Frame speed")} unit="mm/s" speedUnit={su} value={g.frameSpeed} min={1} step={100} onChange={(frameSpeed) => set({ frameSpeed })} />
+            <Num label={t("Max speed")} unit="mm/s" speedUnit={su} value={g.maxSpeed} min={1} step={100} onChange={(maxSpeed) => set({ maxSpeed })} />
+            <Num label={t("Jump speed")} unit="mm/s" speedUnit={su} value={g.jumpSpeed} min={1} step={100} onChange={(jumpSpeed) => set({ jumpSpeed })} hint={t("Laser-off moves between shapes")} />
+            <Num label={t("Jump distance limit")} unit="mm" value={g.jumpDistanceLimit} min={0} step={1} onChange={(jumpDistanceLimit) => set({ jumpDistanceLimit })} hint={t("Jumps shorter than this get the short delay, longer ones the long delay")} />
+            <Num label={t("Short jump delay")} unit="µs" value={g.minJumpDelay} min={0} step={10} onChange={(minJumpDelay) => set({ minJumpDelay })} />
+            <Num label={t("Long jump delay")} unit="µs" value={g.maxJumpDelay} min={0} step={10} onChange={(maxJumpDelay) => set({ maxJumpDelay })} />
+          </div>
+        </section>
+        <section>
+          <h3>{t("Laser timing")}</h3>
+          <div className="grid2">
+            <Num label={t("Laser on delay")} unit="µs" value={g.laserOnDelay} step={10} onChange={(laserOnDelay) => set({ laserOnDelay })} hint={t("Waits for the mirrors before firing")} />
+            <Num label={t("Laser off delay")} unit="µs" value={g.laserOffDelay} step={10} onChange={(laserOffDelay) => set({ laserOffDelay })} />
+            <Num label={t("End delay")} unit="µs" value={g.endDelay} min={0} step={10} onChange={(endDelay) => set({ endDelay })} />
+            <Num label={t("Corner delay")} unit="µs" value={g.polygonDelay} min={0} step={10} onChange={(polygonDelay) => set({ polygonDelay })} hint={t("LightBurn's “Polygon TC”: a pause at sharp corners")} />
           </div>
         </section>
       </div>

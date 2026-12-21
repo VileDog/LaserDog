@@ -11,7 +11,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Menu } from "@tauri-apps/api/menu";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
-  PANES, PANE_IDS, activate, closePane, dockPane, dockWidth, setTabsWidth, floatPane, getLayout, moveFloat, openPanes, placeOf, raiseFloat, resetLayout, saveLayout,
+  ALWAYS, PANES, PANE_IDS, activate, closePane, dockPane, dockWidth, setTabsWidth, floatPane, getLayout, moveFloat, openPanes, placeOf, raiseFloat, resetLayout, saveLayout,
   setDetached, setDrag, setSplit, setWidth, useDock, useDrag, type Drag, type Float, type PaneId, type Where,
 } from "../lib/dock";
 import { WinContext, learnPlaces, onScreen, openPanels, panelsWin, placeIn, popupMenu, useWin, type PageWindow } from "../lib/panelsWindow";
@@ -92,11 +92,15 @@ function tabDown(e: React.MouseEvent, id: PaneId, where: Where) {
       const hit = dropTarget(ev);
       if (hit.over) return dockPane(id, hit.over, hit.index);
       // from the panels' own window it floats over the design only when it's dropped there
-      const at = ev.view === window ? { x: ev.clientX, y: ev.clientY } : placeIn(window, ev);
-      if (at) floatPane(id, Math.max(8, at.x - 60), Math.max(8, at.y - 14));
+      // dropped outside the window, nothing happens: the tab stays where it was (the user, 2026-12-20; it floated out of sight)
+      const at = placeIn(window, ev);
+      if (at) floatPane(id, inside(at.x - 60, window.innerWidth - 220), inside(at.y - 14, window.innerHeight - 120));
     },
   );
 }
+
+/** A float's left or top edge, kept between 8 px and `most` (where enough of it still shows). */
+const inside = (v: number, most: number) => Math.max(8, Math.min(Math.max(8, most), v));
 
 /** Press on the empty part of a tab strip: dragged off the dock, the whole dock goes to a window of its own there. */
 function stripDown(e: React.MouseEvent) {
@@ -155,9 +159,11 @@ function DockGroup({ where, grow, minHeight, first }: { where: Where; grow: numb
               onMouseDown={(e) => tabDown(e, id, where)}
             >
               <span>{PANES[id].title}</span>
-              <button className="dock-x" title={t("Close {title} (bring it back with +)", { title: PANES[id].title })} onMouseDown={(e) => e.stopPropagation()} onClick={() => closePane(id)}>
-                ×
-              </button>
+              {!ALWAYS.includes(id) && (
+                <button className="dock-x" title={t("Close {title} (bring it back with +)", { title: PANES[id].title })} onMouseDown={(e) => e.stopPropagation()} onClick={() => closePane(id)}>
+                  ×
+                </button>
+              )}
             </div>
           </Fragment>
         ))}
@@ -275,11 +281,13 @@ export function DockSidebar() {
 }
 
 function FloatingPane({ f, z }: { f: Float; z: number }) {
+  // one saved off the window (dropped past its edge before 0.33, or the window got smaller) is drawn inside it
+  const left = inside(f.x, window.innerWidth - 60), top = inside(f.y, window.innerHeight - 30);
   const titleDown = (e: React.MouseEvent) => {
     void learnPlaces();
     if (e.button !== 0) return;
     raiseFloat(f.id);
-    const ox = e.clientX - f.x, oy = e.clientY - f.y;
+    const ox = e.clientX - left, oy = e.clientY - top;
     track(
       e,
       (ev) => {
@@ -302,13 +310,13 @@ function FloatingPane({ f, z }: { f: Float; z: number }) {
     track(e, (ev) => moveFloat(f.id, { w: Math.max(220, w + ev.clientX - sx), h: Math.max(160, h + ev.clientY - sy) }), saveLayout);
   };
   return (
-    <div className="float-pane" style={{ left: f.x, top: f.y, width: f.w, height: f.h, zIndex: 30 + z }} onMouseDown={() => raiseFloat(f.id)}>
+    <div className="float-pane" style={{ left, top, width: f.w, height: f.h, zIndex: 30 + z }} onMouseDown={() => raiseFloat(f.id)}>
       <header onMouseDown={titleDown} title={t("Drag onto the top or bottom of the right-hand panel to dock it")}>
         <b>{PANES[f.id].title}</b>
         <span className="spacer" />
         <button className="dock-btn" title={t("Dock at the top")} onMouseDown={(e) => e.stopPropagation()} onClick={() => dockPane(f.id, "top")}>⬒</button>
         <button className="dock-btn" title={t("Dock at the bottom")} onMouseDown={(e) => e.stopPropagation()} onClick={() => dockPane(f.id, "bottom")}>⬓</button>
-        <button className="dock-btn" title={t("Close (bring it back with + in the panel)")} onMouseDown={(e) => e.stopPropagation()} onClick={() => closePane(f.id)}>×</button>
+        {!ALWAYS.includes(f.id) && <button className="dock-btn" title={t("Close (bring it back with + in the panel)")} onMouseDown={(e) => e.stopPropagation()} onClick={() => closePane(f.id)}>×</button>}
       </header>
       <div className="dock-body">{CONTENT[f.id]()}</div>
       <div className="float-size" onMouseDown={sizeDown} />
@@ -359,7 +367,7 @@ export function PanelsWindow() {
     const close = openPanels({ w: dockWidth(getLayout()), h }, t("PiLight Panels"), (root, win) => setPage(root && win ? { root, win } : null), () => {
       setDetached(false);
       toast("The panels couldn't be moved to their own window.", "error");
-    });
+    }, () => setDetached(false));
     // all of it on a screen, also where it was the last time (that screen may be gone); once more when it has settled, as
     // another screen's scale can change its size
     void invoke("place_panels_window", openAt ?? {}).catch(() => {});

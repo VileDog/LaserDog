@@ -1,0 +1,67 @@
+{
+  "pidev": 1,
+  "id": "com.thunderlaser.bolt",
+  "version": "1.0.0",
+  "manufacturer": "Thunder Laser",
+  "model": "Bolt",
+  "author": "PiLight",
+  "about": "CO2 laser on a Ruida controller. Not tried with PiLight yet. Zero is set at the rear left, as on Thunder's other lasers: if yours homes elsewhere, change the origin in Laser Settings. Start stores the job; press Start on the laser's own panel. Framing and starting from the current position may not work right yet: check where a job will land before you start it, and begin at low power.",
+  "laser": {
+    "kind": "co2",
+    "motion": "gantry",
+    "features": { "camera": true }
+  },
+  "driver": {
+    "id": "ruida",
+    "settings": { "maxRate": 120000 }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "ethernet": {},
+    "wifi": {}
+  },
+  "variants": [
+    {
+      "id": "20",
+      "label": "Bolt, 20 × 12 in",
+      "default": true,
+      "set": {
+        "laser.watts": [30],
+        "laser.workArea": { "x": 508, "y": 305, "origin": "rearLeft" }
+      }
+    },
+    {
+      "id": "plus-24",
+      "label": "Bolt Plus 24",
+      "set": {
+        "laser.watts": [60],
+        "laser.workArea": { "x": 610, "y": 407, "origin": "rearLeft" }
+      }
+    },
+    {
+      "id": "pro-22",
+      "label": "Bolt Pro 22",
+      "set": {
+        "laser.watts": [30],
+        "laser.workArea": { "x": 559, "y": 381, "origin": "rearLeft" }
+      }
+    },
+    {
+      "id": "pro-32",
+      "label": "Bolt Pro 32",
+      "set": {
+        "laser.watts": [55],
+        "laser.workArea": { "x": 813, "y": 508, "origin": "rearLeft" }
+      }
+    },
+    {
+      "id": "pro-36",
+      "label": "Bolt Pro 36",
+      "set": {
+        "laser.watts": [80],
+        "laser.workArea": { "x": 915, "y": 610, "origin": "rearLeft" }
+      }
+    }
+  ]
+}

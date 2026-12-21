@@ -786,8 +786,8 @@ mod tests {
         assert!(((corrected.0 as f64 - CENTRE as f64) - 1.1 * (plain.0 as f64 - CENTRE as f64)).abs() < 2.0);
         assert!(((plain.0 as f64 - CENTRE as f64) - 30.0 * k).abs() < 2.0);
         assert_eq!(corrected.1, plain.1);
-        // switched off: as before
-        m.galvo.correction.as_mut().unwrap().on = false;
+        // removed: as before
+        m.galvo.correction = None;
         assert_eq!(Field::new(&m).units(100.0, 70.0), plain);
     }
 

@@ -318,7 +318,7 @@ ships **without** plug-in support:
 
 ### 6.2 Step 2 (built 2026-12-06, parked on branch `parked/plugin-picker`): a laser runs with a plug-in
 
-Never on main. The user and a device could both pick one: Laser Settings ▸ Machine & Work Area ▸ Controller ▸
+Never on main. The user and a device could both pick one: Laser Settings ▸ Machine ▸ Controller ▸
 "Runs with" (PiLight's own driver or an installed plug-in), Install Plug-in… (a plug-in's `plugin.json`, loaded
 first to check it) and Remove; a GRBL device's `driver.settings.plugin`; `Machine.plugin`; `connect::with_plugin`
 over USB, the network or the virtual laser; installed plug-ins in `<app data>/plugins/<id>/`

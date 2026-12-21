@@ -18,7 +18,7 @@ same laser as before, for every power. Where the data came from:
   GRBL-compatible firmware (GRBL 1.1, Ortur OLF, ESP32 / MKS DLC32 GRBL) from manufacturers' manuals and LightBurn's
   GRBL device pages. The work area the laser reports (`$130` / `$131`) wins when found.
 - Left out on purpose:
-  - galvos (AtomStack P2, Sculpfun G9);
+  - galvos (AtomStack P2);
   - CO2 machines on Ruida;
   - proprietary systems (LaserPecker, FLUX, Emblaser, Snapmaker 2.0 / Artisan);
   - CNC laser modules;
@@ -33,8 +33,28 @@ same laser as before, for every power. Where the data came from:
   - Longer Nano / Nano Pro: the user's, 2026-12-05.
   - Every Sculpfun diode laser: the user's S30 covers the family (2026-12-05).
   - Mecpow X3 Pro and X5, Longer Ray5 mini / miniS, AlgoLaser Pixi (3 W): confirmed by owners, 2026-12-18 and 19.
+  - Sculpfun V5, 150 mm lens: an owner's shared settings and confirmation (2026-12-20). Its mirror scale (about 91 %) and
+    delays are theirs, rounded; what belongs to that one laser (field calibration, red dot) is left out. The 70 mm lens,
+    powers and top speed are from Sculpfun's product page; that lens hasn't been tried.
+  - NEJE 3 Pro, Creality Falcon2 and the ComMarker Omni 1's 70 mm lens: confirmed by owners, 2026-12-20.
+  - Mecpow X1: an owner ran both sources, the fan and Stop with PiLight (pull request 55). Another owner's shared settings
+    (2026-12-20) are the same. The mirror scales come from one laser's factory settings; the top speed is from the product
+    pages. Its Z isn't set up: the steps per mm aren't known.
   - Cloudray MP-60 MOPA: an owner's laser test (connect, frame, run, stop), 2026-12-20.
 - AlgoLaser Pixi (2026-12-19): work area and powers from AlgoLaser's site. The 15 W infrared Pixi isn't included.
+- Sculpfun C2, E1 Pro, G20, G60 and V12 (2026-12-20): powers, work areas and lenses from Sculpfun's product pages and
+  G60 manual. The G20's mirrors (galvo 2 reversed) and frequency range are from the LightBurn guide on Sculpfun's wiki,
+  which says it's for all its galvos, so the G60 uses the same mirrors. The V12 shares the V5's manual, so it uses the
+  V5's mirrors and frequencies (also on the wiki). BSL card: LightBurn lists it for the V5 and G9; the others run on the
+  same Sculpfun software and weren't confirmed. The C2 and E1 Pro count as verified with the other Sculpfun diodes. The
+  E1 and E1 Pro come with a camera. The G9 (blue and infrared) is left out until the level that picks blue is known: the
+  wrong one fires the invisible beam.
+- iKier (2026-12-20): powers and work areas from iKier's shop and wiki.ikier.com. The wiki's LightBurn guides give GRBL at
+  460800 baud for the Flex, Flex Pro, K2 Pro and Master. The screenshots
+  are partly shared between models: the K2 Pro's shows a top power of S100, the Flex's and Master's S1000, and all have
+  the origin at the front left (the laser's own `$30` wins when PiLight reads it). The wiki gives the K2 Pro 500 × 300 mm in one place and
+  500 × 320 in another; the smaller is used. The K40 / K70 Max and X5 / X10 Pro match Atomstack's lasers of the same
+  names. The NOVA (fiber and blue galvo) is left out: its controller isn't documented.
 - Artilume T1 (2026-12-19): from an owner's shared settings and the manufacturer's manual (3 W and 7 W). An owner set
   theirs up with these settings and confirmed it works (the user, 2026-12-19). 12 W and infrared modules couldn't be
   confirmed for the T1, so they aren't included.
@@ -101,6 +121,42 @@ same laser as before, for every power. Where the data came from:
 - Monport Effi7, Effi10S, Effi13S, Effi16S, 60W and Onyx 55W (2026-12-20): work areas and speeds from Monport's manual (Effi
   S series) and product pages (the Onyx's from reviews). Monport names the Effi7's controller (KT332N); the others come with
   RDWorks, Ruida's own program (LightBurn's hardware list has the Onyx on an RDC-6422S). X from the right, as the Effi9S, which an owner has run. None of these tried.
+
+- OMTech Polar Lite, Polar S, Polar 2, Maker, Pronto, Pronto U1, Pro 2440, Pro 3655 and Pro Quantum (2026-12-20): powers,
+  work areas and speeds from OMTech's product pages (the Polar 2's work area and speeds, and the Quantum's work area, from
+  resellers and reviews). OMTech or owners name Ruida for the Polar Lite (KT332N), Polar S (RD8445), Pronto 35 (KT332N),
+  Maker MF1624, AF2028 / MF2028, AF2435 and AF3555, Pro 2440 and Quantum (8845); the others come with RDWorks, Ruida's own program. Origin
+  at the rear right, as owners of a Polar and a 2440 describe and as the SH-G350 an owner has run; not confirmed for
+  each. None of these tried. Left out: Pro 3655 Hybrid (metal cutting head), Pro Flying Galvo and K60 (controller not
+  known).
+
+- Thunder Laser Bolt, Odin, Nova, Nova Plus, Nova Pro and Titan (2026-12-20): powers, work areas and speeds from
+  thunderlaser.com and, for the Odin and the Bolt Pro 22 / 32, thunderlaser.ca and the Odin manual. The Nova 35's 100
+  W and the Nova 51's 130 W are from owners. Controller: the Odin manual names Ruida and says zero is always at the
+  top left; owners name Ruida for the Nova (RDC6442G), Nova Plus, Bolt (RDC6442G) and Bolt Pro, and set a Nova's
+  origin at the top left. The Nova Pro and Titan come with RDWorks, Ruida's own program, and the rear left zero is
+  assumed for them and the Bolt. LightBurn's manual says the Titan's controller starts from the user origin when told
+  to start from the current position. None tried. Left out: Titan Pro (a CO2 and a MOPA laser on one head: how the
+  controller picks one isn't known), CO2 Galvo Marker (CO2 on an EZCAD2 card, which PiLight doesn't drive yet).
+- Aurora lenses: 110, 150 (standard) and 200 mm, from thunderlaser.com.
+
+- Aeon Mira, Mira S, Mira S RF, Mira X, Nova and Nova S / Elite (2026-12-20): powers, work areas and speeds from
+  aeonlaser.net, aeonlaser.com and resellers; the Nova 7's 90 W and Nova 14's 130 W from owners. Controller: Aeon's US
+  distributor and a Canadian reseller tell LightBurn users to pick Ruida with the origin at the rear right, and owners name
+  Ruida for the Mira and Nova. The S and X models come with RDWorks, Ruida's own program. One owner's Mira 7 has a Trocen AWC708S.
+  None tried. Left out: Super Nova (a glass and an RF tube behind a switching mirror: PiLight can't choose the tube yet).
+
+## Aeon galvos
+
+- Pulsar UV (2026-12-20): 10 W, 110 mm, EZCAD2, from aeonlaser.us. Left out: Pulsar MOPA (three-axis, card not known).
+
+## OMTech, other
+
+- K40+ (2026-12-20): owners' console logs show GRBL 1.1h, and they set the origin at the rear left. Not tried.
+- Galvo Split and Compact, MOPA Split and Compact (2026-12-20): powers, lenses and frequencies from OMTech's product pages,
+  which name EZCAD2; an owner reports a BJJCZ card. The autofocus MOPA's page gives 175 mm, so it's no longer 150. None
+  tried. Left out: M2S (its own kind of GRBL for a galvo; how it sets the pulse isn't known), G3 and Solis Duo (controller
+  not known).
 
 ## Monport Reno
 

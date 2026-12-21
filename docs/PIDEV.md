@@ -367,7 +367,7 @@ A variant names its set (`"materials": "110"`); a device without variants uses t
 - **Updates** happen at start (after installed devices load) and after a dropped .pidev brings a newer version. A laser whose device is newer takes the new value wherever the user hasn't changed it, and keeps the user's own. Console lists what was taken and kept, and a toast says which lasers were updated.
 - **Macros** go by id. A manufacturer's changed macro is taken unless the user edited it, one the user deleted stays deleted, and new ones are added at the end. The Macros list marks the manufacturer's macros by name (and "edited"), can put one back as the manufacturer made it, and can restore deleted ones. Materials already in the library are the user's: an update doesn't touch them.
 - **Lasers set up before this**, including from the old built-in tables, find their device by manufacturer and model at the next start and remember its current values. Nothing changes on them then.
-- **Laser Settings ▸ Machine ▸ Manufacturer's settings** lists each setting the user changed, with the manufacturer's value. "Use manufacturer's" puts one back, and "Use all the manufacturer's settings" puts them all back.
+- **Laser Settings ▸ Machine ▸ Manufacturer's settings** lists each setting the user changed, with a button showing the manufacturer's value, which puts it back, and "Use all the manufacturer's settings" puts them all back.
 
 ### 10.1 The online list (2026-12-06)
 

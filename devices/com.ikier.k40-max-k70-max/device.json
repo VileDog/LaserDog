@@ -1,0 +1,30 @@
+{
+  "pidev": 1,
+  "id": "com.ikier.k40-max-k70-max",
+  "version": "1.0.0",
+  "manufacturer": "IKIER",
+  "model": "K40 Max / K70 Max",
+  "author": "PiLight",
+  "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
+  "laser": {
+    "kind": "diode",
+    "motion": "gantry",
+    "watts": [
+      48,
+      70
+    ],
+    "workArea": {
+      "x": 850,
+      "y": 800
+    }
+  },
+  "driver": {
+    "id": "grbl"
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {},
+    "wifi": {},
+    "ethernet": {}
+  }
+}

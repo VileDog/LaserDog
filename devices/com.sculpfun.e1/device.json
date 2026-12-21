@@ -1,13 +1,13 @@
 {
   "pidev": 1,
   "id": "com.sculpfun.e1",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "Sculpfun",
   "model": "E1",
   "author": "PiLight",
   "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
   "verified": true,
-  "laser": { "kind": "diode", "motion": "gantry", "watts": [21], "workArea": { "x": 400, "y": 320 } },
+  "laser": { "kind": "diode", "motion": "gantry", "watts": [12, 21], "workArea": { "x": 400, "y": 320 }, "features": { "camera": true } },
   "driver": { "id": "grbl" },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }
 }

@@ -828,7 +828,7 @@ function VariantsEdit({ j, d, files, setPkg }: { j: Json; d: DriverDescriptor; f
                   <NumIn label={tr("Width")} value={wa.x} placeholder={String(j.laser.workArea?.x ?? "")} onChange={(x) => setIn(i, "laser.workArea", { ...wa, x })} />
                   <NumIn label={tr("Height")} value={wa.y} placeholder={String(j.laser.workArea?.y ?? "")} onChange={(y) => setIn(i, "laser.workArea", { ...wa, y })} />
                   <Text label={tr("Powers (W)")} value={(v.set?.["laser.watts"] ?? []).join(", ")} hint={(j.laser.watts ?? []).join(", ")} onChange={(t) => { const w = t.split(/[ ,]+/).map(Number).filter((x) => x > 0); setIn(i, "laser.watts", w.length ? w : undefined); }} />
-                  {galvo && <NumIn label={tr("Lens field")} value={lens.fieldSize} placeholder={String(j.corrections?.lens?.fieldSize ?? "")} onChange={(fieldSize) => setIn(i, "corrections.lens", { ...lens, fieldSize })} />}
+                  {galvo && <NumIn label={tr("Field lens")} value={lens.fieldSize} placeholder={String(j.corrections?.lens?.fieldSize ?? "")} onChange={(fieldSize) => setIn(i, "corrections.lens", { ...lens, fieldSize })} />}
                 </div>
                 <Text label={tr("About this version (optional)")} value={v.about ?? ""} onChange={(about) => putOne(i, { ...v, about: about || undefined })} />
                 <OtherChanges set={v.set ?? {}} onChange={(rest) => putOne(i, { ...v, set: { ...pickKeys(v.set ?? {}, HANDLED), ...rest } })} />

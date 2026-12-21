@@ -283,7 +283,8 @@ export const DRIVERS: DriverDescriptor[] = [
         links: { usb: "xtool-v2", wifi: "xtool-v2", ethernet: "xtool-v2" } },
       p3: { base: "xtool-p2", family: "xtool-v2", options: { rasterRules: "pSeries", jobFormat: "gcode", jobStart: "liftTable", camera: "lidOpen", focus: "bedLift" },
         links: { usb: "xtool-v2", wifi: "xtool-v2", ethernet: "xtool-v2" } },
-      f1: { base: "xtool-f1", family: "xtool-v2" },
+      // its photo came out upside down for an F1 Ultra owner (PiLight#104, 2026-12-20; the turn not yet tried on one)
+      f1: { base: "xtool-f1", family: "xtool-v2", options: { photoTurn: "turned" } },
       f2: { base: "xtool-f2", family: "xtool-v2" },
       "f2-ultra": { base: "xtool-f2ultra", family: "xtool-v2", options: { passes: "repeat", jobZ: "focus" } },
       "f2-ultra-uv": { base: "xtool-f2ultra-uv", family: "xtool-v2", options: { passes: "repeat", jobZ: "focus" } },
@@ -302,6 +303,7 @@ export const DRIVERS: DriverDescriptor[] = [
       // xTool Studio opens the P2S's file socket once at connect and keeps it (recorded 2026-12-17)
       fileSocket: { values: ["perTransfer", "kept"], default: "perTransfer", hint: t("File transfers: a new file connection for each, or one kept open from connecting on (P2S)") },
       camera: { values: ["auto", "lidOpen", "overview"], default: "auto", hint: t("Photos: the laser's usual cameras, the camera in the lid (opened first), or a fixed overview camera above the bed") },
+      photoTurn: { values: ["upright", "turned"], default: "upright", hint: t("Photos: as the camera takes them, or turned upside down (F1)") },
       // the F2 Ultra's .xf has a repeat count per layer: a 256-pass coin is one pass and the count (2026-12-08;
       // not yet run on the laser)
       passes: { values: ["inJob", "repeat"], default: "inJob", hint: t("Several passes: each written into the job, or one pass and a repeat count the laser runs itself (F2 Ultra)") },

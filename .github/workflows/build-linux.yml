@@ -1,0 +1,67 @@
+# Builds PiLight's Linux packages on GitHub's own Ubuntu 22.04 machines, free for public repositories (the user,
+# 2026-12-20): x64 (Intel and AMD) and arm64 (Raspberry Pi 4 and 5 with a 64-bit system, other ARM computers).
+# Built on 22.04 so they run there and on anything newer, like the Linux VM's container (scripts/linux-vm/Containerfile).
+# It publishes nothing: the .deb and AppImage are left on the run's page as artifacts.
+# Start it from the Actions tab (Build for Linux ▸ Run workflow), or: gh workflow run build-linux.yml -f ref=v0.32.0
+name: Build for Linux
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Tag, branch or commit to build"
+        required: true
+        default: main
+permissions:
+  contents: read
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: x64
+          - runner: ubuntu-22.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: "0"
+      APPIMAGE_EXTRACT_AND_RUN: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends build-essential curl file wget xdg-utils desktop-file-utils \
+            libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libudev-dev libxdo-dev
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: npm ci
+      - run: cargo test --workspace --no-fail-fast
+      - run: npx tauri build --bundles deb,appimage
+      # nothing in either package may need a newer C library than Ubuntu 22.04's (as in scripts/linux-vm/build-release.sh)
+      - name: Check the packages
+        run: |
+          cd target/release/bundle
+          tmp=$(mktemp -d)
+          dpkg-deb -x deb/PiLight_*.deb "$tmp/deb"
+          (cd "$tmp" && "$OLDPWD"/appimage/PiLight_*.AppImage --appimage-extract >/dev/null)
+          for d in deb squashfs-root; do
+            need=$(find "$tmp/$d" -type f -exec sh -c 'head -c4 "$1" | grep -q ELF && objdump -T "$1" 2>/dev/null' _ {} \; | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+            echo "$d needs $need"
+            [ "$(printf '%s\n' "${need#GLIBC_}" 2.35 | sort -V | tail -1)" = 2.35 ] || { echo "GLIBC TOO NEW"; exit 1; }
+          done
+          sha256sum deb/*.deb appimage/*.AppImage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PiLight-linux-${{ matrix.arch }}
+          path: |
+            target/release/bundle/deb/PiLight_*.deb
+            target/release/bundle/appimage/PiLight_*.AppImage
+          if-no-files-found: error
+          retention-days: 30
