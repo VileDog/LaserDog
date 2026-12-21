@@ -23,5 +23,13 @@ const inv = wheelAction(mouse, "auto", true);
 ok("zoom" in inv && inv.zoom > 1, "Invert turns the wheel's zoom round");
 const pinchInv = wheelAction({ ...pad, ctrlKey: true, deltaX: 0 }, "auto", true);
 ok("zoom" in pinchInv && pinchInv.zoom < 1, "but not a pinch");
+// macOS: a wheel turn starts with one 4.000244 px line, then speeds up (the user's mouse, 2026-12-21)
+const mac = (dy: number) => ev({ deltaY: dy, wheelDeltaY: Math.round(-3 * dy) });
+const m1 = wheelAction(mac(4.000244140625), "auto", false, 10000);
+ok("zoom" in m1 && m1.zoom < 1, "macOS: a wheel's first line zooms");
+const m2 = wheelAction(mac(40.604248046875), "auto", false, 10080);
+ok("zoom" in m2 && m2.zoom < m1.zoom, "and the sped-up rest of the turn zooms further");
+ok("pan" in wheelAction(mac(37.5), "auto", false, 20000), "a trackpad's scroll later on pans");
+ok("pan" in wheelAction({ ...mac(4.000244140625), metaKey: true }, "auto", false, 30000), "⌘ + the wheel pans on a Mac");
 console.log(bad ? `${bad} of ${n} wheel checks failed.` : `All ${n} wheel checks passed.`);
 process.exit(bad ? 1 : 0);

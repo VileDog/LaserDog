@@ -1547,7 +1547,7 @@ export function DesignCanvas() {
       resizeEraser(Math.exp(-e.deltaY * 0.005 * (pf.invertWheelZoom ? -1 : 1)));
       return;
     }
-    const act = wheelAction({ ...e, wheelDeltaY: (e.nativeEvent as { wheelDeltaY?: number }).wheelDeltaY }, pf.wheelMode, pf.invertWheelZoom);
+    const act = wheelAction({ ...e, wheelDeltaY: (e.nativeEvent as { wheelDeltaY?: number }).wheelDeltaY }, pf.wheelMode, pf.invertWheelZoom, e.timeStamp);
     userZoomed.current = true; // a resize of the panel leaves it where it was moved to
     if ("zoom" in act) zoomAbout(act.zoom, mx, my);
     else setView((v) => ({ ...v, ox: v.ox - act.pan[0], oy: v.oy - act.pan[1] }));

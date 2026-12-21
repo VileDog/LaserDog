@@ -98,7 +98,7 @@ export function JobPreview({ out, machine, doc }: { out: Output; machine: Machin
       e.preventDefault();
       const r = el.getBoundingClientRect();
       const pf = getPrefs();
-      const act = wheelAction(e as WheelEvent & { wheelDeltaY?: number }, pf.wheelMode, pf.invertWheelZoom);
+      const act = wheelAction(e as WheelEvent & { wheelDeltaY?: number }, pf.wheelMode, pf.invertWheelZoom, e.timeStamp);
       if ("zoom" in act) zoomAbout(act.zoom, e.clientX - r.left, e.clientY - r.top);
       else {
         const v = live.current ?? geo.current;

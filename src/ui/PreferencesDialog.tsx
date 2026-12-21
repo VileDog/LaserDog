@@ -144,7 +144,7 @@ export function PreferencesDialog() {
                       onChange={(wheelMode) => up({ wheelMode })}
                       options={[["auto", t("Automatic"), t("A mouse wheel zooms, a trackpad scrolls")], ["pan", t("Scroll pans"), t("Best for trackpads")], ["zoom", t("Scroll zooms"), t("Best for a mouse wheel")]]}
                     />
-                    <div className="muted-text">{isMac ? t("⌘ + scroll does the other one. Ctrl + the mouse wheel scrolls up and down. Pinching a trackpad always zooms.") : t("Ctrl + the mouse wheel scrolls up and down, Shift + the wheel sideways. Pinching a trackpad always zooms.")}</div>
+                    <div className="muted-text">{isMac ? t("⌘ + scroll does the other one. Pinching a trackpad always zooms.") : t("Ctrl + the mouse wheel scrolls up and down, Shift + the wheel sideways. Pinching a trackpad always zooms.")}</div>
                     <Toggle label={t("Invert the zoom direction")} value={p.invertWheelZoom} onChange={(invertWheelZoom) => up({ invertWheelZoom })} hint={t("Trackpad pinch-to-zoom isn't affected")} />
                   </section>
                 </div>
