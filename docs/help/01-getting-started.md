@@ -42,15 +42,36 @@ your local network, which PiLight needs for lasers on Wi-Fi or Ethernet: click *
 
 ### Windows
 
-The Windows version is new: it runs, but it hasn't been tried with many lasers yet.
+PiLight isn't signed with a paid Microsoft certificate yet, so Windows and Microsoft Edge show a few warnings the first
+time. They're normal for a new app from a small maker. Here's each one and what to click.
 
-1. Download `PiLight_<version>_x64-setup.zip`. It needs 64-bit Windows 10 or 11.
-   If Microsoft Edge says it "isn't commonly downloaded", point at it in the downloads list and choose **… ▸ Keep**,
-   then **Show more ▸ Keep anyway**.
-2. Open the ZIP file, choose **Extract all**, and run the setup program inside. PiLight isn't signed yet, so Windows may say **"Windows protected your PC"**. Click **More info**, then
-   **Run anyway**.
-3. PiLight installs for your user account (you don't need to be an administrator) and adds itself to the Start
-   menu.
+1. **Download** `PiLight_<version>_x64-setup.zip` from [the PiLight website](https://pilight.app/). It needs 64-bit Windows 10 or 11.
+   - If Edge says the file **"isn't commonly downloaded"**, open the downloads list (**Ctrl+J**), point at the file,
+     click **…** and choose **Keep**. If it asks again, click **Show more ▸ Keep anyway**.
+   - Chrome may say the file **"isn't commonly downloaded"** too: click **Keep** (or **Download anyway**).
+2. **Unzip it.** In File Explorer, right-click the ZIP file and choose **Extract All…**, then **Extract**. Don't run
+   the setup program from inside the ZIP without extracting it first.
+3. **Run the setup program** (`PiLight_<version>_x64-setup.exe`) in the folder that opens.
+   - If a blue window says **"Windows protected your PC"**, click **More info** (small text under the message), then
+     **Run anyway**. Without More info there's only a Don't run button.
+   - If Windows asks **"Do you want to allow this app from an unknown publisher to make changes?"**, click **Yes**.
+4. **Follow the setup.** PiLight installs for your user account (you don't need to be an administrator) and adds
+   itself to the Start menu. Later updates install from inside PiLight, without these steps.
+
+**If there's no Run anyway button:**
+
+- **"Smart App Control blocked an app"** (Windows 11 only): Smart App Control lets no unsigned app run, and it has no
+  way to allow just one. To install PiLight you'd have to turn it off in **Windows Security ▸ App & browser control ▸
+  Smart App Control settings**. On an up-to-date Windows 11 you can turn it back on there afterwards; on older
+  versions turning it off is for good, so decide whether that's right for your computer.
+- **"This app has been blocked by your system administrator"**: a work or school computer can refuse apps its
+  organization hasn't approved. Ask whoever looks after the computer.
+- **The setup program does nothing, or the file vanished**: your antivirus may have held it back. Look in its
+  quarantine or history, restore the file, and allow it.
+- **Still stuck:** right-click the setup program, choose **Properties**, tick **Unblock** at the bottom of the General
+  tab (if it's there), click **OK**, and run it again.
+
+The Windows version is new: it runs, but it hasn't been tried with many lasers yet.
 
 ### Linux
 

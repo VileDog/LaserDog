@@ -71,6 +71,8 @@
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
   .card h3 { margin: 0 0 6px; font-size: 18px; }
   .card p { margin: 0; color: var(--weak); font-size: 15.5px; }
+  .card ol { margin: 8px 0; padding-left: 20px; color: var(--weak); font-size: 15.5px; }
+  .card ol li { margin: 4px 0; }
   .card.big { grid-column: 1 / -1; padding: 24px 28px; border-color: var(--accent); background: var(--soft); }
   .card.big h3 { font-size: 24px; }
   .card.big p { font-size: 18px; color: var(--ink); }
@@ -158,8 +160,15 @@
   <div class="grid">
     <div class="card"><h3>Mac</h3><p>Open the .dmg and drag PiLight to Applications. The first time you open it,
       macOS asks whether to open an app from the internet: click Open.</p></div>
-    <div class="card"><h3>Windows</h3><p>Open the ZIP file, choose Extract all, and run the setup program inside. If Windows SmartScreen warns, click More info, then
-      Run anyway. No administrator rights needed.</p></div>
+    <div class="card"><h3>Windows</h3><p>PiLight isn't signed yet, so Windows warns the first time. That's expected:</p>
+      <ol>
+        <li>Edge says the file "isn't commonly downloaded": in the downloads list click <b>…</b> ▸ <b>Keep</b>, then
+          <b>Show more</b> ▸ <b>Keep anyway</b>.</li>
+        <li>Right-click the ZIP file, choose <b>Extract All…</b>, and run the setup program in it.</li>
+        <li>"Windows protected your PC": click <b>More info</b>, then <b>Run anyway</b>.</li>
+      </ol>
+      <p>No administrator rights needed. No Run anyway button? <a href="help/01-getting-started.html#windows">Step-by-step
+      help, with Smart App Control →</a></p></div>
     <div class="card"><h3>Linux</h3><p>For Ubuntu 22.04, Mint 21, Debian 12 and newer (64-bit Intel or AMD). Ubuntu, Debian, Mint: install the .deb with
       <code>sudo apt install ./PiLight_*.deb</code>. Other distributions: make the AppImage executable with
       <code>chmod +x PiLight_*.AppImage</code> and run it. To use a laser on a USB cable, add yourself to the
