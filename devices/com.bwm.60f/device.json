@@ -1,0 +1,33 @@
+{
+  "pidev": 1,
+  "id": "com.bwm.60f",
+  "version": "1.0.0",
+  "manufacturer": "BWM",
+  "model": "60F",
+  "author": "PiLight",
+  "about": "60 W JPT MOPA galvo on a JCZ (EZCAD) card, 110 mm lens. Power, frequency and Q-pulse are sent from each layer as you set them. Its owner framed and marked brass with these settings, taken from the ones BWM supplies. No lens correction file yet: run Calibrate Laser's lens test.",
+  "verified": true,
+  "laser": { "kind": "mopa", "motion": "galvo", "watts": [60], "workArea": { "x": 110, "y": 110 }, "spot": 0.03 },
+  "driver": {
+    "id": "jcz",
+    "settings": {
+      "fiberType": "JPT",
+      "galvo2IsX": true,
+      "frameSpeed": 3000,
+      "jumpSpeed": 4000,
+      "laserOnDelay": 100,
+      "laserOffDelay": 200,
+      "polygonDelay": 300,
+      "endDelay": -300,
+      "minJumpDelay": 200,
+      "maxJumpDelay": 500,
+      "tickle": true,
+      "fpk": true,
+      "fpkStartPower": 1
+    },
+    "features": { "zAxis": true, "rotary": true }
+  },
+  "connect": { "start": "usb", "usb": { "ids": [{ "vid": "0x9588", "pid": "0x9899" }] } },
+  "layerFields": { "ranges": { "frequency": { "min": 1, "max": 4000 }, "speed": { "max": 7000 } } },
+  "corrections": { "lens": { "fieldSize": 110 } }
+}

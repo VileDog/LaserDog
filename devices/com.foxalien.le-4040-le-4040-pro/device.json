@@ -1,11 +1,12 @@
 {
   "pidev": 1,
   "id": "com.foxalien.le-4040-le-4040-pro",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "FoxAlien",
   "model": "LE-4040 / LE-4040 Pro",
   "author": "PiLight",
   "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
+  "verified": true,
   "laser": { "kind": "diode", "motion": "gantry", "watts": [], "workArea": { "x": 400, "y": 400 } },
   "driver": { "id": "grbl" },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }

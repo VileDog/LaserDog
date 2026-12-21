@@ -224,3 +224,5 @@ same 1.1 ratio as the other lenses), COX 40 W (140 and 200 mm). How the columns 
 - P2, P2S and P3 work the same way (the user, 2026-12-02): the F2 Ultra's request set over the V2 connection, and their
   own camera.
 - The X1's `camera.json` holds its camera targets, red dot and Measure data, measured on the user's X1.
+- The BWM 60F (`com.bwm.60f`) comes from its owner's shared settings (PiLight#113), which they copied from the
+  settings BWM supplies with the laser; they framed and marked brass with them.
