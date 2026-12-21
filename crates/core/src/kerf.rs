@@ -3,6 +3,7 @@
 //! one goes the other way: outlines shrink and holes grow (the user, 2026-12-15). Only the job changes, never the design.
 use crate::geom::{path_bbox, polygon_area, BBox};
 use crate::model::{Layer, LayerMode, Path, Pt};
+use crate::plasma::{Cut, Side};
 use crate::shapes::{boolean, offset, BoolOp};
 
 /// Ends this near each other (mm) make an open line a closed shape here.
@@ -83,17 +84,43 @@ impl Nesting {
         }
         Nesting(all)
     }
-    fn is_hole(&self, l: &Loop) -> bool {
-        self.0.iter().filter(|o| o.holds(l)).count() % 2 == 1
+    /// how many other shapes it's inside
+    fn depth(&self, l: &Loop) -> usize {
+        self.0.iter().filter(|o| o.holds(l)).count()
     }
+}
+
+/// The offset sometimes leaves a spike: a line of no width, out to the drawn shape and straight back. Cutting it would
+/// nick the part (a plasma cut of 2026-12-19 had two, 0.9 mm deep).
+fn without_spikes(mut pts: Vec<Pt>) -> Vec<Pt> {
+    let mut i = 0;
+    let mut clean = 0;
+    while pts.len() >= 3 && clean < pts.len() {
+        let n = pts.len();
+        i %= n;
+        let (a, q, c) = (pts[(i + n - 1) % n], pts[i], pts[(i + 1) % n]);
+        let (u, v) = ((q.x - a.x, q.y - a.y), (c.x - q.x, c.y - q.y));
+        let (lu, lv) = (u.0.hypot(u.1), v.0.hypot(v.1));
+        if lu < 1e-6 || lv < 1e-6 || (u.0 * v.0 + u.1 * v.1) / (lu * lv) < -0.99999 {
+            pts.remove(i);
+            // the point before it may be a spike now
+            i = (i + n - 1) % n;
+            clean = 0;
+        } else {
+            i += 1;
+            clean += 1;
+        }
+    }
+    pts
 }
 
 /// One shape moved by `d` (positive grows), going round the way it was drawn and starting as near as can be to where
 /// it did, so cut direction and tabs stay as they were.
-fn moved(p: &Path, d: f64) -> Vec<Path> {
+fn moved(p: &Path, d: f64, round: bool) -> Vec<Path> {
     let sign = polygon_area(&p.pts).signum();
-    offset(std::slice::from_ref(p), d, false)
+    offset(std::slice::from_ref(p), d, round)
         .into_iter()
+        .map(|q| Path::new(without_spikes(if round { crate::geom::rdp_closed(&q.pts, 0.005) } else { q.pts }), true))
         .filter(|q| q.pts.len() >= 3 && polygon_area(&q.pts).abs() > 1e-6)
         .map(|mut q| {
             if polygon_area(&q.pts).signum() != sign {
@@ -112,7 +139,46 @@ fn area(ps: &[Path]) -> f64 {
 
 /// A layer's lines moved by its kerf offset to the waste side, and what couldn't be done for the user to know.
 pub fn compensate(paths: &[Path], layer: &Layer) -> (Vec<Path>, Vec<String>) {
-    let d = layer.kerf_offset;
+    let (cuts, notes) = cuts(paths, &layer.name, layer.kerf_offset, Side::Auto, false);
+    (cuts.into_iter().map(|c| c.path).collect(), notes)
+}
+
+/// A plasma layer's cuts: half its kerf to the side it asks for, each shape once, going round so that the good edge (on
+/// the right of a torch's swirl) is on the part.
+pub fn for_plasma(paths: &[Path], layer: &Layer) -> (Vec<Cut>, Vec<String>) {
+    let mut once: Vec<Path> = Vec::new();
+    let mut loops: Vec<Loop> = Vec::new();
+    let mut twice = 0;
+    for p in paths.iter().cloned().map(closed) {
+        if let Some(l) = Loop::new(&p) {
+            if loops.iter().any(|o| o.same(&l)) {
+                twice += 1;
+                continue;
+            }
+            loops.push(l);
+        }
+        once.push(p);
+    }
+    let s = &layer.plasma;
+    let (mut cuts, mut notes) = cuts(&once, &layer.name, if s.side == Side::On { 0.0 } else { s.kerf / 2.0 }, s.side, true);
+    for c in cuts.iter_mut().filter(|c| c.path.closed) {
+        // in the design's coordinates (Y down) a positive area goes round clockwise as seen from above
+        if (signed(&c.path.pts) > 0.0) == c.scrap_inside {
+            c.path.pts.reverse();
+        }
+    }
+    if twice > 0 {
+        notes.push(format!("Layer '{}': {twice} shape(s) are drawn twice and cut once.", layer.name));
+    }
+    (cuts, notes)
+}
+
+/// Shoelace area; positive = clockwise as seen on screen.
+fn signed(p: &[Pt]) -> f64 {
+    (0..p.len()).map(|i| { let (q, r) = (p[i], p[(i + 1) % p.len()]); q.x * r.y - r.x * q.y }).sum::<f64>() / 2.0
+}
+
+fn cuts(paths: &[Path], name: &str, d: f64, side: Side, round: bool) -> (Vec<Cut>, Vec<String>) {
     let paths: Vec<Path> = paths.iter().cloned().map(closed).collect();
     let nesting = Nesting::of(&paths);
     let mut out = Vec::new();
@@ -122,28 +188,36 @@ pub fn compensate(paths: &[Path], layer: &Layer) -> (Vec<Path>, Vec<String>) {
     for p in paths {
         let Some(l) = Loop::new(&p) else {
             open += 1;
-            out.push(p);
+            out.push(Cut { path: p, scrap_inside: false, inside: 0 });
             continue;
         };
-        let hole = nesting.is_hole(&l);
+        let inside = nesting.depth(&l);
+        let hole = match side {
+            Side::Outside => false,
+            Side::Inside => true,
+            Side::Auto | Side::On => inside % 2 == 1,
+        };
+        if d == 0.0 {
+            out.push(Cut { path: p, scrap_inside: hole, inside });
+            continue;
+        }
         let by = if hole { -d } else { d };
-        let moved = moved(&p, by);
+        let moved = moved(&p, by, round);
         if moved.is_empty() {
             lost += 1;
-            out.push(p);
+            out.push(Cut { path: p, scrap_inside: hole, inside });
             continue;
         }
         // moved back again it's the same shape, unless part of it was too narrow for the offset and closed up
         if (area(&offset(&moved, -by, false)) - area(std::slice::from_ref(&p))).abs() > 10.0 * d * d + 1e-3 * l.area.min(10.0) {
             narrow += 1;
         }
-        out.extend(moved.iter().cloned());
+        out.extend(moved.iter().cloned().map(|path| Cut { path, scrap_inside: hole, inside }));
         let mut bb = BBox::empty();
         moved.iter().flat_map(|m| &m.pts).for_each(|q| bb.add(*q));
         cuts.push((moved, l, bb, by < 0.0));
     }
     let mut notes = Vec::new();
-    let name = &layer.name;
     let shapes = |n: usize| if n == 1 { "1 shape".to_string() } else { format!("{n} shapes") };
     if lost > 0 {
         notes.push(format!("Layer '{name}': {} too small for the kerf offset, cut along the drawn line.", if lost == 1 { "1 shape is".to_string() } else { format!("{lost} shapes are") }));
@@ -154,7 +228,7 @@ pub fn compensate(paths: &[Path], layer: &Layer) -> (Vec<Path>, Vec<String>) {
     if too_close(&cuts) {
         notes.push(format!("Layer '{name}': some shapes touch, overlap or are too close together for the kerf offset, so they can't all come out the size they're drawn. Move them apart."));
     }
-    if open > 0 {
+    if open > 0 && d != 0.0 {
         notes.push(format!("Layer '{name}': the kerf offset only works on closed shapes. {} with open ends cut as drawn.", shapes(open)));
     }
     (out, notes)

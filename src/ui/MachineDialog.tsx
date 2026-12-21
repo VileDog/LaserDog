@@ -1,5 +1,7 @@
 // Machine Settings: add, duplicate, edit and delete machines; fill the GRBL
 // numbers straight from the controller's `$$` settings.
+import { isPlasma, plasmaPatch } from "../lib/plasma";
+import { PlasmaMachineFields } from "./PlasmaFields";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../lib/i18n";
 import { save as saveFile } from "@tauri-apps/plugin-dialog";
@@ -105,13 +107,13 @@ export function MachineDialog() {
           {!isNew && (
             <button className="btn" onClick={() => setM({ ...m, id: newMachineId(), name: `${m.name} (copy)` })} title={t("Start a new machine from these settings")}>{t("Duplicate")}</button>
           )}
-          {!isNew && !m.virtualLaser && (
+          {!isNew && !m.virtualLaser && !isPlasma(m) && (
             <button className="btn" title={t("Open the laser device file it was set up from in the Laser Device Editor (or make one from these settings)")} onClick={() => void editDeviceOf(m)}>{t("Edit Device…")}</button>
           )}
           {!isNew && !m.virtualLaser && (
             <button className="btn" onClick={() => void backUpLaser(m)} title={t("Save everything about this laser to a file: its settings, calibration, rotary, macros, name and connection, camera alignment and material settings. Keep it safe, or use it on another computer")}>{t("Back Up This Laser…")}</button>
           )}
-          {!m.virtualLaser && (
+          {!m.virtualLaser && !isPlasma(m) && (
             <button className="btn" onClick={() => setSharing(true)} title={t("Send these settings to PiLight, so this laser can be added to the Manufacturer / Model list for everyone")}>{t("Share This Laser…")}</button>
           )}
           {sharing && <ShareLaserDialog m={m} close={() => setSharing(false)} />}
@@ -223,7 +225,7 @@ function MachinePage({ m, up }: DeviceTabProps) {
             <input value={m.name} onChange={(e) => up({ name: e.target.value })} />
           </label>
           <div className="grid2">
-            <Select<LaserKind> label={t(t("Laser"))} value={m.kind} onChange={(kind) => up({ kind })} options={[["diode", t("Diode")], ["co2", t("CO2")], ["fiber", t("Fiber")], ["mopa", t("MOPA fiber")], ["uv", t("UV")]]} />
+            <Select<LaserKind> label={t(t("Laser"))} value={m.kind} onChange={(kind) => up(kind === "plasma" ? plasmaPatch(m) : isPlasma(m) ? { kind, fileOnly: false, connKind: undefined } : { kind })} options={[["diode", t("Diode")], ["co2", t("CO2")], ["fiber", t("Fiber")], ["mopa", t("MOPA fiber")], ["uv", t("UV")], ["plasma", t("Plasma")]]} />
             <Select<Machine["motion"]> label={t(t("Motion"))} value={m.motion} onChange={(motion) => up({ motion })} options={[["gantry", t("Gantry (XY)")], ["galvo", t("Galvo (scan head)")]]} />
             <Select<Controller> label={t(t("Controller"))} value={m.controller} onChange={(controller) => up({ controller })} options={[["grbl", t("GRBL / grblHAL")], ["xtool", "xTool"], ["ruida", t("Ruida")], ["topwisdom", "TopWisdom"], ["trocen", "Trocen"], ["bjjcz", t("BJJCZ / EZCAD")], ["bsl", t("BSL galvo")]]} />
             <Num label={t(t("Laser power"))} unit="W" value={m.watts} min={0.1} step={1} onChange={(watts) => up({ watts })} hint={t(t("Optical output — used when simulating and for reference"))} />
@@ -314,7 +316,8 @@ function MotionPage({ m, up }: DeviceTabProps) {
         </section>
       </div>
       <div className="prefs-col">
-        <section>
+        {isPlasma(m) && <PlasmaMachineFields m={m} up={up} />}
+        {!isPlasma(m) && <section>
           <h3>{t("Z axis")}</h3>
           <div className="row">
             {capsFor(m).jobZ
@@ -326,7 +329,7 @@ function MotionPage({ m, up }: DeviceTabProps) {
             <Num label={t("Z steps per mm")} value={m.galvo.zStepsPerMm ?? 0} min={0} step={10} onChange={(zStepsPerMm) => up({ galvo: { ...m.galvo!, zStepsPerMm } })} hint={t("How many motor steps move the head 1 mm. 0 = not known: PiLight then won't run a job that steps Z. A wrong value moves the head the wrong distance, so try it with a small step, high above the material")} />
           )}
           <Num label={t("Max height (optional)")} unit="mm" value={m.maxHeight ?? 0} min={0} step={5} onChange={(maxHeight) => up({ maxHeight })} hint={t("Tallest object that fits under the head; 0 if it doesn't matter")} />
-        </section>
+        </section>}
         {m.galvo && m.controller === "bsl" && (
           <section>
             <h3>{t("Laser source")}</h3>
@@ -579,11 +582,11 @@ function GcodeTab({ m, up }: DeviceTabProps) {
           {area(t("File header"), "header", t("Written at the very top of the file (some firmware reads its comments)"), 2)}
           {area(t("Start of job"), "start", t("Machine setup, written before the job"), 6)}
           {area(t("End of job"), "end", t("Written after the job, in place of PiLight's park and M2"), 6)}
-          {area(t("After each rapid move"), "afterRapid", t("Written after every rapid (G0) move, as some manufacturers' files do (WeCreat: M16)"), 2)}
+          {!isPlasma(m) && area(t("After each rapid move"), "afterRapid", t("Written after every rapid (G0) move, as some manufacturers' files do (WeCreat: M16)"), 2)}
         </section>
       </div>
       <div className="prefs-col">
-        <section>
+        {!isPlasma(m) && <section>
           <h3>{t("Air assist")}</h3>
           <div className="grid2">
             <label className="field" title={t("Air assist on (empty: M8)")}>
@@ -595,8 +598,8 @@ function GcodeTab({ m, up }: DeviceTabProps) {
               <input className="mono" value={g.airOff} placeholder="M9" onChange={(e) => set({ airOff: e.target.value })} />
             </label>
           </div>
-        </section>
-        <section>
+        </section>}
+        {!isPlasma(m) && <section>
           <h3>{t("Output")}</h3>
           <Toggle label={t("Laser on/off with M3/M4 and M5")} value={g.fireCodes} onChange={(fireCodes) => set({ fireCodes })} hint={t("Off: the power is only the S value on each move, as some firmware expects")} />
           <Toggle
@@ -605,7 +608,7 @@ function GcodeTab({ m, up }: DeviceTabProps) {
             onChange={(fileOnly) => up({ fileOnly, connKind: fileOnly ? "file" : m.connKind === "file" ? undefined : m.connKind })}
             hint={t("For lasers that take a G-code file sent with the manufacturer's app or a card, rather than a live connection")}
           />
-        </section>
+        </section>}
       </div>
     </>
   );

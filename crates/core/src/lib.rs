@@ -20,6 +20,7 @@ pub mod nest;
 pub mod output;
 pub mod picture_outline;
 pub mod plan;
+pub mod plasma;
 pub mod plugin;
 pub mod raster;
 pub mod ruida;
@@ -135,6 +136,9 @@ pub fn generate(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<Out
     let plugin = plugin::plugin_for(machine);
     // the laser's fixed start and end (the X1 checks its air nozzle, moves its focus and homes: ~15 s a job)
     stats.time_s += plugin.job_overhead_s(machine);
+    if plasma::is_plasma(machine) {
+        stats.time_s += plasma::pierce_time_s(&job, machine);
+    }
     let mut warnings = notes;
     let mut binary = false;
     // Every job goes through the controller's output driver. Drivers that are
@@ -176,7 +180,9 @@ pub fn generate(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<Out
     } else if !stats.bbox.is_empty() && machine.motion == machine::Motion::Gantry {
         // what burns fits, but the head's run-up past it (overscan) doesn't: it would hit the end of the rail
         let over = (if round_x { 0.0 } else { ox }).max(if round_y { 0.0 } else { oy });
-        if over > 0.01 {
+        if over > 0.01 && plasma::is_plasma(machine) {
+            off_bed = Some(format!("A lead-in starts {over:.1} mm outside the work area. Move the design in from the edge."));
+        } else if over > 0.01 {
             off_bed = Some(format!(
                 "The head runs {over:.1} mm past the edge of the work area (overscan). Move the design in from the edge, or turn overscan down."
             ));
@@ -255,6 +261,8 @@ pub fn simulated_gcode(doc: &Doc, machine: &Machine, images: &ImageStore) -> Res
     }
     let m = Machine {
         controller: machine::Controller::Grbl,
+        // a torch is shown as a beam: the simulation has no Z
+        kind: if plasma::is_plasma(machine) { machine::LaserKind::Diode } else { machine.kind },
         family: String::new(),
         s_max: 1000.0,
         gcode: Default::default(),

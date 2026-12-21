@@ -1544,6 +1544,9 @@ fn realtime(state: State<AppState>, session: u64, byte: u8) -> R<()> {
 
 #[tauri::command]
 fn start_job(state: State<AppState>, session: u64, gcode: String) -> R<()> {
+    if gcode.starts_with(pilight_core::plasma::MARK) {
+        return Err("This job is for a plasma cutter. Save it as a G-code file instead.".into());
+    }
     send(&state, session, Cmd::Job(gcode.lines().map(String::from).collect()))
 }
 

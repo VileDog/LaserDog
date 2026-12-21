@@ -1,4 +1,5 @@
 // The laser: planning the output, connecting, jobs, framing, pause / stop, focus, material height and test grids.
+import { isPlasma } from "../plasma";
 import { rotarySteps } from "../rotarySteps";
 import { expandSubLayers, fullName } from "../subLayers";
 import { pageSendsFor } from "../deviceTabs";
@@ -136,6 +137,7 @@ export async function exportMachineFile() {
 
 /** Tools ▸ Material Test…: open the generator. */
 export function materialTest() {
+  if (isPlasma(getState().machine)) return toast(t("The Material Test is for lasers. A plasma cutter only cuts lines."), "error");
   setState({ materialTestOpen: true });
 }
 
@@ -271,6 +273,8 @@ export const connectOrOffer = () => holdTab(async (): Promise<boolean> => {
 export const simulateLaser = () => holdTab(async () => {
   const s = getState();
   if (!s.machine || s.connected) return;
+  // a torch has a height, which the virtual laser doesn't: its simulation is the Preview's
+  if (isPlasma(s.machine)) return void setState({ view: "gcode" });
   try {
     await openConnection("virtual", "", s.machine);
     // with `connected`, in one go: the Laser pane loads the laser's own connection while it's off

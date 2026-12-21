@@ -86,6 +86,8 @@ export interface Layer {
   /** Cut layers: how far the job's cuts move out to the waste side, mm, as entered (LightBurn's Kerf offset; negative:
    *  the other way; 0: on the line). Kept on other layers but not used (crates/core/src/kerf.rs) */
   kerfOffset: number;
+  /** plasma cutters: kerf, side, heights and pierce (none = the defaults, src/lib/plasma.ts) */
+  plasma?: import("./plasma").PlasmaCut;
   /** mm to carry closed cuts past their start */
   overcut: number;
   /** start closed cuts at sharp corners */
@@ -246,7 +248,8 @@ export interface Doc {
   regMarks?: { p1: Pt; p2: Pt };
 }
 
-export type LaserKind = "diode" | "co2" | "fiber" | "mopa" | "uv";
+/** "plasma": a plasma torch on a GRBL board, not a laser (src/lib/plasma.ts) */
+export type LaserKind = "diode" | "co2" | "fiber" | "mopa" | "uv" | "plasma";
 export type Controller = "grbl" | "bjjcz" | "bsl" | "ruida" | "topwisdom" | "trocen" | "xtool";
 
 /** One galvo mirror: direction, scale (%) and distortion corrections (1 = none). */
@@ -444,6 +447,8 @@ export interface Machine {
   connKind?: "virtual" | "serial" | "tcp" | "xtool-wifi" | "xtool-v2" | "aliencell" | "ruida" | "usb-galvo" | "file";
   /** jobs go to it as a saved G-code file (sent with the manufacturer's app or a card), not a live connection */
   fileOnly?: boolean;
+  /** plasma cutters: travel height, plunge and probe */
+  plasma?: import("./plasma").PlasmaMachine;
   /** how it is physically connected (Add Laser wizard): USB, Wi-Fi or Ethernet */
   link?: "usb" | "wifi" | "ethernet";
   /** serial port, host:port or IP address for connKind */

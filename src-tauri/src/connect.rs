@@ -61,6 +61,10 @@ pub fn connector(id: &str) -> Option<&'static dyn Connect> {
 
 /// Which plug-in opens `kind` for this laser, or why none does.
 pub fn route(kind: &str, m: &Machine) -> Result<&'static dyn Connect, String> {
+    // jog, frame and fire are all written for a beam, which a torch isn't
+    if pilight_core::plasma::is_plasma(m) {
+        return Err("PiLight doesn't run plasma cutters yet. Save the G-code file and run it with your usual program.".into());
+    }
     let plugin = pilight_core::plugin::plugin_for(m);
     match connector(plugin.id()).map(|c| c.opens(kind, m).map(|ok| ok.then_some(c))) {
         Some(Ok(Some(c))) => Ok(c),

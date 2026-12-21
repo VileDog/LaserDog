@@ -1,11 +1,15 @@
 import { t } from "../lib/i18n";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { JobPreview } from "./JobPreview";
 import { runKey } from "../lib/runOnly";
 import { useStore } from "../lib/store";
 import { exportMachineFile, generateNow } from "../lib/actions";
 import { fmtTime } from "./LaserPanel";
 import { driverOf } from "../lib/pidev/drivers";
+import { isPlasma } from "../lib/plasma";
+
+// 3D, so only loaded for a plasma cutter
+const PlasmaSim = lazy(() => import("./PlasmaSim"));
 
 const MAX_LINES = 4000;
 
@@ -31,7 +35,7 @@ export function GcodeView() {
   return (
     <div className="gcode-view">
       <div className="gcode-preview">
-        {out && machine ? <JobPreview out={out} machine={machine} doc={doc} /> : null}
+        {out && machine ? (isPlasma(machine) ? <Suspense fallback={null}><PlasmaSim out={out} machine={machine} doc={doc} /></Suspense> : <JobPreview out={out} machine={machine} doc={doc} />) : null}
         {generating && <div className="busy">{t("Generating…")}</div>}
       </div>
       <div className="gcode-side">

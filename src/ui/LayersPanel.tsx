@@ -1,3 +1,5 @@
+import { isPlasma, plasmaOf } from "../lib/plasma";
+import { PlasmaLayerFields } from "./PlasmaFields";
 import { addSubLayer, commit, getState, layerName, makeLayer, removeSubLayer, setState, toast, updateLayer, useStore } from "../lib/store";
 import { useWin } from "../lib/panelsWindow";
 import { canClean, findLayer, isSubKey, moveSub, runLastSubs, splitKey, subKey } from "../lib/subLayers";
@@ -72,6 +74,7 @@ export function LayersPanel() {
   const sourceFirst = fields.sourceFirst;
   // lasers with two sources (xTool F2 Ultra: MOPA + diode) pick one per layer; the diode has no frequency
   const blueIr = has("laserSource") && machine?.controller === "bsl";
+  const plasma = isPlasma(machine);
   const twoSources = has("laserSource") && !blueIr;
   // the layer or sub-layer being edited (a sub-layer as a layer, keyed "<layer>~<sub>": src/lib/subLayers.ts)
   const layer = findLayer(layers, active) ?? layers[0];
@@ -360,7 +363,7 @@ export function LayersPanel() {
             <div className="layer-main">
               <div className="layer-name">{l.name}</div>
               <div className="layer-sub">
-                {l.mode === "tool" ? t("tool · framed, not engraved · {n} obj", { n: counts.get(l.id) ?? 0 }) : t("{mode} · {speed} · {power}{passes} · {n} obj", { mode: modeName(l).toLowerCase(), speed: fmtSpeed(l.speed, su), power: !has("power") ? `${l.frequencyKhz} kHz` : `${l.powerMax}%`, passes: l.passes > 1 ? ` · ×${l.passes}` : "", n: counts.get(l.id) ?? 0 })}
+                {plasma && l.mode === "line" ? t("cut · {speed} mm/min · kerf {kerf} mm · {n} obj", { speed: Math.round(l.speed * 60), kerf: plasmaOf(l).kerf, n: counts.get(l.id) ?? 0 }) : l.mode === "tool" ? t("tool · framed, not engraved · {n} obj", { n: counts.get(l.id) ?? 0 }) : t("{mode} · {speed} · {power}{passes} · {n} obj", { mode: modeName(l).toLowerCase(), speed: fmtSpeed(l.speed, su), power: !has("power") ? `${l.frequencyKhz} kHz` : `${l.powerMax}%`, passes: l.passes > 1 ? ` · ×${l.passes}` : "", n: counts.get(l.id) ?? 0 })}
               </div>
             </div>
             <button
@@ -384,7 +387,7 @@ export function LayersPanel() {
             >
               {l.enabled ? "●" : "○"}
             </button>
-            {l.mode !== "tool" && (
+            {l.mode !== "tool" && !plasma && (
               <button
                 className={`air ${l.airAssist ? "on" : ""}`}
                 title={l.airAssist ? t("Air assist on — click to turn it off for this layer") : t("Air assist off — click to turn it on")}
@@ -419,11 +422,11 @@ export function LayersPanel() {
             </div>
           </div>
           {/* Passes beside Mode, to keep the panel short (the user, 2026-12-09); tool layers have no passes */}
-          <div className={layer.mode !== "tool" ? "grid2" : undefined}>
+          <div className={layer.mode !== "tool" && !plasma ? "grid2" : undefined}>
           <Select<ModeChoice>
             label={t("Mode")}
             value={modeChoice(layer)}
-            options={MODE_CHOICES.map(([v]) => [v, modeText(v)] as [ModeChoice, string])}
+            options={MODE_CHOICES.filter(([v]) => !plasma || v === "cut" || v === "tool" || v === modeChoice(layer)).map(([v]) => [v, modeText(v)] as [ModeChoice, string])}
             hint={modeHint(modeChoice(layer))}
             onChange={(c) => {
               // keep pictures on Image layers and everything else off them
@@ -434,7 +437,7 @@ export function LayersPanel() {
               up(modePatch(c));
             }}
           />
-          {layer.mode !== "tool" && (
+          {layer.mode !== "tool" && !plasma && (
             <Num
               label={layer.mode === "image" && layer.dither === "slices" ? t("Slices") : t("Passes")}
               value={layer.passes}
@@ -446,7 +449,12 @@ export function LayersPanel() {
             />
           )}
           </div>
-          {layer.mode !== "tool" ? (
+          {plasma && layer.mode !== "tool" ? (
+            <>
+              {layer.mode === "line" ? <PlasmaLayerFields layer={layer} up={up} /> : <div className="warning">{t("A plasma cutter only cuts lines. Set this layer to Cut, or turn its output off.")}</div>}
+              <MaterialPicker layerId={layer.id} />
+            </>
+          ) : layer.mode !== "tool" ? (
           <>
           <div className="grid2">
             <Num label={t("Speed")} unit="mm/s" value={layer.speed} min={Math.max(0.1, rng("speed").min ?? 0)} max={rng("speed").max} step={rng("speed").step ?? 1} onChange={(speed) => up({ speed })} />
