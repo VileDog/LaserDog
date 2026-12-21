@@ -6,6 +6,7 @@ import type { Dither, Layer, LayerMode, Machine } from "./types";
 import { fromOperation, MODE_CHOICES, modeChoice, modeLabel, type ModeChoice } from "./layerMode";
 import type { MaterialPhoto } from "./materialPhotos";
 import { plasmaOf, type PlasmaCut } from "./plasma";
+import { bladeOf, type BladeCut } from "./blade";
 import { defaultSpeedUnit, fmtSpeed, type SpeedUnit, type Units } from "./units";
 
 /** The parts of a layer a library entry stores (everything but identity). */
@@ -14,7 +15,7 @@ export type CutSettings = Omit<Layer, "id" | "name" | "color" | "enabled" | "cut
 export const SETTING_KEYS: (keyof CutSettings)[] = [
   "mode", "speed", "powerMax", "powerMin", "passes", "interval", "scanAngle", "dither", "bidir", "overscan", "overscanPct", "overscanAuto",
   "airAssist", "airLevel", "frequencyKhz", "pulseNs", "laserSource", "wobble", "wobbleSize", "wobbleStep",
-  "tabs", "tabCount", "tabSize", "tabsSkipInner", "crosshatch", "angleStep", "fillIndividually", "zOffset", "zStep", "zEvery", "outline", "outlineSpeed", "outlinePower", "ramp", "rampLength", "rampMin", "dotWidth", "halftoneCell", "halftoneAngle", "kerfOffset", "overcut", "startAtCorners", "cutDirection", "leadIn", "leadOut", "perforate", "perfCut", "perfSkip", "plasma",
+  "tabs", "tabCount", "tabSize", "tabsSkipInner", "crosshatch", "angleStep", "fillIndividually", "zOffset", "zStep", "zEvery", "outline", "outlineSpeed", "outlinePower", "ramp", "rampLength", "rampMin", "dotWidth", "halftoneCell", "halftoneAngle", "kerfOffset", "overcut", "startAtCorners", "cutDirection", "leadIn", "leadOut", "perforate", "perfCut", "perfSkip", "plasma", "blade",
 ];
 
 export interface MaterialEntry {
@@ -99,6 +100,7 @@ export function differences(l: Layer, e: MaterialEntry): (keyof CutSettings)[] {
     // only cuts have a kerf offset; one saved without it counts as 0, which is what applying it sets
     if (k === "kerfOffset") return modeChoice(l) === "cut" && libraryType(e) === "cut" && Math.abs((l.kerfOffset ?? 0) - (e.settings.kerfOffset ?? 0)) > 1e-9;
     if (k === "plasma") return !!e.settings.plasma && Object.entries(plasmaOf(l)).some(([x, v]) => v !== plasmaOf(e.settings)[x as keyof PlasmaCut]);
+    if (k === "blade") return !!e.settings.blade && Object.entries(bladeOf(l)).some(([x, v]) => v !== bladeOf(e.settings)[x as keyof BladeCut]);
     const a = l[k], b = e.settings[k];
     if (b === undefined) return false; // entry saved before this setting existed
     if (typeof b === "boolean") return !!a !== b; // a layer from before the setting existed reads as off

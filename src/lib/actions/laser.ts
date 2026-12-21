@@ -1,5 +1,5 @@
 // The laser: planning the output, connecting, jobs, framing, pause / stop, focus, material height and test grids.
-import { isPlasma } from "../plasma";
+import { isCutter, isBlade } from "../blade";
 import { rotarySteps } from "../rotarySteps";
 import { expandSubLayers, fullName } from "../subLayers";
 import { pageSendsFor } from "../deviceTabs";
@@ -128,6 +128,13 @@ export async function exportMachineFile() {
     }
     return;
   }
+  // a vinyl cutter's HPGL (the user, 2026-12-21, PiLight#38)
+  if (isBlade(s.machine) && s.machine!.blade?.format !== "gcode") {
+    const path = await save({ filters: [{ name: t("HPGL cut file"), extensions: ["plt", "hpgl"] }], defaultPath: "job.plt" });
+    if (!path) return;
+    await api.writeText(path, out.gcode);
+    return toast(t("Exported {v}", { v: String(path.split(/[\\/]/).pop()) }));
+  }
   if (out.listedOnly) return toast(t("This job is too big to save as G-code. The laser gets it in its own format."), "error");
   const path = await save({ filters: [{ name: "G-code file", extensions: [ext, "nc", "gc"] }], defaultPath: `job.${ext}` });
   if (!path) return;
@@ -137,7 +144,7 @@ export async function exportMachineFile() {
 
 /** Tools ▸ Material Test…: open the generator. */
 export function materialTest() {
-  if (isPlasma(getState().machine)) return toast(t("The Material Test is for lasers. A plasma cutter only cuts lines."), "error");
+  if (isCutter(getState().machine)) return toast(t("The Material Test is for lasers. A cutter only cuts lines."), "error");
   setState({ materialTestOpen: true });
 }
 
@@ -274,7 +281,7 @@ export const simulateLaser = () => holdTab(async () => {
   const s = getState();
   if (!s.machine || s.connected) return;
   // a torch has a height, which the virtual laser doesn't: its simulation is the Preview's
-  if (isPlasma(s.machine)) return void setState({ view: "gcode" });
+  if (isCutter(s.machine)) return void setState({ view: "gcode" });
   try {
     await openConnection("virtual", "", s.machine);
     // with `connected`, in one go: the Laser pane loads the laser's own connection while it's off

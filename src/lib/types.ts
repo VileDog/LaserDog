@@ -88,6 +88,8 @@ export interface Layer {
   kerfOffset: number;
   /** plasma cutters: kerf, side, heights and pierce (none = the defaults, src/lib/plasma.ts) */
   plasma?: import("./plasma").PlasmaCut;
+  /** blade cutters: blade offset, overcut, weeding box (none = the defaults, src/lib/blade.ts) */
+  blade?: import("./blade").BladeCut;
   /** mm to carry closed cuts past their start */
   overcut: number;
   /** start closed cuts at sharp corners */
@@ -249,7 +251,8 @@ export interface Doc {
 }
 
 /** "plasma": a plasma torch on a GRBL board, not a laser (src/lib/plasma.ts) */
-export type LaserKind = "diode" | "co2" | "fiber" | "mopa" | "uv" | "plasma";
+/** "blade": a drag knife or vinyl cutter (src/lib/blade.ts) */
+export type LaserKind = "diode" | "co2" | "fiber" | "mopa" | "uv" | "plasma" | "blade";
 export type Controller = "grbl" | "bjjcz" | "bsl" | "ruida" | "topwisdom" | "trocen" | "xtool";
 
 /** One galvo mirror: direction, scale (%) and distortion corrections (1 = none). */
@@ -449,6 +452,8 @@ export interface Machine {
   fileOnly?: boolean;
   /** plasma cutters: travel height, plunge and probe */
   plasma?: import("./plasma").PlasmaMachine;
+  /** blade cutters: HPGL or G-code, and how the blade goes down */
+  blade?: import("./blade").BladeMachine;
   /** how it is physically connected (Add Laser wizard): USB, Wi-Fi or Ethernet */
   link?: "usb" | "wifi" | "ethernet";
   /** serial port, host:port or IP address for connKind */

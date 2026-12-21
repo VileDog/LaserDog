@@ -13,6 +13,8 @@ pub enum LaserKind {
     Uv,
     /// a plasma torch on a GRBL board, not a laser (`crate::plasma`)
     Plasma,
+    /// a drag knife or vinyl cutter, not a laser (`crate::blade`)
+    Blade,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -122,6 +124,8 @@ pub struct Machine {
     pub galvo: GalvoSettings,
     /// plasma cutters: heights and probe (`crate::plasma`)
     pub plasma: crate::plasma::PlasmaMachine,
+    /// blade cutters: output and blade lift (`crate::blade`)
+    pub blade: crate::blade::BladeMachine,
 }
 
 /// A layer field a laser's device adds (docs/PIDEV.md §6.2): its key, its value when a layer hasn't set one, and the
@@ -544,6 +548,7 @@ pub fn presets() -> Vec<Machine> {
             gcode: GcodeBlocks::default(),
             galvo: GalvoSettings::default(),
             plasma: Default::default(),
+            blade: Default::default(),
         },
         Machine {
             id: "co2-60w".into(),
@@ -581,6 +586,7 @@ pub fn presets() -> Vec<Machine> {
             gcode: GcodeBlocks::default(),
             galvo: GalvoSettings::default(),
             plasma: Default::default(),
+            blade: Default::default(),
         },
         Machine {
             id: "co2-ruida".into(),
@@ -618,6 +624,7 @@ pub fn presets() -> Vec<Machine> {
             gcode: GcodeBlocks::default(),
             galvo: GalvoSettings::default(),
             plasma: Default::default(),
+            blade: Default::default(),
         },
         Machine {
             id: "co2-topwisdom".into(),
@@ -652,6 +659,7 @@ pub fn presets() -> Vec<Machine> {
             finish_at: None,
             z_axis: false,
             plasma: Default::default(),
+            blade: Default::default(),
             z_reverse: false,
             gcode: GcodeBlocks::default(),
             galvo: GalvoSettings::default(),
@@ -689,6 +697,7 @@ pub fn presets() -> Vec<Machine> {
             finish_at: None,
             z_axis: false,
             plasma: Default::default(),
+            blade: Default::default(),
             z_reverse: false,
             gcode: GcodeBlocks::default(),
             galvo: GalvoSettings::default(),
@@ -739,6 +748,7 @@ pub fn presets() -> Vec<Machine> {
             gcode: GcodeBlocks::default(),
             galvo: GalvoSettings::default(),
             plasma: Default::default(),
+            blade: Default::default(),
         },
         Machine {
             id: "mopa-60w".into(),
@@ -776,6 +786,7 @@ pub fn presets() -> Vec<Machine> {
             gcode: GcodeBlocks::default(),
             galvo: GalvoSettings::default(),
             plasma: Default::default(),
+            blade: Default::default(),
         },
         Machine {
             id: "uv-5w".into(),
@@ -813,6 +824,7 @@ pub fn presets() -> Vec<Machine> {
             gcode: GcodeBlocks::default(),
             galvo: GalvoSettings::default(),
             plasma: Default::default(),
+            blade: Default::default(),
         },
         // ComMarker Omni 1: 5 W 355 nm UV galvo on a JCZ (EZCAD, "USBLMCV4", 9588:9899) card, the user's
         // (2026-12-04); 150 × 150 mm lens (70 mm optional), up to 10000 mm/s, manual focus (two red dots)
@@ -874,6 +886,7 @@ pub fn presets() -> Vec<Machine> {
                 ..GalvoSettings::default()
             },
             plasma: Default::default(),
+            blade: Default::default(),
         },
         // ComMarker COX: RF CO2 galvo on a BSL card, set up as its manual sets LightBurn (2026-12-02):
         // galvo 2 is X, delays on/off/end/polygon 0/100/50/80 µs, PWM 5–30 kHz; 140 mm lens A
@@ -911,6 +924,7 @@ pub fn presets() -> Vec<Machine> {
             finish_at: None,
             z_axis: false,
             plasma: Default::default(),
+            blade: Default::default(),
             z_reverse: false,
             gcode: GcodeBlocks::default(),
             galvo: GalvoSettings { galvo2_is_x: true, pwm: true, min_freq_khz: 5.0, max_freq_khz: 30.0, ..GalvoSettings::default() },
@@ -958,6 +972,7 @@ fn xtool(id: &str, name: &str, family: &str, kind: LaserKind, motion: Motion, w:
             gcode: GcodeBlocks::default(),
             galvo: GalvoSettings::default(),
             plasma: Default::default(),
+            blade: Default::default(),
     }
 }
 
@@ -980,7 +995,7 @@ impl Machine {
         Some(format!(
             "PiLight doesn't know how this laser's {card} card sets the power of its {} source yet, so it won't burn with it: \
              framing works. PiLight still has to learn it from the manufacturer's software.",
-            match self.kind { LaserKind::Fiber => "fiber", LaserKind::Mopa => "MOPA", LaserKind::Uv => "UV", LaserKind::Co2 => "CO2", LaserKind::Diode => "diode", LaserKind::Plasma => "plasma" }
+            match self.kind { LaserKind::Fiber => "fiber", LaserKind::Mopa => "MOPA", LaserKind::Uv => "UV", LaserKind::Co2 => "CO2", LaserKind::Diode => "diode", LaserKind::Plasma => "plasma", LaserKind::Blade => "blade" }
         ))
     }
 

@@ -1,3 +1,4 @@
+import { isBlade, isCutter } from "../lib/blade";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { MacroButton } from "./Macros";
@@ -33,7 +34,7 @@ import type { Pt } from "../lib/types";
 import { useKeyTip } from "./keyTip";
 import { t } from "../lib/i18n";
 
-const KIND_LABEL: Record<string, string> = { diode: t("Diode"), co2: "CO2", fiber: t("Fiber"), mopa: "MOPA", uv: "UV", plasma: t("Plasma") };
+const KIND_LABEL: Record<string, string> = { diode: t("Diode"), co2: "CO2", fiber: t("Fiber"), mopa: "MOPA", uv: "UV", plasma: t("Plasma"), blade: t("Blade") };
 
 export function fmtTime(s: number) {
   if (!isFinite(s)) return "—";
@@ -261,7 +262,7 @@ export function LaserPane() {
       <Section>
         <div className="machine-box">
           <label className="field">
-            <span className="field-label">{machine?.kind === "plasma" ? t("Cutter") : t("Laser")}</span>
+            <span className="field-label">{isCutter(machine) ? t("Cutter") : t("Laser")}</span>
             <PopSelect
               className="machine-select"
               value={machine?.id ?? ""}
@@ -278,7 +279,7 @@ export function LaserPane() {
               <span className={`badge k-${machine.kind}`}>{KIND_LABEL[machine.kind]}</span>
               <span>{machine.motion === "galvo" ? t("Galvo") : t("Gantry")}</span>
               <span>{fmtSizeU(machine.bedW, machine.bedH, units)}</span>
-              {machine.kind !== "plasma" && <span>{machine.watts} W</span>}
+              {!isCutter(machine) && <span>{machine.watts} W</span>}
               {sim && <span className="sim-tag" title={t("Simulated: nothing burns")}>{t("Simulated")}</span>}
               <span className={`conn-dot ${connected ? "on" : ""}`}>{connected ? status?.state ?? t("Connected") : t("Offline")}</span>
             </div>
@@ -321,7 +322,7 @@ export function LaserPane() {
             >
               <MenuIcon id="laser.remove" size={14} />
             </button>
-            <button className="btn small" disabled={!machine} onClick={openMachineSettings} title={machine?.kind === "plasma" ? tip("app.settings", t("Device settings"), t(": work area, origin, heights, torch…")) : tip("app.settings", t("Device settings"), t(": work area, origin, max power, speed…"))}>
+            <button className="btn small" disabled={!machine} onClick={openMachineSettings} title={isBlade(machine) ? tip("app.settings", t("Device settings"), t(": work area, origin, file type, blade…")) : machine?.kind === "plasma" ? tip("app.settings", t("Device settings"), t(": work area, origin, heights, torch…")) : tip("app.settings", t("Device settings"), t(": work area, origin, max power, speed…"))}>
               <MenuIcon id="app.settings" size={14} />
               {t("Device Settings…")}
             </button>
@@ -342,13 +343,15 @@ export function LaserPane() {
             <div className="muted-text">
               {ownJobFile(machine)
                 ? t("PiLight saves each job as the device's own file. Copy it to a USB stick and start it at the device's panel.")
-                : machine?.kind === "plasma"
+                : isBlade(machine) && machine?.blade?.format !== "gcode"
+                ? t("PiLight saves each job as an HPGL file (.plt). Send it with the cutter's own program, or copy it to the cutter.")
+                : isCutter(machine)
                 ? t("PiLight saves each job as a G-code file. Run it with the program you use for this device.")
                 : machine?.maker
                 ? t("This device takes jobs as a G-code file (send it with {maker}'s app, or copy it to the device's card or USB stick). The manufacturer's start and end code are added for you.", { maker: machine.maker })
                 : t("This device takes jobs as a G-code file (send it with the manufacturer's app, or copy it to the device's card). The manufacturer's start and end code are added for you.")}
             </div>
-            <button className="btn wide primary" onClick={exportMachineFile}>{ownJobFile(machine) ? t("Save job file…") : t("Save G-code file…")}</button>
+            <button className="btn wide primary" onClick={exportMachineFile}>{ownJobFile(machine) ? t("Save job file…") : isBlade(machine) && machine?.blade?.format !== "gcode" ? t("Save cut file…") : t("Save G-code file…")}</button>
           </>
         ) : (
           <>

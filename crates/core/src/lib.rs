@@ -21,6 +21,7 @@ pub mod output;
 pub mod picture_outline;
 pub mod plan;
 pub mod plasma;
+pub mod blade;
 pub mod plugin;
 pub mod raster;
 pub mod ruida;
@@ -262,7 +263,7 @@ pub fn simulated_gcode(doc: &Doc, machine: &Machine, images: &ImageStore) -> Res
     let m = Machine {
         controller: machine::Controller::Grbl,
         // a torch is shown as a beam: the simulation has no Z
-        kind: if plasma::is_plasma(machine) { machine::LaserKind::Diode } else { machine.kind },
+        kind: if plasma::is_plasma(machine) || blade::is_blade(machine) { machine::LaserKind::Diode } else { machine.kind },
         family: String::new(),
         s_max: 1000.0,
         gcode: Default::default(),

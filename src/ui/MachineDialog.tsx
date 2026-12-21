@@ -1,6 +1,8 @@
 // Machine Settings: add, duplicate, edit and delete machines; fill the GRBL
 // numbers straight from the controller's `$$` settings.
 import { isPlasma, plasmaPatch } from "../lib/plasma";
+import { bladePatch, isBlade, isCutter } from "../lib/blade";
+import { BladeMachineFields } from "./BladeFields";
 import { PlasmaMachineFields } from "./PlasmaFields";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../lib/i18n";
@@ -80,7 +82,7 @@ export function MachineDialog() {
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal machine-dialog">
         <header>
-          <h2>{isNew ? (isPlasma(m) ? t("New device") : t("New device")) : m.kind === "plasma" ? t("Device Settings") : t("Device Settings")}</h2>
+          <h2>{isNew ? t("New device") : t("Device Settings")}</h2>
           <button className="icon-btn" onClick={close}>✕</button>
         </header>
         {!isNew && unverifiedModel(m) && !m.worksSent && <VerifyBanner m={m} set={setM} close={close} />}
@@ -107,13 +109,13 @@ export function MachineDialog() {
           {!isNew && (
             <button className="btn" onClick={() => setM({ ...m, id: newMachineId(), name: `${m.name} (copy)` })} title={t("Start a new machine from these settings")}>{t("Duplicate")}</button>
           )}
-          {!isNew && !m.virtualLaser && !isPlasma(m) && (
+          {!isNew && !m.virtualLaser && !isCutter(m) && (
             <button className="btn" title={t("Open the laser device file it was set up from in the Laser Device Editor (or make one from these settings)")} onClick={() => void editDeviceOf(m)}>{t("Edit Device…")}</button>
           )}
           {!isNew && !m.virtualLaser && (
-            <button className="btn" onClick={() => void backUpLaser(m)} title={m.kind === "plasma" ? t("Save everything about this device to a file: its settings, macros, name and material settings. Keep it safe, or use it on another computer") : t("Save everything about this device to a file: its settings, calibration, rotary, macros, name and connection, camera alignment and material settings. Keep it safe, or use it on another computer")}>{m.kind === "plasma" ? t("Back Up This Device…") : t("Back Up This Device…")}</button>
+            <button className="btn" onClick={() => void backUpLaser(m)} title={isCutter(m) ? t("Save everything about this device to a file: its settings, macros, name and material settings. Keep it safe, or use it on another computer") : t("Save everything about this device to a file: its settings, calibration, rotary, macros, name and connection, camera alignment and material settings. Keep it safe, or use it on another computer")}>{t("Back Up This Device…")}</button>
           )}
-          {!m.virtualLaser && !isPlasma(m) && (
+          {!m.virtualLaser && !isCutter(m) && (
             <button className="btn" onClick={() => setSharing(true)} title={t("Send these settings to PiLight, so this device can be added to the Manufacturer / Model list for everyone")}>{t("Share This Device…")}</button>
           )}
           {sharing && <ShareLaserDialog m={m} close={() => setSharing(false)} />}
@@ -225,10 +227,10 @@ function MachinePage({ m, up }: DeviceTabProps) {
             <input value={m.name} onChange={(e) => up({ name: e.target.value })} />
           </label>
           <div className="grid2">
-            <Select<LaserKind> label={t("Device type")} value={m.kind} onChange={(kind) => up(kind === "plasma" ? plasmaPatch(m) : isPlasma(m) ? { kind, fileOnly: false, connKind: undefined } : { kind })} options={[["diode", t("Diode")], ["co2", t("CO2")], ["fiber", t("Fiber")], ["mopa", t("MOPA fiber")], ["uv", t("UV")], ["plasma", t("Plasma")]]} />
+            <Select<LaserKind> label={t("Device type")} value={m.kind} onChange={(kind) => up(kind === "plasma" ? plasmaPatch(m) : kind === "blade" ? bladePatch(m) : isCutter(m) ? { kind, fileOnly: false, connKind: undefined } : { kind })} options={[["diode", t("Diode")], ["co2", t("CO2")], ["fiber", t("Fiber")], ["mopa", t("MOPA fiber")], ["uv", t("UV")], ["plasma", t("Plasma")], ["blade", t("Blade (vinyl)")]]} />
             <Select<Machine["motion"]> label={t(t("Motion"))} value={m.motion} onChange={(motion) => up({ motion })} options={[["gantry", t("Gantry (XY)")], ["galvo", t("Galvo (scan head)")]]} />
             <Select<Controller> label={t(t("Controller"))} value={m.controller} onChange={(controller) => up({ controller })} options={[["grbl", t("GRBL / grblHAL")], ["xtool", "xTool"], ["ruida", t("Ruida")], ["topwisdom", "TopWisdom"], ["trocen", "Trocen"], ["bjjcz", t("BJJCZ / EZCAD")], ["bsl", t("BSL galvo")]]} />
-            {!isPlasma(m) && <Num label={t("Laser power")} unit="W" value={m.watts} min={0.1} step={1} onChange={(watts) => up({ watts })} hint={t("Optical output — used when simulating and for reference")} />}
+            {!isCutter(m) && <Num label={t("Laser power")} unit="W" value={m.watts} min={0.1} step={1} onChange={(watts) => up({ watts })} hint={t("Optical output — used when simulating and for reference")} />}
           </div>
         </section>
         <section>
@@ -317,7 +319,8 @@ function MotionPage({ m, up }: DeviceTabProps) {
       </div>
       <div className="prefs-col">
         {isPlasma(m) && <PlasmaMachineFields m={m} up={up} />}
-        {!isPlasma(m) && <section>
+        {isBlade(m) && <BladeMachineFields m={m} up={up} />}
+        {!isCutter(m) && <section>
           <h3>{t("Z axis")}</h3>
           <div className="row">
             {capsFor(m).jobZ
@@ -582,11 +585,11 @@ function GcodeTab({ m, up }: DeviceTabProps) {
           {area(t("File header"), "header", t("Written at the very top of the file (some firmware reads its comments)"), 2)}
           {area(t("Start of job"), "start", t("Machine setup, written before the job"), 6)}
           {area(t("End of job"), "end", t("Written after the job, in place of PiLight's park and M2"), 6)}
-          {!isPlasma(m) && area(t("After each rapid move"), "afterRapid", t("Written after every rapid (G0) move, as some manufacturers' files do (WeCreat: M16)"), 2)}
+          {!isCutter(m) && area(t("After each rapid move"), "afterRapid", t("Written after every rapid (G0) move, as some manufacturers' files do (WeCreat: M16)"), 2)}
         </section>
       </div>
       <div className="prefs-col">
-        {!isPlasma(m) && <section>
+        {!isCutter(m) && <section>
           <h3>{t("Air assist")}</h3>
           <div className="grid2">
             <label className="field" title={t("Air assist on (empty: M8)")}>
@@ -599,7 +602,7 @@ function GcodeTab({ m, up }: DeviceTabProps) {
             </label>
           </div>
         </section>}
-        {!isPlasma(m) && <section>
+        {!isCutter(m) && <section>
           <h3>{t("Output")}</h3>
           <Toggle label={t("Laser on/off with M3/M4 and M5")} value={g.fireCodes} onChange={(fireCodes) => set({ fireCodes })} hint={t("Off: the power is only the S value on each move, as some firmware expects")} />
           <Toggle

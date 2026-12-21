@@ -1,5 +1,7 @@
-import { isPlasma, plasmaOf } from "../lib/plasma";
+import { plasmaOf } from "../lib/plasma";
 import { PlasmaLayerFields } from "./PlasmaFields";
+import { BladeLayerFields } from "./BladeFields";
+import { bladeOf, isBlade, isCutter } from "../lib/blade";
 import { addSubLayer, commit, getState, layerName, makeLayer, removeSubLayer, setState, toast, updateLayer, useStore } from "../lib/store";
 import { useWin } from "../lib/panelsWindow";
 import { canClean, findLayer, isSubKey, moveSub, runLastSubs, splitKey, subKey } from "../lib/subLayers";
@@ -74,7 +76,9 @@ export function LayersPanel() {
   const sourceFirst = fields.sourceFirst;
   // lasers with two sources (xTool F2 Ultra: MOPA + diode) pick one per layer; the diode has no frequency
   const blueIr = has("laserSource") && machine?.controller === "bsl";
-  const plasma = isPlasma(machine);
+  // plasma and blade cutters only cut lines: no laser settings, no air, Cut and Tool only
+  const plasma = isCutter(machine);
+  const blade = isBlade(machine);
   const twoSources = has("laserSource") && !blueIr;
   // the layer or sub-layer being edited (a sub-layer as a layer, keyed "<layer>~<sub>": src/lib/subLayers.ts)
   const layer = findLayer(layers, active) ?? layers[0];
@@ -365,7 +369,7 @@ export function LayersPanel() {
             <div className="layer-main">
               <div className="layer-name">{l.name}</div>
               <div className="layer-sub">
-                {plasma && l.mode === "line" ? t("cut · {speed} mm/min · kerf {kerf} mm · {n} obj", { speed: Math.round(l.speed * 60), kerf: plasmaOf(l).kerf, n: counts.get(l.id) ?? 0 }) : l.mode === "tool" ? t("tool · framed, not engraved · {n} obj", { n: counts.get(l.id) ?? 0 }) : t("{mode} · {speed} · {power}{passes} · {n} obj", { mode: modeName(l).toLowerCase(), speed: fmtSpeed(l.speed, su), power: !has("power") ? `${l.frequencyKhz} kHz` : `${l.powerMax}%`, passes: l.passes > 1 ? ` · ×${l.passes}` : "", n: counts.get(l.id) ?? 0 })}
+                {blade && l.mode === "line" ? t("cut · {speed} · blade {offset} mm · {n} obj", { speed: fmtSpeed(l.speed, su), offset: bladeOf(l).offset, n: counts.get(l.id) ?? 0 }) : plasma && l.mode === "line" ? t("cut · {speed} mm/min · kerf {kerf} mm · {n} obj", { speed: Math.round(l.speed * 60), kerf: plasmaOf(l).kerf, n: counts.get(l.id) ?? 0 }) : l.mode === "tool" ? t("tool · framed, not engraved · {n} obj", { n: counts.get(l.id) ?? 0 }) : t("{mode} · {speed} · {power}{passes} · {n} obj", { mode: modeName(l).toLowerCase(), speed: fmtSpeed(l.speed, su), power: !has("power") ? `${l.frequencyKhz} kHz` : `${l.powerMax}%`, passes: l.passes > 1 ? ` · ×${l.passes}` : "", n: counts.get(l.id) ?? 0 })}
               </div>
             </div>
             <button
@@ -453,7 +457,7 @@ export function LayersPanel() {
           </div>
           {plasma && layer.mode !== "tool" ? (
             <>
-              {layer.mode === "line" ? <PlasmaLayerFields layer={layer} up={up} /> : <div className="warning">{t("A plasma cutter only cuts lines. Set this layer to Cut, or turn its output off.")}</div>}
+              {layer.mode !== "line" ? <div className="warning">{blade ? t("A blade cutter only cuts lines. Set this layer to Cut, or turn its output off.") : t("A plasma cutter only cuts lines. Set this layer to Cut, or turn its output off.")}</div> : blade ? <BladeLayerFields layer={layer} up={up} /> : <PlasmaLayerFields layer={layer} up={up} />}
               <MaterialPicker layerId={layer.id} />
             </>
           ) : layer.mode !== "tool" ? (

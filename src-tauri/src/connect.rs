@@ -65,6 +65,9 @@ pub fn route(kind: &str, m: &Machine) -> Result<&'static dyn Connect, String> {
     if pilight_core::plasma::is_plasma(m) {
         return Err("PiLight doesn't run plasma cutters yet. Save the G-code file and run it with your usual program.".into());
     }
+    if pilight_core::blade::is_blade(m) {
+        return Err("PiLight doesn't run blade cutters yet. Save the cut file and send it with your usual program.".into());
+    }
     let plugin = pilight_core::plugin::plugin_for(m);
     match connector(plugin.id()).map(|c| c.opens(kind, m).map(|ok| ok.then_some(c))) {
         Some(Ok(Some(c))) => Ok(c),

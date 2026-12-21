@@ -20,7 +20,7 @@ export const PANES: Record<PaneId, { title: string; hint: string }> = {
 export const PANE_IDS = Object.keys(PANES) as PaneId[];
 
 /** A pane's title for the machine on the open tab: a plasma cutter's Laser pane is its Cutter pane (the user, 2026-12-21). */
-export const paneTitle = (id: PaneId, kind?: string): string => (id === "laser" && kind === "plasma" ? t("Cutter") : PANES[id].title);
+export const paneTitle = (id: PaneId, kind?: string): string => (id === "laser" && (kind === "plasma" || kind === "blade") ? t("Cutter") : PANES[id].title);
 
 export type Group = { tabs: PaneId[]; active: PaneId | null };
 export type Float = { id: PaneId; x: number; y: number; w: number; h: number };

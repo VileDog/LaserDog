@@ -223,6 +223,8 @@ pub struct Layer {
     pub lead_out: bool,
     /// plasma cutters: kerf, side, heights and pierce (`crate::plasma`)
     pub plasma: crate::plasma::PlasmaCut,
+    /// blade cutters: blade offset, overcut and weeding box (`crate::blade`)
+    pub blade: crate::blade::BladeCut,
     /// perforation: dashed cuts
     pub perforate: bool,
     /// mm burned per dash
@@ -348,6 +350,7 @@ impl Default for Layer {
             lead_in: 0.0,
             lead_out: true,
             plasma: Default::default(),
+            blade: Default::default(),
             perforate: false,
             perf_cut: 2.0,
             perf_skip: 1.0,

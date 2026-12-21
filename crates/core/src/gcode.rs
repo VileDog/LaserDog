@@ -110,6 +110,9 @@ pub fn emit_gcode(job: &Job, m: &Machine, dialect: &Dialect, arc_count: &mut usi
     if crate::plasma::is_plasma(m) {
         return crate::plasma::emit(job, m);
     }
+    if crate::blade::is_blade(m) {
+        return crate::blade::emit(job, m);
+    }
     let mut out = String::with_capacity(job.sections.iter().map(|s| s.moves.len() * 24).sum::<usize>() + 512);
     let blocks = &m.gcode;
     for l in crate::machine::GcodeBlocks::lines(&blocks.header) {

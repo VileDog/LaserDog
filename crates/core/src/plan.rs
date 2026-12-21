@@ -285,6 +285,15 @@ fn plan_layers(
             }
             continue;
         }
+        if crate::blade::is_blade(machine) {
+            crate::blade::check(layer, &items, machine)?;
+            crate::blade::plan(b, &paths, layer);
+            let moves = b.take_section();
+            if !moves.is_empty() {
+                sections.push(Section { layer: layer.clone(), moves, depth: 0.0, repeat: 1 });
+            }
+            continue;
+        }
         let paths = if crate::kerf::applies(layer) {
             let (moved, said) = crate::kerf::compensate(&paths, layer);
             notes.extend(said);
