@@ -205,7 +205,7 @@ export function HeadDotAlign({ m }: { m: Machine }) {
   if (!isGrbl(m)) {
     return (
       <p className="muted-text">
-        {t("On this laser, measure it by hand: engrave a small cross, move the head until the dot sits on it, and type how far right and towards the front of the beam the dot is in Laser Settings ▸ Machine ▸ Dot offset X / Y.")}
+        {t("On this laser, measure it by hand: engrave a small cross, move the head until the dot sits on it, and type how far right and towards the front of the beam the dot is in Device Settings ▸ Machine ▸ Dot offset X / Y.")}
       </p>
     );
   }

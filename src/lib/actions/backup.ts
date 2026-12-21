@@ -1,4 +1,4 @@
-// A laser's backup file: Laser Settings ▸ Back Up This Laser…, and putting one back (dropped on the window, or Add a
+// A laser's backup file: Device Settings ▸ Back Up This Laser…, and putting one back (dropped on the window, or Add a
 // laser ▸ Restore a laser from a backup…). What's in the file: laserBackup.ts; the window that asks: RestoreLaser.tsx.
 import { t } from "../i18n";
 import { open, save } from "@tauri-apps/plugin-dialog";
@@ -62,7 +62,7 @@ export function restoreLaser(b: LaserBackup, asCopy: boolean): boolean {
     saveCalibs();
   }
   if (r.materials.length) addEntries(unpackPhotos(r.materials, (e) => toast(e, "error")));
-  // Laser Settings left open would put the old values back on OK
+  // Device Settings left open would put the old values back on OK
   setState({ restoreLaser: null, machineDraft: null, connKind: m.connKind ?? "virtual", address: m.address ?? "", connected: false });
   toast(here ? t("Restored “{name}” from its backup.", { name: String(m.name) }) : t("Added “{name}” from its backup. It's now the selected laser.", { name: String(m.name) }));
   return true;

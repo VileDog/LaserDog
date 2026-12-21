@@ -65,7 +65,7 @@ export function calDoc(card: CalCard, layer: Layer): Doc {
   return { layers: [layer], items: [item] };
 }
 
-// ---- the mirrors' Scale (Laser Settings ▸ Advanced ▸ Galvo 1 / 2), set by the Scale and Galvo lens tests (Steve, 2026-12-18)
+// ---- the mirrors' Scale (Device Settings ▸ Advanced ▸ Galvo 1 / 2), set by the Scale and Galvo lens tests (Steve, 2026-12-18)
 
 /** Galvo 1's and galvo 2's Scale, %. */
 export type Scales = [number, number];

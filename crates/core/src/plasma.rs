@@ -135,7 +135,7 @@ fn check_torch(p: &PlasmaMachine) -> Result<(), String> {
 pub fn check(layer: &Layer, items: &[&Item], m: &Machine) -> Result<(), String> {
     let (c, p, name) = (&layer.plasma, &m.plasma, &layer.name);
     if m.controller != crate::machine::Controller::Grbl || m.motion != crate::machine::Motion::Gantry {
-        return Err("A plasma cutter needs a GRBL controller and a gantry. Change them in Laser Settings.".into());
+        return Err("A plasma cutter needs a GRBL controller and a gantry. Change them in Device Settings.".into());
     }
     if layer.mode != LayerMode::Line || items.iter().any(|i| matches!(i, Item::Image(_))) {
         return Err(format!("Layer '{name}': a plasma cutter only cuts lines. Set the layer to Cut or Line, or turn its output off."));

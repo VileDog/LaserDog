@@ -2,7 +2,7 @@
 // (.pidev), from scratch, a LightBurn file, another device file, or a laser already set up. It works on device.json
 // itself; the driver's settings form comes from its descriptor (pidev/drivers.ts). Saved devices go into Add
 // Laser's list like any other, and can be saved as a file to share or ship. In Add Laser it is "Set it up myself";
-// Laser Settings ▸ Edit Device… opens it on its own.
+// Device Settings ▸ Edit Device… opens it on its own.
 import { t as tr } from "../lib/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
@@ -645,7 +645,7 @@ function UsbIds({ ids, galvo, onChange }: { ids: { vid: string; pid: string }[];
 
 const PAGE_KIND: [string, string][] = [["number", tr("Number")], ["toggle", tr("On / off")], ["choice", tr("Choice")], ["text", tr("Text")], ["gcode", tr("G-code")]];
 
-/** The manufacturer's Laser Settings pages (tabs of their own in Laser Settings): sections of fields, as data. */
+/** The manufacturer's Device Settings pages (tabs of their own in Device Settings): sections of fields, as data. */
 function PagesEdit({ j, set }: { j: Json; set: (path: string, v: unknown) => void }) {
   const pages: Json[] = j.settingsPages ?? [];
   const put = (list: Json[]) => set("settingsPages", list.length ? list : undefined);
@@ -659,8 +659,8 @@ function PagesEdit({ j, set }: { j: Json; set: (path: string, v: unknown) => voi
   const parseOpts = (t: string): [string, string][] => t.split(",").map((x) => x.trim()).filter(Boolean).map((x) => { const [v, l] = x.split("=").map((y) => y.trim()); return [v, l || v]; });
   return (
     <div className="field">
-      <span className="field-label">{tr("Laser Settings pages of its own")}</span>
-      <div className="muted-text">{tr("Tabs in Laser Settings with the manufacturer's own settings. People see and change them there; PiLight keeps the values with the laser. On GRBL and other plain G-code lasers a field can also send G-code at the start or end of each job:")}{" "}<code>{tr("{value}")}</code>{" "}{tr("is the field's value, and the page's other number, on / off and choice fields go by their keys.")}</div>
+      <span className="field-label">{tr("Device Settings pages of its own")}</span>
+      <div className="muted-text">{tr("Tabs in Device Settings with the manufacturer's own settings. People see and change them there; PiLight keeps the values with the laser. On GRBL and other plain G-code lasers a field can also send G-code at the start or end of each job:")}{" "}<code>{tr("{value}")}</code>{" "}{tr("is the field's value, and the page's other number, on / off and choice fields go by their keys.")}</div>
       {pages.map((pg, pi) => (
         <div key={pi} className="device-custom">
           <div className="grid2">
@@ -951,7 +951,7 @@ function TextInput({ label, value, onChange, placeholder, disabled }: { label: s
   );
 }
 
-/** Laser Settings ▸ Edit Device…: the editor in a window of its own. */
+/** Device Settings ▸ Edit Device…: the editor in a window of its own. */
 export function LaserDeviceEditorWindow() {
   const open = useStore((s) => s.deviceEditor);
   if (!open) return null;
@@ -971,7 +971,7 @@ export function LaserDeviceEditorWindow() {
   );
 }
 
-/** Laser Settings ▸ Edit Device…: the laser's own device (the next version if the user made it, else a new device
+/** Device Settings ▸ Edit Device…: the laser's own device (the next version if the user made it, else a new device
  *  based on it), or one made from the laser's settings if it has none. */
 export async function editDeviceOf(m: Machine): Promise<void> {
   const { devicePackage } = await import("../lib/pidev/installed");
@@ -991,7 +991,7 @@ export async function editDeviceOf(m: Machine): Promise<void> {
 }
 
 
-/** Laser Settings ▸ Save to the Device (docs/PIDEV.md §11.4): a laser from the user's own device puts its settings
+/** Device Settings ▸ Save to the Device (docs/PIDEV.md §11.4): a laser from the user's own device puts its settings
  *  into that device, as its next version, so they are the device's values rather than the user's changes. The
  *  device's other parts (materials, pages, connections, layer fields) stay as they are. Returns the laser, now on the
  *  new version, or undefined if it couldn't. */

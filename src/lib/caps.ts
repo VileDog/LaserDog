@@ -32,7 +32,7 @@ export interface Caps {
   measure: MeasureKind;
   /** "center" measures: the lift position it reports on the bare bed, mm */
   bedZ: number;
-  /** its Auto focus setting gives a Focus button, so Laser Settings shows the switch */
+  /** its Auto focus setting gives a Focus button, so Device Settings shows the switch */
   autoFocusSetting: boolean;
   /** the camera its driver brings: on the head (aligned with the device's camera data), a field camera the laser
    *  straightens itself, or none (a camera of its own is then the laser's Camera setting) */
@@ -166,5 +166,5 @@ export function rotaryRefused(s: { connKind?: string | null; machine?: Machine |
   return !!m?.rotary?.enabled && s.connKind !== "virtual" && linkCaps(s).plannedJob && !capsFor(m).galvoRotary;
 }
 
-/** Lasers with a galvo card (JCZ, BSL…; not G-code galvos): their setup tools are in Laser Settings ▸ Advanced. */
+/** Lasers with a galvo card (JCZ, BSL…; not G-code galvos): their setup tools are in Device Settings ▸ Advanced. */
 export const galvoCard = (m: Machine) => m.motion === "galvo" && !capsFor(m).gcodeJobs;

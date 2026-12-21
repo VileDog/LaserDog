@@ -119,7 +119,7 @@ export function templateValueProblem(t: string, keys: string[]): string {
 
 const PAGE_KINDS = ["number", "text", "toggle", "choice", "gcode"];
 
-/** Problems with a device's Laser Settings pages (`settingsPages`, deviceTabs.ts `MakerPage`). */
+/** Problems with a device's Device Settings pages (`settingsPages`, deviceTabs.ts `MakerPage`). */
 export function pageProblems(pages: unknown): string[] {
   if (pages === undefined) return [];
   if (!Array.isArray(pages)) return ["settingsPages should be a list of pages"];

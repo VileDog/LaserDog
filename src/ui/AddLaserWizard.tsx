@@ -183,7 +183,7 @@ export function AddLaserWizard() {
                   <span>{tr("Test it step by step, or let PiLight record the app that works and learn from it.")}</span>
                 </button>
               </div>
-              <p className="muted-text wiz-restore">{tr("Have a backup from Laser Settings?")}{" "}<button className="link-btn" onClick={() => void openLaserBackup()}>{tr("Restore a laser from a backup…")}</button>
+              <p className="muted-text wiz-restore">{tr("Have a backup from Device Settings?")}{" "}<button className="link-btn" onClick={() => void openLaserBackup()}>{tr("Restore a laser from a backup…")}</button>
               </p>
             </>
           )}
@@ -210,7 +210,7 @@ export function AddLaserWizard() {
                 <span className="field-label">{tr("Name")}</span>
                 <input autoFocus value={name} onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && finish()} placeholder={tr("e.g. Workshop diode")} />
               </label>
-              <div className="muted-text">{tr("It's shown in the Laser panel. Change it any time in Laser Settings")}{trial ? tr(", and how the laser connects once you have it") : ""}.</div>
+              <div className="muted-text">{tr("It's shown in the Laser panel. Change it any time in Device Settings")}{trial ? tr(", and how the laser connects once you have it") : ""}.</div>
               {before && comesBack.length > 0 && (
                 <div className="wiz-variants">
                   <label className="toggle" title={tr("Untick it to start fresh, or if this is a different laser of the same model")}>
@@ -768,11 +768,11 @@ function connReady(m: Machine): boolean {
   return m.link === "usb" || isIp(m.address ?? "");
 }
 
-/** The wizard's Connection step; Laser Settings ▸ Machine ▸ Connection shows it too (`auto` off: no test by itself on
+/** The wizard's Connection step; Device Settings ▸ Machine ▸ Connection shows it too (`auto` off: no test by itself on
  *  opening the settings). */
 export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: (p: Partial<Machine>) => void; onTested: (ok: boolean | null) => void; auto?: boolean }) {
   const links = linksFor(m);
-  // in Laser Settings a laser saved before the wizard asked shows the connection it uses (`linkOf`)
+  // in Device Settings a laser saved before the wizard asked shows the connection it uses (`linkOf`)
   const guess = auto ? undefined : linkOf(m);
   const link = m.link && links[m.link] ? m.link : guess && links[guess] ? guess : undefined;
   const [ports, setPorts] = useState<{ name: string; desc: string }[]>([]);
@@ -803,7 +803,7 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
   };
   // lasers that don't connect get their fixed connection type; a laser with only one way to connect gets that one
   useEffect(() => {
-    if (!auto) return; // Laser Settings changes nothing by itself
+    if (!auto) return; // Device Settings changes nothing by itself
     const ls = Object.keys(links) as LinkKind[];
     if (!ls.length) up({ connKind: connKindsFor(m)[0][0], link: undefined, address: "" });
     else if (ls.length === 1 && !link) {
@@ -999,8 +999,8 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
           {!test && !canTest && <span className="muted-text">{link === "usb" ? tr("Choose the port to test it.") : tr("Enter the IP address to test it.")}</span>}
         </div>
       )}
-      {/* Laser Settings is that place, and has the rest beside it */}
-      {auto && <div className="muted-text">{tr("You can change this later in Laser Settings if the connection changes.")}</div>}
+      {/* Device Settings is that place, and has the rest beside it */}
+      {auto && <div className="muted-text">{tr("You can change this later in Device Settings if the connection changes.")}</div>}
       {auto && <Summary m={m} />}
     </div>
   );

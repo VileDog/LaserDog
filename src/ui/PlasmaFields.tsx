@@ -1,4 +1,4 @@
-// A layer's settings on a plasma cutter (in place of the laser's), and the cutter's own in Laser Settings.
+// A layer's settings on a plasma cutter (in place of the laser's), and the cutter's own in Device Settings.
 import { t } from "../lib/i18n";
 import { plasmaMachineOf, plasmaOf, type PlasmaCut, type PlasmaMachine, type PlasmaSide } from "../lib/plasma";
 import type { Layer, Machine } from "../lib/types";

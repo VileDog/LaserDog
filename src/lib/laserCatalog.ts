@@ -35,7 +35,7 @@ export interface CatalogModel {
   first?: boolean;
   /** xTool V2 models measured on a real machine: camera targets, red dot, Measure */
   xtool?: XtoolProfile;
-  /** the manufacturer's own Laser Settings pages (deviceTabs.ts) */
+  /** the manufacturer's own Device Settings pages (deviceTabs.ts) */
   pages?: import("./deviceTabs").MakerPage[];
   /** its device's picture (a data URL) */
   image?: string;
@@ -210,4 +210,4 @@ export function unverifiedModel(m: { maker?: string; model?: string } | null | u
 
 /** The wording shown beside an unverified laser and under the list. */
 export const UNVERIFIED = "unverified";
-export const UNVERIFIED_NOTE = "Unverified: nobody has told PiLight yet that this exact laser works with it. It uses PiLight's standard driver for its kind and should work; once you've run a job, Laser Settings lets you say how it went.";
+export const UNVERIFIED_NOTE = "Unverified: nobody has told PiLight yet that this exact laser works with it. It uses PiLight's standard driver for its kind and should work; once you've run a job, Device Settings lets you say how it went.";

@@ -1185,7 +1185,7 @@ struct MakerGalvo {
     cor_path: Option<String>,
 }
 
-/// Laser Settings ▸ Advanced ▸ Manufacturer's settings, step 1: read an EZCAD `markcfg` file (from the manufacturer's USB
+/// Device Settings ▸ Advanced ▸ Manufacturer's settings, step 1: read an EZCAD `markcfg` file (from the manufacturer's USB
 /// stick or download) and EZCAD.CFG's work area. The corrections file is step 2 (`jcz_load_cor`): the user
 /// chooses it, PiLight only suggests the one the settings name. Nothing on the laser changes.
 #[tauri::command]

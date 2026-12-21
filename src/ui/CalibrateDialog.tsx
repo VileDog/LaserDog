@@ -7,7 +7,7 @@
 //     the two mirrors' Scale (Steve, 2026-12-18).
 //   • Galvo lens: the 81-point lens test (GalvoCalibrate.tsx). Red dot (RedDotAlign.tsx) and Laser timing (DelayTest.tsx,
 //     JCZ / BSL cards) beside it. Galvo tabs show only on galvo-card lasers. All of them save to the laser as they go;
-//     Laser Settings ▸ Advanced keeps the numbers and opens this dialog at a tab (and takes what it saved into its own
+//     Device Settings ▸ Advanced keeps the numbers and opens this dialog at a tab (and takes what it saved into its own
 //     draft when it closes, so OK there doesn't undo it).
 //   • Camera: a camera over the bed (CameraAlign.tsx) is lined up with the burn itself.
 // A small picture of the bed (the photo, where the sheet goes, the squares and where they landed) follows the steps.
@@ -465,7 +465,7 @@ function RulerTab({ m, page }: { m: Machine; page: PageRef }) {
 
 // ---------------------------------------------------------------- a galvo's scale with a ruler
 
-/** Burn three squares one inside the other, measure them, save each mirror's Scale (Laser Settings ▸ Advanced). They
+/** Burn three squares one inside the other, measure them, save each mirror's Scale (Device Settings ▸ Advanced). They
  *  burn with everything else as set, a lens calibration too, so it can also check or trim one. */
 function GalvoScaleTab({ m, page }: { m: Machine; page: PageRef }) {
   const connected = useStore((s) => s.connected);
@@ -958,7 +958,7 @@ function CameraTab({ m, page, hasCalib, rms }: { m: Machine; page: PageRef; hasC
           ? t("Aligned to ±{acc}. The camera is lined up with where the laser burns.", { acc: fmtLenU(rms ?? 0, units, units === "in" ? 4 : 2) })
           : t("Burn nine squares on a letter sheet of black scratch paper and PiLight lines the camera (or a photo of the bed) up with them.")}
       </p>
-      <p className="muted-text">{t("A camera over the bed is lined up with where the laser burns, so it can't measure the laser's own offset and scale. For those, burn a square, measure it with a ruler and set Scale X / Y in Laser Settings.")}</p>
+      <p className="muted-text">{t("A camera over the bed is lined up with where the laser burns, so it can't measure the laser's own offset and scale. For those, burn a square, measure it with a ruler and set Scale X / Y in Device Settings.")}</p>
       <button className="btn" onClick={() => setState({ cameraAlignOpen: true })}>{hasCalib ? t("Align again…") : t("Align the camera…")}</button>
     </div>
   );

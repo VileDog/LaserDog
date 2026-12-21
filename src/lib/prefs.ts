@@ -1,5 +1,5 @@
 // Preferences (PiLight ▸ Preferences…): how the editor behaves, kept between
-// runs. Machine-specific settings live in Laser Settings instead.
+// runs. Machine-specific settings live in Device Settings instead.
 import { useSyncExternalStore } from "react";
 import { BED_SHADES, DEFAULT_THEME, type BedShade } from "./themes";
 import type { WheelMode } from "./wheel";
@@ -35,7 +35,7 @@ export interface Prefs {
   lightburnKeys: boolean;
   /** open Help ▸ Getting Started every time PiLight starts */
   welcomeEveryLaunch: boolean;
-  /** "Laser automatically connects" (Laser Settings ▸ Features; one setting for every laser): connect to the last
+  /** "Device automatically connects" (Device Settings ▸ Features; one setting for every laser): connect to the last
    * laser when PiLight starts, and to a laser as soon as it's picked in the Laser pane */
   autoConnect: boolean;
   /** sounds for the laser's events (PiLight#112; `sounds.ts`): all off by default */

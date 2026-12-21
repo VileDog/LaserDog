@@ -80,7 +80,7 @@ export function MachineDialog() {
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal machine-dialog">
         <header>
-          <h2>{isNew ? t("New laser") : m.kind === "plasma" ? t("Cutter Settings") : t("Laser Settings")}</h2>
+          <h2>{isNew ? (isPlasma(m) ? t("New device") : t("New device")) : m.kind === "plasma" ? t("Device Settings") : t("Device Settings")}</h2>
           <button className="icon-btn" onClick={close}>✕</button>
         </header>
         {!isNew && unverifiedModel(m) && !m.worksSent && <VerifyBanner m={m} set={setM} close={close} />}
@@ -111,10 +111,10 @@ export function MachineDialog() {
             <button className="btn" title={t("Open the laser device file it was set up from in the Laser Device Editor (or make one from these settings)")} onClick={() => void editDeviceOf(m)}>{t("Edit Device…")}</button>
           )}
           {!isNew && !m.virtualLaser && (
-            <button className="btn" onClick={() => void backUpLaser(m)} title={t("Save everything about this laser to a file: its settings, calibration, rotary, macros, name and connection, camera alignment and material settings. Keep it safe, or use it on another computer")}>{t("Back Up This Laser…")}</button>
+            <button className="btn" onClick={() => void backUpLaser(m)} title={m.kind === "plasma" ? t("Save everything about this device to a file: its settings, macros, name and material settings. Keep it safe, or use it on another computer") : t("Save everything about this device to a file: its settings, calibration, rotary, macros, name and connection, camera alignment and material settings. Keep it safe, or use it on another computer")}>{m.kind === "plasma" ? t("Back Up This Device…") : t("Back Up This Device…")}</button>
           )}
           {!m.virtualLaser && !isPlasma(m) && (
-            <button className="btn" onClick={() => setSharing(true)} title={t("Send these settings to PiLight, so this laser can be added to the Manufacturer / Model list for everyone")}>{t("Share This Laser…")}</button>
+            <button className="btn" onClick={() => setSharing(true)} title={t("Send these settings to PiLight, so this device can be added to the Manufacturer / Model list for everyone")}>{t("Share This Device…")}</button>
           )}
           {sharing && <ShareLaserDialog m={m} close={() => setSharing(false)} />}
           <span className="spacer" />
@@ -124,7 +124,7 @@ export function MachineDialog() {
             disabled={!m.name.trim()}
             onClick={() => {
               saveMachine({ ...m, name: m.name.trim() });
-              toast(isNew ? t("Added “{v}”.", { v: String(m.name.trim()) }) : t("Laser settings saved."));
+              toast(isNew ? t("Added “{v}”.", { v: String(m.name.trim()) }) : t("Device settings saved."));
               close();
             }}
           >
@@ -146,7 +146,7 @@ function VerifyBanner({ m, set, close }: { m: Machine; set: (m: Machine) => void
     setBusy(true);
     try {
       set(await sendWorks(m, { comment, contact }));
-      toast(t("Thanks! PiLight's developer has been told this laser works."));
+      toast(t("Thanks! PiLight's developer has been told this device works."));
     } catch (e) {
       toast(String(e), "error");
     } finally {
@@ -156,13 +156,13 @@ function VerifyBanner({ m, set, close }: { m: Machine; set: (m: Machine) => void
   return (
     <div className="verify-banner">
       <div>
-        <b>{t("Unverified laser.")}</b>{" "}
+        <b>{t("Unverified device.")}</b>{" "}
         {m.jobDone
           ? t("Nobody has told PiLight yet that the {maker} {model} works with it. Did your jobs go well?", { maker: String(m.maker), model: String(m.model) })
           : t("Nobody has told PiLight yet that the {maker} {model} works with it. Once you've tried it, say how it went here.", { maker: String(m.maker), model: String(m.model) })}
       </div>
       <div className="row">
-        <button className="btn primary" disabled={busy || open} onClick={() => setOpen(true)} title={t("Tell PiLight's developer this laser works, with any comments")}>{t("Test OK…")}</button>
+        <button className="btn primary" disabled={busy || open} onClick={() => setOpen(true)} title={t("Tell PiLight's developer this device works, with any comments")}>{t("Test OK…")}</button>
         <button className="btn" onClick={() => { close(); openLaserTest(m); }} title={t("A step-by-step test that sends PiLight a report of what happened")}>{t("Something's wrong…")}</button>
       </div>
       {open && (
@@ -207,7 +207,7 @@ function FinishPosition({ m, up }: DeviceTabProps) {
           <Num label={t("Finish Y")} unit="mm" value={f.y} min={y0} max={y0 + m.bedH} step={1} onChange={(y) => set({ y })} />
         </div>
       )}
-      {!!m.gcode?.end?.trim() && <div className="muted-text">{t("This laser's own End of job G-code (G-code page) decides where the head goes after a job. Frames use this setting.")}</div>}
+      {!!m.gcode?.end?.trim() && <div className="muted-text">{t("This device's own End of job G-code (G-code page) decides where the head goes after a job. Frames use this setting.")}</div>}
     </>
   );
 }
@@ -225,17 +225,17 @@ function MachinePage({ m, up }: DeviceTabProps) {
             <input value={m.name} onChange={(e) => up({ name: e.target.value })} />
           </label>
           <div className="grid2">
-            <Select<LaserKind> label={t(t("Laser"))} value={m.kind} onChange={(kind) => up(kind === "plasma" ? plasmaPatch(m) : isPlasma(m) ? { kind, fileOnly: false, connKind: undefined } : { kind })} options={[["diode", t("Diode")], ["co2", t("CO2")], ["fiber", t("Fiber")], ["mopa", t("MOPA fiber")], ["uv", t("UV")], ["plasma", t("Plasma")]]} />
+            <Select<LaserKind> label={t("Device type")} value={m.kind} onChange={(kind) => up(kind === "plasma" ? plasmaPatch(m) : isPlasma(m) ? { kind, fileOnly: false, connKind: undefined } : { kind })} options={[["diode", t("Diode")], ["co2", t("CO2")], ["fiber", t("Fiber")], ["mopa", t("MOPA fiber")], ["uv", t("UV")], ["plasma", t("Plasma")]]} />
             <Select<Machine["motion"]> label={t(t("Motion"))} value={m.motion} onChange={(motion) => up({ motion })} options={[["gantry", t("Gantry (XY)")], ["galvo", t("Galvo (scan head)")]]} />
             <Select<Controller> label={t(t("Controller"))} value={m.controller} onChange={(controller) => up({ controller })} options={[["grbl", t("GRBL / grblHAL")], ["xtool", "xTool"], ["ruida", t("Ruida")], ["topwisdom", "TopWisdom"], ["trocen", "Trocen"], ["bjjcz", t("BJJCZ / EZCAD")], ["bsl", t("BSL galvo")]]} />
-            <Num label={t(t("Laser power"))} unit="W" value={m.watts} min={0.1} step={1} onChange={(watts) => up({ watts })} hint={t(t("Optical output — used when simulating and for reference"))} />
+            {!isPlasma(m) && <Num label={t("Laser power")} unit="W" value={m.watts} min={0.1} step={1} onChange={(watts) => up({ watts })} hint={t("Optical output — used when simulating and for reference")} />}
           </div>
         </section>
         <section>
           <h3>{t("Features")}</h3>
-          {/* only switches that change something on this laser */}
+          {/* only switches that change something on this device */}
           {capsFor(m).autoFocusSetting ? (
-            <Toggle label={t("Auto focus")} value={!!m.autoFocus} onChange={(autoFocus) => up({ autoFocus })} hint={t("The laser can find its own focus: a Focus button appears next to Frame when it's connected over USB")} />
+            <Toggle label={t("Auto focus")} value={!!m.autoFocus} onChange={(autoFocus) => up({ autoFocus })} hint={t("The device can find its own focus: a Focus button appears next to Frame when it's connected over USB")} />
           ) : capsFor(m).measure !== "none" ? (
             <div className="feature-note muted-text">{t("Measures the material and focuses itself (Measure, in the Laser pane)")}</div>
           ) : null}
@@ -257,7 +257,7 @@ function MachinePage({ m, up }: DeviceTabProps) {
             </>
           )}
           <Toggle label={t("Home when connected")} value={!!m.homeOnConnect} onChange={(homeOnConnect) => up({ homeOnConnect, homeChosen: true })} hint={t("PiLight homes the head as soon as it connects (needs limit switches)")} />
-          <Toggle label={t("Laser automatically connects")} value={prefs.autoConnect} onChange={(autoConnect) => setPrefs({ ...getPrefs(), autoConnect })} hint={t("When PiLight opens and when you switch lasers in the Laser pane. One setting for all your lasers")} />
+          <Toggle label={t("Device automatically connects")} value={prefs.autoConnect} onChange={(autoConnect) => setPrefs({ ...getPrefs(), autoConnect })} hint={t("When PiLight opens and when you switch to another device. One setting for all your devices")} />
           {m.maker && !m.device && <div className="muted-text">{m.maker} {m.model}</div>}
         </section>
       </div>
@@ -291,13 +291,13 @@ function MotionPage({ m, up }: DeviceTabProps) {
           </div>
           {m.motion === "gantry" && (
             <div className="grid2">
-              <Num label={t("Scale X")} unit="%" value={m.scaleXPct ?? 0} step={0.1} min={-50} max={50} onChange={(scaleXPct) => up({ scaleXPct })} hint={t("If the laser burns sizes wrong, stretch everything it does: a 100 mm line that burns 98 mm long needs +2.04 %. 0 = as drawn")} />
+              <Num label={t("Scale X")} unit="%" value={m.scaleXPct ?? 0} step={0.1} min={-50} max={50} onChange={(scaleXPct) => up({ scaleXPct })} hint={t("If sizes come out wrong, stretch everything the device does: a 100 mm line that comes out 98 mm long needs +2.04 %. 0 = as drawn")} />
               <Num label={t("Scale Y")} unit="%" value={m.scaleYPct ?? 0} step={0.1} min={-50} max={50} onChange={(scaleYPct) => up({ scaleYPct })} hint={t("The same front to back: drawn ÷ burned − 1, in %. Measured from the origin corner")} />
             </div>
           )}
           {m.motion === "gantry" && (
             <div className="grid2">
-              <Num label={t("Offset X")} unit="mm" value={m.offsetX ?? 0} step={0.1} min={-50} max={50} onChange={(offsetX) => up({ offsetX })} hint={t("If the laser burns to one side of where you placed the design, move everything it does: a burn 1 mm too far right needs −1. Tools ▸ Calibrate Laser… measures it")} />
+              <Num label={t("Offset X")} unit="mm" value={m.offsetX ?? 0} step={0.1} min={-50} max={50} onChange={(offsetX) => up({ offsetX })} hint={t("If the job lands to one side of where you placed the design, move everything the device does: a job 1 mm too far right needs −1. Tools ▸ Calibrate Laser… measures it")} />
               <Num label={t("Offset Y")} unit="mm" value={m.offsetY ?? 0} step={0.1} min={-50} max={50} onChange={(offsetY) => up({ offsetY })} hint={t("The same front to back: + moves the burn towards the front")} />
             </div>
           )}
@@ -322,7 +322,7 @@ function MotionPage({ m, up }: DeviceTabProps) {
           <div className="row">
             {capsFor(m).jobZ
               ? <Toggle label={t("Motorized Z (head or bed)")} value={m.zAxis} onChange={(zAxis) => up({ zAxis })} hint={t("Lets layers set a focus offset and step down each pass. Moves are relative to {v}", { v: String(m.options?.jobZ === "focus" ? t("where the laser focused when you last pressed Measure") : t("wherever focus is when the job starts")) })} />
-              : <div className="muted-text">{t("PiLight can't move this laser's Z during a job yet.")}</div>}
+              : <div className="muted-text">{t("PiLight can't move this device's Z during a job yet.")}</div>}
             {m.zAxis && capsFor(m).jobZ && !capsFor(m).galvoCard && m.options?.jobZ !== "focus" && <Toggle label={t("Reverse Z")} value={m.zReverse} onChange={(zReverse) => up({ zReverse })} hint={t("Turn on if going deeper into the material is +Z on this machine (the bed moves up), rather than −Z (the head moves down)")} />}
           </div>
           {m.zAxis && m.galvo && capsFor(m).jobZ && capsFor(m).galvoCard && (
@@ -441,7 +441,7 @@ function ConnectionSection({ m, up }: DeviceTabProps) {
     <section>
       <h3>{t("Connection")}</h3>
       {connected
-        ? <div className="muted-text">{t("Disconnect the laser to change how it connects.")}</div>
+        ? <div className="muted-text">{t("Disconnect the device to change how it connects.")}</div>
         : <ConnectStep m={m} up={up} onTested={() => {}} auto={false} />}
     </section>
   );
@@ -485,7 +485,7 @@ function ControllerSection({ m, up }: DeviceTabProps) {
             <button className="btn small" disabled={!connected || sim || reading} onClick={readController} title={t("Send $$ and fill in the work area, max power, speed and acceleration")}>
               {reading ? t("Reading…") : t("Read from controller ($$)")}
             </button>
-            {(!connected || sim) && <span className="muted-text">{t("Connect to the laser first.")}</span>}
+            {(!connected || sim) && <span className="muted-text">{t("Connect to the device first.")}</span>}
           </div>
         </>
       )}
@@ -606,7 +606,7 @@ function GcodeTab({ m, up }: DeviceTabProps) {
             label={t("Jobs are saved as files")}
             value={!!m.fileOnly}
             onChange={(fileOnly) => up({ fileOnly, connKind: fileOnly ? "file" : m.connKind === "file" ? undefined : m.connKind })}
-            hint={t("For lasers that take a G-code file sent with the manufacturer's app or a card, rather than a live connection")}
+            hint={t("For devices that take a G-code file sent with the manufacturer's app or a card, rather than a live connection")}
           />
         </section>}
       </div>
@@ -626,7 +626,7 @@ export const DEFAULT_GALVO: GalvoSettings = {
 };
 
 /** Galvo lasers: the scan head and the laser source, as LightBurn's "Galvo and Basic Settings" and
- * "Ports and Laser Settings" pages. A catalog entry or a LightBurn device file fills them in. */
+ * "Ports and Device Settings" pages. A catalog entry or a LightBurn device file fills them in. */
 /** What Calibrate Laser… saves (offset and scale, the galvo's mirror scales, lens correction, red dot and delays), from the saved
  *  laser onto `m`. */
 function withCalibration(m: Machine, newLens: boolean): Machine {
@@ -679,8 +679,8 @@ function LensCalibration({ m, up }: DeviceTabProps) {
       {!g.cor && !c && <div className="muted-text">{t("None")}</div>}
       {calStale(m) && <div className="galvo-cal-warn">{t("Settings on this page have changed since: calibrate again (Tools ▸ Calibrate Laser…).")}</div>}
       <div className="row">
-        {files && <button className="btn small" onClick={load} title={t("A .cor file: from the laser's USB stick, the manufacturer's download, or saved here. It replaces the calibration this laser has now")}>{t("Load…")}</button>}
-        {files && <button className="btn small" disabled={!g.cor && !c} onClick={save} title={t("Everything here as one .cor file, to load again later, or for EZCAD or LightBurn on this laser")}>{t("Save…")}</button>}
+        {files && <button className="btn small" onClick={load} title={t("A .cor file: from the device's USB stick, the manufacturer's download, or saved here. It replaces the calibration this device has now")}>{t("Load…")}</button>}
+        {files && <button className="btn small" disabled={!g.cor && !c} onClick={save} title={t("Everything here as one .cor file, to load again later, or for EZCAD or LightBurn on this device")}>{t("Save…")}</button>}
         <button className="btn small" disabled={!g.cor && !c} onClick={() => up({ galvo: { ...g, cor: null, correction: null } })} title={t("Clears the correction file and the calibration. Each mirror's Scale stays")}>{t("Remove")}</button>
       </div>
     </section>

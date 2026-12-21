@@ -158,7 +158,7 @@ export interface AppState {
    *  `runBy` skips the question what should run the laser */
   laserTest: { machine: Machine | null; runBy?: "pilight" } | null;
   materialTestOpen: boolean;
-  /** Help ▸ Setup Checklist… (galvo-card lasers: in Laser Settings ▸ Advanced) */
+  /** Help ▸ Setup Checklist… (galvo-card lasers: in Device Settings ▸ Advanced) */
   setupOpen: boolean;
   /** Tools ▸ Offset Shapes… dialog */
   offsetOpen: boolean;
@@ -168,7 +168,7 @@ export interface AppState {
   arrayAsk: "array" | "nest" | null;
   /** the machine being edited in Machine Settings (null = closed) */
   machineDraft: Machine | null;
-  /** the Laser Device Editor on its own (Laser Settings ▸ Edit Device…): what it starts from */
+  /** the Laser Device Editor on its own (Device Settings ▸ Edit Device…): what it starts from */
   deviceEditor: { start: { json: any; files: Record<string, unknown> } | null } | null; // eslint-disable-line @typescript-eslint/no-explicit-any
   /** the Laser Devices window is open (nothing opens it since File ▸ Laser Devices… was removed, 2026-12-07) */
   deviceList: boolean;

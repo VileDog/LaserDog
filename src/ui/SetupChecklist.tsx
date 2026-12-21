@@ -1,10 +1,10 @@
 // Setup checklist: the things to do once with a new laser, in order, each with what to look for, a button that opens
 // the tool, a tick (dated) and a note.
-// - Galvo-card lasers (JCZ, BSL): field calibration, red dot, laser timing, then scale. It lives in Laser Settings ▸ Advanced
+// - Galvo-card lasers (JCZ, BSL): field calibration, red dot, laser timing, then scale. It lives in Device Settings ▸ Advanced
 //   ("Setup Checklist…"); its buttons open Calibrate Laser… at the matching tab (hiding the list meanwhile).
 // - Every other laser: the laser test, focus, a material test, the camera. Help ▸ Setup Checklist… for the laser
 //   picked in the Laser panel; it's drawn in the window (not a portal) before the tools' own dialogs, so they open over it.
-// Help ▸ Setup Checklist… on a galvo-card laser opens Laser Settings at Advanced with its checklist open (`setupOpen`).
+// Help ▸ Setup Checklist… on a galvo-card laser opens Device Settings at Advanced with its checklist open (`setupOpen`).
 // Ticks and notes are kept per laser id in setup-checks.json in the app data folder (not in the laser's settings:
 // they're the user's own record, and sharing a laser doesn't carry them).
 import { t } from "../lib/i18n";
@@ -114,7 +114,7 @@ export function seenDone(m: Machine, s: { library: { entries: { machineId: strin
   return out;
 }
 
-/** The list itself. `portal`: over everything (inside Laser Settings); otherwise drawn where it's placed. */
+/** The list itself. `portal`: over everything (inside Device Settings); otherwise drawn where it's placed. */
 export function ChecklistDialog({ m, open, onClose, portal = true }: { m: Machine; open: (id: CheckId) => void; onClose: () => void; portal?: boolean }) {
   const [mine, setMine] = useState<Partial<Record<CheckId, Check>>>({});
   useEffect(() => { load().then((s) => setMine(s[m.id] ?? {})); }, [m.id]);

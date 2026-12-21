@@ -386,7 +386,7 @@ fn custom_gcode(out: &mut String, m: &Machine, l: &crate::model::Layer, before: 
     }
 }
 
-/// The G-code the manufacturer's Laser Settings pages send at the job's start (or end), with the laser's values.
+/// The G-code the manufacturer's Device Settings pages send at the job's start (or end), with the laser's values.
 fn page_gcode(out: &mut String, m: &Machine, at: &str) {
     for p in m.page_sends.iter().filter(|p| p.at == at) {
         template_lines(out, &p.key, &p.gcode, &p.values);

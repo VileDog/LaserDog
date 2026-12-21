@@ -9,7 +9,7 @@
 //! Over USB the controller is an FTDI serial port (0403:6001). The same scrambled commands go down it with no checksum
 //! and no acknowledgements (the port's hardware flow control holds PiLight back), and a question's answer comes back as
 //! 9 bytes. The key can't be found there: a question scrambled with the wrong key can read as the start of a command
-//! that acts, so PiLight uses the key chosen in Laser Settings, else 88 (most controllers), as other Ruida programs do.
+//! that acts, so PiLight uses the key chosen in Device Settings, else 88 (most controllers), as other Ruida programs do.
 //!
 //! How a job starts is the laser's `jobStart` option: "panel" (default) stores it on the controller and the user starts
 //! it at the laser's panel; "run" sends it to run at once.
@@ -220,8 +220,8 @@ fn open_usb(port: &str, key: Option<u8>) -> Result<(Link_, About), String> {
 fn usb_link(port: Box<dyn UsbPort>, name: &str, key: Option<u8>) -> Result<(Link_, About), String> {
     let mut l = Link_ { wire: Wire::Usb { port, name: name.into() }, key: key.unwrap_or(ruida::MAGICS[0]), early: Vec::new() };
     let card = l.get(ruida::MEM_CARD).map_err(|e| {
-        let k = if key.is_some() { "the controller key chosen in Laser Settings" } else { "key 88, which most controllers use" };
-        format!("No Ruida answered on {name}: {}. Check that the laser is on and this is its port. PiLight asked with {k}: if the laser's controller uses another, choose it in Laser Settings ▸ Machine & Work Area ▸ Controller key.", e.text())
+        let k = if key.is_some() { "the controller key chosen in Device Settings" } else { "key 88, which most controllers use" };
+        format!("No Ruida answered on {name}: {}. Check that the laser is on and this is its port. PiLight asked with {k}: if the laser's controller uses another, choose it in Device Settings ▸ Machine & Work Area ▸ Controller key.", e.text())
     })?;
     let about = l.about(card);
     Ok((l, about))
@@ -454,7 +454,7 @@ fn run_ruida<R: Runtime>(app: AppHandle<R>, rx: Receiver<Cmd>, link: Link_, abou
     h.console("info", format!("Connected to a {} at {} (key {:02X}).", about.name(), link.place(), about.key));
     h.console("info", "PiLight's Ruida support is new. Stay at the laser, and try a small job at low power first.".into());
     if let Some((w, d)) = about.bed.filter(|(w, d)| (w - m.bed_w).abs() > 1.0 || (d - m.bed_h).abs() > 1.0) {
-        h.console("error", format!("The laser says its work area is {w:.0} × {d:.0} mm, but PiLight has {:.0} × {:.0} mm. Change it in Laser Settings ▸ Machine & Work Area, or jobs will land in the wrong place.", m.bed_w, m.bed_h));
+        h.console("error", format!("The laser says its work area is {w:.0} × {d:.0} mm, but PiLight has {:.0} × {:.0} mm. Change it in Device Settings ▸ Machine & Work Area, or jobs will land in the wrong place.", m.bed_w, m.bed_h));
     }
     let now = Instant::now();
     let mut s = RuidaSession { link, job: Job::None, frame: None, paused: false, busy: false, moving: false, pos: None, m: Box::new(m), heard: now, asked: now - Duration::from_secs(1), homing: None };

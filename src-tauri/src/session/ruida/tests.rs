@@ -56,7 +56,7 @@ impl UsbPort for UsbEnd {
     }
 }
 
-/// The same, with the stand-in on a USB cable (`key`: the one chosen in Laser Settings, if any).
+/// The same, with the stand-in on a USB cable (`key`: the one chosen in Device Settings, if any).
 fn rig_usb(key: u8, chosen: Option<u8>) -> Rig {
     let (sim, end) = Sim::usb(key, (900.0, 600.0));
     let (link, about) = usb_link(Box::new(end), "/dev/cu.usbserial-test", chosen).unwrap();

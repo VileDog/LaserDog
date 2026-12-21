@@ -177,7 +177,7 @@ struct XtoolGcode {
 /// The G-code an xTool D-series or S1 starts and ends a job with.
 pub fn xtool_dialect(job: &Job, m: &Machine) -> Result<crate::gcode::Dialect, String> {
     use crate::gcode::{num, Dialect};
-    // Laser Settings ▸ G-code ▸ End of job replaces the park, as on GRBL
+    // Device Settings ▸ G-code ▸ End of job replaces the park, as on GRBL
     let end = crate::machine::GcodeBlocks::lines(&m.gcode.end);
     let origin = if m.home_first { vec!["M28".to_string(), "G92 X0 Y0".into()] } else { vec!["G92 X0 Y0".into()] };
     match m.family.as_str() {

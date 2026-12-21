@@ -695,7 +695,7 @@ export function LayersPanel() {
           {!has("zStep") && machine?.motion === "galvo" && layer.mode === "image" && layer.dither === "slices" && (
             <div className="muted-text layer-tool-note">
               {capsFor(machine).jobZ
-                ? t("To step the focus down as the relief gets deeper, turn on Motorized Z in Laser Settings.")
+                ? t("To step the focus down as the relief gets deeper, turn on Motorized Z in Device Settings.")
                 : t("PiLight can't step this laser's focus down during a job yet. For a deep relief, lower it by hand between runs.")}
             </div>
           )}

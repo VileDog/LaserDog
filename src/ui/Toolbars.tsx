@@ -50,7 +50,7 @@ const CMDS: Partial<Record<ToolbarId, Cmd[]>> = {
   ],
   settings: [
     { id: "app.prefs", title: t("Preferences…") },
-    { id: "app.settings", title: t("Laser Settings…"), more: t(": work area, origin, power and speed limits") },
+    { id: "app.settings", title: t("Device Settings…"), more: t(": work area, origin, power and speed limits") },
     { id: "tools.calibrate", title: t("Calibrate Laser…: line the burn up with the camera, or correct a galvo's lens"), needs: "laser" },
     { id: "tools.materialTest", title: t("Material Test…: a grid of squares at different speeds and powers, to find the right settings") },
   ],

@@ -2,7 +2,7 @@ import { itemBox, unionBox } from "./geom";
 import type { Doc, FinishAt, Machine, Pt } from "./types";
 import { workArea } from "./workArea";
 
-/** GRBL lasers can frame with a faint beam (Laser Settings ▸ "Frame with the laser on low"): the user asked for 1–2 %;
+/** GRBL lasers can frame with a faint beam (Device Settings ▸ "Frame with the laser on low"): the user asked for 1–2 %;
  *  more than this would burn, so the field stops here. */
 export const FRAME_POWER_MAX = 5;
 
@@ -45,7 +45,7 @@ export function galvoRotaryLoop(loop: [number, number][], m: Machine): [number, 
   });
 }
 
-/** A laser's finish position (Laser Settings ▸ "Return to finish position"). Unset: its zero, as PiLight's jobs have
+/** A laser's finish position (Device Settings ▸ "Return to finish position"). Unset: its zero, as PiLight's jobs have
  *  always ended; a Ruida is left to do as its own settings say. The Rust side: `Machine::rest_at`. */
 export const finishOf = (m: Pick<Machine, "finishAt" | "controller">): FinishAt => m.finishAt ?? { on: m.controller !== "ruida", x: 0, y: 0 };
 

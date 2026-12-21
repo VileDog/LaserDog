@@ -212,7 +212,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         file = file
             .separator()
             .item(&item(app, "app.prefs", &tr("Preferences…"), Some("Ctrl+,"))?)
-            .item(&item(app, "app.settings", &tr("Laser Settings…"), Some("Ctrl+Shift+,"))?)
+            .item(&item(app, "app.settings", &tr("Device Settings…"), Some("Ctrl+Shift+,"))?)
             .item(&item(app, "laser.add", &tr("Add Laser…"), None)?)
             .separator()
             // goes through the UI so unsaved changes can be saved first
@@ -354,7 +354,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
                 .item(&item(app, "app.updates", &tr("Check for Updates…"), None)?)
                 .separator()
                 .item(&item(app, "app.prefs", &tr("Preferences…"), Some("Cmd+,"))?)
-                .item(&item(app, "app.settings", &tr("Laser Settings…"), Some("Cmd+Shift+,"))?)
+                .item(&item(app, "app.settings", &tr("Device Settings…"), Some("Cmd+Shift+,"))?)
             .item(&item(app, "laser.add", &tr("Add Laser…"), None)?)
                 .separator()
                 .services_with_text(tr("Services"))

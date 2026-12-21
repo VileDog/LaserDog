@@ -224,7 +224,7 @@ async function tryConnect(): Promise<string> {
   const link = realLink(s);
   if (link.connKind === "file") return void exportMachineFile(), "";
   // a network laser whose address was never set: nothing to try
-  if (!link.address && linkOf({ ...s.machine, ...link }) !== "usb") return t("It has no network address yet. Set it in Laser Settings ▸ Machine ▸ Connection.");
+  if (!link.address && linkOf({ ...s.machine, ...link }) !== "usb") return t("It has no network address yet. Set it in Device Settings ▸ Machine ▸ Connection.");
   try {
     let address = link.address;
     if (link.connKind === "serial") {
@@ -596,7 +596,7 @@ async function frameJobNow(opts: { laserOff?: boolean }) {
     // Trace the loop starting at the point nearest the head, so each side is
     // drawn once and the head finishes exactly where it began (in
     // Current-position mode that point is the job's anchor — no doubled side).
-    // with the red dot: the head goes where the dot then lands on the outline (Laser Settings ▸ Red dot or crosshair)
+    // with the red dot: the head goes where the dot then lands on the outline (Device Settings ▸ Red dot or crosshair)
     const [ox, oy] = dotFrames(m) ? [m.redDot!.x, m.redDot!.y] : [0, 0];
     const loop = (
       s.frameMode === "outline" && hull && hull.length >= 3
@@ -620,7 +620,7 @@ async function frameJobNow(opts: { laserOff?: boolean }) {
   }
   // xTool jobs start with G92 X0 Y0 at the head's position, so a frame must
   // use the same origin and return there, or the next job would shift.
-  // GRBL lasers (and the virtual laser, a GRBL simulation) may frame with a faint beam (Laser Settings ▸ "Frame with the laser on low")
+  // GRBL lasers (and the virtual laser, a GRBL simulation) may frame with a faint beam (Device Settings ▸ "Frame with the laser on low")
   const end = frameEnd(m, startMode(m), st?.hasPos ? [st.mx, st.my] : null, tm(m.startFrom?.userX ?? 0, m.startFrom?.userY ?? 0) as [number, number]);
   // a frame on the A axis has already turned the object back to where it began
   const back = end ? [`G0 X${end[0].toFixed(3)}${r?.enabled && r.axis === "a" ? "" : ` Y${end[1].toFixed(3)}`}`] : [];
@@ -654,7 +654,7 @@ export const canAutoFocus = (s = getState()) => linkCaps(s).autoFocus;
 
 export async function focusLaser() {
   const s = getState();
-  if (!s.connected || !s.machine) return toast(t("Connect to the laser first."), "error");
+  if (!s.connected || !s.machine) return toast(t("Connect to the device first."), "error");
   setState({ measuring: true });
   try {
     await api.measureHeight(s.session, { x: 0, y: 0 }, placedMachine(s.machine), { kind: "sensor" });
@@ -716,7 +716,7 @@ export function rotaryLine(surface: number, feed: number) {
 /** Move pane, rotary on: turn the object by `step` mm of its surface (dir −1 = ▲, +1 = ▼). */
 export function rotaryJog(dir: 1 | -1, step: number, feed: number) {
   const s = getState();
-  if (!s.machine || !s.connected) return toast(t("Connect to the laser first."), "error");
+  if (!s.machine || !s.connected) return toast(t("Connect to the device first."), "error");
   api.sendLine(getState().session, rotaryLine(dir * step, feed)).catch((e) => toast(String(e), "error"));
 }
 
@@ -724,7 +724,7 @@ export function rotaryJog(dir: 1 | -1, step: number, feed: number) {
  * A correct setup brings a mark on the object right round to where it started. */
 export function rotaryTest() {
   const s = getState();
-  if (!s.machine || !s.connected) return toast(t("Connect to the laser first."), "error");
+  if (!s.machine || !s.connected) return toast(t("Connect to the device first."), "error");
   // galvo cards turn the motor by steps: one turn of the roller / chuck, then back
   if (s.machine.motion === "galvo") {
     const per = rotarySteps(s.machine.rotary);

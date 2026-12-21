@@ -1,6 +1,6 @@
 // Which laser-specific layer fields a laser shows, and each field's range (docs/PIDEV.md §5): its driver's fields
 // for its kind and motion, then its device file's changes (hide / show / ranges), then the laser's own settings
-// (no power control, a Z axis, the galvo's frequency range and top speed as set in Laser Settings). The layer pane
+// (no power control, a Z axis, the galvo's frequency range and top speed as set in Device Settings). The layer pane
 // asks this instead of checking controllers, and jobs are held to these ranges before they're sent.
 import { t } from "../i18n";
 import { capsFor } from "../caps";
@@ -73,7 +73,7 @@ export function layerFieldsFor(m: Machine | null | undefined): LayerFields {
     has: (k) => !hidden.has(k) && (!LASER_FIELDS.includes(k) || listed.has(k)),
     range: (k) => {
       let r = narrow(d?.layerFields.limits[k] ?? {}, lf.ranges?.[k]);
-      // the galvo's own values, as set in Laser Settings (a device's ranges arrive there when the laser is added)
+      // the galvo's own values, as set in Device Settings (a device's ranges arrive there when the laser is added)
       if (k === "speed" && xg?.maxSpeed) r = { ...r, max: r.max !== undefined ? Math.min(r.max, xg.maxSpeed) : xg.maxSpeed };
       if (k === "frequency" && galvo?.maxFreqKhz) r = { ...r, min: galvo.minFreqKhz || r.min, max: galvo.maxFreqKhz };
       return r;

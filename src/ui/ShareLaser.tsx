@@ -1,4 +1,4 @@
-// Laser Settings ▸ Share This Laser…: send a configured laser's settings to PiLight so it can join the
+// Device Settings ▸ Share This Laser…: send a configured laser's settings to PiLight so it can join the
 // Manufacturer / Model list (or save them as a file). Only the maker, model and type go public; the settings
 // and the email stay in PiLight's private reports (`sharedLasers.ts` says what's left out).
 import { t } from "../lib/i18n";
@@ -104,7 +104,7 @@ export function ShareLaserDialog({ m, close }: { m: Machine; close: () => void }
               />
             )}
             <div className="share-what muted-text">
-              <b>{t("What's sent:")}</b>{" "}{t("the work area, speeds, controller and connection type")}{m.motion === "galvo" ? t(", the scan head settings") : ""}{t(", the Laser Settings pages and macros")}{usb ? t(", the USB card's name ({maker} {product})", { maker: String(usb.maker), product: String(usb.product) }) : ""}
+              <b>{t("What's sent:")}</b>{" "}{t("the work area, speeds, controller and connection type")}{m.motion === "galvo" ? t(", the scan head settings") : ""}{t(", the Device Settings pages and macros")}{usb ? t(", the USB card's name ({maker} {product})", { maker: String(usb.maker), product: String(usb.product) }) : ""}
               {withMaterials && materials.length ? t(", and your {length} material setting{s}", { length: String(materials.length), s: String(materials.length === 1 ? "" : "s") }) : ""}.{" "}
               {m.galvo?.cor ? (t("Its lens corrections and any field calibration you made are included, so the next person's laser comes ready to burn.") + " ") : ""}{t("Not sent: your computer's connection details or the laser's name. Only the manufacturer, model and type appear in public.")}</div>
             <div className="row">

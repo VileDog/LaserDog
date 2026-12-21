@@ -1,5 +1,5 @@
 // Unverified lasers: catalog models nobody has confirmed with PiLight yet. After a job finishes on one, PiLight asks
-// once (a note, and a banner in Laser Settings) whether it works; "It works" sends a one-line report to PiLight's
+// once (a note, and a banner in Device Settings) whether it works; "It works" sends a one-line report to PiLight's
 // report service (maker, model, PiLight version, system, connection: nothing personal, no settings).
 import { t } from "./i18n";
 import { api } from "./api";
@@ -25,7 +25,7 @@ export function watchFirstJobs() {
     if (!m || m.jobDone || simulating(getState())) return;
     keep({ ...m, jobDone: true });
     if (unverifiedModel(m) && !m.worksSent)
-      toast(t("First job done on the {maker} {model}. This model isn't verified with PiLight yet: if it went well, say so in Laser Settings.", { maker: String(m.maker), model: String(m.model) }));
+      toast(t("First job done on the {maker} {model}. This model isn't verified with PiLight yet: if it went well, say so in Device Settings.", { maker: String(m.maker), model: String(m.model) }));
   });
 }
 

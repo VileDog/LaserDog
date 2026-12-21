@@ -1,4 +1,4 @@
-// Back Up This Laser… (Laser Settings) and putting it back (the user, 2026-12-13: "save a local copy of the laser
+// Back Up This Laser… (Device Settings) and putting it back (the user, 2026-12-13: "save a local copy of the laser
 // configuration that I can move to backup storage"). One file, `.pilaser` (JSON): the laser whole, with its name and
 // connection, its camera alignment and its material settings. Share This Laser's `.pidev` describes a model for someone
 // else and leaves those out. Never in it: xTool pairing tokens (xtool-pairing.json), which aren't the laser's settings.

@@ -97,7 +97,7 @@ pub struct Machine {
     pub options: std::collections::BTreeMap<String, String>,
     /// layer fields of the laser's own (GRBL devices, docs/PIDEV.md §6.2): G-code sent around each layer
     pub custom_fields: Vec<CustomField>,
-    /// G-code from the manufacturer's Laser Settings pages (docs/PIDEV.md §11.6), with this laser's values; the app
+    /// G-code from the manufacturer's Device Settings pages (docs/PIDEV.md §11.6), with this laser's values; the app
     /// fills it in just before a job
     pub page_sends: Vec<PageSend>,
     /// Manufacturer and model, for showing; drivers never branch on them (docs/PIDEV.md §6.3)
@@ -141,7 +141,7 @@ pub struct CustomSend {
     pub gcode_after: String,
 }
 
-/// G-code a field on a manufacturer's Laser Settings page sends with every job: at its "start" or "end". `{…}` is
+/// G-code a field on a manufacturer's Device Settings page sends with every job: at its "start" or "end". `{…}` is
 /// worked out from `values` (the page's numbers, `value` for the field's own).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
 #[serde(rename_all = "camelCase", default)]
@@ -153,7 +153,7 @@ pub struct PageSend {
 }
 
 /// A galvo laser's scan head and laser source, as LightBurn's "Galvo and Basic Settings" and
-/// "Ports and Laser Settings" pages describe them. Drivers for galvo cards (BSL, EZCAD) use them;
+/// "Ports and Device Settings" pages describe them. Drivers for galvo cards (BSL, EZCAD) use them;
 /// a catalog entry fills them in so people needn't. Speeds mm/s, delays µs, distances mm.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]

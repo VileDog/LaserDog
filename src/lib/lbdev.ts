@@ -60,7 +60,7 @@ function readDevice(d: Record<string, unknown>): LbDevice {
   if (patch.motion !== "galvo") {
     const right = d.MirrorX === true, rear = d.MirrorY === true;
     patch.origin = rear ? (right ? "rearRight" : "rearLeft") : "frontLeft";
-    if (right && !rear) notes.push("Its origin is at the front right; PiLight places it at the front left. Check the origin in Laser Settings.");
+    if (right && !rear) notes.push("Its origin is at the front right; PiLight places it at the front left. Check the origin in Device Settings.");
     found.push(`origin ${{ rearRight: "rear right", rearLeft: "rear left", frontLeft: "front left", center: "center" }[patch.origin]}`);
   }
 

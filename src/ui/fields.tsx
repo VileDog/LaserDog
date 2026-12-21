@@ -10,7 +10,7 @@ interface NumProps {
   label: string;
   /** internal unit: "mm" fields follow the inch / mm preference, "mm/s" fields the laser's speed unit */
   unit?: string;
-  /** speed unit to show instead of the current laser's (Laser Settings shows the laser being edited) */
+  /** speed unit to show instead of the current laser's (Device Settings shows the laser being edited) */
   speedUnit?: SpeedUnit;
   value: number;
   onChange: (v: number) => void;

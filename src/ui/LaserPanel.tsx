@@ -232,7 +232,7 @@ export function LaserPane() {
   const shownAddress = isUsbAddress(address) ? "" : address;
   const linkText = link ? (shownAddress ? `${LINK_LABEL[link]} · ${shownAddress}` : LINK_LABEL[link]) : "";
   const noAddress = !!link && link !== "usb" && !shownAddress;
-  /** switch lasers; with Laser Settings ▸ Features ▸ "Laser automatically connects" on, disconnect the one before and
+  /** switch lasers; with Device Settings ▸ Features ▸ "Device automatically connects" on, disconnect the one before and
    * connect to this one straight away (off: the list is locked while connected, as before) */
   const pickLaser = async (m: Machine | null) => {
     const auto = getPrefs().autoConnect;
@@ -321,18 +321,18 @@ export function LaserPane() {
             >
               <MenuIcon id="laser.remove" size={14} />
             </button>
-            <button className="btn small" disabled={!machine} onClick={openMachineSettings} title={machine?.kind === "plasma" ? tip("app.settings", t("Cutter settings"), t(": work area, origin, heights, torch…")) : tip("app.settings", t("Laser settings"), t(": work area, origin, max power, speed…"))}>
+            <button className="btn small" disabled={!machine} onClick={openMachineSettings} title={machine?.kind === "plasma" ? tip("app.settings", t("Device settings"), t(": work area, origin, heights, torch…")) : tip("app.settings", t("Device settings"), t(": work area, origin, max power, speed…"))}>
               <MenuIcon id="app.settings" size={14} />
-              {machine?.kind === "plasma" ? t("Cutter Settings…") : t("Laser Settings…")}
+              {t("Device Settings…")}
             </button>
           </div>
         </div>
       </Section>
 
       <Section>
-        {/* the connection is the laser's own, set when it was added (Laser Settings ▸ Machine ▸ Connection changes it) */}
+        {/* the connection is the laser's own, set when it was added (Device Settings ▸ Machine ▸ Connection changes it) */}
         {linkText && <div className="muted-text conn-line">{t("Connects by {how}", { how: linkText })}</div>}
-        {noAddress && <div className="warning">{t("No IP address yet: add it in Laser Settings ▸ Machine ▸ Connection.")}</div>}
+        {noAddress && <div className="warning">{t("No IP address yet: add it in Device Settings ▸ Machine ▸ Connection.")}</div>}
         {kind === "serial" && fixedBaud && <div className="muted-text">{t("USB baud rate {baud} · lines are sent one at a time and the job stops if the machine stops answering.", { baud: machine!.baud.toLocaleString() })}</div>}
         {kind === "tcp" && (
           <input className="wide" placeholder={t("host:port (e.g. 192.168.1.50:23)")} value={address} disabled={connected} onChange={(e) => setConn({ address: e.target.value })} />
@@ -341,10 +341,12 @@ export function LaserPane() {
           <>
             <div className="muted-text">
               {ownJobFile(machine)
-                ? t("PiLight saves each job as the laser's own file. Copy it to a USB stick and start it at the laser's panel.")
+                ? t("PiLight saves each job as the device's own file. Copy it to a USB stick and start it at the device's panel.")
+                : machine?.kind === "plasma"
+                ? t("PiLight saves each job as a G-code file. Run it with the program you use for this device.")
                 : machine?.maker
-                ? t("This laser takes jobs as a G-code file (send it with {maker}'s app, or copy it to the laser's card or USB stick). The manufacturer's start and end code are added for you.", { maker: machine.maker })
-                : t("This laser takes jobs as a G-code file (send it with the manufacturer's app, or copy it to the laser's card). The manufacturer's start and end code are added for you.")}
+                ? t("This device takes jobs as a G-code file (send it with {maker}'s app, or copy it to the device's card or USB stick). The manufacturer's start and end code are added for you.", { maker: machine.maker })
+                : t("This device takes jobs as a G-code file (send it with the manufacturer's app, or copy it to the device's card). The manufacturer's start and end code are added for you.")}
             </div>
             <button className="btn wide primary" onClick={exportMachineFile}>{ownJobFile(machine) ? t("Save job file…") : t("Save G-code file…")}</button>
           </>
@@ -354,7 +356,7 @@ export function LaserPane() {
               {sim ? t("Stop Simulating") : connected ? t("Disconnect") : t("Connect")}
             </button>
             {!connected && kind !== "virtual" && (
-              <button className="link-btn conn-trouble" onClick={() => openLaserTest()} title={t("Walk through connecting, framing and a tiny test burn, and send a report")}>{t("Laser won't connect? Test it…")}</button>
+              <button className="link-btn conn-trouble" onClick={() => openLaserTest()} title={t("Walk through connecting, framing and a tiny test burn, and send a report")}>{t("Device won't connect? Test it…")}</button>
             )}
           </>
         )}
@@ -385,7 +387,7 @@ export function MovePane() {
       {galvo && <div className="pane-note muted-text">{t("Galvo lasers have no moving head to jog or home. Use Frame to see where a job will go.")}</div>}
       <fieldset disabled={galvo} className="pane-fieldset">
       <Section>
-        <span className="field-label">{t("Laser Position")}</span>
+        <span className="field-label">{t("Head Position")}</span>
         <div className="pos-current">
           <div className="pos-xy">
             <span title={t("The head's current position on the bed")}><em>X</em>{hasPos ? fmtPos(status!.x) : "—"}</span>
@@ -394,10 +396,10 @@ export function MovePane() {
           <button
             className="btn small"
             disabled={!connected}
-            title={t("Ask the laser where the head is now")}
+            title={t("Ask the device where the head is now")}
             onClick={() => api.realtime(getState().session, 0x3f).catch(() => {})}
           >
-            {t("Load from laser")}
+            {t("Load from device")}
           </button>
         </div>
         <div className="jog">

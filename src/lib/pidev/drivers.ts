@@ -41,7 +41,7 @@ export interface OptionSpec {
   hint: string;
   /** what a value changes in the driver's capabilities (the P-series' `focus: "bedLift"` measures by raising the bed) */
   caps?: Record<string, DriverCaps>;
-  /** shown in Laser Settings for the user to choose (others are the device file's alone): its name, and each value in
+  /** shown in Device Settings for the user to choose (others are the device file's alone): its name, and each value in
    *  words */
   user?: { label: string; values: Record<string, string> };
 }
@@ -75,7 +75,7 @@ export interface DriverCaps {
   /** it takes GRBL commands: its $ settings (read on connect, Machine Settings ▸ Read), $H to home, macros, the
    *  G-code tab, and a USB speed PiLight can find */
   grblCommands?: boolean;
-  /** its jobs are plain G-code PiLight writes, so Laser Settings ▸ G-code (start / end of each job, air) applies */
+  /** its jobs are plain G-code PiLight writes, so Device Settings ▸ G-code (start / end of each job, air) applies */
   gcodeJobs?: boolean;
   /** jobs and frames start where the head is (G92 X0 Y0), or after homing (M28) with Home first */
   headOrigin?: boolean;

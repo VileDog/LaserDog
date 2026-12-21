@@ -383,7 +383,7 @@ export function PanelsWindow() {
   }, [detached]);
   useEffect(() => {
     if (!page) return;
-    // a dialog opened from the panels (Laser Settings…) is in the main window: that one takes the keyboard then, and
+    // a dialog opened from the panels (Device Settings…) is in the main window: that one takes the keyboard then, and
     // the panels can't be used behind it, as in the main window (Start least of all)
     let open = !!document.querySelector(".modal-back");
     setBehind(open);

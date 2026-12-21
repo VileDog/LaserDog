@@ -158,7 +158,7 @@ impl<R: Runtime> Session<R> for Bsl {
             h.alert("PiLight can't step the focus down in a rotary job on this laser: set the layers' Focus offset and Z steps to 0, or switch the rotary off.".into());
             return Next::Go;
         } else if stepped && machine.galvo.z_steps_per_mm <= 0.0 {
-            h.alert("PiLight doesn't know how far this laser's Z motor moves, so it can't step the focus down. Set Z steps per mm in Laser Settings, or set the layers' Focus offset and Z steps to 0.".into());
+            h.alert("PiLight doesn't know how far this laser's Z motor moves, so it can't step the focus down. Set Z steps per mm in Device Settings, or set the layers' Focus offset and Z steps to 0.".into());
             return Next::Go;
         } else if stepped {
             let k = machine.galvo.z_steps_per_mm;
@@ -530,7 +530,7 @@ fn lower(link: &mut BslLink, seq: &mut u8, to: i64, down: &mut i64, listen: &mut
     if steps <= 0 {
         return Ok(());
     }
-    let n = u16::try_from(steps).map_err(|_| "That Z step is too long for one move of this laser's head, so PiLight stopped. Check Z steps per mm in Laser Settings.".to_string())?;
+    let n = u16::try_from(steps).map_err(|_| "That Z step is too long for one move of this laser's head, so PiLight stopped. Check Z steps per mm in Device Settings.".to_string())?;
     for p in bsl::before_motor() {
         link.status(&p)?;
     }

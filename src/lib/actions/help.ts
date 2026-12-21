@@ -19,7 +19,7 @@ const CONNECTION: Record<string, string> = {
 
 /** Open a new report in the browser with PiLight's version, the computer and the laser filled in. */
 /** Help ▸ Setup Checklist… (`SetupChecklist.tsx`): for the laser picked in the Laser panel. Galvo-card lasers keep
- *  theirs in Laser Settings ▸ Advanced, so that opens there. */
+ *  theirs in Device Settings ▸ Advanced, so that opens there. */
 export function openSetupChecklist() {
   const m = getState().machine;
   if (!m) return toast(t("Add a laser first (the + button in the Laser panel)."), "error");

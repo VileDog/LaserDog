@@ -1,7 +1,7 @@
 // A laser set up from a device file keeps the user's changes apart from the manufacturer's values (docs/PIDEV.md §10).
 // It remembers a stamp of every value its device gave it (`Machine.deviceBase`); a value that no longer matches its
 // stamp is the user's. When a newer version of the device arrives, the laser takes the new values everywhere the user
-// hasn't changed something, and Laser Settings can list what the user changed, with the manufacturer's value.
+// hasn't changed something, and Device Settings can list what the user changed, with the manufacturer's value.
 import { t } from "../i18n";
 import { LASER_CATALOG, fromCatalog, type CatalogModel } from "../laserCatalog";
 import { reportsAs } from "./match";
@@ -13,7 +13,7 @@ import { profileFor } from "./write";
 type Flat = Record<string, unknown>;
 
 /** The user's own: who the laser is, how it's connected, where jobs start and leave the head, its rotary, test
- *  presets, the choices on the manufacturer's Laser Settings pages, what's been reported. */
+ *  presets, the choices on the manufacturer's Device Settings pages, what's been reported. */
 const SKIP = new Set([
   "id", "name", "watts", "maker", "model", "device", "deviceBase", "connKind", "address", "link", "startFrom", "finishAt", "rotary",
   "homeChosen", "jobDone", "worksSent", "virtualLaser", "testPresets", "makerSettings",
@@ -56,7 +56,7 @@ export function flatten(m: Partial<Machine>): Flat {
 const counts = (m: Pick<Machine, "motion">, p: string) => m.motion === "galvo" || !p.startsWith("galvo.");
 
 /** Two stamps say the same: empty values (none, off, "", [], {}) all count as none, so a laser that saved an empty
- *  list where its device gives nothing hasn't changed anything (the user, 2026-12-08: Laser Settings listed equal values). */
+ *  list where its device gives nothing hasn't changed anything (the user, 2026-12-08: Device Settings listed equal values). */
 const EMPTY = new Set(["", "false", "0", '""', "[]", "{}"]);
 export const sameStamp = (a: string, b: string) => a === b || (EMPTY.has(a) && EMPTY.has(b));
 

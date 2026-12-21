@@ -64,7 +64,7 @@ export function controllerChanges(m: Pick<Machine, "bedW" | "bedH" | "maxRate" |
   if (differs(r.maxRate, m.maxRate)) { patch.maxRate = r.maxRate; changed.push(t("max speed {v} mm/s", { v: String(+(r.maxRate! / 60).toFixed(1)) })); }
   if (differs(r.accel, m.accel)) { patch.accel = r.accel; changed.push(`acceleration ${r.accel} mm/s²`); }
   if (differs(r.sMax, m.sMax)) { patch.sMax = r.sMax; changed.push(t("max power S{sMax}", { sMax: String(r.sMax) })); }
-  // $22 = homing on (limit switches): home when connected, unless set by hand in Laser Settings
+  // $22 = homing on (limit switches): home when connected, unless set by hand in Device Settings
   if (d[22] !== undefined && !m.homeChosen) {
     const home = (d[22] & 1) === 1;
     if (home !== !!m.homeOnConnect) {

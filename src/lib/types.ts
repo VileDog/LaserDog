@@ -411,8 +411,8 @@ export interface Machine {
   macros?: import("./macros").Macro[];
   /** the user's saved material test presets for this laser (Material Test dialog), by name */
   testPresets?: import("./materialTest").TestSpec[];
-  /** values from the manufacturer's own Laser Settings pages (deviceTabs.ts), by page id then field key */
-  /** G-code from the manufacturer's Laser Settings pages, filled in just before a job (deviceTabs.ts `pageSendsFor`);
+  /** values from the manufacturer's own Device Settings pages (deviceTabs.ts), by page id then field key */
+  /** G-code from the manufacturer's Device Settings pages, filled in just before a job (deviceTabs.ts `pageSendsFor`);
    *  never saved with the laser */
   pageSends?: import("./deviceTabs").PageSend[];
   makerSettings?: Record<string, Record<string, number | string | boolean>>;
@@ -439,7 +439,7 @@ export interface Machine {
   fixedPower?: boolean;
   /** home the head as soon as PiLight connects */
   homeOnConnect?: boolean;
-  /** "Home when connected" was set by hand in Laser Settings: the laser's own $22 no longer changes it. */
+  /** "Home when connected" was set by hand in Device Settings: the laser's own $22 no longer changes it. */
   homeChosen?: boolean;
   /** a virtual laser added before any laser could be simulated (until 2026-12-12): it can only be simulated */
   virtualLaser?: boolean;

@@ -1,6 +1,6 @@
 // JCZ (EZCAD) lasers: the manufacturer's files. The settings file (`markcfg<N>`, N = the lens) is read once,
 // when someone adds a JCZ laser of their own; the lens corrections file (`.cor`) can also be chosen later in
-// Laser Settings ▸ Advanced. Both come on the laser's USB stick or the manufacturer's download.
+// Device Settings ▸ Advanced. Both come on the laser's USB stick or the manufacturer's download.
 import { t } from "./i18n";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { api } from "./api";
@@ -17,7 +17,7 @@ export async function chooseCor(g: GalvoSettings, suggest?: { name: string | nul
     filters: [{ name: "Lens corrections", extensions: ["cor", "COR"] }],
   });
   if (typeof f !== "string") {
-    if (suggest) toast(t("No lens corrections file: you can choose one later in Laser Settings, or run Field calibration."));
+    if (suggest) toast(t("No lens corrections file: you can choose one later in Device Settings, or run Field calibration."));
     return null;
   }
   try {

@@ -1,4 +1,4 @@
-// Laser Settings tabs. The dialog shows every tab whose `showFor` accepts the laser,
+// Device Settings tabs. The dialog shows every tab whose `showFor` accepts the laser,
 // in `order`. PiLight's own tabs register in MachineDialog.tsx; a laser's maker adds
 // pages in two ways:
 //  - a page described as data (`MakerPage`): sections of fields, shipped with the
