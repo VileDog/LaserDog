@@ -927,6 +927,21 @@ function check(ok: unknown, what: string) {
     check(S.getState().doc.items.length === 1, "path text: hidden when the text is");
   }
 
+  // each imported picture on an image layer of its own (PiLight#106)
+  {
+    const S = await import("../src/lib/store");
+    const line = S.makeLayer(0);
+    S.setState({ doc: { ...S.getState().doc, layers: [line], items: [] }, activeLayerId: line.id });
+    const img = (layerId: string, id: string) => ({ kind: "image", id, layerId, name: id, imageId: id, x: 0, y: 0, w: 1, h: 1, brightness: 0, contrast: 0, gamma: 1, invert: false }) as any;
+    const a = S.ownImageLayer();
+    S.setState({ doc: { ...S.getState().doc, items: [img(a, "a")] } });
+    const b = S.ownImageLayer();
+    const names = () => S.getState().doc.layers.map((l) => l.name).slice(1).join(", ");
+    check(a !== b && S.getState().doc.layers.length === 3 && names() === "Image, Image 2", `a second picture gets its own layer (${names()})`);
+    check(S.ownImageLayer() === b && S.getState().doc.layers.length === 3, "an image layer with nothing on it yet is used, not another made");
+    check(S.layerFor("image") === a, "with the preference off, the first image layer");
+  }
+
   console.log(failed ? `${failed} of ${checks} edit checks failed.` : `All ${checks} edit checks passed.`);
   process.exit(failed ? 1 : 0);
 })();

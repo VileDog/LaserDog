@@ -929,6 +929,18 @@ export function layerFor(mode: "line" | "fill" | "image"): string {
   return nl.id;
 }
 
+/** An image layer of its own for a new picture (Preferences ▸ Workspace, "Put each new image on its own layer", the user,
+ *  2026-12-20, PiLight#106): an image layer with nothing on it yet, else a new one, "Image", "Image 2"… */
+export function ownImageLayer(): string {
+  const { layers, items } = state.doc;
+  const empty = layers.find((l) => l.mode === "image" && !items.some((i) => i.layerId === l.id));
+  if (empty) return empty.id;
+  const n = layers.filter((l) => l.mode === "image").length;
+  const nl = makeLayer(layers.length, { name: n ? `Image ${n + 1}` : "Image", mode: "image", speed: 150, powerMax: 50, color: freeLayerColor(layers) });
+  setState({ doc: { ...state.doc, layers: [...layers, nl] } });
+  return nl.id;
+}
+
 /** A Cut layer with this kerf offset for new parts (the Box Maker), and the layers with it in: the current layer if it's a
  *  Cut with that offset or has nothing on it, else another Cut with that offset, else a new one with the current
  *  layer's settings. A layer with objects on it keeps its own, or they'd come out another size. */

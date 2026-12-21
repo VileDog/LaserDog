@@ -66,6 +66,8 @@ export interface Prefs {
   imageDpi: number;
   /** shrink big imports to fit inside the work area */
   fitImports: boolean;
+  /** each imported picture on a new image layer; off: the image layer in use, else the first */
+  imageOwnLayer: boolean;
   /** set the Position & Size anchor to the centre when an image is imported */
   centerAnchorOnImport: boolean;
   /** draw pictures on the work area as they'll engrave (adjustments + image mode); off = as imported */
@@ -108,6 +110,7 @@ export const DEFAULT_PREFS: Prefs = {
   textItalic: false,
   imageDpi: 254,
   fitImports: true,
+  imageOwnLayer: true,
   centerAnchorOnImport: true,
   // both off: a picture looks as it did in its file until asked otherwise (the user, 2026-12-19, issue 67)
   showImageAdjustments: false,
