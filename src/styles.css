@@ -1523,3 +1523,6 @@ li.done .calibrate-num { background: color-mix(in srgb, #3c3 60%, var(--line)); 
 .coffee-btn:hover { filter: brightness(0.95); }
 .coffee-btn img { display: block; width: 26px; height: 26px; }
 .coffee-btn:focus-visible { outline: 2px solid var(--laser); outline-offset: 2px; }
+/* Preferences ▸ Sounds: an event, then its play / file buttons (PiLight#112) */
+.sound-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.sound-row .btn.small { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -15,12 +15,15 @@ import { applyMcpPrefs } from "../lib/mcp";
 import { api, inTauri, type McpInfo } from "../lib/api";
 import { applyIcons, iconSetNames, loadIconSetNames, useIconState } from "../lib/iconSets";
 import { t, t as tr } from "../lib/i18n";
+import { playSound, SOUND_EVENTS, SOUND_FILE_TYPES, type SoundEvent } from "../lib/sounds";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
 
 /** The Preferences tabs, in order. */
 const PREF_TABS = [
   ["general", t("General")],
   ["canvas", t("Workspace")],
+  ["sounds", t("Sounds")],
 ] as const;
 type PrefTab = (typeof PREF_TABS)[number][0];
 
@@ -156,6 +159,7 @@ export function PreferencesDialog() {
                 </div>
               </>
             )}
+            {tab === "sounds" && <SoundsSection p={p} up={up} />}
             {tab === "canvas" && (
               <>
                 <div className="prefs-col">
@@ -331,6 +335,56 @@ function IconsSection({ p, onChange, onCustomize }: { p: Prefs; onChange: (patch
 }
 
 /** Preferences ▸ Assistant: let AI assistants (Claude…) work in PiLight over MCP, and how to connect them. */
+/** Preferences ▸ Sounds (PiLight#112): a sound for each of the laser's events, PiLight's tone or a file of the user's. */
+function SoundsSection({ p, up }: { p: Prefs; up: (patch: Partial<Prefs>) => void }) {
+  const label: Record<SoundEvent, string> = {
+    connect: t("Laser connected"),
+    start: t("Job started"),
+    done: t("Job done"),
+    pause: t("Job paused"),
+    stop: t("Job stopped"),
+    error: t("Error, alarm or connection lost"),
+  };
+  const pick = async (e: SoundEvent) => {
+    const f = await openDialog({ multiple: false, filters: [{ name: t("Sound"), extensions: SOUND_FILE_TYPES }] });
+    if (typeof f === "string") up({ soundFiles: { ...p.soundFiles, [e]: f } });
+  };
+  const own = (e: SoundEvent) => {
+    const { [e]: _, ...rest } = p.soundFiles;
+    up({ soundFiles: rest });
+  };
+  const fileName = (f: string) => f.split(/[\\/]/).pop() ?? f;
+  return (
+    <>
+      <div className="prefs-col">
+        <section>
+          <h3>{t("Sounds")}</h3>
+          <Toggle label={t("Play sounds for the laser")} value={p.soundsOn} onChange={(soundsOn) => up({ soundsOn })} hint={t("A short sound when the laser connects, a job starts, ends, pauses or stops, and when something goes wrong, so you don't have to watch the screen")} />
+          <label className="field">
+            <span className="field-label">{t("Volume")}</span>
+            <input type="range" min={0} max={100} step={5} value={p.soundVolume} disabled={!p.soundsOn} onChange={(e) => up({ soundVolume: +e.target.value })} />
+          </label>
+        </section>
+      </div>
+      <div className="prefs-col">
+        <section>
+          <h3>{t("Play a sound when")}</h3>
+          {SOUND_EVENTS.map((e) => (
+            <div key={e} className="sound-row">
+              <Toggle label={label[e]} value={p.soundEvents[e] !== false} onChange={(on) => up({ soundEvents: { ...p.soundEvents, [e]: on } })} />
+              <div className="row">
+                <button className="btn small" disabled={!p.soundsOn} title={t("Play it now")} onClick={() => playSound(p, e, { test: true, readFile: api.readB64 })}>▶</button>
+                <button className="btn small" disabled={!p.soundsOn} onClick={() => pick(e)} title={t("Use a sound file of your own (WAV, MP3, OGG…)")}>{p.soundFiles[e] ? fileName(p.soundFiles[e]) : t("PiLight's sound")}</button>
+                {p.soundFiles[e] && <button className="btn small" disabled={!p.soundsOn} onClick={() => own(e)} title={t("Go back to PiLight's own sound")}>✕</button>}
+              </div>
+            </div>
+          ))}
+        </section>
+      </div>
+    </>
+  );
+}
+
 function AssistantSection({ p, up }: { p: Prefs; up: (patch: Partial<Prefs>) => void }) {
   const [info, setInfo] = useState<McpInfo | null>(null);
   // what's running now (the saved settings), for the status line

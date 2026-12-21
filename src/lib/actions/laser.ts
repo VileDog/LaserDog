@@ -15,6 +15,7 @@ import { api } from "../api";
 import { unionBox } from "../geom";
 import { getState, packedPreview, holdTab, inTab, newSessionId, setState, tabLocal, toast, log, type ConnKind } from "../store";
 import { jobLost, jobStarted, jobStopping } from "../jobLog";
+import { sound } from "../eventSounds";
 import { onStart } from "../series";
 import type { Machine } from "../types";
 import { controllerChanges, parseDollars } from "../grblSettings";
@@ -233,6 +234,7 @@ async function tryConnect(): Promise<string> {
     }
     const session = await openConnection(link.connKind, address, s.machine);
     setState({ connected: true, connKind: link.connKind, status: null, progress: null });
+    connectedNow(s.machine.name);
     void syncFromController(session);
     // lasers set to home when connected
     if (s.machine.homeOnConnect && !capsFor(s.machine).grblCommands) home(); // GRBL: in syncFromController
@@ -240,6 +242,12 @@ async function tryConnect(): Promise<string> {
   } catch (e) {
     return String(e).replace(/^Error: /, "");
   }
+}
+
+/** Say a laser connected, where it's seen (the user, 2026-12-21: he used to check the Console), and its sound. */
+function connectedNow(name: string) {
+  toast(t("Connected to {name}.", { name }));
+  sound("connect");
 }
 
 /** Connect without offering a simulation: where PiLight does it by itself, and in the laser test. */
@@ -267,6 +275,7 @@ export const simulateLaser = () => holdTab(async () => {
     await openConnection("virtual", "", s.machine);
     // with `connected`, in one go: the Laser pane loads the laser's own connection while it's off
     setState({ connected: true, connKind: "virtual", address: "", status: null, progress: null });
+    sound("connect");
   } catch (e) {
     return toast(String(e), "error");
   }
@@ -293,6 +302,7 @@ export async function autoConnect() {
     setState({ connected: true, status: null, progress: null });
     void syncFromController(session);
     log({ dir: "info", text: t("Connected to {name} automatically.", { name: String(m.name) }) });
+    connectedNow(m.name);
     if (m.homeOnConnect && !capsFor(m).grblCommands) home(); // GRBL: in syncFromController
   } catch (e) {
     log({ dir: "info", text: t("Couldn't connect to {name} automatically ({e}). Press Connect when it's ready.", { name: String(m.name), e: String(e) }) });
@@ -314,6 +324,11 @@ export const seriesKey = (s = getState()) => `${s.session}|${s.machine?.id ?? ""
 /** A connection closed, however it did: nothing here runs any more, so nothing may start from it by itself. */
 export function connectionClosed() {
   const s = getState();
+  // not after Disconnect (already off): the laser went away by itself
+  if (s.connected) {
+    toast(t("The connection to {name} was lost.", { name: s.machine?.name ?? t("the laser") }), "error");
+    sound("error");
+  }
   const running = !!s.progress?.running;
   // a laser that has the whole job carries on by itself; one PiLight was sending lines to stopped
   const own = linkCaps(s).upload;
@@ -460,6 +475,7 @@ async function startJobNow() {
   const st = getState();
   // the next Start asks about the material height again
   setState({ series: onStart(st.series, st.seriesCfg, seriesKey(st)), heightOk: false, paused: false, jobPageId: st.pageId });
+  sound("start");
   jobStarted({
     project: st.projectPath ? st.projectPath.split(/[\\/]/).pop()!.replace(/\.(pilight|smeb)$/, "") : "Untitled",
     machine: st.machine?.name ?? "",
@@ -624,6 +640,7 @@ export async function pauseResume() {
   if (link.buttonResumes) return held ? toast(t("Press the button on the laser to carry on (lid closed)."), "info") : api.realtime(s.session, 0x21);
   const resume = held || s.paused;
   setState({ paused: !resume });
+  if (!resume) sound("pause");
   await api.realtime(s.session, resume ? 0x7e : 0x21);
 }
 

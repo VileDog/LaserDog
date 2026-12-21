@@ -36,6 +36,7 @@ import { BoxMaker } from "./ui/BoxMaker";
 import { BarcodeDialog } from "./ui/BarcodeTool";
 import { ShortcutsEditor } from "./ui/ShortcutsEditor";
 import { jobProgress, loadJobs, onJobEnd } from "./lib/jobLog";
+import { sound } from "./lib/eventSounds";
 import { systemFonts } from "./ui/FontPicker";
 import { MachineDialog } from "./ui/MachineDialog";
 import { SetupChecklist } from "./ui/SetupChecklist";
@@ -182,6 +183,8 @@ export default function App() {
     const backgroundName = () => getState().machine?.name || t("Another tab");
     // a background tab's job ends: say how, with which laser
     const unEnd = onJobEnd((r) => {
+      // every tab's job, front or not
+      sound(r === "finished" ? "done" : r === "errors" ? "error" : "stop");
       if (!inBackground()) return;
       const name = backgroundName();
       if (r === "finished") showToast(t("{laser}: the job is done.", { laser: name }));
@@ -201,12 +204,19 @@ export default function App() {
         }),
       ),
       // a looping frame ends when the laser goes idle again (stopped, or it ended by itself)
-      events.status((status, sid) => route(sid, () => setState({
+      events.status((status, sid) => route(sid, () => {
+        const was = getState().status?.state ?? "";
+        const now = status?.state ?? "";
+        // paused at the laser (its button, a key) or by PiLight; an alarm
+        if (now === "Hold" && was !== "Hold" && getState().progress?.running) sound("pause");
+        if (now.startsWith("Alarm") && !was.startsWith("Alarm")) sound("error");
+        setState({
         status,
         ...(status?.state === "Idle" ? { framing: false } : {}),
         // Pause / Resume follows the laser, whoever paused it (its own button, a key, PiLight)
         ...(status?.state === "Hold" ? { paused: true } : status?.state === "Run" ? { paused: false } : {}),
-      }))),
+        });
+      })),
       events.progress((progress, sid) =>
         route(sid, () => {
           setState(progress.running ? { progress } : { progress, paused: false });

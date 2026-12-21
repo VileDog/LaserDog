@@ -37,6 +37,11 @@ export interface Prefs {
   /** "Laser automatically connects" (Laser Settings ▸ Features; one setting for every laser): connect to the last
    * laser when PiLight starts, and to a laser as soon as it's picked in the Laser pane */
   autoConnect: boolean;
+  /** sounds for the laser's events (PiLight#112; `sounds.ts`): all off by default */
+  soundsOn: boolean;
+  soundVolume: number;
+  soundEvents: Record<string, boolean>;
+  soundFiles: Record<string, string>;
   /** look for a newer PiLight on GitHub when it starts */
   checkUpdatesOnStart: boolean;
   /** AI assistants (Claude…) may work in PiLight over MCP; they can never start the laser */
@@ -96,6 +101,10 @@ export const DEFAULT_PREFS: Prefs = {
   lightburnKeys: false,
   welcomeEveryLaunch: false,
   autoConnect: false,
+  soundsOn: false,
+  soundVolume: 60,
+  soundEvents: {},
+  soundFiles: {},
   checkUpdatesOnStart: true,
   mcpEnabled: false,
   mcpAllowMotion: false,
@@ -139,6 +148,12 @@ export function sanitizePrefs(raw: unknown): Prefs {
   if (r.speedLen === undefined && r.speedMm === true) p.speedLen = "mm";
   if (!["auto", "mm", "in"].includes(p.speedLen)) p.speedLen = "auto";
   if (!p.customKeys || Array.isArray(p.customKeys)) p.customKeys = {};
+  for (const k of ["soundEvents", "soundFiles"] as const) {
+    const v = p[k];
+    const want = k === "soundEvents" ? "boolean" : "string";
+    (p as Record<string, unknown>)[k] = v && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === want)) : {};
+  }
+  p.soundVolume = Number.isFinite(p.soundVolume) ? Math.min(100, Math.max(0, p.soundVolume)) : 60;
   p.customKeys = Object.fromEntries(Object.entries(p.customKeys).filter(([k, v]) => typeof k === "string" && typeof v === "string"));
   p.eraserSize = Number.isFinite(p.eraserSize) ? Math.min(200, Math.max(4, p.eraserSize)) : 20;
   if (!["thin", "regular", "bold"].includes(p.iconWeight)) p.iconWeight = "regular";
