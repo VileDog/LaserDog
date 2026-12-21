@@ -6,6 +6,7 @@
 // the whole job, faint) is drawn once; a "done" canvas gets segments added as
 // time moves forward (redrawn from the start only when scrubbing back); the
 // visible canvas composites both and adds the head marker.
+import { wheelAction } from "../lib/wheel";
 import { t as tr } from "../lib/i18n";
 import { findLayer, fullName } from "../lib/subLayers";
 import { PopSelect } from "./fields";
@@ -97,12 +98,11 @@ export function JobPreview({ out, machine, doc }: { out: Output; machine: Machin
       e.preventDefault();
       const r = el.getBoundingClientRect();
       const pf = getPrefs();
-      const pinch = e.ctrlKey;
-      if (pinch || (pf.wheelZooms ? !e.metaKey : e.metaKey)) {
-        zoomAbout(Math.exp(-e.deltaY * 0.01 * (pf.invertWheelZoom && !pinch ? -1 : 1)), e.clientX - r.left, e.clientY - r.top);
-      } else {
+      const act = wheelAction(e as WheelEvent & { wheelDeltaY?: number }, pf.wheelMode, pf.invertWheelZoom);
+      if ("zoom" in act) zoomAbout(act.zoom, e.clientX - r.left, e.clientY - r.top);
+      else {
         const v = live.current ?? geo.current;
-        moveTo({ s: v.s, ox: v.ox - e.deltaX, oy: v.oy - e.deltaY });
+        moveTo({ s: v.s, ox: v.ox - act.pan[0], oy: v.oy - act.pan[1] });
       }
     };
     el.addEventListener("wheel", wheel, { passive: false });

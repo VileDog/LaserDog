@@ -1,0 +1,27 @@
+// What scrolling does over the design (src/lib/wheel.ts): npm run -s test-wheel
+import { wheelAction, wheelClicks, type WheelIn } from "../src/lib/wheel";
+let bad = 0, n = 0;
+const ok = (c: boolean, what: string) => { n++; if (!c) { bad++; console.log("✗ " + what); } };
+const ev = (p: Partial<WheelIn>): WheelIn => ({ deltaX: 0, deltaY: 0, deltaMode: 0, ctrlKey: false, metaKey: false, ...p });
+const mouse = ev({ deltaY: 100, wheelDeltaY: -120 });
+const pad = ev({ deltaY: 3.5, deltaX: 0.5, wheelDeltaY: -4 });
+ok(wheelClicks(mouse) === 1 && wheelClicks(ev({ deltaY: -200, wheelDeltaY: 240 })) === 2, "a mouse wheel's clicks are counted");
+ok(wheelClicks(pad) === 0 && wheelClicks(ev({ deltaY: 7, wheelDeltaY: -8 })) === 0, "a trackpad isn't a mouse wheel");
+ok(wheelClicks(ev({ deltaY: 3, deltaMode: 1 })) === 1, "Firefox-style line scrolling counts as a wheel");
+const z = wheelAction(mouse, "auto", false);
+ok("zoom" in z && z.zoom < 1, "auto: a mouse wheel zooms (down = out)");
+const z2 = wheelAction(ev({ deltaY: -100, wheelDeltaY: 120 }), "auto", false);
+ok("zoom" in z2 && Math.abs(z2.zoom - 1.2) < 1e-9, "one click up zooms in one steady step");
+ok("pan" in wheelAction(pad, "auto", false), "auto: a trackpad scroll pans");
+ok("pan" in wheelAction({ ...mouse, metaKey: true }, "auto", false), "⌘ + the wheel pans");
+ok("zoom" in wheelAction({ ...pad, ctrlKey: true }, "pan", false), "a pinch always zooms");
+const cw = wheelAction({ ...mouse, ctrlKey: true }, "auto", false);
+ok("pan" in cw && cw.pan[1] === 100 && cw.pan[0] === 0, "Ctrl + the wheel scrolls up and down");
+ok("pan" in wheelAction(mouse, "pan", false), "pan: the wheel pans");
+ok("zoom" in wheelAction(pad, "zoom", false), "zoom: a trackpad zooms too");
+const inv = wheelAction(mouse, "auto", true);
+ok("zoom" in inv && inv.zoom > 1, "Invert turns the wheel's zoom round");
+const pinchInv = wheelAction({ ...pad, ctrlKey: true, deltaX: 0 }, "auto", true);
+ok("zoom" in pinchInv && pinchInv.zoom < 1, "but not a pinch");
+console.log(bad ? `${bad} of ${n} wheel checks failed.` : `All ${n} wheel checks passed.`);
+process.exit(bad ? 1 : 0);

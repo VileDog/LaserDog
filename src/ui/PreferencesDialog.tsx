@@ -15,6 +15,8 @@ import { applyMcpPrefs } from "../lib/mcp";
 import { api, inTauri, type McpInfo } from "../lib/api";
 import { applyIcons, iconSetNames, loadIconSetNames, useIconState } from "../lib/iconSets";
 import { t, t as tr } from "../lib/i18n";
+import type { WheelMode } from "../lib/wheel";
+import { isMac } from "../lib/shortcuts";
 import { playSound, SOUND_EVENTS, SOUND_FILE_TYPES, type SoundEvent } from "../lib/sounds";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
@@ -137,11 +139,12 @@ export function PreferencesDialog() {
                   </section>
                   <section>
                     <h3>{t("Mouse wheel")}</h3>
-                    <Segmented<"pan" | "zoom">
-                      value={p.wheelZooms ? "zoom" : "pan"}
-                      onChange={(v) => up({ wheelZooms: v === "zoom" })}
-                      options={[["pan", t("Scroll pans · ⌘ + scroll zooms"), t("Best for trackpads")], ["zoom", t("Scroll zooms · ⌘ + scroll pans"), t("Best for a mouse wheel")]]}
+                    <Segmented<WheelMode>
+                      value={p.wheelMode}
+                      onChange={(wheelMode) => up({ wheelMode })}
+                      options={[["auto", t("Automatic"), t("A mouse wheel zooms, a trackpad scrolls")], ["pan", t("Scroll pans"), t("Best for trackpads")], ["zoom", t("Scroll zooms"), t("Best for a mouse wheel")]]}
                     />
+                    <div className="muted-text">{isMac ? t("⌘ + scroll does the other one. Ctrl + the mouse wheel scrolls up and down. Pinching a trackpad always zooms.") : t("Ctrl + the mouse wheel scrolls up and down, Shift + the wheel sideways. Pinching a trackpad always zooms.")}</div>
                     <Toggle label={t("Invert the zoom direction")} value={p.invertWheelZoom} onChange={(invertWheelZoom) => up({ invertWheelZoom })} hint={t("Trackpad pinch-to-zoom isn't affected")} />
                   </section>
                 </div>

@@ -29,6 +29,7 @@ export function measureText(a: Pt, b: Pt, u: Units) {
 }
 import { addItems, commit, getState, inBurnOrder, packedPiece, packedPreview, packedSheets, pickable, shown, isNodeTool, layerFor, newId, preview, pushHistory, setState, toast as toastMsg, useStore } from "../lib/store";
 import { headOnDesign, jobOrigin } from "../lib/frame";
+import { wheelAction } from "../lib/wheel";
 import { shownPaths, withoutShownPaths } from "../lib/pathText";
 import { closestOnSeg, distSeg, hitDist, imageCorners, itemBox, touchesBox, pathSpec, rotateAbout, scaleAbout, shapePath, shapePaths, translate, unionBox } from "../lib/geom";
 import { addTangentCircle, canMeasureHeight, measureMaterial, stopTangentCircles, tangentAt } from "../lib/actions";
@@ -1541,21 +1542,15 @@ export function DesignCanvas() {
     // Preferences decide whether a plain scroll zooms or pans (the other needs ⌘ / Ctrl);
     // a trackpad pinch always zooms
     const pf = getPrefs();
-    const pinch = e.ctrlKey; // trackpad pinch (and Ctrl + scroll)
     // with the eraser in hand, ⌘ / Ctrl + scroll is its size (the user, 2026-12-16); pinching still zooms
     if (tool === "eraser" && (isMac ? e.metaKey : ctrlDown.current && e.ctrlKey)) {
       resizeEraser(Math.exp(-e.deltaY * 0.005 * (pf.invertWheelZoom ? -1 : 1)));
       return;
     }
-    const zoom = pinch || (pf.wheelZooms ? !e.metaKey : e.metaKey);
-    if (zoom) {
-      const k = Math.exp(-e.deltaY * 0.01 * (pf.invertWheelZoom && !pinch ? -1 : 1));
-      userZoomed.current = true;
-      zoomAbout(k, mx, my);
-    } else {
-      userZoomed.current = true; // a resize of the panel leaves it where it was moved to
-      setView((v) => ({ ...v, ox: v.ox - e.deltaX, oy: v.oy - e.deltaY }));
-    }
+    const act = wheelAction({ ...e, wheelDeltaY: (e.nativeEvent as { wheelDeltaY?: number }).wheelDeltaY }, pf.wheelMode, pf.invertWheelZoom);
+    userZoomed.current = true; // a resize of the panel leaves it where it was moved to
+    if ("zoom" in act) zoomAbout(act.zoom, mx, my);
+    else setView((v) => ({ ...v, ox: v.ox - act.pan[0], oy: v.oy - act.pan[1] }));
   };
 
   // keyboard

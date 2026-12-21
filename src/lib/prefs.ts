@@ -2,6 +2,7 @@
 // runs. Machine-specific settings live in Laser Settings instead.
 import { useSyncExternalStore } from "react";
 import { BED_SHADES, DEFAULT_THEME, type BedShade } from "./themes";
+import type { WheelMode } from "./wheel";
 
 export interface Prefs {
   /** UI theme id (built-in or "custom:<file>") */
@@ -27,8 +28,8 @@ export interface Prefs {
   /** what a selection box picks: what's wholly inside it, everything it touches, or by drag direction
    *  (left to right inside, right to left touching) */
   boxSelect: "inside" | "touch" | "direction";
-  /** scroll wheel zooms (⌘ / Ctrl + scroll pans); off = scroll pans, ⌘ zooms */
-  wheelZooms: boolean;
+  /** what scrolling does (`wheel.ts`): auto = a mouse wheel zooms and a trackpad pans; ⌘ + scroll does the other */
+  wheelMode: WheelMode;
   invertWheelZoom: boolean;
   /** LightBurn's keyboard shortcuts instead of PiLight's (lib/shortcuts.ts, LIGHTBURN_KEYS in menu.rs) */
   lightburnKeys: boolean;
@@ -96,7 +97,7 @@ export const DEFAULT_PREFS: Prefs = {
   eraserSize: 20,
   boxSelect: "direction",
   customKeys: {},
-  wheelZooms: false,
+  wheelMode: "auto",
   invertWheelZoom: false,
   lightburnKeys: false,
   welcomeEveryLaunch: false,
@@ -147,6 +148,8 @@ export function sanitizePrefs(raw: unknown): Prefs {
   // 0.29.0 and 0.29.1 only had "speeds stay in millimeters"
   if (r.speedLen === undefined && r.speedMm === true) p.speedLen = "mm";
   if (!["auto", "mm", "in"].includes(p.speedLen)) p.speedLen = "auto";
+  // before 0.33 it was on or off, scroll panning; everyone starts on auto (the user, 2026-12-21)
+  if (!["auto", "pan", "zoom"].includes(p.wheelMode)) p.wheelMode = "auto";
   if (!p.customKeys || Array.isArray(p.customKeys)) p.customKeys = {};
   for (const k of ["soundEvents", "soundFiles"] as const) {
     const v = p[k];
