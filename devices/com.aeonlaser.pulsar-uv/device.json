@@ -5,7 +5,7 @@
   "manufacturer": "Aeon Laser",
   "model": "Pulsar UV",
   "author": "PiLight",
-  "about": "UV galvo on a JCZ (EZCAD2) card. Not tried with PiLight yet: start low, on scrap. Run Field calibration in Laser Settings ▸ Advanced to make it exact. Not for the Pulsar MOPA.",
+  "about": "UV galvo on a JCZ (EZCAD2) card. Not tried with PiLight yet: start low, on scrap. Run Field calibration in Device Settings ▸ Advanced to make it exact. Not for the Pulsar MOPA.",
   "laser": {
     "kind": "uv",
     "motion": "galvo",

@@ -91,7 +91,7 @@ the **PiLight** menu on a Mac, the **File** menu on Windows and Linux) or the {{
 Once you have a laser, PiLight shows **Welcome to PiLight**: five steps to a first burn. Each step has buttons that
 take you straight to the right place, and a step shows a ✓ once it's done.
 
-1. **Your machine:** the laser you're using and its work area size. **Check its settings…** opens Laser Settings
+1. **Your machine:** the laser you're using and its work area size. **Check its settings…** opens Device Settings
    for it; **Add my laser…** adds another one.
 2. **Millimeters or inches:** pick the units you want to work in. You can change this any time in Preferences.
 3. **Connect:** connect to your laser in the **Laser** panel. **Simulate my laser** runs your jobs in

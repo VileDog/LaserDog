@@ -29,7 +29,7 @@
    "id": "110",
    "label": "110 mm lens",
    "default": true,
-   "about": "MOPA galvo on a JCZ (EZCAD) card. Power, frequency and Q-pulse are sent from each layer as you set them. Not tried on one of these yet: once you've run it, say how it went (Laser Settings ▸ Test OK…).",
+   "about": "MOPA galvo on a JCZ (EZCAD) card. Power, frequency and Q-pulse are sent from each layer as you set them. Not tried on one of these yet: once you've run it, say how it went (Device Settings ▸ Test OK…).",
    "set": {
     "laser.watts": [
      20,

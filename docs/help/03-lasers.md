@@ -19,7 +19,7 @@ your laser uses decides how it connects and which settings you see.
 - **Ruida CO2 lasers (first version).** Many CO2 lasers have a Ruida controller (RDC6442, RDC6445 and others).
   PiLight connects to them by Ethernet or the laser's USB cable, or saves the job as an `.rd` file to carry to the
   laser on a USB stick. Ethernet is the steadier of the two for big jobs. Over USB PiLight can't find the controller's
-  key by itself: most use 88, and if yours doesn't answer, choose its key in **Laser Settings ▸ Machine ▸
+  key by itself: most use 88, and if yours doesn't answer, choose its key in **Device Settings ▸ Machine ▸
   Controller key**. It has cut and engraved on real Ruida lasers over Ethernet and USB, but **Frame** and
   **Current Position** may not work right yet: check where a job will land, and start with a small job at low power.
   In the list it's **Ruida ▸ CO2 laser**, or your own model if it's there (such as the Monport Effi series, OMTech
@@ -105,7 +105,7 @@ choosing it sets **The laser**'s type to match (Ruida drives CO2 lasers).
 
 Choose **I don't have a laser yet**, then pick a laser you'd like to try, such as the one you're thinking of buying or
 have on order. PiLight adds it and simulates it straight away: its jobs burn in the Virtual Laser window, with that
-laser's work area and power. When the real one arrives, set how it connects in **Laser Settings… ▸ Machine ▸
+laser's work area and power. When the real one arrives, set how it connects in **Device Settings… ▸ Machine ▸
 Connection** and click **Connect**.
 
 Any laser on your list can be simulated, with **View ▸ Virtual Laser**. To run several at once, give each its
@@ -156,7 +156,7 @@ You can still press **Next without testing** and connect later.
 
 ### Changing the connection later
 
-The connection belongs to the laser. To change it, disconnect, then open Laser Settings: the **Connection** section
+The connection belongs to the laser. To change it, disconnect, then open Device Settings: the **Connection** section
 on the **Machine** tab is the same as the wizard's step.
 
 ## Connecting and disconnecting
@@ -177,7 +177,7 @@ on the laser or accept it on its screen.
 Only one program can use a laser at a time. Disconnect the laser in PiLight before you use the manufacturer's app or
 LightBurn, and the other way round.
 
-To switch lasers, disconnect first. With **Laser automatically connects** switched on (in Laser Settings, under
+To switch lasers, disconnect first. With **Laser automatically connects** switched on (in Device Settings, under
 **Features**), PiLight connects when it opens, and picking another laser in the **Laser** panel disconnects the old
 one and connects the new one. That switch is one setting for all your lasers.
 
@@ -186,10 +186,10 @@ material settings stay in the Material Library. If you add the same model again,
 offers its earlier settings back: lens calibration and the other calibrations, rotary settings, macros and material test
 presets. Untick the box there to start fresh, or if it's a different laser of the same model.
 
-## Laser Settings
+## Device Settings
 
-Laser Settings holds everything about the laser picked in the **Laser** panel. Open it with the {{app.settings}} **Laser Settings…**
-button in the **Laser** panel, or **PiLight ▸ Laser Settings…** on a Mac (**⇧⌘,**), **File ▸ Laser Settings…** on
+Device Settings holds everything about the laser picked in the **Laser** panel. Open it with the {{app.settings}} **Device Settings…**
+button in the **Laser** panel, or **PiLight ▸ Device Settings…** on a Mac (**⇧⌘,**), **File ▸ Device Settings…** on
 Windows and Linux (**Ctrl+Shift+,**). Press **Save** to keep your changes or **Cancel** to drop them.
 
 Lasers added from PiLight's list already have the right values. Most people only change the name, the connection
@@ -199,7 +199,7 @@ The **Machine** tab says what the laser is and how PiLight talks to it: **Machin
 **Controller** and **Manufacturer's settings**. **Work Area & Motion** says where it can go and how it moves: **Work
 area**, **Motion & power** and **Z axis**.
 
-<!-- screenshot: Laser Settings, Machine tab -->
+<!-- screenshot: Device Settings, Machine tab -->
 
 ### Machine
 
@@ -297,7 +297,7 @@ The rotary attachment has a pane of its own (**View ▸ Rotary**): see [Engravin
 - **Back Up This Laser…**: see [Backing up a laser](#backing-up-a-laser).
 - **Share This Laser…**: see [Sharing a laser](#sharing-a-laser).
 
-If your laser is unverified, Laser Settings shows a banner at the top. Once you've run a job, press **Test OK…** to
+If your laser is unverified, Device Settings shows a banner at the top. Once you've run a job, press **Test OK…** to
 tell PiLight it works (with optional comments), or **Something's wrong…** to run the laser test.
 
 ## Laser tabs: several lasers at once
@@ -384,7 +384,7 @@ For most lasers:
    the Material Library.
 4. **Camera**, if the laser has one: line up the camera picture with the bed.
 
-For galvo lasers on a JCZ or BSL card the list is in Laser Settings ▸ **Advanced** (**Setup Checklist…**), and the
+For galvo lasers on a JCZ or BSL card the list is in Device Settings ▸ **Advanced** (**Setup Checklist…**), and the
 menu item opens it there:
 
 1. **Field calibration**: burn dots on a printed sheet and measure them, so designs land where they should across
@@ -421,7 +421,7 @@ To take a device file you added off the list, pick the model in **By manufacture
 
 ## Backing up a laser
 
-**Back Up This Laser…** in Laser Settings saves everything about one laser to a file you can keep anywhere, or take to
+**Back Up This Laser…** in Device Settings saves everything about one laser to a file you can keep anywhere, or take to
 another computer: its settings, name and connection, lens calibration and other calibrations, rotary settings, macros,
 material test presets, camera alignment and the material settings saved for it. The file is a .pilaser, named after the
 laser and the date.
@@ -441,13 +441,13 @@ one holds a Wi-Fi password. To give a laser to someone else, share it instead.
 
 Got a laser working that isn't in PiLight's list? Share it, so the next person with one can just pick it.
 
-1. Open Laser Settings for that laser and press **Share This Laser…**.
+1. Open Device Settings for that laser and press **Share This Laser…**.
 2. Check the **Manufacturer** and **Model**. Add anything worth knowing, and your email if PiLight may ask you about
    it (optional, kept private).
 3. If you've saved material settings for this laser, **Include my material settings for this laser** sends them too.
 4. Press **Send to PiLight**.
 
-What's sent: the work area, speeds, controller and connection type, the Laser Settings pages and macros, and for
+What's sent: the work area, speeds, controller and connection type, the Device Settings pages and macros, and for
 galvo lasers the scan head settings. Not sent: your computer's connection details or the laser's name. Only the
 manufacturer, model and type appear in public.
 
@@ -506,8 +506,8 @@ connected to another laser over USB in this tab, **Test link** asks you to disco
 - Press **Find it on the network** in the connection settings, or read the address off the laser's screen, the
   manufacturer's app or your router.
 - If the address keeps changing, ask your router to always give the laser the same address (often called a DHCP
-  reservation), then enter that address once in Laser Settings ▸ **Connection**.
-- The **Laser** panel warns "No IP address yet" if the laser has none: add it in Laser Settings.
+  reservation), then enter that address once in Device Settings ▸ **Connection**.
+- The **Laser** panel warns "No IP address yet" if the laser has none: add it in Device Settings.
 - xTool lasers may ask you to allow PiLight the first time: press the button on the laser or accept it on its screen.
 
 ### Still stuck

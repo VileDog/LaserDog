@@ -21,7 +21,7 @@ PiLight works with three kinds of camera:
 
 ## Setting up a camera
 
-Open **Laser Settings…** (**⌘⇧,**, Ctrl+Shift+,) and look at **Features** on the **Machine** tab:
+Open **Device Settings…** (**⌘⇧,**, Ctrl+Shift+,) and look at **Features** on the **Machine** tab:
 
 - If it says **Camera: Internal**, PiLight already knows your laser's camera. There's nothing to switch on.
 - Otherwise, turn on **Camera** if you've added a camera over the bed (or want to use photos of the bed). This shows

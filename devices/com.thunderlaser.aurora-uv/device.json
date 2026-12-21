@@ -5,7 +5,7 @@
   "manufacturer": "Thunder Laser",
   "model": "Aurora UV",
   "author": "PiLight",
-  "about": "UV galvo on a JCZ (EZCAD) card. Run Field calibration in Laser Settings ▸ Advanced to make it exact. Not the Aurora 8 PRO: that one has an EZCAD3 card, which PiLight can't drive.",
+  "about": "UV galvo on a JCZ (EZCAD) card. Run Field calibration in Device Settings ▸ Advanced to make it exact. Not the Aurora 8 PRO: that one has an EZCAD3 card, which PiLight can't drive.",
   "laser": {
     "kind": "uv",
     "motion": "galvo",

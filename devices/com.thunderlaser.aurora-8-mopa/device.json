@@ -5,7 +5,7 @@
   "manufacturer": "Thunder Laser",
   "model": "Aurora 8 MOPA",
   "author": "PiLight",
-  "about": "MOPA galvo on a JCZ (EZCAD) card. Power, frequency and Q-pulse are sent from each layer as you set them. Not tried on one of these yet: once you've run it, say how it went (Laser Settings ▸ Test OK…). Not the Aurora 8 PRO: that one has an EZCAD3 card, which PiLight can't drive.",
+  "about": "MOPA galvo on a JCZ (EZCAD) card. Power, frequency and Q-pulse are sent from each layer as you set them. Not tried on one of these yet: once you've run it, say how it went (Device Settings ▸ Test OK…). Not the Aurora 8 PRO: that one has an EZCAD3 card, which PiLight can't drive.",
   "laser": {
     "kind": "mopa",
     "motion": "galvo",

@@ -76,7 +76,7 @@ For gantry lasers without a camera that can measure the burn. You burn one squar
 A reading more than 10 % from the square's size is refused as a likely misread: measure again.
 
 A ruler can only measure size, not where the laser burns on the bed, so this tab doesn't set an offset. **Scale X**,
-**Scale Y**, **Offset X** and **Offset Y** are also in **Laser Settings ▸ Work Area & Motion** if you want to type
+**Scale Y**, **Offset X** and **Offset Y** are also in **Device Settings ▸ Work Area & Motion** if you want to type
 them yourself.
 
 ## Galvo lens
@@ -139,14 +139,14 @@ close, yellow up to 1 mm off, red further.
 PiLight shows how far the dots landed from where they should without calibration, how close it expects them with it,
 and how much too wide or tall the field burned. Press **Save Calibration**.
 
-The overall size goes into **Scale** for **Galvo 1** and **Galvo 2** in **Laser Settings ▸ Advanced**. The rest (bowing,
+The overall size goes into **Scale** for **Galvo 1** and **Galvo 2** in **Device Settings ▸ Advanced**. The rest (bowing,
 squareness and unevenness) is kept in the lens calibration.
 
-The calibration then appears in **Laser Settings ▸ Advanced ▸ Lens calibration**, where you can remove it or (JCZ cards)
+The calibration then appears in **Device Settings ▸ Advanced ▸ Lens calibration**, where you can remove it or (JCZ cards)
 save it as a `.cor` file, to load again later or for other software. See
 [Field lens and lens calibration](09-galvo-lasers.md#field-lens-and-lens-calibration).
 
-> **Note:** If you later change the field settings in **Laser Settings ▸ Advanced** (field lens, offsets, rotation or
+> **Note:** If you later change the field settings in **Device Settings ▸ Advanced** (field lens, offsets, rotation or
 > mirrors), that page tells you to calibrate again.
 
 ## Red dot
@@ -254,7 +254,7 @@ PiLight tells you what went wrong in the dialog. The usual causes and fixes:
 - **The printed targets don't line up**: the sheet isn't lying flat, or the photo is blurred. Take another from a little further back (the 2× lens helps).
 - **Found only some of the crosses or dots**: take the photo again, closer and in even light. If the burn is faint, burn a new sheet with a little more power or a smaller **Interval**.
 - **Found the crosses but not the small square**: take the photo again, a little closer.
-- **The burn came out mirrored**: check **Reverse direction** and **Mirror that moves X** in **Laser Settings ▸ Advanced**, frame to check, then burn a new sheet.
+- **The burn came out mirrored**: check **Reverse direction** and **Mirror that moves X** in **Device Settings ▸ Advanced**, frame to check, then burn a new sheet.
 - **PiLight can't open that photo**: use a JPEG or PNG. On an iPhone: Settings ▸ Camera ▸ Formats ▸ Most Compatible.
 - **The photo is too small**: take it with the phone's normal camera, not a shrunk copy.
 - **A measurement should be close to …**: PiLight compares your ruler reading with what the photo or the test suggests. Check you measured between the right crosses (or lines), middle to middle, in mm. If the reading is right, the laser's size is far off: do the [Scale](#scale-on-a-galvo) test first, then burn the dots again.
@@ -262,8 +262,8 @@ PiLight tells you what went wrong in the dialog. The usual causes and fixes:
 - **Check the DPI** (Flatbed scan): type the resolution the scan was made at, and make sure the scan covers the whole burn.
 - **More than 10 % (Scale on a gantry), half or double (Scale on a galvo) or four times (Rotary) off**: that's more likely a misread than the laser. Measure again, middle of line to middle of line, in mm.
 
-If a calibration made things worse, you can undo it: **Remove** the lens calibration in **Laser Settings ▸
-Advanced** (on JCZ cards, load the manufacturer's `.cor` file again after that, if your laser had one), press **Reset** on the Red dot tab, or type the old values back into Laser Settings. Removing a
+If a calibration made things worse, you can undo it: **Remove** the lens calibration in **Device Settings ▸
+Advanced** (on JCZ cards, load the manufacturer's `.cor` file again after that, if your laser had one), press **Reset** on the Red dot tab, or type the old values back into Device Settings. Removing a
 lens calibration leaves each mirror's **Scale** as it was set (100 % is no change).
 
 ## See also

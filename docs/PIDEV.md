@@ -8,7 +8,7 @@ A `.pidev` file describes one laser product completely enough for PiLight to set
 
 ## 1. Why
 
-Before devices (until 2026-12-06), a laser was spread over several places in PiLight's code: a Rust preset (`machine.rs`), a catalog entry with a patch (`laserCatalog.ts`, `galvoLasers.ts`, `grblLasers.ts`), lens files (`src/lib/lensFiles`), manufacturer material tables, manufacturer Laser Settings pages (`deviceTabs.ts`), and rules in the layer pane that switch fields on by controller, family and kind (`jcz`, `twoSources`, `airLevels`, `fixedPower` in `LayersPanel.tsx`). Adding a laser means a code change and a release, and it is easy for one laser to end up borrowing another's settings.
+Before devices (until 2026-12-06), a laser was spread over several places in PiLight's code: a Rust preset (`machine.rs`), a catalog entry with a patch (`laserCatalog.ts`, `galvoLasers.ts`, `grblLasers.ts`), lens files (`src/lib/lensFiles`), manufacturer material tables, manufacturer Device Settings pages (`deviceTabs.ts`), and rules in the layer pane that switch fields on by controller, family and kind (`jcz`, `twoSources`, `airLevels`, `fixedPower` in `LayersPanel.tsx`). Adding a laser means a code change and a release, and it is easy for one laser to end up borrowing another's settings.
 
 A device package turns all of that into one data file per laser:
 
@@ -25,7 +25,7 @@ Most files will be small. A generic GRBL diode laser is a dozen lines. A galvo l
 | --- | --- |
 | Device metadata, power choices, variants (lenses) | `CatalogModel` (`model`, `powers`, `group` / `variant`, `verified`, `note`) |
 | Machine parameters | `Machine` / `GalvoSettings` (Rust `machine.rs`, TS `types.ts`) |
-| Manufacturer Laser Settings pages, as data | `MakerPage` / `MakerSection` / `MakerField` (`deviceTabs.ts`), values in `Machine.makerSettings` |
+| Manufacturer Device Settings pages, as data | `MakerPage` / `MakerSection` / `MakerField` (`deviceTabs.ts`), values in `Machine.makerSettings` |
 | Manufacturer material library | `CatalogModel.makerMaterials` (by watts), `SharedMaterial` |
 | Lens corrections | `GalvoSettings.cor` (EZCAD `.cor` reader in `jcz.rs`), `GalvoSettings.correction` (PiLight's field calibration) |
 | Reading manufacturer files | `jcz::MarkCfg` (EZCAD `markcfg`), `.cor`, LightBurn `.lbdev` / `.lbvendor` / `.lbzip` (`lbdev.ts`, `lbvendor.ts`) |
@@ -128,7 +128,7 @@ and the link in use is **the user's choice**, not part of the device.
   its driver can't speak, so the file is refused rather than failing on the user's first job.
 - **The chosen link and address are the user's.** `machines.json` keeps them with the laser (today's `link`,
   `connKind` and `address`), like any other user change (§10). A device update never moves the user to another link.
-- **Switching keeps everything else.** Laser Settings ▸ Connection offers the device's links. Changing it keeps the
+- **Switching keeps everything else.** Device Settings ▸ Connection offers the device's links. Changing it keeps the
   laser, its settings, materials, corrections and every layer value; only how PiLight reaches it changes. It's the
   same laser, not a new one.
 - **`setupVia`** says a link needs setting up through another one first, such as joining Wi-Fi. PiLight shows the
@@ -216,7 +216,7 @@ A device can add a layer field only when its driver says how it gets to the lase
 
 The start and end of each job (`driver.settings.gcode`: header, start, end, air on / off, and `afterRapid`, lines
 after every rapid move as LightBurn's rapid-move template allows: WeCreat's M16) take any G-code, as the
-user can type in Laser Settings ▸ G-code (the user, 2026-12-06). Templates that fill in values from fields (custom layer
+user can type in Device Settings ▸ G-code (the user, 2026-12-06). Templates that fill in values from fields (custom layer
 fields, page fields) are limited to what a layer needs:
 
 - **Allowed**: air, fan and accessory outputs (M-codes such as `M7`/`M8`/`M9`, `M62`–`M65`, `M106`/`M107`),
@@ -356,18 +356,18 @@ A variant names its set (`"materials": "110"`); a device without variants uses t
 | PiLight's online list | a public repo (`PiLight-devices`), signed by PiLight (§10.1) | Look Online…, only when asked |
 
 - When two have the same `id`, the higher `version` wins. A user-installed file beats a shipped one of the same version.
-- **The user's changes are kept apart from the device.** A laser in `machines.json` records the device `id`, its version and variant, plus only the settings the user changed. When the device file is updated, the user gets the manufacturer's new values everywhere they haven't changed something, and Laser Settings can show "manufacturer's value" next to anything they did. The manufacturer's macros and materials work the same way. This is what the 2026-12-01 macros note asked for.
+- **The user's changes are kept apart from the device.** A laser in `machines.json` records the device `id`, its version and variant, plus only the settings the user changed. When the device file is updated, the user gets the manufacturer's new values everywhere they haven't changed something, and Device Settings can show "manufacturer's value" next to anything they did. The manufacturer's macros and materials work the same way. This is what the 2026-12-01 macros note asked for.
 - A user's laser keeps working if its device file goes away: PiLight keeps a copy of the device it was set up from.
 
 **As built (2026-12-06, `src/lib/pidev/deviceUpdates.ts`):**
 
 - A laser keeps all its settings in `machines.json`, as before. That is the copy that keeps it working if its device goes away.
 - It also keeps `device` (id, version, variant) and `deviceBase`: a stamp of each setting its device gave it, by path (`bedW`, `galvo.frameSpeed`, `macros#<id>`). Big values (lens corrections) are stamped as a short hash.
-- **The user's changes** are the settings whose value no longer matches its stamp. Some things are always the user's own and are never compared: name, power, how it's connected, where jobs start, rotary, test presets, choices on the manufacturer's Laser Settings pages. Values the laser reports itself (a GRBL board's `$$`) count as the user's, so they win over the manufacturer's.
+- **The user's changes** are the settings whose value no longer matches its stamp. Some things are always the user's own and are never compared: name, power, how it's connected, where jobs start, rotary, test presets, choices on the manufacturer's Device Settings pages. Values the laser reports itself (a GRBL board's `$$`) count as the user's, so they win over the manufacturer's.
 - **Updates** happen at start (after installed devices load) and after a dropped .pidev brings a newer version. A laser whose device is newer takes the new value wherever the user hasn't changed it, and keeps the user's own. Console lists what was taken and kept, and a toast says which lasers were updated.
 - **Macros** go by id. A manufacturer's changed macro is taken unless the user edited it, one the user deleted stays deleted, and new ones are added at the end. The Macros list marks the manufacturer's macros by name (and "edited"), can put one back as the manufacturer made it, and can restore deleted ones. Materials already in the library are the user's: an update doesn't touch them.
 - **Lasers set up before this**, including from the old built-in tables, find their device by manufacturer and model at the next start and remember its current values. Nothing changes on them then.
-- **Laser Settings ▸ Machine ▸ Manufacturer's settings** lists each setting the user changed, with a button showing the manufacturer's value, which puts it back, and "Use all the manufacturer's settings" puts them all back.
+- **Device Settings ▸ Machine ▸ Manufacturer's settings** lists each setting the user changed, with a button showing the manufacturer's value, which puts it back, and "Use all the manufacturer's settings" puts them all back.
 
 ### 10.1 The online list (2026-12-06)
 
@@ -478,7 +478,7 @@ DIY user can save after step 4.
      GRBL custom fields with their G-code templates.
    - **Corrections**: lens files, gantry scale.
    - **Variants**: lenses, sources and powers, each changing only what differs.
-   - **Laser Settings pages, materials and macros**: pages from a simple builder; materials from a `.clb`, a JSON
+   - **Device Settings pages, materials and macros**: pages from a simple builder; materials from a `.clb`, a JSON
      file or the user's own library for this laser.
 6. **Check and save**: the file is checked against the schema and the driver's descriptor, with every problem
    shown in plain words. Then **Add this laser** (continue to connection and name), **Save the device file…**
@@ -486,11 +486,11 @@ DIY user can save after step 4.
 
 ### 11.4 Afterwards
 
-- **Laser Settings ▸ Edit Device…** opens the same editor outside Add Laser (File ▸ New Laser Device… was removed 2026-12-07; Add Laser ▸ Set it up myself makes a new one).
-- For a device the user made themselves, Laser Settings offers **Save to the device**, so a change they made
+- **Device Settings ▸ Edit Device…** opens the same editor outside Add Laser (File ▸ New Laser Device… was removed 2026-12-07; Add Laser ▸ Set it up myself makes a new one).
+- For a device the user made themselves, Device Settings offers **Save to the device**, so a change they made
   while tuning becomes the device's value (and its version goes up) rather than an override.
 - A device made by a user starts `verified: false` and stays on their computer until they share it. Reporting
-  "This laser works" in Laser Settings sets it to `true` in their device file.
+  "This laser works" in Device Settings sets it to `true` in their device file.
 
 ### 11.5 As built (first version, 2026-12-06)
 
@@ -507,15 +507,15 @@ DIY user can save after step 4.
   - **Connections:** links, start, USB ids, GRBL banner.
   - **More:** the layer field checklist, ranges, macros, verified.
   - **Check and save:** problems in plain words; Add this laser / Save to Add Laser's list / Save the device file….
-- **Elsewhere:** Laser Settings ▸ Edit Device… opens the laser's own device: the user's next version if it's theirs, or a new device based on it if it's PiLight's. A laser with no device starts from its settings.
+- **Elsewhere:** Device Settings ▸ Edit Device… opens the laser's own device: the user's next version if it's theirs, or a new device based on it if it's PiLight's. A laser with no device starts from its settings.
 - **Added later the same day:**
   - **Picture:** Name it ▸ Picture (`.png`, `.jpg`, `.webp`, up to 2 MB) is kept in the package as it is, named by
     `image`, and shown in Add Laser. A device whose picture is missing or of another kind is refused.
-  - **Save to the Device** (§11.4): in Laser Settings ▸ Manufacturer's settings, for a laser from the user's own
+  - **Save to the Device** (§11.4): in Device Settings ▸ Manufacturer's settings, for a laser from the user's own
     device (one without variants). The laser's settings become the device's next version. Its materials, pages,
     connections and layer fields stay as they were, and the laser then has no changes of its own.
   - **"It works"** on a laser from the user's own device also sets `verified` in that device file (same version).
-  - **The Laser Devices window** (off the File menu since 2026-12-07, the user: Add Laser covers adding, Look Online… and new devices; Laser Settings ▸ Edit Device… edits; Add Laser ▸ By manufacturer and model's "Remove from list" removes an installed device file) lists the devices the user installed or made: Edit… (as the next version), Save as
+  - **The Laser Devices window** (off the File menu since 2026-12-07, the user: Add Laser covers adding, Look Online… and new devices; Device Settings ▸ Edit Device… edits; Add Laser ▸ By manufacturer and model's "Remove from list" removes an installed device file) lists the devices the user installed or made: Edit… (as the next version), Save as
     File…, and Remove… After a removal, PiLight's own version comes back if it ships one, and lasers set up from it
     keep their settings.
   - **Drag and drop:** a `.pidev` dropped on the window is imported after a check of what it adds.
@@ -534,16 +534,16 @@ DIY user can save after step 4.
     their vendor and product ids. `list_ports` now returns them.
   - **Share This Laser** saves a `.pidev` (Save as File…) or opens the laser in the editor (Edit as a Device…),
     with its USB card's ids and, if chosen, the user's material settings. Send to PiLight is unchanged.
-  - **Laser Settings pages** (`settingsPages`, deviceTabs.ts `MakerPage`): More ▸ Laser Settings pages builds tabs
+  - **Device Settings pages** (`settingsPages`, deviceTabs.ts `MakerPage`): More ▸ Device Settings pages builds tabs
     of sections and fields (number, on / off, choice, text, G-code). A device's pages are now checked: page ids and
     field keys unique, known kinds, choices with options, G-code starting values within the template rules. Their
-    values are kept with the laser and shown in Laser Settings; fields can send G-code with each job (§11.6).
+    values are kept with the laser and shown in Device Settings; fields can send G-code with each job (§11.6).
   - **Versions** also take an "About this version" note and other changes as JSON (dotted paths a version may
     change, e.g. `{"driver.settings": {"maxRate": 6000}}`).
 
 ### 11.6 Page fields that send G-code (2026-12-06)
 
-A field on a manufacturer's Laser Settings page can send G-code with every job, so its value reaches the laser:
+A field on a manufacturer's Device Settings page can send G-code with every job, so its value reaches the laser:
 
 ```jsonc
 { "key": "lift", "label": "Lift", "kind": "number", "min": 0, "max": 10, "default": 2,
@@ -568,7 +568,7 @@ A field on a manufacturer's Laser Settings page can send G-code with every job, 
   and don't take it.
 - **Code:** `MakerField.send` (deviceTabs.ts), `pageSendsFor` → `Machine.pageSends`, filled in just before a job
   (`placedMachine` in actions/laser.ts) and never saved. Rust: `PageSend`, written by `gcode.rs` `page_gcode`. The
-  editor's Laser Settings pages step has a "Sends G-code" choice per field, and Laser Settings says so in the
+  editor's Device Settings pages step has a "Sends G-code" choice per field, and Device Settings says so in the
   field's tooltip.
 
 ## 12. Safety

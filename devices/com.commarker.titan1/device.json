@@ -6,7 +6,7 @@
   "model": "Titan 1",
   "author": "PiLight",
   "app": "ComMarker Studio",
-  "about": "MOPA galvo on a JCZ (EZCAD) card. Power, frequency and Q-pulse are sent from each layer as you set them. Not tried on one of these yet: once you've run it, say how it went (Laser Settings ▸ Test OK…). ComMarker's material settings for 60 W and 100 W come with it.",
+  "about": "MOPA galvo on a JCZ (EZCAD) card. Power, frequency and Q-pulse are sent from each layer as you set them. Not tried on one of these yet: once you've run it, say how it went (Device Settings ▸ Test OK…). ComMarker's material settings for 60 W and 100 W come with it.",
   "laser": {
     "kind": "mopa",
     "motion": "galvo",
@@ -24,7 +24,7 @@
   "variants": [
     {
       "id": "110", "label": "110 mm lens", "default": true,
-      "about": "MOPA galvo on a JCZ (EZCAD) card. Power, frequency and Q-pulse are sent from each layer as you set them. Not tried on one of these yet: once you've run it, say how it went (Laser Settings ▸ Test OK…). Comes set up with ComMarker's own lens corrections and settings (from the EZCAD software shipped with it). ComMarker's material settings for 60 W and 100 W come with it.",
+      "about": "MOPA galvo on a JCZ (EZCAD) card. Power, frequency and Q-pulse are sent from each layer as you set them. Not tried on one of these yet: once you've run it, say how it went (Device Settings ▸ Test OK…). Comes set up with ComMarker's own lens corrections and settings (from the EZCAD software shipped with it). ComMarker's material settings for 60 W and 100 W come with it.",
       "set": {
         "laser.workArea": { "x": 110, "y": 110, "origin": "center" },
         "driver.settings": { "galvo2IsX": true, "frameSpeed": 3000, "tickle": true, "fpk": true },
@@ -35,7 +35,7 @@
     },
     {
       "id": "200", "label": "200 mm lens",
-      "about": "MOPA galvo on a JCZ (EZCAD) card. Power, frequency and Q-pulse are sent from each layer as you set them. Not tried on one of these yet: once you've run it, say how it went (Laser Settings ▸ Test OK…). Comes set up with ComMarker's own lens corrections and settings (from the EZCAD software shipped with it). ComMarker's material settings for 60 W and 100 W come with it.",
+      "about": "MOPA galvo on a JCZ (EZCAD) card. Power, frequency and Q-pulse are sent from each layer as you set them. Not tried on one of these yet: once you've run it, say how it went (Device Settings ▸ Test OK…). Comes set up with ComMarker's own lens corrections and settings (from the EZCAD software shipped with it). ComMarker's material settings for 60 W and 100 W come with it.",
       "set": {
         "laser.workArea": { "x": 200, "y": 200, "origin": "center" },
         "driver.settings": { "galvo2IsX": true, "frameSpeed": 3000, "tickle": true, "fpk": true },

@@ -100,7 +100,7 @@ same laser as before, for every power. Where the data came from:
   - lasers whose card couldn't be found (WorldStarTech MOPA, AtomStack P2, ComMarker Titan 2).
 - The Omni X is BSL (the user, 2026-12-05). It's a fixed-power UV, 20–40 kHz, frame 3000 / jumps 4000 mm/s, with the
   Omni 1's lenses (150 mm reaches 165, 70 mm reaches 80).
-- Lens sizes are not all confirmed. Field calibration (Laser Settings ▸ Advanced) corrects them, and a manufacturer's EZCAD
+- Lens sizes are not all confirmed. Field calibration (Device Settings ▸ Advanced) corrects them, and a manufacturer's EZCAD
   files load in Add Laser.
 
 - Monport GA, GM Pro, GT, GPro Vision, GM UV, GM Pro UV and X3 (2026-12-20): powers, lens sizes and frequency ranges from

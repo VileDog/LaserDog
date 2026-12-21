@@ -30,7 +30,7 @@ Out of the box there are two rows of toolbars:
   {{file.export}} Save machine code….
 - **Edit:** {{edit.undo}} Undo, {{edit.redo}} Redo, {{edit.cut}} Cut, {{edit.copy}} Copy, {{edit.paste}} Paste and
   {{edit.delete}} Delete.
-- **Settings:** {{app.prefs}} **Preferences…**, {{app.settings}} **Laser Settings…** (work area, origin, power and speed
+- **Settings:** {{app.prefs}} **Preferences…**, {{app.settings}} **Device Settings…** (work area, origin, power and speed
   limits), {{tools.calibrate}} **Calibrate Laser…** (only while a laser is connected) and
   {{tools.materialTest}} **Material Test…**.
 - **Design / Preview:** switch between {{view.design}} drawing your design and {{view.gcode}} previewing the job (see
@@ -176,7 +176,7 @@ panel's tab to bring it forward.
 | Panel | What it's for |
 |---|---|
 | **Layers** | Your layers and their cut and engrave settings. See [Layers](05-layers.md). |
-| **Laser** | Choose your laser, connect to it, and open its Laser Settings. See [Lasers](03-lasers.md). |
+| **Laser** | Choose your laser, connect to it, and open its Device Settings. See [Lasers](03-lasers.md). |
 | **Job** | Frame, start, pause and stop the job; where the job starts; the estimated time. |
 | **Move** | Jog (move) the laser head and send it home. |
 | **Console** | Messages from the laser, a box to type commands to it, and macros. Use **↑** and **↓** in the box for earlier commands. |

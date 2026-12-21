@@ -5,7 +5,7 @@
   "manufacturer": "Cloudray",
   "model": "QS-30",
   "author": "PiLight",
-  "about": "Fiber galvo on a JCZ (EZCAD) card. Power, frequency and Q-pulse are sent from each layer as you set them. Not tried on one of these yet: once you've run it, say how it went (Laser Settings ▸ Test OK…).",
+  "about": "Fiber galvo on a JCZ (EZCAD) card. Power, frequency and Q-pulse are sent from each layer as you set them. Not tried on one of these yet: once you've run it, say how it went (Device Settings ▸ Test OK…).",
   "laser": { "kind": "fiber", "motion": "galvo", "watts": [30], "workArea": { "x": 110, "y": 110 } },
   "driver": { "id": "jcz" },
   "connect": { "start": "usb", "usb": { "ids": [{ "vid": "0x9588", "pid": "0x9899" }] } },

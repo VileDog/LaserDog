@@ -5,7 +5,7 @@
   "manufacturer": "Cloudray",
   "model": "UV-5",
   "author": "PiLight",
-  "about": "UV galvo on a JCZ (EZCAD) card. Run Field calibration in Laser Settings ▸ Advanced to make it exact.",
+  "about": "UV galvo on a JCZ (EZCAD) card. Run Field calibration in Device Settings ▸ Advanced to make it exact.",
   "laser": { "kind": "uv", "motion": "galvo", "watts": [5, 3], "workArea": { "x": 110, "y": 110 } },
   "driver": { "id": "jcz" },
   "connect": { "start": "usb", "usb": { "ids": [{ "vid": "0x9588", "pid": "0x9899" }] } },

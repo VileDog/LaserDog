@@ -443,7 +443,7 @@ One folder for each model. This is all a model needs:
 - **`id`** never changes once it's out.
 - There's no `"verified": true` yet. That comes in step 11.
 
-It can also hold tested material settings, pictures and your own pages in Laser Settings. [PIDEV.md](PIDEV.md) has all
+It can also hold tested material settings, pictures and your own pages in Device Settings. [PIDEV.md](PIDEV.md) has all
 of it.
 
 If two models behave differently, give them different profiles or options in the driver, and choose those here. Driver
@@ -593,7 +593,7 @@ Get the basics through step 11 first. Then add one thing at a time:
 | Streaming G-code over your own connection | `connect::stream` and a `Link` (`src-tauri/src/link.rs`) |
 | A galvo laser | `src-tauri/src/jcz_session.rs`, and `galvoCard` in the descriptor |
 | UDP instead of TCP | Ruida's driver: `src-tauri/src/session/ruida.rs` |
-| Your own pages in Laser Settings | The device file ([PIDEV.md](PIDEV.md)) |
+| Your own pages in Device Settings | The device file ([PIDEV.md](PIDEV.md)) |
 
 [PLUGINS.md](PLUGINS.md) explains the design behind all of this.
 

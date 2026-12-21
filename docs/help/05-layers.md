@@ -147,7 +147,7 @@ shows while air assist is on. Lower it if light pieces get blown around.
 
 ### Focus offset and Z step per pass
 
-These show only when your laser has a motorized Z axis: turn on **Motorized Z (head or bed)** in **Laser Settings**,
+These show only when your laser has a motorized Z axis: turn on **Motorized Z (head or bed)** in **Device Settings**,
 or your laser's device file turns them on.
 
 - **Focus offset** (mm): moves the focus this far into the material. A negative value moves it above the surface, to

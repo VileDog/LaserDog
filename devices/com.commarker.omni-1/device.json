@@ -52,7 +52,7 @@
       "id": "70",
       "label": "70 mm lens",
       "default": true,
-      "about": "UV galvo on a JCZ (EZCAD) card. Comes set up with ComMarker's lens corrections. Run Field calibration in Laser Settings ▸ Advanced to make it exact for your laser.",
+      "about": "UV galvo on a JCZ (EZCAD) card. Comes set up with ComMarker's lens corrections. Run Field calibration in Device Settings ▸ Advanced to make it exact for your laser.",
       "verified": true,
       "set": {
         "laser.workArea": {
@@ -69,7 +69,7 @@
     {
       "id": "150",
       "label": "150 mm lens",
-      "about": "UV galvo on a JCZ (EZCAD) card. Comes set up with ComMarker's lens corrections and a calibration measured on an Omni 1, so it's within about a millimeter from the start. Run Field calibration in Laser Settings ▸ Advanced to make it exact for your laser.",
+      "about": "UV galvo on a JCZ (EZCAD) card. Comes set up with ComMarker's lens corrections and a calibration measured on an Omni 1, so it's within about a millimeter from the start. Run Field calibration in Device Settings ▸ Advanced to make it exact for your laser.",
       "verified": true,
       "set": {
         "laser.workArea": {

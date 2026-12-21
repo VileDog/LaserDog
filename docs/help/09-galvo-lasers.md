@@ -95,7 +95,7 @@ small, not quite square, or bowed toward the edges. There are two ways to correc
 
 **The manufacturer's lens correction file (JCZ cards).** Lasers on a JCZ (EZCAD) card come with EZCAD files on a USB
 stick or as a download, including a `.cor` lens correction file for each lens. Models in PiLight's list often come set
-up already. To load one yourself, open **Laser Settings…** (**⌘⇧,**, Ctrl+Shift+, on Windows and Linux) ▸ **Advanced**
+up already. To load one yourself, open **Device Settings…** (**⌘⇧,**, Ctrl+Shift+, on Windows and Linux) ▸ **Advanced**
 ▸ **Lens calibration** ▸ **Load…**. The file also sets the **Field lens**, the lens's full reach, which can be bigger
 than the work area. Without a file, you can type the **Field lens** yourself (0 means the work area's width).
 
@@ -103,21 +103,21 @@ than the work area. Without a file, you can type the **Field lens** yourself (0 
 they landed from a photo, a scan or a ruler, and corrects the whole field in PiLight. It goes on top of the
 manufacturer's file, if there is one. See [Galvo lens](10-calibration.md#galvo-lens).
 
-**Laser Settings ▸ Advanced ▸ Lens calibration** shows both. Whatever is there is always used:
+**Device Settings ▸ Advanced ▸ Lens calibration** shows both. Whatever is there is always used:
 
 - **Load…** (JCZ cards) reads a `.cor` file. It replaces the file and the calibration that were there.
 - **Save…** (JCZ cards) saves everything there as one `.cor` file, to load again later or to use in EZCAD or LightBurn
   on the same laser. It's only right with the same field settings as when it was saved, **Scale** included.
 - **Remove** clears both the file and the calibration. Each mirror's **Scale**, which the calibration also set, stays.
 
-Loading and removing count once you press **Save** in Laser Settings; **Cancel** leaves the laser as it was.
+Loading and removing count once you press **Save** in Device Settings; **Cancel** leaves the laser as it was.
 
 If you change the field settings on that page after calibrating, it tells you to calibrate again.
 
 ## Laser timing
 
 A galvo's mirrors need a moment to speed up, slow down and change direction. Delays tell the card how long to wait so
-lines start and stop cleanly and corners stay sharp. They live in **Laser Settings ▸ Advanced ▸ Laser timing**:
+lines start and stop cleanly and corners stay sharp. They live in **Device Settings ▸ Advanced ▸ Laser timing**:
 
 - **Laser on delay:** waits for the mirrors before firing. Too short: a blob or hook where each line starts. Too long:
   the start is missing.
@@ -138,7 +138,7 @@ moves the lens to focus on it.
 
 On the ComMarker COX, PiLight can also lower the head during a job, so the focus follows the laser into the material:
 **Focus offset** and **Z step per pass** on a layer, and **Step Z down by** on a 3D slice layer. On another laser with a
-BSL card and a motorized head, turn on **Motorized Z** in **Laser Settings** and fill in **Z steps per mm**. PiLight
+BSL card and a motorized head, turn on **Motorized Z** in **Device Settings** and fill in **Z steps per mm**. PiLight
 can't move the Z of other galvo lasers (JCZ cards, and xTool's F1 and F2) during a job yet: there, lower it by hand
 between runs.
 
@@ -192,7 +192,7 @@ and turns the object between them. See [Engraving round things](08-rotary.md).
 
 ## Advanced settings
 
-**Laser Settings ▸ Advanced** holds the scan head's and source's own settings. PiLight fills them in when you add a known
+**Device Settings ▸ Advanced** holds the scan head's and source's own settings. PiLight fills them in when you add a known
 laser or import a LightBurn device file; most people never need to change them. Besides the lens, timing and red dot
 sections above, it has:
 

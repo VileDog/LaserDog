@@ -1,14 +1,14 @@
 {
   "pidev": 1,
   "id": "com.commarker.b4-mopa",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "manufacturer": "ComMarker",
   "model": "B4 MOPA",
   "author": "PiLight",
   "app": "ComMarker Studio",
-  "about": "MOPA galvo on a JCZ (EZCAD) card. Power, frequency and Q-pulse are sent from each layer as you set them. Not tried on one of these yet: once you've run it, say how it went (Laser Settings ▸ Test OK…).",
+  "about": "MOPA galvo on a JCZ (EZCAD) card. Power, frequency and Q-pulse are sent from each layer as you set them. Not tried on one of these yet: once you've run it, say how it went (Device Settings ▸ Test OK…).",
   "laser": { "kind": "mopa", "motion": "galvo", "watts": [20, 30, 60, 100] },
-  "driver": { "id": "jcz" },
+  "driver": { "id": "jcz", "settings": { "galvo2IsX": true } },
   "connect": { "start": "usb", "usb": { "ids": [{ "vid": "0x9588", "pid": "0x9899" }] } },
   "variants": [
     {

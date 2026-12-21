@@ -52,7 +52,7 @@ core in a native desktop app (Tauri 2).
   has a `.deb` (Ubuntu 22.04, Debian 12, Mint 21 and newer) and an AppImage (other distributions), and the same two
   for a Raspberry Pi 4 or 5 and other 64-bit ARM computers; use **Help ▸ Send Feedback…** to tell us.
 - **Confirm your laser.** If your laser is marked **unverified**, try a few jobs with it. If it works, open
-  **Laser Settings** and click **Test OK…** in the *Unverified laser* note at the top. You can add comments too.
+  **Device Settings** and click **Test OK…** in the *Unverified laser* note at the top. You can add comments too.
 - **Make lasers?** [Add yours to PiLight](docs/DRIVER-TUTORIAL.md), step by step.
 - **We're a Community** This is a community project, so if you're a developer, or tester and want to help, reach out.  This can't be successful as a one-person show.
 
@@ -82,9 +82,9 @@ The F1 photo fix hasn't been tried on a real F1.
 - **Run only what's selected:** turn on **Selected only** in the Job panel to frame, run or save just the shapes you've selected.
 - **Text on a path keeps its path:** the path hides by itself and is never engraved. The button beside the text shows it
   again, so you can change its shape, the offset or the side while the text follows.
-- **Tidier Laser Settings:** a new **Machine** tab holds the connection and the controller, and the tabs are shorter.
+- **Tidier Device Settings:** a new **Machine** tab holds the connection and the controller, and the tabs are shorter.
 - **Lens calibration in one place:** on galvo lasers, load, save or remove the correction file and PiLight's own calibration
-  together, in **Laser Settings ▸ Advanced**. A calibration is now always used when there is one. If you had switched
+  together, in **Device Settings ▸ Advanced**. A calibration is now always used when there is one. If you had switched
   yours off, remove it there, or it's used again.
 - **Double-click a .pilight file** to open it in PiLight, on the Mac and Windows.
 - **Camera alignment has its own Run button:** engrave the nine squares straight from the **Align camera** window.
@@ -208,7 +208,7 @@ and start with a small job at low power.
 ### 0.28.0
 
 - **The head goes back to where it started:** after a job or a frame with **Start from** set to Current position or User
-  origin. With Absolute it goes to a finish position you choose: Laser Settings ▸ Machine & Work Area ▸ **Return to
+  origin. With Absolute it goes to a finish position you choose: Device Settings ▸ Machine & Work Area ▸ **Return to
   finish position** (GRBL and Ruida lasers). Frames with Absolute now go there too: 0, 0 unless you change it.
 - **See where the job starts:** a green square on the design marks the point that lands on the head or the user origin,
   and a red circle and cross shows where the head is, on lasers that report it.
@@ -237,7 +237,7 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
 
 - **Ruida over USB:** a Ruida CO2 laser can now connect by its USB cable as well as Ethernet. Like the rest of the Ruida
   support it hasn't run on a real laser yet, so stay at the laser and start small. Over USB PiLight uses controller key
-  88 unless you choose another in Laser Settings ▸ Machine & Work Area.
+  88 unless you choose another in Device Settings ▸ Machine & Work Area.
 - **Every driver in Set it up myself:** the Driver list in Add Laser now offers all of them (Ruida, JCZ and BSL
   included), and picking one sets the laser type to match. **Back** now goes to the previous screen there.
 - **Italic for new text:** Preferences ▸ Workspace ▸ New text has an Italic default beside Bold.
@@ -357,7 +357,7 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
 - **Aliencell lasers:** if the laser's answer gets lost after a job is sent, PiLight now warns you not to press the
   laser's button, since the job may still be on it.
 - **xTool P2, P2S and P3, if you're updating from 0.19.0 or earlier, check before your first job:** Offset X / Y and
-  Scale X / Y in Laser Settings now apply to jobs and frames; they were ignored before. If you calibrated with an
+  Scale X / Y in Device Settings now apply to jobs and frames; they were ignored before. If you calibrated with an
   earlier version, set all four to 0, then run Calibrate Laser… ▸ Position and scale once.
 
 ### 0.22.0
@@ -373,7 +373,7 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
   sheet.
 - **Arrays** have a Cancel button too, and the arrow keys in a drop-down no longer move the selected parts.
 - **xTool P2, P2S and P3, if you're updating from 0.19.0 or earlier, check before your first job:** Offset X / Y and
-  Scale X / Y in Laser Settings now apply to jobs and frames; they were ignored before. If you calibrated with an
+  Scale X / Y in Device Settings now apply to jobs and frames; they were ignored before. If you calibrated with an
   earlier version, set all four to 0, then run Calibrate Laser… ▸ Position and scale once.
 
 ### 0.21.0
@@ -383,18 +383,18 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
   **It hasn't run on a real Ruida yet:** stay at the laser, start with a small job at low power, and tell us how it
   went with Help ▸ Send Feedback….
 - **Start stores the job on a Ruida laser.** Choose it under File on the laser's own panel and press Start there. To run
-  jobs at once instead, change "When you press Start" in Laser Settings.
+  jobs at once instead, change "When you press Start" in Device Settings.
 - **Save a Ruida job for a USB stick:** Save job file… writes an .rd file.
 - **Not for Ruida yet:** a USB cable, grayscale pictures, motorized Z and rotary. PiLight says so if a job needs one.
 - **xTool P2, P2S and P3, if you're updating from 0.19.0 or earlier, check before your first job:** Offset X / Y and
-  Scale X / Y in Laser Settings now apply to jobs and frames; they were ignored before. If you calibrated with an
+  Scale X / Y in Device Settings now apply to jobs and frames; they were ignored before. If you calibrated with an
   earlier version, set all four to 0, then run Calibrate Laser… ▸ Position and scale once.
 
 ### 0.20.1
 
 - **Aliencell X1 on Windows:** PiLight no longer drops the connection whenever the laser is quiet for a moment.
 - **xTool P2, P2S and P3, if you're updating from 0.19.0 or earlier, check before your first job:** Offset X / Y and
-  Scale X / Y in Laser Settings now apply to jobs and frames; they were ignored before. If you calibrated with an
+  Scale X / Y in Device Settings now apply to jobs and frames; they were ignored before. If you calibrated with an
   earlier version, set all four to 0, then run Calibrate Laser… ▸ Position and scale once.
 - Everything else new since 0.19.0 is listed under 0.20.0.
 
@@ -409,7 +409,7 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
   at a time. Stop also cancels a job that's still being prepared. Disconnecting or quitting during a job asks first,
   then stops the lasers PiLight feeds as they burn. A job stops if a GRBL laser refuses a move or power command, and
   Start warns when a job reaches past the bed.
-- **xTool P2, P2S and P3, check before your first job:** Offset X / Y and Scale X / Y in Laser Settings now apply to jobs
+- **xTool P2, P2S and P3, check before your first job:** Offset X / Y and Scale X / Y in Device Settings now apply to jobs
   and frames; they were ignored before. If you calibrated with an earlier version, set all four to 0, then run
   Calibrate Laser… ▸ Position and scale once.
 - **Offset:** outward, inward or both, with bevel corners, outer outlines only and a live preview.
@@ -492,7 +492,7 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
 - **Smaller things:** a ruler icon for Measure and a serif T for Text, the PiLight badge on the 3D virtual laser,
   the laser head shows on the page only while that page's job runs, the Material Test window keeps its size, laser
   tabs are wider, and Shape Settings… is gone from the right-click menu.
-- **Aliencell X1** is marked verified, and Laser Settings shows its camera as Internal.
+- **Aliencell X1** is marked verified, and Device Settings shows its camera as Internal.
 
 ### 0.15.0
 
@@ -503,12 +503,12 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
     photo and measures where they landed, then sets the laser's offset and scale.
   - **Scale** (other gantry lasers): burn a square, measure it with a ruler, and PiLight corrects the scale.
   - **Galvo lens**, **Red dot** and **Laser timing** for galvo lasers, and **Camera** for a camera over the bed.
-- **Offset X / Y:** a laser that burns a little off from where the design is can be corrected in Laser Settings ▸
+- **Offset X / Y:** a laser that burns a little off from where the design is can be corrected in Device Settings ▸
   Machine & Work Area.
 - **Camera buttons in the Job pane:** Take photo, Show / Hide photo and Calibrate… sit under Start, next to Focus.
   The Camera pane is gone.
-- **The connection is set in Laser Settings:** pick USB, Wi-Fi or Ethernet when you add a laser, and change it in
-  Laser Settings ▸ Machine ▸ Connection. The Laser pane shows how the laser connects.
+- **The connection is set in Device Settings:** pick USB, Wi-Fi or Ethernet when you add a laser, and change it in
+  Device Settings ▸ Machine ▸ Connection. The Laser pane shows how the laser connects.
 - **Cut Selected Graphics is gone:** jobs, frames and previews always use the whole design.
 - **Number fields:** hold a ▲ / ▼ button to keep stepping (one undo for the whole hold). The Position & Size fields
   on the toolbar have them too.
@@ -526,7 +526,7 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
   X1 its two cameras are joined into one picture of the whole bed.
 - **New lasers:** the Aliencell X1 Lite (20, 40 or 60 W) and E1 (10 or 20 W), each with its own work area. Neither
   has been tried with PiLight yet.
-- **Scale X / Y:** if a gantry laser burns a little large or small, correct it in Laser Settings ▸ Machine & Work
+- **Scale X / Y:** if a gantry laser burns a little large or small, correct it in Device Settings ▸ Machine & Work
   Area. Jobs, frames and the laser's position all follow.
 - **Many passes on the F2 Ultra:** a layer with several passes now goes to the laser as one pass that the laser
   repeats, so jobs with hundreds of passes (coins, reliefs) stay small. New: try a small job on scrap first.
@@ -573,11 +573,11 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
 
 ### 0.11.4
 
-- **Frame with a faint beam (GRBL lasers):** a new "Frame with the laser" option in Laser Settings, with its power
+- **Frame with a faint beam (GRBL lasers):** a new "Frame with the laser" option in Device Settings, with its power
   beside it, lets the frame trace the outline with the laser on at a very low power (1 % unless you change it, 5 % at
   most), so you can see it on the material. It's off unless you turn it on. AI assistants still always frame with the
   laser off.
-- **Laser Settings in three columns:** the Machine & Work Area tab is laid out in three columns, and the window keeps
+- **Device Settings in three columns:** the Machine & Work Area tab is laid out in three columns, and the window keeps
   the same size when you switch tabs.
 - **Material Library counts back in sight:** the number of settings beside each material was hidden under the
   scroll bar.
@@ -671,8 +671,8 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
 
 - **Set Up My Laser** (Help menu): the things to do once with a new laser, in order, each with a button that opens
   the tool, a tick and a note. For most lasers: connect and a first burn, focus, a material test and the camera. For
-  JCZ (EZCAD) and BSL galvos it opens Laser Settings ▸ Advanced: field calibration, red dot and laser timing.
-- **Save the field calibration as .cor** (JCZ lasers, Laser Settings ▸ Advanced): EZCAD or LightBurn on the same
+  JCZ (EZCAD) and BSL galvos it opens Device Settings ▸ Advanced: field calibration, red dot and laser timing.
+- **Save the field calibration as .cor** (JCZ lasers, Device Settings ▸ Advanced): EZCAD or LightBurn on the same
   laser can use PiLight's calibration, together with the manufacturer's lens correction. They need the same field
   settings as PiLight. Not yet tried in EZCAD or LightBurn: test on scrap.
 
@@ -680,13 +680,13 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
 
 - **Laser device files.** Every built-in laser is now a laser device file (.pidev). Set one up yourself with the
   Laser Device Editor (Add Laser ▸ Set it up myself, or File ▸ New Laser Device…), share yours as a file (Laser
-  Settings ▸ Share This Laser…), drop a .pidev onto PiLight to add it; Laser Settings ▸ Edit Device… edits one.
+  Settings ▸ Share This Laser…), drop a .pidev onto PiLight to add it; Device Settings ▸ Edit Device… edits one.
   Look Online… gets lasers from PiLight's signed online list.
 - **Your changes stay yours.** When a laser's device file gets a newer version, PiLight brings in the new values only
-  where you haven't changed them. Laser Settings ▸ Machine lists your changes, each with "Use manufacturer's".
+  where you haven't changed them. Device Settings ▸ Machine lists your changes, each with "Use manufacturer's".
 - **Add Laser** has a searchable manufacturer ▸ model ▸ version list, and Find my Laser offers the devices that match
   what it found.
-- **Galvo field calibration** (Laser Settings ▸ Advanced): print a sheet, burn a grid of dots on it, then measure it
+- **Galvo field calibration** (Device Settings ▸ Advanced): print a sheet, burn a grid of dots on it, then measure it
   with a phone photo, a flatbed scan or just a ruler. PiLight corrects the field's size, squareness and bulge. For JCZ
   (EZCAD) and BSL galvos, on top of the manufacturer's lens correction. Not yet tried on a laser: test on scrap.
 - **Red dot alignment.** Galvo frames now follow the Red dot offset and scale; Align… burns a target and lets you
@@ -724,14 +724,14 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
 
 - **MOPA and fiber galvos burn.** JCZ (EZCAD) MOPA and fiber lasers, such as the ComMarker B6 and Titan 1, now get
   power, frequency and Q-pulse from each layer. This hasn't been tried on one yet, so the first runs are held to 20%
-  power until you confirm it works (Laser Settings ▸ **Test OK…**). Please test on scrap with eye protection.
+  power until you confirm it works (Device Settings ▸ **Test OK…**). Please test on scrap with eye protection.
 - **ComMarker Titan 1 and B6.** The Titan 1's 110 and 200 mm lenses and the B6's 150 mm lens come set up with
   ComMarker's lens corrections and settings. The Titan 1 also comes with ComMarker's material settings for 60 W and
   100 W. The Omni X is in the list too.
 - **LightBurn files.** One button in Add Laser takes `.lbdev`, `.lbvendor` and `.lbzip` files. Imported material
   libraries ask which laser model they're for, and crosshatch now comes across.
 - **Material library.** The tree is now laser ▸ material ▸ type ▸ settings, folded when it opens.
-- **Connecting.** Laser Settings ▸ Features has a switch to connect automatically at launch and when you switch
+- **Connecting.** Device Settings ▸ Features has a switch to connect automatically at launch and when you switch
   lasers (off by default). GRBL lasers with homing switched on home when they connect.
 - **Layer settings.** Speed, Power, Passes, Frequency, Q-Pulse, Overcut and Lead-in have up / down buttons.
 - **Verified.** Every Sculpfun diode laser is now marked as working.
@@ -740,7 +740,7 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
 
 - **Send Feedback.** Help ▸ Send Feedback… sends a note to PiLight's developer: what you like, what's awkward, what
   you'd want. No account needed; your email is optional, for a reply.
-- **Test OK.** The *Unverified laser* note in Laser Settings has a **Test OK…** button any time, not just after a job.
+- **Test OK.** The *Unverified laser* note in Device Settings has a **Test OK…** button any time, not just after a job.
   Add comments if you like; they and your email stay private.
 - **More lasers.** Acmer P3 2 W IR, P3 2-in-1, X1, X1 Plus and X1 Ultra (with the X1 family's focus and light
   macros), and the Longer Nano Duo. LightBurn `.lbdev` files' macro lists are read too.
@@ -750,7 +750,7 @@ on a real laser yet. Stay at the laser, and start with a small job at low power.
 - **Many more lasers.** About 160 GRBL diode lasers from 25 makers, and 37 fiber, MOPA and UV galvos on JCZ and BSL
   cards, are in Add Laser. Find my Laser asks which GRBL laser it found and picks the model for a galvo card. Burning
   is refused where a card's power control for the source isn't known yet (fiber and MOPA).
-- **Unverified lasers.** Models nobody has tried yet are labeled. After a finished job, Laser Settings asks whether
+- **Unverified lasers.** Models nobody has tried yet are labeled. After a finished job, Device Settings asks whether
   it worked, so the list can be confirmed.
 - **USB speed.** Test link and Find my Laser try the usual speeds (including 921600, 57600 and 9600) and use the one
   that answers; Add Laser lets you choose. LightBurn `.lbdev` files can be used in Find my Laser and By manufacturer,
@@ -853,7 +853,7 @@ public, capture-based documentation (github.com/1RandomDev/xTool-Connect) and xT
 - Keyboard profiles (e.g. LightBurn's keys).
 - Deploy the report relay's latest changes (laser shares with materials, fetched maker jobs).
 - Several recent screens have been built and type-checked but not yet looked at on screen: inches throughout, the
-  Material Test presets, maker pages in Laser Settings, the galvo calibration dialog.
+  Material Test presets, maker pages in Device Settings, the galvo calibration dialog.
 
 ## For developers
 

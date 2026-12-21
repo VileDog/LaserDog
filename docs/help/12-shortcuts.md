@@ -50,7 +50,7 @@ included.
 | Command | Mac | Windows / Linux |
 | --- | --- | --- |
 | {{app.prefs}} Preferences… | ⌘, | Ctrl+, |
-| {{app.settings}} Laser Settings… | ⇧⌘, | Ctrl+Shift+, |
+| {{app.settings}} Device Settings… | ⇧⌘, | Ctrl+Shift+, |
 | Quit PiLight | ⌘Q | (no key: **File ▸ Exit**) |
 | Hide PiLight | ⌘H | |
 | Hide Others | ⌥⌘H | |
@@ -60,7 +60,7 @@ included.
 | Next tab | ⌃⇥ (Control+Tab) | Ctrl+Tab |
 | Previous tab | ⌃⇧⇥ (Control+Shift+Tab) | Ctrl+Shift+Tab |
 
-On Windows and Linux, **Preferences…** and **Laser Settings…** are in the **File** menu; on a Mac they're in the
+On Windows and Linux, **Preferences…** and **Device Settings…** are in the **File** menu; on a Mac they're in the
 **PiLight** menu.
 
 ## File

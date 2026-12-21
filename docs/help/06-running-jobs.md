@@ -20,10 +20,10 @@ The **Laser** pane says which laser you're working with and connects to it.
   the beam), its work area, its power in watts, and whether it's connected.
 - **＋** adds a laser and **−** removes the one shown (disconnect it first). Removing a laser keeps its material
   library settings.
-- **Laser Settings…** opens the laser's own settings: work area, origin, speeds and more. It's also in the menus:
-  **PiLight ▸ Laser Settings…** on a Mac, **File ▸ Laser Settings…** on Windows and Linux, **⌘⇧,** (Ctrl+Shift+,).
+- **Device Settings…** opens the laser's own settings: work area, origin, speeds and more. It's also in the menus:
+  **PiLight ▸ Device Settings…** on a Mac, **File ▸ Device Settings…** on Windows and Linux, **⌘⇧,** (Ctrl+Shift+,).
 - **Connects by …** says how PiLight reaches the laser, for example "Wi-Fi · 192.168.1.42" or "USB". To change it,
-  go to **Laser Settings… ▸ Machine ▸ Connection**.
+  go to **Device Settings… ▸ Machine ▸ Connection**.
 - **Connect** / **Disconnect**. If PiLight can't connect, it says why and offers to simulate the laser instead or try
   again (see [The Virtual Laser](#the-virtual-laser)). While simulating, the button is **Stop Simulating**.
 - **Laser won't connect? Test it…** walks you through connecting, framing and a tiny test burn, and can send a report.
@@ -36,7 +36,7 @@ Some lasers have extra lines here:
 - Lasers that take jobs as a file rather than over a connection show **Save G-code file…** instead of **Connect**.
   See [Saving the job as a file](#saving-the-job-as-a-file).
 
-> **Tip:** With **Laser automatically connects** on (in **Laser Settings… ▸ Machine ▸ Features**),
+> **Tip:** With **Laser automatically connects** on (in **Device Settings… ▸ Machine ▸ Features**),
 > PiLight connects to your last laser when it opens, and picking another laser in the list disconnects the first
 > and connects the new one.
 
@@ -74,7 +74,7 @@ whole picture, while the job goes by the part that burns.
 With **Current position** or **User origin**, the head goes back to where it was before the job or frame when it's done,
 so you can frame, start and repeat without moving it again. With **Absolute** it goes to the laser's
 [finish position](03-lasers.md#work-area). This works on GRBL and Ruida lasers. Other lasers finish where their own
-software puts them, and so does a job on a laser whose **Laser Settings ▸ G-code ▸ End of job** isn't empty.
+software puts them, and so does a job on a laser whose **Device Settings ▸ G-code ▸ End of job** isn't empty.
 
 ### Height and Measure
 
@@ -132,7 +132,7 @@ it again (or **Stop**) ends it. On some lasers PiLight sends the frame and the l
 button; the Console tells you when.
 
 > **Tip:** GRBL lasers can frame with a faint visible beam instead: turn on **Frame with the laser** in
-> **Laser Settings…** and keep its power as low as still shows. It can mark some materials.
+> **Device Settings…** and keep its power as low as still shows. It can mark some materials.
 
 ### Start, Pause and Stop
 

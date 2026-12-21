@@ -165,7 +165,7 @@ fn network_ports(&self) -> &[u16]                      // today linktest's port 
 The match from what a laser reports to a device stays data: the devices' USB ids, `grblBanner`, model names
 (`devicesMatching`, `reportedModelPatch`).
 
-### 4.10 Laser Settings pages and macros
+### 4.10 Device Settings pages and macros
 
 Stay data: device pages (`MakerPage`, PIDEV §11.6, including fields that send G-code), driver settings in the
 descriptor, macros in the device. Built-in plug-ins may still register a custom tab (`registerDeviceTab`) where data
@@ -261,14 +261,14 @@ before the old path is deleted; the laser runs only on the user's say-so.
 
 The user: "So we're going to haul a lot of baggage around on the the off-chance that a manufacturer wants to create
 a plugin?? … they will be 0.1% of all users." The runtime added about 1.7 MB per architecture to a release build
-(about 10% of the Mac download), plus a "Runs with" choice every G-code laser's Laser Settings showed. So PiLight
+(about 10% of the Mac download), plus a "Runs with" choice every G-code laser's Device Settings showed. So PiLight
 ships **without** plug-in support:
 
 - `crates/plugin-host` and `plugins/sample-stream` stay in the repo, built and tested by `cargo test --workspace`
   (the sample on the GRBL emulator, the misbehaving plug-ins). Nothing in `src-tauri` uses them: the app doesn't
   link wasmi.
 - The app's plug-in session (`src-tauri/src/session/wasm.rs`, tested on the virtual laser) was removed from main;
-  it is in commit dc85ad6. Step 2 (a laser runs with a plug-in: Laser Settings ▸ Controller ▸ Runs with, Install
+  it is in commit dc85ad6. Step 2 (a laser runs with a plug-in: Device Settings ▸ Controller ▸ Runs with, Install
   Plug-in…, a device's `driver.settings.plugin`, installed plug-ins in `<app data>/plugins/<id>/`) is on the branch
   `parked/plugin-picker` (commit 7b066c8), never on main; §6.2 below describes it.
 - **If a manufacturer asks** (the user, 2026-12-06): give them **PiLight for Developers**, a separate version of
@@ -318,7 +318,7 @@ ships **without** plug-in support:
 
 ### 6.2 Step 2 (built 2026-12-06, parked on branch `parked/plugin-picker`): a laser runs with a plug-in
 
-Never on main. The user and a device could both pick one: Laser Settings ▸ Machine ▸ Controller ▸
+Never on main. The user and a device could both pick one: Device Settings ▸ Machine ▸ Controller ▸
 "Runs with" (PiLight's own driver or an installed plug-in), Install Plug-in… (a plug-in's `plugin.json`, loaded
 first to check it) and Remove; a GRBL device's `driver.settings.plugin`; `Machine.plugin`; `connect::with_plugin`
 over USB, the network or the virtual laser; installed plug-ins in `<app data>/plugins/<id>/`
@@ -327,7 +327,7 @@ and test-devices, never seen on screen.
 
 Next steps if this is ever picked up (in *PiLight for Developers*, §6.0, not the main app): a laser names a sandboxed plug-in (a device's driver id served by an installed plug-in, plus a TS driver
 descriptor for it from data), installing one from a file (then from the signed list, §6 "How it arrives"), pause /
-resume, frames and planned jobs in the ABI, and the plug-in's own Laser Settings data pages.
+resume, frames and planned jobs in the ABI, and the plug-in's own Device Settings data pages.
 
 ## 7. Places that key on names today
 
