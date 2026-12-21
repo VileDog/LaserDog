@@ -58,6 +58,20 @@ core in a native desktop app (Tauri 2).
 
 ## What's new
 
+### 0.32.1
+
+- **Tearing off the panels no longer freezes PiLight on Windows.** On Windows the panels' window now has the usual window
+  buttons; its close button puts the panels back. On the Mac and Linux it has none: use the button beside **+** in the panels.
+- **Each new image gets its own layer,** so each can have its own settings. To put them all on one layer, turn off
+  **Preferences ▸ Workspace ▸ Imported images ▸ Put each new image on its own layer**.
+- **The xTool F1's camera photo** is now the right way up.
+- **Panels:** a tab dropped outside the window stays where it was, a panel reopened from the View menu goes back to its own
+  group, and the Layers panel can no longer be closed.
+- **Text uses a Helvetica look-alike** where Helvetica isn't installed (Arial on Windows, Liberation Sans on a Raspberry Pi).
+- The **Ortur Laser Master 2** is marked as working.
+
+The F1 photo fix hasn't been tried on a real F1.
+
 ### 0.32.0
 
 - **A fix for USB dropouts on Windows:** if the USB port was busy for a moment, PiLight could lose the laser in the
