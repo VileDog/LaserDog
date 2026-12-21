@@ -1,7 +1,7 @@
 import { t } from "./i18n";
 import { isSubKey, patchSub, splitKey, subKey, toSub } from "./subLayers";
 import { useSyncExternalStore } from "react";
-import type { ConsoleMsg, Doc, DriverInfo, Item, Layer, LaserStatus, Machine, Output, Progress, SubLayer } from "./types";
+import type { ConsoleMsg, Doc, DriverInfo, Item, Layer, LaserStatus, Machine, Output, Progress, Pt, SubLayer } from "./types";
 import { freeLayerColor, NEW_LAYER_ORDER, withUniqueColors } from "./layerColors";
 import { modeChoice, modePatch } from "./layerMode";
 import { settingsOf } from "./library";
@@ -87,6 +87,9 @@ export interface AppState {
   frameMode: "box" | "outline";
   /** a frame that loops until stopped is running (galvo lasers): the Frame button reads "Framing…" and stops it */
   framing: boolean;
+  /** where the head was when the last job or frame was sent (Start From: Current position puts the job there): the
+   *  canvas draws the head on the design while it runs (PiLight#86) */
+  runFrom: Pt | null;
   /** the job is paused (asked for, or the laser reports Hold): the Pause button reads "Resume" */
   paused: boolean;
   /** this laser's connection number (`newSessionId`): laser commands go to it, and only its events count here
@@ -345,6 +348,7 @@ let state: AppState = {
   outputKey: "",
   frameMode: "box",
   framing: false,
+  runFrom: null,
   paused: false,
   session: 0,
   materialHeight: (() => {
@@ -644,7 +648,7 @@ export function setPages(pages: Page[], activeId: string) {
 export const TAB_KEYS = [
   "doc", "pages", "pageId", "selection", "inGroup", "activeLayerId", "tangentPick", "view", "machine", "output", "outputFor", "generating", "genError",
   "projectPath", "dirty", "connected", "connKind", "address", "status", "progress", "jobPageId", "console", "simSpeed",
-  "selectedOnly", "outputKey", "frameMode", "framing", "paused", "session", "materialHeight", "heightSet", "heightOk", "measuring", "heightPicking", "headCam",
+  "selectedOnly", "outputKey", "frameMode", "framing", "runFrom", "paused", "session", "materialHeight", "heightSet", "heightOk", "measuring", "heightPicking", "headCam",
   "heightTarget", "laserModel", "upload", "seriesCfg", "series", "ghosts", "nodeSel", "textEditId", "imageAdjustId",
   "editItemId", "pdfPicker", "cameraDevice",
 ] as const satisfies readonly (keyof AppState)[];

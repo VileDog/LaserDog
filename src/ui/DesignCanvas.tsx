@@ -28,7 +28,7 @@ export function measureText(a: Pt, b: Pt, u: Units) {
   return `${f(Math.hypot(dx, dy))} ${u} · Δx ${f(Math.abs(dx))} Δy ${f(Math.abs(dy))} · ${deg.toFixed(1)}°`;
 }
 import { addItems, commit, getState, inBurnOrder, packedPiece, packedPreview, packedSheets, pickable, shown, isNodeTool, layerFor, newId, preview, pushHistory, setState, toast as toastMsg, useStore } from "../lib/store";
-import { jobOrigin } from "../lib/frame";
+import { headOnDesign, jobOrigin } from "../lib/frame";
 import { shownPaths, withoutShownPaths } from "../lib/pathText";
 import { closestOnSeg, distSeg, hitDist, imageCorners, itemBox, touchesBox, pathSpec, rotateAbout, scaleAbout, shapePath, shapePaths, translate, unionBox } from "../lib/geom";
 import { addTangentCircle, canMeasureHeight, measureMaterial, stopTangentCircles, tangentAt } from "../lib/actions";
@@ -43,7 +43,7 @@ import { eraseAlong, erasedItems, resizeEraser } from "../lib/actions/erase";
 import { libInfo } from "../lib/shapeLibrary";
 import * as cam from "../lib/cameraRuntime";
 import { PagesBar } from "./Toolbars";
-import type { BBox, CurveNode, Doc, Item, Layer, Pt, ShapeSpec, ShapeType, VectorItem } from "../lib/types";
+import type { BBox, CurveNode, Doc, Item, Layer, Machine, Pt, ShapeSpec, ShapeType, VectorItem } from "../lib/types";
 
 type Drag =
   | { kind: "pan"; sx: number; sy: number; ox: number; oy: number }
@@ -983,7 +983,7 @@ export function DesignCanvas() {
 
     // laser head (bed positions: not on a rotary's surface)
     if (connected && headHere && !onRotary && status?.hasPos) {
-      const p = toPx({ x: status.x, y: status.y });
+      const p = toPx(headOnDesign(status, origin, machine, getState()));
       ctx.strokeStyle = "#ff3d1a"; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(p.x - 12, p.y); ctx.lineTo(p.x + 12, p.y); ctx.moveTo(p.x, p.y - 12); ctx.lineTo(p.x, p.y + 12); ctx.stroke();

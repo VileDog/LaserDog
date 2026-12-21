@@ -81,3 +81,15 @@ export function jobOrigin(doc: Doc, m: Machine): Pt | null {
   const a = Math.min(8, sf.anchor);
   return { x: b.minX + ((b.maxX - b.minX) * (a % 3)) / 2, y: b.minY + ((b.maxY - b.minY) * Math.floor(a / 3)) / 2 };
 }
+
+/** Where the head is on the design (PiLight#86, 2026-12-21): with Start From Current position or User origin the job
+ *  isn't where it's drawn, so the head is drawn where it is over the design, not on the bed. Running, the job is
+ *  where the head was when it was sent; idle, a job would start right at the head, so it's on the job's start point. */
+export function headOnDesign(st: { x: number; y: number; state: string }, origin: Pt | null, m: Machine | null, s: { progress: { running: boolean } | null; framing: boolean; runFrom: Pt | null }): Pt {
+  const sf = m?.startFrom;
+  if (!origin || !sf || sf.mode === "absolute") return { x: st.x, y: st.y };
+  const busy = !!s.progress?.running || s.framing || st.state === "Run" || st.state === "Hold";
+  const target = sf.mode === "user" ? { x: sf.userX, y: sf.userY } : busy && s.runFrom ? s.runFrom : { x: st.x, y: st.y };
+  return { x: st.x - (target.x - origin.x), y: st.y - (target.y - origin.y) };
+}
+

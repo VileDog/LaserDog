@@ -474,7 +474,7 @@ async function startJobNow() {
   }
   const st = getState();
   // the next Start asks about the material height again
-  setState({ series: onStart(st.series, st.seriesCfg, seriesKey(st)), heightOk: false, paused: false, jobPageId: st.pageId });
+  setState({ series: onStart(st.series, st.seriesCfg, seriesKey(st)), heightOk: false, paused: false, jobPageId: st.pageId, runFrom: s.status?.hasPos ? { x: s.status.x, y: s.status.y } : null });
   sound("start");
   jobStarted({
     project: st.projectPath ? st.projectPath.split(/[\\/]/).pop()!.replace(/\.(pilight|smeb)$/, "") : "Untitled",
@@ -529,6 +529,7 @@ async function frameJobNow(opts: { laserOff?: boolean }) {
   if (jobsHere && !s.status?.hasPos) return toast(t("The laser hasn't reported where the head is yet. Try again in a moment."), "error");
   if (noneSelected()) return;
   const before = stops;
+  setState({ runFrom: s.status?.hasPos ? { x: s.status.x, y: s.status.y } : null });
   const out = await frameOutput();
   if (!out || !s.machine || stops !== before) return;
   if (busy()) return toast(BUSY, "info");

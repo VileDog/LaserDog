@@ -70,6 +70,25 @@ const order = () => calls.map((x) => x[0]).filter((x) => /^(start_job|stop_job|f
   };
   const series = (delayS: number) => ({ seriesCfg: { count: 3, waitForUser: false, delayS } });
 
+  // the head drawn over the design with Start From Current position / User origin (PiLight#86)
+  {
+    const { headOnDesign } = await import("../src/lib/frame");
+    const sf = { mode: "current", anchor: 6, headX: 0, headY: 0, headKnown: true, userX: 0, userY: 0 };
+    const m = { startFrom: sf } as unknown as import("../src/lib/types").Machine;
+    const o = { x: 40, y: 150 }, idle = { progress: null, framing: false, runFrom: null };
+    const at = (st: { x: number; y: number; state: string }, mm = m, s: Parameters<typeof headOnDesign>[3] = idle) => headOnDesign(st, o, mm, s);
+    const p0 = at({ x: 3, y: 297, state: "Idle" });
+    check(p0.x === 40 && p0.y === 150, "Current position, idle: the head is on the job's start point");
+    const p1 = at({ x: 13, y: 287, state: "Run" }, m, { progress: { running: true }, framing: false, runFrom: { x: 3, y: 297 } });
+    check(p1.x === 50 && p1.y === 140, `Current position, running: the head moves over the design (${p1.x}, ${p1.y})`);
+    const u = { startFrom: { ...sf, mode: "user", userX: 100, userY: 100 } } as unknown as import("../src/lib/types").Machine;
+    const p2 = at({ x: 110, y: 90, state: "Idle" }, u);
+    check(p2.x === 50 && p2.y === 140, "User origin: the head is drawn relative to it");
+    const a = { startFrom: { ...sf, mode: "absolute" } } as unknown as import("../src/lib/types").Machine;
+    const p3 = at({ x: 7, y: 9, state: "Run" }, a);
+    check(p3.x === 7 && p3.y === 9, "Absolute: the head is where the laser says");
+  }
+
   // Start twice, and over a running job
   reset();
   await L.startJob();
