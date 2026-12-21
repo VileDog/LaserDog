@@ -32,6 +32,9 @@ export type Drag = {
 
 /** The layout on a first start (and after Reset Panel Layout): the user's own, 2026-12-05, sizes 2026-12-15
  *  (opening on Layers and Laser rather than the tabs they last had in front). */
+/** Panes that are always somewhere: the Layers panel can be moved but not closed (the user, 2026-12-20). */
+export const ALWAYS: readonly PaneId[] = ["layers"];
+
 export const DEFAULT_LAYOUT: DockLayout = {
   top: { tabs: ["layers", "console"], active: "layers" },
   bottom: { tabs: ["laser", "job", "move", "rotary", "history"], active: "laser" },
@@ -70,6 +73,8 @@ export function sanitize(raw: unknown): DockLayout {
   if (typeof r.split === "number") d.split = Math.min(0.85, Math.max(0.15, r.split));
   if (typeof r.width === "number") d.width = Math.min(WIDEST, Math.max(NARROWEST, r.width));
   d.detached = r.detached === true;
+  // one closed before it had to stay (0.32 and earlier) comes back at the top
+  for (const id of ALWAYS) if (!seen.has(id)) { d.top.tabs.unshift(id); d.top.active ??= id; }
   return d;
 }
 
@@ -164,7 +169,7 @@ export function floatAt(d: DockLayout, id: PaneId, x: number, y: number, w = 320
 
 export const dockPane = (id: PaneId, where: Where, index?: number | null) => update((d) => dockIn(d, id, where, index));
 export const floatPane = (id: PaneId, x: number, y: number) => update((d) => floatAt(d, id, x, y));
-export const closePane = (id: PaneId) => update((d) => void detach(d, id));
+export const closePane = (id: PaneId) => { if (!ALWAYS.includes(id)) update((d) => void detach(d, id)); };
 export const activate = (where: Where, id: PaneId) => update((d) => void (d[where].active = id));
 /** Move the whole dock to a window of its own, or put it back. */
 export const setDetached = (on: boolean) => { if (layout.detached !== on) update((d) => void (d.detached = on)); };
@@ -186,7 +191,10 @@ export const raiseFloat = (id: PaneId) => {
 };
 
 /** Show a pane: bring it forward where it is, or put a hidden one in `where`. */
-export function showPane(id: PaneId, where: Where = "bottom") {
+/** Where a pane sits in the starting layout: the Console and Layers at the top, the laser's panels below (the user, 2026-12-20). */
+const homeOf = (id: PaneId): Where => (DEFAULT_LAYOUT.top.tabs.includes(id) ? "top" : "bottom");
+
+export function showPane(id: PaneId, where: Where = homeOf(id)) {
   const p = placeOf(layout, id);
   if (p === "float") return raiseFloat(id);
   if (p) return activate(p, id);

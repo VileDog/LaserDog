@@ -56,5 +56,17 @@ check(getLayout().width === 396, "and can't be dragged narrower");
 setTabsWidth(900);
 check(dockWidth(getLayout()) === 560, "with too many tabs it stops at the widest");
 
+// the Layers panel can't be closed, and one closed before comes back; panels reopen in their own group
+resetLayout();
+closePane("layers");
+check(placeOf(getLayout(), "layers") === "top", "the Layers panel can't be closed");
+const { sanitize } = await import("../src/lib/dock");
+const old = sanitize({ top: { tabs: ["console"], active: "console" }, bottom: { tabs: ["laser"], active: "laser" }, floating: [] });
+check(old.top.tabs[0] === "layers" && old.top.tabs.includes("console"), "a layout saved without it gets it back at the top");
+closePane("console"); showPane("console");
+check(placeOf(getLayout(), "console") === "top", "the Console reopens at the top");
+closePane("job"); showPane("job");
+check(placeOf(getLayout(), "job") === "bottom", "the Job panel reopens at the bottom");
+
 console.log(failed ? `${failed} of ${checks} dock checks failed` : `${checks} dock checks passed`);
 process.exit(failed ? 1 : 0);

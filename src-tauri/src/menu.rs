@@ -299,7 +299,6 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .separator()
         .item(&item(app, "view.zoomSel", &tr("Zoom to Selection"), Some("CmdOrCtrl+Shift+0"))?)
         .separator()
-        .item(&panel_item(app, "view.panel.layers", &tr("Layers"))?)
         .item(&panel_item(app, "view.panel.laser", &tr("Laser"))?)
         .item(&panel_item(app, "view.panel.job", &tr("Job"))?)
         .item(&panel_item(app, "view.panel.console", &tr("Console"))?)
