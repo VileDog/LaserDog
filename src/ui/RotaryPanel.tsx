@@ -64,14 +64,14 @@ export function RotaryPanel() {
             {/* galvos: Calibrate Laser… ▸ Rotary position frames the line jobs burn on (the user, 2026-12-11) */}
             {galvo && (
               <button className="btn small" disabled={!connected} onClick={() => openCalibrate("rotaryLine")} title={connected ? t("Frame a red line where rotary jobs burn, to set the rotary under it") : t("Connect to the laser first")}>
-                {t("Position the Rotary…")}
+                {t("Position Rotary…")}
               </button>
             )}
             <button className="btn small" disabled={!connected} onClick={rotaryTest} title={connected ? t("Turn the object once round, then back to where it started. Mark the object first: the mark should come right round to where it began.") : t("Connect to the laser first")}>
               {t("Test rotation")}
             </button>
             <button className="btn small" disabled={!connected} onClick={() => openCalibrate("rotary")} title={connected ? undefined : t("Connect to the laser first")}>
-              {t("Calibrate the Scale…")}
+              {t("Calibrate Scale…")}
             </button>
           </div>
           <div className="muted-text">

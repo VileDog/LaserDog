@@ -157,10 +157,15 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
 
   // ---- material with burn texture
   // rotary: the texture wraps round a cylinder — columns go round (circumference), rows run along X
-  const rot = rotaryOn(m);
+  // a galvo's rotary too (the user, 2026-12-21): its virtual laser burns the job flat, as planned, so it's wrapped
+  // round the object here, with the way round the object down the design as on the canvas
+  const rot = rotaryOn(m) || (galvo && !!m.rotary?.enabled);
+  const galvoRot = rot && galvo;
+  // how long the object is: the bed's width, or its depth for a galvo's object lying front to back
+  const AL = galvoRot && m.rotary.frontToBack ? H : W;
   const C = rot ? circumference(m) : 0;
-  const pxPerMm = Math.min(8, 4096 / (rot ? Math.max(C, W) : big));
-  const cw = Math.round((rot ? C : W) * pxPerMm), ch = Math.round((rot ? W : H) * pxPerMm);
+  const pxPerMm = Math.min(8, 4096 / (rot ? Math.max(C, AL) : big));
+  const cw = Math.round((rot ? C : W) * pxPerMm), ch = Math.round((rot ? AL : H) * pxPerMm);
   const burnCanvas = document.createElement("canvas");
   burnCanvas.width = cw;
   burnCanvas.height = ch;
@@ -213,7 +218,7 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
   let cyl: THREE.Mesh | null = null;
   let surfaceY = 0; // height of the line the laser works on
   if (rot) {
-    const R = m.rotary.objectDiameter / 2, rr = m.rotary.rollerDiameter / 2, L = W;
+    const R = m.rotary.objectDiameter / 2, rr = m.rotary.rollerDiameter / 2, L = AL;
     const roller = m.rotary.kind === "roller";
     const spread = 0.55; // rollers sit at ±55 % of (R + rr) either side of the axis
     const cylY = roller ? rr + (R + rr) * Math.sqrt(1 - spread * spread) : R + 30;
@@ -412,10 +417,18 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
   // the mark's color, for blending pixels by their energy
   const markRgb = (() => { const h = parseInt(mat.mark.slice(1), 16); return [(h >> 16) & 255, (h >> 8) & 255, h & 255]; })();
   // one canvas pixel's area in mm² (rotary: round the cylinder × along it)
-  const pxArea = rot ? (C / cw) * (W / ch) : 1 / (pxPerMm * pxPerMm);
+  const pxArea = rot ? (C / cw) * (AL / ch) : 1 / (pxPerMm * pxPerMm);
   // flat: canvas = bed (x, y). rotary: canvas columns = round the cylinder (s), rows = along X
   const toC = (x: number, y: number): [number, number] =>
-    rot ? [aroundFraction(m, y) * cw, (1 - x / W) * ch] : [x * pxPerMm, y * pxPerMm];
+    rot ? [aroundFraction(m, y) * cw, (1 - x / AL) * ch] : [x * pxPerMm, y * pxPerMm];
+  // a galvo rotary's job as planned → the design's own way (Rust plan::turned_for_rotary turned an object lying front to
+  // back a quarter turn: (x, y) → (y, bed height − x)); the way round is then its Y, as on a gantry
+  const unturn = (x: number, y: number): [number, number] => (galvoRot && m.rotary.frontToBack ? [H - y, x] : [x, y]);
+  const unturnSeg = (g: number[]): number[] => {
+    if (!galvoRot) return g;
+    const [a, b] = unturn(g[0], g[1]), [c, d] = unturn(g[2], g[3]);
+    return [a, b, c, d, ...g.slice(4)];
+  };
 
   // engraving (a line below the halo's strength) adds its energy (J) to the pixels it crosses, shared out along it;
   // returns false for a strong line (drawn as a stroke instead)
@@ -531,7 +544,9 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
   };
   const onBurns = (raw: number[][]) => {
     // rotary: turn machine Y / A back into position along the surface
-    const segs = rot
+    const segs = galvoRot
+      ? raw.map(unturnSeg)
+      : rot
       ? raw.map((g) => {
           const y0 = jobTop();
           return [g[0], surfaceFrom(m, g[1], g[6] ?? 0, y0), g[2], surfaceFrom(m, g[3], g[7] ?? 0, y0), g[4], g[5]];
@@ -556,13 +571,14 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
     paintBase();
     const { layers } = src;
     const feeds = out.layerIds.map((id) => (findLayer(layers, id)?.speed ?? 10) * 60);
-    drawSegs(out.preview, (s) => feeds[s[5]] ?? 600);
-    buildTravel(out.preview);
+    const segs = galvoRot ? out.preview.map(unturnSeg) : out.preview;
+    drawSegs(segs, (s) => feeds[s[5]] ?? 600);
+    buildTravel(segs);
     // rotary: turn the cylinder so the middle of what was drawn faces the camera (otherwise it can sit round the
     // back); held until the head moves
     if (rot) {
       let lo = Infinity, hi = -Infinity;
-      for (const sg of out.preview) if (sg[4] > 0) { lo = Math.min(lo, sg[1], sg[3]); hi = Math.max(hi, sg[1], sg[3]); }
+      for (const sg of segs) if (sg[4] > 0) { lo = Math.min(lo, sg[1], sg[3]); hi = Math.max(hi, sg[1], sg[3]); }
       if (isFinite(lo)) {
         const st = src.status;
         shown = { y: (lo + hi) / 2, headX: st?.x ?? NaN, headY: st?.y ?? NaN };
@@ -585,7 +601,7 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
       const r = m.rotary.objectDiameter / 2 + 0.4;
       const at = (x: number, sAt: number) => {
         const th = aroundFraction(m, sAt) * Math.PI * 2;
-        return [wx(x), -r * Math.sin(th), r * Math.cos(th)];
+        return [x - AL / 2, -r * Math.sin(th), r * Math.cos(th)];
       };
       for (const g of segs) {
         if (g[4] >= 0) continue;
@@ -609,7 +625,7 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
   const setTravel = (b: boolean) => {
     travelOn = b;
     const out = src.output;
-    buildTravel(out ? out.preview : travelSegs ?? []);
+    buildTravel(out ? (galvoRot ? out.preview.map(unturnSeg) : out.preview) : travelSegs ?? []);
   };
   // follow the current job: a newly generated one replaces the travel shown
   let lastOut = src.output;
@@ -617,7 +633,7 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
     const out = src.output;
     if (out === lastOut) return;
     lastOut = out;
-    if (out) buildTravel(out.preview);
+    if (out) buildTravel(galvoRot ? out.preview.map(unturnSeg) : out.preview);
   };
   src.onOutput.add(follow);
 
@@ -634,10 +650,13 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
     prev = now;
     const st = src.status;
     if (shown && st && (st.x !== shown.headX || st.y !== shown.headY)) shown = null;
-    if (st && now - lastBurn > 250 && !shown) target.set(st.x, rot ? surfaceFrom(m, st.y, st.mz ?? 0, jobTop()) : st.y);
+    if (st && now - lastBurn > 250 && !shown) {
+      if (galvoRot) target.set(...unturn(st.x, st.y));
+      else target.set(st.x, rot ? surfaceFrom(m, st.y, st.mz ?? 0, jobTop()) : st.y);
+    }
     cur.lerp(target, galvo ? 1 : Math.min(1, dt * 18));
     // rotary: the head only moves along X over the top of the cylinder, which turns
-    const hx = wx(cur.x), hz = rot ? 0 : wz(cur.y);
+    const hx = rot ? cur.x - AL / 2 : wx(cur.x), hz = rot ? 0 : wz(cur.y);
     if (cyl) cyl.rotation.x = angleFor(m, cur.y);
     const firing = now - lastBurn < 120 || (!!st && st.s > 0 && st.state === "Run");
 
