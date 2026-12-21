@@ -137,6 +137,8 @@ export function AddLaserWizard() {
     if (trial) return void simulateLaser();
     if (testAfter && !m.virtualLaser && !savesOnly(m)) openLaserTest(m, "pilight");
   };
+  // a plasma cutter isn't a laser: say so once it's been picked
+  const plasma = !!draft && isPlasma(draft);
   const steps = trial ? [tr("How"), tr("Laser"), tr("Name")] : path === "find" ? [tr("How"), tr("Find"), tr("Name")] : [tr("How"), tr("Laser"), tr("Connection"), tr("Name")];
   const at = step === "choose" ? 0 : step === "name" ? steps.length - 1 : step === "connect" ? 2 : 1;
 
@@ -144,7 +146,7 @@ export function AddLaserWizard() {
     <div className="modal-back">
       <div className="modal wizard">
         <header>
-          <h2>{tr("Add a laser")}</h2>
+          <h2>{plasma ? tr("Add a plasma cutter") : tr("Add a laser")}</h2>
           <ol className="wiz-steps">
             {steps.map((s, i) => <li key={s} className={i === at ? "on" : i < at ? "done" : ""}>{s}</li>)}
           </ol>
@@ -243,7 +245,7 @@ export function AddLaserWizard() {
               {tested || !Object.keys(linksFor(draft)).length ? tr("Next") : tr("Next without testing")}
             </button>
           )}
-          {step === "name" && <button className="btn primary" disabled={!name.trim()} onClick={finish}>{tr("Add Laser")}</button>}
+          {step === "name" && <button className="btn primary" disabled={!name.trim()} onClick={finish}>{plasma ? tr("Add Plasma Cutter") : tr("Add Laser")}</button>}
         </footer>
       </div>
     </div>
@@ -266,7 +268,7 @@ function Summary({ m }: { m: Machine }) {
   const extras = [m.autoFocus && "auto focus", m.camera && "camera", m.homeOnConnect && tr("homes when connected"), m.zAxis && "motorized Z"].filter(Boolean);
   return (
     <div className="wiz-summary">
-      <div><span>{tr("Laser")}</span>{isPlasma(m) ? kind : <>{kind} {m.watts} W · {m.motion === "galvo" ? "galvo" : "gantry"}</>}</div>
+      <div><span>{isPlasma(m) ? tr("Machine") : tr("Laser")}</span>{isPlasma(m) ? kind : <>{kind} {m.watts} W · {m.motion === "galvo" ? "galvo" : "gantry"}</>}</div>
       <div><span>{tr("Work area")}</span>{fmtSizeU(m.bedW, m.bedH, getState().units)}{m.maxHeight ? (" " + tr("· {maxHeight} tall", { maxHeight: String(fmtLen(m.maxHeight, getState().units)) })) : ""}</div>
       <div><span>{tr("Controller")}</span>{driverOf(m)?.label ?? tr("Unknown")}</div>
       <div><span>{tr("Connection")}</span>{conn}</div>

@@ -261,7 +261,7 @@ export function LaserPane() {
       <Section>
         <div className="machine-box">
           <label className="field">
-            <span className="field-label">{t("Laser")}</span>
+            <span className="field-label">{machine?.kind === "plasma" ? t("Cutter") : t("Laser")}</span>
             <PopSelect
               className="machine-select"
               value={machine?.id ?? ""}
@@ -321,9 +321,9 @@ export function LaserPane() {
             >
               <MenuIcon id="laser.remove" size={14} />
             </button>
-            <button className="btn small" disabled={!machine} onClick={openMachineSettings} title={tip("app.settings", t("Laser settings"), t(": work area, origin, max power, speed…"))}>
+            <button className="btn small" disabled={!machine} onClick={openMachineSettings} title={machine?.kind === "plasma" ? tip("app.settings", t("Cutter settings"), t(": work area, origin, heights, torch…")) : tip("app.settings", t("Laser settings"), t(": work area, origin, max power, speed…"))}>
               <MenuIcon id="app.settings" size={14} />
-              {t("Laser Settings…")}
+              {machine?.kind === "plasma" ? t("Cutter Settings…") : t("Laser Settings…")}
             </button>
           </div>
         </div>

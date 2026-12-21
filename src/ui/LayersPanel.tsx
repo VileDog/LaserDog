@@ -79,6 +79,8 @@ export function LayersPanel() {
   // the layer or sub-layer being edited (a sub-layer as a layer, keyed "<layer>~<sub>": src/lib/subLayers.ts)
   const layer = findLayer(layers, active) ?? layers[0];
   const isSub = !!layer && isSubKey(layer.id);
+  // a torch cuts a Line layer just as it cuts a Cut one, so a plasma cutter shows it as Cut (no Line in its list)
+  const shownMode: ModeChoice | undefined = layer && (plasma && modeChoice(layer) === "line" ? "cut" : modeChoice(layer));
   const parentId = layer ? splitKey(layer.id)[0] : undefined;
   const counts = new Map<string, number>();
   items.forEach((i) => counts.set(i.layerId, (counts.get(i.layerId) ?? 0) + 1));
@@ -425,9 +427,9 @@ export function LayersPanel() {
           <div className={layer.mode !== "tool" && !plasma ? "grid2" : undefined}>
           <Select<ModeChoice>
             label={t("Mode")}
-            value={modeChoice(layer)}
-            options={MODE_CHOICES.filter(([v]) => !plasma || v === "cut" || v === "tool" || v === modeChoice(layer)).map(([v]) => [v, modeText(v)] as [ModeChoice, string])}
-            hint={modeHint(modeChoice(layer))}
+            value={shownMode}
+            options={MODE_CHOICES.filter(([v]) => !plasma || v === "cut" || v === "tool" || v === shownMode).map(([v]) => [v, modeText(v)] as [ModeChoice, string])}
+            hint={modeHint(shownMode)}
             onChange={(c) => {
               // keep pictures on Image layers and everything else off them
               const next = { ...layer, ...modePatch(c) };

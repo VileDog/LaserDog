@@ -80,7 +80,7 @@ export function MachineDialog() {
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal machine-dialog">
         <header>
-          <h2>{isNew ? t("New laser") : t("Laser Settings")}</h2>
+          <h2>{isNew ? t("New laser") : m.kind === "plasma" ? t("Cutter Settings") : t("Laser Settings")}</h2>
           <button className="icon-btn" onClick={close}>✕</button>
         </header>
         {!isNew && unverifiedModel(m) && !m.worksSent && <VerifyBanner m={m} set={setM} close={close} />}

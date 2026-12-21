@@ -11,13 +11,13 @@ import { invoke } from "@tauri-apps/api/core";
 import { Menu } from "@tauri-apps/api/menu";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
-  ALWAYS, PANES, PANE_IDS, activate, closePane, dockPane, dockWidth, setTabsWidth, floatPane, getLayout, moveFloat, openPanes, placeOf, raiseFloat, resetLayout, saveLayout,
+  ALWAYS, PANES, PANE_IDS, paneTitle, activate, closePane, dockPane, dockWidth, setTabsWidth, floatPane, getLayout, moveFloat, openPanes, placeOf, raiseFloat, resetLayout, saveLayout,
   setDetached, setDrag, setSplit, setWidth, useDock, useDrag, type Drag, type Float, type PaneId, type Where,
 } from "../lib/dock";
 import { WinContext, learnPlaces, onScreen, openPanels, panelsWin, placeIn, popupMenu, useWin, type PageWindow } from "../lib/panelsWindow";
 import { api } from "../lib/api";
 import { t } from "../lib/i18n";
-import { setState, toast, useStore } from "../lib/store";
+import { getState, setState, toast, useStore } from "../lib/store";
 import { LayersPanel } from "./LayersPanel";
 import { ConsolePane, HistoryPane, JobPane, LaserPane, MovePane, PrintCutPane, RotaryPane } from "./LaserPanel";
 
@@ -130,7 +130,7 @@ async function addMenu(where: Where) {
   const menu = await Menu.new({
     items: [
       ...(hidden.length
-        ? hidden.map((id) => ({ text: PANES[id].title, action: () => dockPane(id, where) }))
+        ? hidden.map((id) => ({ text: paneTitle(id, getState().machine?.kind), action: () => dockPane(id, where) }))
         : [{ text: t("All panes are showing"), enabled: false }]),
       { item: "Separator" as const },
       d.detached
@@ -143,6 +143,7 @@ async function addMenu(where: Where) {
 }
 
 function DockGroup({ where, grow, minHeight, first }: { where: Where; grow: number; minHeight?: number; first?: boolean }) {
+  const kind = useStore((s) => s.machine?.kind);
   const d = useDock();
   const drag = useDrag();
   const g = d[where];
@@ -158,9 +159,9 @@ function DockGroup({ where, grow, minHeight, first }: { where: Where; grow: numb
               title={`${PANES[id].hint}\n${t("Drag to move, or out over the design to float it")}`}
               onMouseDown={(e) => tabDown(e, id, where)}
             >
-              <span>{PANES[id].title}</span>
+              <span>{paneTitle(id, kind)}</span>
               {!ALWAYS.includes(id) && (
-                <button className="dock-x" title={t("Close {title} (bring it back with +)", { title: PANES[id].title })} onMouseDown={(e) => e.stopPropagation()} onClick={() => closePane(id)}>
+                <button className="dock-x" title={t("Close {title} (bring it back with +)", { title: paneTitle(id, kind) })} onMouseDown={(e) => e.stopPropagation()} onClick={() => closePane(id)}>
                   ×
                 </button>
               )}
@@ -281,6 +282,7 @@ export function DockSidebar() {
 }
 
 function FloatingPane({ f, z }: { f: Float; z: number }) {
+  const kind = useStore((s) => s.machine?.kind);
   // one saved off the window (dropped past its edge before 0.33, or the window got smaller) is drawn inside it
   const left = inside(f.x, window.innerWidth - 60), top = inside(f.y, window.innerHeight - 30);
   const titleDown = (e: React.MouseEvent) => {
@@ -312,7 +314,7 @@ function FloatingPane({ f, z }: { f: Float; z: number }) {
   return (
     <div className="float-pane" style={{ left, top, width: f.w, height: f.h, zIndex: 30 + z }} onMouseDown={() => raiseFloat(f.id)}>
       <header onMouseDown={titleDown} title={t("Drag onto the top or bottom of the right-hand panel to dock it")}>
-        <b>{PANES[f.id].title}</b>
+        <b>{paneTitle(f.id, kind)}</b>
         <span className="spacer" />
         <button className="dock-btn" title={t("Dock at the top")} onMouseDown={(e) => e.stopPropagation()} onClick={() => dockPane(f.id, "top")}>⬒</button>
         <button className="dock-btn" title={t("Dock at the bottom")} onMouseDown={(e) => e.stopPropagation()} onClick={() => dockPane(f.id, "bottom")}>⬓</button>
@@ -338,9 +340,10 @@ export function FloatingPanes() {
 }
 
 function Ghost({ drag }: { drag: Drag }) {
+  const kind = useStore((s) => s.machine?.kind);
   return (
     <div className="dock-ghost" style={{ left: drag.x + 12, top: drag.y + 8 }}>
-      {drag.id === "all" ? t("Panels") : PANES[drag.id].title}
+      {drag.id === "all" ? t("Panels") : paneTitle(drag.id, kind)}
       <small>{drag.id === "all" ? t("Let go to open them in their own window") : drag.over === "top" ? t("Dock at the top") : drag.over ? t("Dock at the bottom") : t("Float over the design")}</small>
     </div>
   );
