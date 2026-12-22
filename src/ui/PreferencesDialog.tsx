@@ -1,7 +1,7 @@
 // PiLight ▸ Preferences… (⌘,): how the editor behaves. Changes apply on OK.
 import { useEffect, useState } from "react";
 import { getState, setState, useStore } from "../lib/store";
-import { DEFAULT_PREFS, getPrefs, setPrefs, type Prefs } from "../lib/prefs";
+import { DEFAULT_PREFS, getPrefs, setPrefs, previewGridColor, type Prefs } from "../lib/prefs";
 import { setUnits } from "../lib/actions";
 import { speedUnitFor, type SpeedUnit, type Units } from "../lib/units";
 import { Num, Segmented, Toggle, PopSelect } from "./fields";
@@ -29,6 +29,12 @@ const PREF_TABS = [
 ] as const;
 type PrefTab = (typeof PREF_TABS)[number][0];
 
+function GridColorField({ color, change }: { color: string; change: (color: string) => void }) {
+  return <div className="field">
+    <label className="field-label">{t("Grid color")} <input type="color" value={color} onInput={(e) => change(e.currentTarget.value)} onChange={(e) => change(e.target.value)} /></label>
+  </div>;
+}
+
 export function PreferencesDialog() {
   const open = useStore((s) => s.prefsOpen);
   // always opens on General (the user, 2026-12-07)
@@ -44,6 +50,7 @@ export function PreferencesDialog() {
   const up = (patch: Partial<Prefs>) => setP({ ...p, ...patch });
   // themes preview live while the dialog is open; Cancel puts the saved one back
   const close = () => {
+    previewGridColor(undefined);
     const saved = getPrefs();
     applyTheme(prefTheme(saved), saved.bedShade);
     applyIcons(saved.iconSet, saved.iconWeight);
@@ -63,6 +70,7 @@ export function PreferencesDialog() {
   const pickShade = (bedShade: BedShade) => { setP({ ...p, bedShade }); applyTheme(prefTheme(p), bedShade); };
   /** Save and use these preferences. */
   const apply = (next: Prefs, nextUnits: Units, closeAfter: boolean) => {
+    previewGridColor(undefined);
     const old = getPrefs();
     setPrefs(next);
     applyTheme(prefTheme(next), next.bedShade);
@@ -175,6 +183,8 @@ export function PreferencesDialog() {
                   <section>
                     <h3>{t("Grid & snapping")}</h3>
                     <Toggle label={t("Show the grid")} value={p.showGrid} onChange={(showGrid) => up({ showGrid })} />
+                    <Toggle label={t("Custom grid color")} value={p.gridCustomColor} onChange={(gridCustomColor) => { up({ gridCustomColor }); previewGridColor(gridCustomColor ? p.gridColor : null); }} />
+                    {p.gridCustomColor && <GridColorField color={p.gridColor} change={(gridColor) => { up({ gridColor }); previewGridColor(gridColor); }} />}
                     <Toggle label={t("Snap to the grid")} value={p.snapGridDefault} onChange={(snapGridDefault) => up({ snapGridDefault })} />
                     <Num label={t("Grid snap step (0 = automatic)")} unit="mm" value={p.snapStep} min={0} max={100} step={0.5} onChange={(snapStep) => up({ snapStep })} hint={t("Automatic: 1 mm, or 1/16 in when working in inches")} />
                     <Toggle label={t("Snap to objects (edges and centers)")} value={p.snapObjectsDefault} onChange={(snapObjectsDefault) => up({ snapObjectsDefault })} />

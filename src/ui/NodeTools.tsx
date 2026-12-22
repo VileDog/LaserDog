@@ -101,6 +101,7 @@ function NodeActions() {
         {btn("nodeCutSeg", t("Delete the line between two selected nodes"), segs > 0, () => deleteSegments())}
         {btn("nodeDelete", t("Delete the selected nodes"), some, () => deleteNodes())}
       </div>
+      <button className="btn" disabled={!some || !!it?.text || !!it?.barcode} onClick={() => setState({ nodeRadiusOpen: true })}>{t("Round selected nodes…")}</button>
       {one && (
         <div className="grid2">
           <Num label="X" unit="mm" value={one.x} step={1} onChange={(x) => moveNodeTo(at[0][0], at[0][1], x, one.y)} />

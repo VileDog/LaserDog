@@ -22,6 +22,7 @@ import { MenuIcon } from "./ui/MenuIcon";
 import { PreferencesDialog } from "./ui/PreferencesDialog";
 import { ThemeEditor } from "./ui/ThemeEditor";
 import { AboutDialog } from "./ui/AboutDialog";
+import laserDogIcon from "./assets/laserdog-icon.png";
 import { IconsDialog } from "./ui/IconsDialog";
 import { UpdateDialog, checkAtStart } from "./ui/UpdateDialog";
 import { initMcp } from "./lib/mcp";
@@ -47,6 +48,7 @@ import { ArtLibrary } from "./ui/ArtLibrary";
 import { ImageAdjustDialog } from "./ui/ImageAdjustDialog";
 import { RestoreLaserDialog } from "./ui/RestoreLaser";
 import { EditItemDialog } from "./ui/EditItemDialog";
+import { NodeRadiusDialog } from "./ui/NodeRadiusDialog";
 import { LaserTestWizard } from "./ui/LaserTestWizard";
 import { ConnectFailed } from "./ui/ConnectFailed";
 import { PairingPrompt } from "./ui/PairingPrompt";
@@ -389,12 +391,12 @@ export default function App() {
 
   // window title: PiLight and its version (the user, 2026-12-08); each tab says its file and laser (laser tabs, 2026-12-07)
   useEffect(() => {
-    document.title = "PiLight";
+    document.title = "LaserDog";
     if (!inTauri) return;
     import("@tauri-apps/api/app")
       .then((a) => a.getVersion())
       .then((v) => {
-        const title = v ? `PiLight ${v}` : "PiLight";
+        const title = v ? `LaserDog ${v}` : "LaserDog";
         document.title = title;
         return getCurrentWindow().setTitle(title);
       })
@@ -408,7 +410,7 @@ export default function App() {
   return (
     <div className="app">
       {/* the logo leads the first toolbar row (it doesn't move) */}
-      <Toolbars lead={<div className="brand brand-click" title={t("About PiLight")} onClick={() => setState({ aboutOpen: true })}><span className="brand-pi">Pi</span><span className="brand-light">Light</span></div>} trail={<><DiscordButton /><CoffeeButton /></>} />
+      <Toolbars lead={<div className="brand brand-click" title={t("About LaserDog")} onClick={() => setState({ aboutOpen: true })}><img className="brand-icon" src={laserDogIcon} alt="" /><span className="brand-laser">Laser</span><span className="brand-dog">Dog</span></div>} trail={<><DiscordButton /><CoffeeButton /></>} />
 
       <div className="body">
         {view === "design" && (
@@ -455,6 +457,7 @@ export default function App() {
       <ArtLibrary />
       <ImageAdjustDialog />
       <EditItemDialog />
+      <NodeRadiusDialog />
       <LaserTestWizard />
       <PreferencesDialog />
       <AboutDialog />

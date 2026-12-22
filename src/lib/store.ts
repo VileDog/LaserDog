@@ -152,6 +152,7 @@ export interface AppState {
   imageAdjustId: string | null;
   /** text, shape or barcode open in the Edit… dialog (null = closed) */
   editItemId: string | null;
+  nodeRadiusOpen: boolean;
   /** text being typed into on the design (null = none) */
   textEditId: string | null;
   /** the Laser test wizard (null = closed): the laser, or none (one that isn't in PiLight can be recorded too);
@@ -390,6 +391,7 @@ let state: AppState = {
   artLibraryOpen: false,
   imageAdjustId: null,
   editItemId: null,
+  nodeRadiusOpen: false,
   textEditId: null,
   laserTest: null,
   materialTestOpen: false,
@@ -650,7 +652,7 @@ export const TAB_KEYS = [
   "projectPath", "dirty", "connected", "connKind", "address", "status", "progress", "jobPageId", "console", "simSpeed",
   "selectedOnly", "outputKey", "frameMode", "framing", "runFrom", "paused", "session", "materialHeight", "heightSet", "heightOk", "measuring", "heightPicking", "headCam",
   "heightTarget", "laserModel", "upload", "seriesCfg", "series", "ghosts", "nodeSel", "textEditId", "imageAdjustId",
-  "editItemId", "pdfPicker", "cameraDevice",
+  "editItemId", "nodeRadiusOpen", "pdfPicker", "cameraDevice",
 ] as const satisfies readonly (keyof AppState)[];
 export type TabKey = (typeof TAB_KEYS)[number];
 export type TabState = Pick<AppState, TabKey>;

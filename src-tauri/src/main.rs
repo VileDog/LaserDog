@@ -8,6 +8,7 @@ mod xtool_identify;
 mod link;
 mod linktest;
 mod icons;
+mod font_outlines;
 mod bsl_link;
 mod feed;
 mod cyusb3;
@@ -258,8 +259,7 @@ fn boolean_op(items: Vec<Vec<Path>>, op: pilight_core::shapes::BoolOp) -> Vec<Pa
 fn font_names() -> &'static Vec<String> {
     static CACHE: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     CACHE.get_or_init(|| {
-        let mut db = fontdb::Database::new();
-        db.load_system_fonts();
+        let db = font_outlines::fonts();
         let mut names: Vec<String> = db
             .faces()
             .filter_map(|f| f.families.first().map(|(n, _)| n.clone()))
@@ -896,7 +896,7 @@ fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
             #[cfg(not(windows))]
             {
             let b = tauri::WebviewWindowBuilder::new(&handle, "panels", tauri::WebviewUrl::External(url))
-                .title("PiLight Panels")
+                .title("LaserDog Panels")
                 .inner_size(380.0, 900.0)
                 .window_features(features)
                 // a click there works at once when the main window has the keyboard, and the other way round (tauri.conf.json)
@@ -1832,6 +1832,8 @@ fn main() {
             menu_hover::watch_menu_highlight,
             trace_centerline,
             system_fonts,
+            font_outlines::font_outline_run,
+            font_outlines::optimize_text_paths,
             themes_list,
             themes_save,
             themes_reveal,

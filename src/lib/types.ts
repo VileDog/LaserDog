@@ -132,6 +132,8 @@ export interface TextSpec {
   size: number; // cap height-ish, mm
   bold: boolean;
   italic: boolean;
+  /** Weld overlapping outlines and reduce editable nodes when possible. */
+  optimized?: boolean;
   /** "vertical": letters stacked upright, top to bottom, each line a column, left to right (default horizontal) */
   orientation?: "horizontal" | "vertical";
   /** multi-line alignment (default left); in vertical text left / center / right = top / middle / bottom */

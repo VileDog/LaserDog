@@ -237,6 +237,7 @@ export async function showNodeMenu(line?: { pi: number; seg: number; t: number }
     { text: some ? t("Smooth") : t("Smooth (All)"), action: () => setNodeKind("smooth"), ...ic("tools.nodeSmooth") },
     { text: some ? t("Symmetric") : t("Symmetric (All)"), action: () => setNodeKind("symmetric"), ...ic("tools.nodeSym") },
     { text: some ? t("Corner") : t("Corner (All)"), action: () => setNodeKind("corner"), ...ic("tools.nodeCorner") },
+    { text: t("Round selected nodes…"), enabled: some && !it.text && !it.barcode, action: () => setState({ nodeRadiusOpen: true }), ...ic("tools.nodeRound") },
     SEP,
     { text: some ? t("Make Straight") : t("Make Straight (All)"), enabled: !some || segs > 0, action: () => setSegmentKind("line"), ...ic("tools.nodeToLine") },
     { text: some ? t("Make Curved") : t("Make Curved (All)"), enabled: !some || segs > 0, action: () => setSegmentKind("curve"), ...ic("tools.nodeToCurve") },

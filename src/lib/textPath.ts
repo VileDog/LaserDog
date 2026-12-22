@@ -7,6 +7,7 @@
 // walk along it — for a clockwise circle (as drawn on screen) that's outside.
 // Pure functions only, so they can be tested in node.
 import type { Path, Pt, VectorItem } from "./types";
+import { mapNode } from "./bezier";
 
 export interface OnPath {
   /** the guide curve, design mm (kept with the text so it can be re-laid) */
@@ -110,7 +111,7 @@ export function layoutOnPath(glyphs: Glyph[], o: OnPath): Path[] {
       const u = q.x - g.advance / 2, v = q.y - o.lift;
       return { x: p.x + u * c - v * sn, y: p.y + u * sn + v * c };
     };
-    for (const path of g.paths) out.push({ closed: path.closed, pts: path.pts.map(place) });
+    for (const path of g.paths) out.push({ closed: path.closed, pts: path.pts.map(place), ...(path.nodes ? { nodes: path.nodes.map((n) => mapNode(n, place)) } : {}) });
     s += g.advance + o.spacing;
   }
   return out;

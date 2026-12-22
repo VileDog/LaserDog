@@ -2,6 +2,7 @@
 import { t as tr } from "../i18n";
 import { workArea } from "../workArea";
 import { getPrefs } from "../prefs";
+import { createTextDefaults } from "../textDefaults";
 import { api } from "../api";
 import { itemBox, turnPaths, unionBox, uprightText } from "../geom";
 import { mapNode } from "../bezier";
@@ -16,9 +17,75 @@ import { plain } from "./shapes";
 // ---------------------------------------------------------------- text
 
 const glyphCache = new Map<string, Glyph>();
+const textDefaults = createTextDefaults();
+
+/** Translate both the editable Béziers and their flattened hit-test points. */
+function movePaths(paths: Path[], dx: number, dy: number): Path[] {
+  const move = (p: { x: number; y: number }) => ({ x: p.x + dx, y: p.y + dy });
+  return paths.map((p) => ({ ...p, pts: p.pts.map(move), ...(p.nodes ? { nodes: p.nodes.map((n) => mapNode(n, move)) } : {}) }));
+}
+
+async function fontRun(spec: TextSpec, text: string) {
+  return api.fontOutlineRun(spec.font, spec.bold, spec.italic, text, spec.size).catch(() => null);
+}
+
+async function nativeLines(spec: TextSpec, x: number, y: number): Promise<Path[] | null> {
+  const runs = await Promise.all(spec.content.split("\n").map((line) => fontRun(spec, line)));
+  if (runs.some((r) => !r)) return null;
+  const lines = runs.map((r) => {
+    const glyphs = r!.glyphs;
+    const spacing = spec.letterSpacing ?? 0;
+    return { run: r!, width: glyphs.reduce((sum, g) => sum + g.advance, 0) + Math.max(0, glyphs.length - 1) * spacing };
+  });
+  const width = Math.max(0, ...lines.map((l) => l.width));
+  const out: Path[] = [];
+  lines.forEach(({ run, width: w }, i) => {
+    let pen = x + (spec.align === "center" ? (width - w) / 2 : spec.align === "right" ? width - w : 0);
+    const baseline = y + run.ascent + i * spec.size * (spec.lineSpacing ?? 1.2);
+    for (const g of run.glyphs) {
+      out.push(...movePaths(g.paths, pen, baseline));
+      pen += g.advance + (spec.letterSpacing ?? 0);
+    }
+  });
+  return out;
+}
+
+async function nativeVertical(spec: TextSpec, x: number, y: number): Promise<Path[] | null> {
+  const cols = spec.content.split("\n").map((line) => Array.from(line));
+  const chars = [...new Set(cols.flat())];
+  const runs = await Promise.all(chars.map((ch) => fontRun(spec, ch)));
+  if (runs.some((r) => !r)) return null;
+  const glyphs = new Map(chars.map((ch, i) => [ch, runs[i]!]));
+  const step = Math.max(spec.size * 0.2, spec.size + (spec.letterSpacing ?? 0));
+  const pitch = spec.size * (spec.lineSpacing ?? 1.2);
+  const lens = cols.map((col) => col.length ? (col.length - 1) * step + spec.size : 0);
+  const tall = Math.max(spec.size, ...lens);
+  const rtl = columnsRightToLeft(spec.content);
+  const out: Path[] = [];
+  cols.forEach((col, k) => {
+    const column = rtl ? cols.length - 1 - k : k;
+    const shift = spec.align === "center" ? (tall - lens[k]) / 2 : spec.align === "right" ? tall - lens[k] : 0;
+    col.forEach((ch, j) => {
+      const run = glyphs.get(ch)!;
+      const width = run.glyphs.reduce((sum, g) => sum + g.advance, 0);
+      let pen = x + column * pitch + (spec.size - width) / 2;
+      const baseline = y + shift + j * step + run.ascent;
+      for (const g of run.glyphs) {
+        out.push(...movePaths(g.paths, pen, baseline));
+        pen += g.advance;
+      }
+    });
+  });
+  return out;
+}
+
+async function glyphsFor(spec: TextSpec): Promise<Glyph[]> {
+  const run = await fontRun(spec, spec.content.replace(/\s*\n\s*/g, " "));
+  return run?.glyphs ?? rasterGlyphsFor(spec);
+}
 
 /** One glyph per character, each in its own frame (pen at 0,0, baseline y = 0), with kerned advances. */
-async function glyphsFor(spec: TextSpec): Promise<Glyph[]> {
+async function rasterGlyphsFor(spec: TextSpec): Promise<Glyph[]> {
   const pxPerMm = Math.max(8, Math.min(40, 1200 / spec.size));
   const fontPx = spec.size * pxPerMm;
   const font = `${spec.italic ? "italic " : ""}${spec.bold ? "bold " : ""}${fontPx}px "${spec.font}", sans-serif`;
@@ -65,10 +132,18 @@ async function glyphsFor(spec: TextSpec): Promise<Glyph[]> {
   return out;
 }
 
-export async function textToPaths(spec: TextSpec, x: number, y: number) {
+export async function textToPaths(spec: TextSpec, x: number, y: number): Promise<Path[]> {
+  const paths = await rawTextToPaths(spec, x, y);
+  if (!spec.optimized) return paths;
+  return api.optimizeTextPaths(paths, Math.max(0.002, Math.min(0.05, spec.size * 0.001))).catch(() => paths);
+}
+
+async function rawTextToPaths(spec: TextSpec, x: number, y: number) {
   // variable text renders with this job's values
   spec = { ...spec, content: expand(spec.content, getState().doc.vars ?? defaultVars()) };
   if (spec.onPath) return layoutOnPath(await glyphsFor(spec), spec.onPath);
+  const native = spec.orientation === "vertical" ? await nativeVertical(spec, x, y) : await nativeLines(spec, x, y);
+  if (native) return native;
   const pxPerMm = Math.max(8, Math.min(40, 1200 / spec.size));
   const fontPx = spec.size * pxPerMm;
   const c = document.createElement("canvas");
@@ -146,8 +221,7 @@ async function verticalPaths(spec: TextSpec, x: number, y: number) {
 
 /** Add a text at (x, y); returns its id (null if it couldn't be drawn). */
 export async function addText(x: number, y: number, spec?: TextSpec): Promise<string | null> {
-  const pf = getPrefs();
-  const s: TextSpec = spec ?? { content: "PiLight", font: pf.textFont, size: pf.textSize, bold: pf.textBold, italic: pf.textItalic };
+  const s: TextSpec = spec ?? textDefaults.get(getPrefs());
   try {
     const paths = await textToPaths(s, x, y);
     const it: VectorItem = { kind: "vector", id: newId(), layerId: layerFor("fill"), name: `Text “${s.content.slice(0, 16)}”`, paths, text: s };
@@ -199,7 +273,14 @@ const wanted = new Map<string, TextSpec>();
 export function patchText(id: string, patch: Partial<TextSpec>) {
   const it = getState().doc.items.find((i) => i.id === id);
   const cur = wanted.get(id) ?? (it?.kind === "vector" ? it.text : undefined);
-  if (cur) return editText(id, { ...cur, ...patch });
+  if (cur) {
+    const next = { ...cur, ...patch };
+    // Typing and editing a text's path should not change the style for new text.
+    if (["font", "size", "bold", "italic", "optimized", "orientation", "align", "lineSpacing", "letterSpacing"].some((k) => Object.hasOwn(patch, k))) {
+      textDefaults.remember(getPrefs(), next);
+    }
+    return editText(id, next);
+  }
 }
 
 export async function editText(id: string, spec: TextSpec) {

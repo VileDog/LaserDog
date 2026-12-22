@@ -236,6 +236,10 @@
   "w": 1.6,
   "svg": "<path d=\"M4 19.5L12 6L20 19.5\"/><circle cx=\"12\" cy=\"6\" r=\"2.2\" fill=\"currentColor\"/>"
  },
+ "tools.nodeRound": {
+  "w": 1.6,
+  "svg": "<path d=\"M4 20V12Q4 4 12 4H20\"/><circle cx=\"4\" cy=\"12\" r=\"2\"/><circle cx=\"12\" cy=\"4\" r=\"2\"/>"
+ },
  "tools.nodeSmooth": {
   "w": 1.6,
   "svg": "<path d=\"M4 19.5C5 11 8 8 12 8S20 12 20 19.5\"/><path d=\"M7 8H21\" stroke-width=\"1\"/><circle cx=\"12\" cy=\"8\" r=\"2.2\" fill=\"currentColor\"/><circle cx=\"7\" cy=\"8\" r=\"1\"/><circle cx=\"21\" cy=\"8\" r=\"1\"/>"

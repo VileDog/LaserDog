@@ -35,6 +35,9 @@ export const api = {
     invoke<Path[]>("trace_image", { imageId, x, y, w, h, threshold }),
   tracePng: (data: string, x: number, y: number, w: number, h: number, threshold = 0.5) =>
     invoke<Path[]>("trace_png", { data, x, y, w, h, threshold }),
+  fontOutlineRun: (font: string, bold: boolean, italic: boolean, text: string, size: number) =>
+    invoke<{ glyphs: { paths: Path[]; advance: number }[]; ascent: number } | null>("font_outline_run", { font, bold, italic, text, size }),
+  optimizeTextPaths: (paths: Path[], tolerance: number) => invoke<Path[]>("optimize_text_paths", { paths, tolerance }),
   /** The eraser: null for an object it doesn't touch, else what's left: `rest` is still that object, and each of
    *  `pieces` came apart from it. `width` in mm. */
   eraseShapes: (items: { paths: Path[]; filled: boolean; layer: string }[], line: Pt[], width: number) => invoke<({ rest: Path[]; pieces: Path[][] } | null)[]>("erase_shapes", { items, line, width }),

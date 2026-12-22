@@ -57,6 +57,8 @@ export interface Prefs {
   /** speeds in mm or inches whatever the lengths are in ("auto": the same as the lengths, until one is picked) */
   speedLen: "auto" | "mm" | "in";
   showGrid: boolean;
+  gridCustomColor: boolean;
+  gridColor: string;
   /** snapping (Preferences ▸ Editor); applies straight away and is remembered */
   snapGridDefault: boolean;
   snapObjectsDefault: boolean;
@@ -111,6 +113,8 @@ export const DEFAULT_PREFS: Prefs = {
   mcpAllowMotion: false,
   bedShade: "theme",
   showGrid: true,
+  gridCustomColor: false,
+  gridColor: "#87939b",
   snapGridDefault: true,
   snapObjectsDefault: true,
   snapStep: 0,
@@ -163,6 +167,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
   p.autosaveMinutes = Math.max(0, Math.min(60, p.autosaveMinutes));
   p.snapStep = Math.max(0, Math.min(100, p.snapStep));
   p.textSize = Math.max(0.5, Math.min(500, p.textSize));
+  if (!/^#[0-9a-f]{6}$/i.test(p.gridColor)) p.gridColor = DEFAULT_PREFS.gridColor;
   p.imageDpi = Math.max(10, Math.min(5000, p.imageDpi));
   return p;
 }
@@ -177,6 +182,15 @@ function load(): Prefs {
 
 let prefs = load();
 const subs = new Set<() => void>();
+let gridPreview: string | null | undefined;
+export function previewGridColor(color: string | null | undefined) {
+  gridPreview = color;
+  subs.forEach((f) => f());
+}
+export const useGridPreview = () => useSyncExternalStore(
+  (f) => { subs.add(f); return () => subs.delete(f); },
+  () => gridPreview,
+);
 export const getPrefs = () => prefs;
 /** Read the preferences again (another window — the Virtual Laser's — saved them). */
 export function reloadPrefs() {

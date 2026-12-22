@@ -31,6 +31,7 @@ ureq = { version = "2", features = ["json"] }
 ring = "0.17"
 # the assistant connection's secret token (mcp.rs)
 getrandom = "0.2"
+rustybuzz = "0.20.1"
 
 # macOS 27 hides menu item pictures unless the app asks for them (menu_images.rs)
 # a BSL galvo card on Cypress's CyUSB3 driver (cyusb3.rs); already in the build through other crates

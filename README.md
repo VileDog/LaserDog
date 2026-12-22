@@ -1,3 +1,11 @@
+# LaserDog
+
+![LaserDog](src/assets/laserdog-logo.png)
+
+LaserDog is a desktop laser design application by VileDog Labs, derived from [PiLight](https://github.com/stevemakeseverything/PiLight). See [FORK.md](FORK.md) for development and build notes. The original PiLight documentation follows.
+
+---
+
 # PiLight
 
 Laser design and control for diode, CO2, fiber, MOPA and UV lasers, on Mac, Windows and Linux. Free and open source.

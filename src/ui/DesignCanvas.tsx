@@ -6,7 +6,7 @@ import { isMac, LB_ALT_ARROWS, accelFromEvent, commandForKey } from "../lib/shor
 import { upY } from "../lib/coords";
 import { rotaryArea, workArea } from "../lib/workArea";
 import { anchorOf, anchorPoint, loadAnchor, loadSizeLock, resizeBy } from "../lib/anchor";
-import { getPrefs, usePrefs } from "../lib/prefs";
+import { getPrefs, usePrefs, useGridPreview } from "../lib/prefs";
 
 /** Does a selection box from `a` to `b` pick what it touches (else what's wholly inside)? Preferences ▸ Workspace. */
 const boxTouches = (a: Pt, b: Pt) => { const m = getPrefs().boxSelect; return m === "touch" || (m === "direction" && b.x < a.x); };
@@ -44,7 +44,7 @@ import { eraseAlong, erasedItems, resizeEraser } from "../lib/actions/erase";
 import { libInfo } from "../lib/shapeLibrary";
 import * as cam from "../lib/cameraRuntime";
 import { PagesBar } from "./Toolbars";
-import type { BBox, CurveNode, Doc, Item, Layer, Machine, Pt, ShapeSpec, ShapeType, VectorItem } from "../lib/types";
+import type { BBox, CurveNode, Doc, Item, Layer, Machine, Path, Pt, ShapeSpec, ShapeType, VectorItem } from "../lib/types";
 
 type Drag =
   | { kind: "pan"; sx: number; sy: number; ox: number; oy: number }
@@ -73,6 +73,7 @@ const CORNER_GAP = 15;
 const CUT_RED = "#ff3b30";
 export function DesignCanvas() {
   usePrefs(); // redraw when the grid preference changes
+  const gridPreview = useGridPreview();
   useThemeSeq(); // …and when the theme changes
   const ref = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -352,10 +353,14 @@ export function DesignCanvas() {
     // grid and rulers on round numbers of the display unit
     const units = getState().units;
     const rs = rulerSteps(s, units);
-    const minor = Math.max(rs.minor, units === "in" ? 25.4 / 8 : 10);
-    for (let i = 0, mm = 0; getPrefs().showGrid && mm <= Math.max(bedW, bedH) + 1e-6; i++, mm = i * minor) {
-      const major = Math.abs(mm / rs.major - Math.round(mm / rs.major)) < 1e-6;
-      ctx.strokeStyle = major ? col("--grid-major") : col("--grid");
+    const gridPrefs = getPrefs();
+    const gridColor = gridPreview === undefined ? (gridPrefs.gridCustomColor ? gridPrefs.gridColor : null) : gridPreview;
+    const majorStep = units === "in" ? rs.major : Math.max(10, Math.ceil(8 / s / 10) * 10);
+    const minor = units === "in" ? Math.max(rs.minor, 25.4 / 8) : s >= 2 ? 1 : majorStep;
+    for (let i = 0, mm = 0; gridPrefs.showGrid && mm <= Math.max(bedW, bedH) + 1e-6; i++, mm = i * minor) {
+      const major = Math.abs(mm / majorStep - Math.round(mm / majorStep)) < 1e-6;
+      ctx.strokeStyle = gridColor || (major ? col("--grid-major") : col("--grid"));
+      ctx.globalAlpha = gridColor && !major ? 0.35 : 1;
       ctx.lineWidth = 1;
       if (mm <= bedW) {
         const x = Math.round(view.ox + mm * s) + 0.5;
@@ -367,6 +372,7 @@ export function DesignCanvas() {
         ctx.beginPath(); ctx.moveTo(view.ox, y); ctx.lineTo(view.ox + bedW * s, y); ctx.stroke();
       }
     }
+    ctx.globalAlpha = 1;
     // rulers
     ctx.fillStyle = col("--on-canvas-muted");
     ctx.font = "10px ui-sans-serif, system-ui";
@@ -375,7 +381,7 @@ export function DesignCanvas() {
     // X along the bottom edge, from the 0,0 corner at the lower left
     for (let i = 0, mm = 0; mm <= bedW + 1e-6; i++, mm = i * step) ctx.fillText(lab(mm), view.ox + mm * s + 2, view.oy + bedH * s + 13);
     for (let i = 1, mm = step; mm <= bedH + 1e-6; i++, mm = i * step) ctx.fillText(lab(mm), view.ox - 26, view.oy + (bedH - mm) * s + 3);
-    ctx.strokeStyle = col("--grid-major");
+    ctx.strokeStyle = gridColor || col("--grid-major");
     ctx.strokeRect(view.ox + 0.5, view.oy + 0.5, bedW * s, bedH * s);
 
     // the pages nesting would add
@@ -465,15 +471,25 @@ export function DesignCanvas() {
       ctx.stroke();
       ctx.setLineDash([]);
     };
+    const drawPath = (p: Path) => {
+      const ns = p.nodes;
+      if (ns?.length) {
+        const first = toPx(ns[0]);
+        ctx.moveTo(first.x, first.y);
+        const count = p.closed ? ns.length : ns.length - 1;
+        for (let i = 0; i < count; i++) {
+          const a = ns[i], b = ns[(i + 1) % ns.length], end = toPx(b);
+          if (a.out || b.in) {
+            const c1 = toPx(a.out ?? a), c2 = toPx(b.in ?? b);
+            ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, end.x, end.y);
+          } else ctx.lineTo(end.x, end.y);
+        }
+      } else p.pts.forEach((q, i) => { const v = toPx(q); if (i === 0) ctx.moveTo(v.x, v.y); else ctx.lineTo(v.x, v.y); });
+      if (p.closed) ctx.closePath();
+    };
     const trace = (it: VectorItem) => {
       ctx.beginPath();
-      for (const p of it.paths) {
-        p.pts.forEach((q, i) => {
-          const v = toPx(q);
-          if (i === 0) ctx.moveTo(v.x, v.y); else ctx.lineTo(v.x, v.y);
-        });
-        if (p.closed) ctx.closePath();
-      }
+      for (const p of it.paths) drawPath(p);
     };
     const ordered = inBurnOrder(drawn);
     const overlaps = (a: BBox, b: BBox) => a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;

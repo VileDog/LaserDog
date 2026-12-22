@@ -65,6 +65,39 @@ pub fn boolean(items: &[Vec<Path>], op: BoolOp) -> Vec<Path> {
     to_paths(vec![acc])
 }
 
+/// Weld overlapping text outlines and fit the result to fewer editable nodes.
+/// Keep the original geometry when fitting does not reduce the node count.
+pub fn optimize_text(paths: &[Path], tolerance: f64) -> Vec<Path> {
+    if paths.is_empty() || paths.iter().any(|p| !p.closed) {
+        return paths.to_vec();
+    }
+    let tol = tolerance.clamp(0.002, 0.05);
+    let count = |ps: &[Path]| ps.iter().map(|p| p.nodes.as_ref().map_or(p.pts.len(), Vec::len)).sum::<usize>();
+    let options = crate::fit::FitOptions { tolerance: tol, corner_angle: 35.0 };
+    let mut best = paths.to_vec();
+    for (i, p) in paths.iter().enumerate() {
+        let fitted = crate::fit::fit_paths(std::slice::from_ref(p), options);
+        if count(&fitted) < count(std::slice::from_ref(p)) {
+            best[i] = fitted[0].clone();
+        }
+    }
+    // Font outlines use opposite winding for counters. Non-zero fill preserves
+    // those holes while merging overlapping letters.
+    let contours: Vec<Contour> = paths.iter().map(|p| p.resolved(tol * 0.25))
+        .filter(|p| p.pts.len() >= 3)
+        .map(|p| p.pts.iter().map(|q| [q.x, q.y]).collect()).collect();
+    if !contours.is_empty() {
+        let welded = to_paths(contours.simplify_shape(FillRule::NonZero));
+        if !welded.is_empty() {
+            let fitted = crate::fit::fit_paths(&welded, options);
+            if welded.len() < paths.len() || count(&fitted) < count(&best) {
+                best = fitted;
+            }
+        }
+    }
+    best
+}
+
 /// Offset closed shapes by `distance` mm (positive grows, negative shrinks).
 pub fn offset(paths: &[Path], distance: f64, round: bool) -> Vec<Path> {
     let cs = contours(paths);
@@ -200,6 +233,19 @@ mod tests {
         assert!((area(&boolean(&[a.clone(), b.clone()], BoolOp::Union)) - 175.0).abs() < 1e-6);
         assert!((area(&boolean(&[a.clone(), b.clone()], BoolOp::Subtract)) - 75.0).abs() < 1e-6);
         assert!((area(&boolean(&[a, b], BoolOp::Intersect)) - 25.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn optimize_text_welds_overlaps_and_keeps_counters() {
+        let overlap = optimize_text(&[sq(0.0, 0.0, 10.0), sq(5.0, 5.0, 10.0)], 0.01);
+        assert_eq!(overlap.len(), 1);
+        assert!((area(&overlap) - 175.0).abs() < 0.1);
+        let outer = sq(0.0, 0.0, 20.0);
+        let mut hole = sq(5.0, 5.0, 10.0);
+        hole.pts.reverse();
+        let result = optimize_text(&[outer, hole], 0.01);
+        assert_eq!(result.len(), 2);
+        assert!((area(&result) - 300.0).abs() < 0.1);
     }
 
     #[test]

@@ -342,15 +342,15 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         help = help
             .separator()
             .item(&item(app, "app.updates", &tr("Check for Updates…"), None)?)
-            .item(&item(app, "app.about", &tr("About PiLight"), None)?);
+            .item(&item(app, "app.about", &tr("About LaserDog"), None)?);
     }
     let help = help.build()?;
 
     let mut menus: Vec<Submenu<R>> = Vec::new();
     if mac {
         menus.push(
-            SubmenuBuilder::new(app, tr("PiLight"))
-                .item(&item(app, "app.about", &tr("About PiLight"), None)?)
+            SubmenuBuilder::new(app, tr("LaserDog"))
+                .item(&item(app, "app.about", &tr("About LaserDog"), None)?)
                 .item(&item(app, "app.updates", &tr("Check for Updates…"), None)?)
                 .separator()
                 .item(&item(app, "app.prefs", &tr("Preferences…"), Some("Cmd+,"))?)
@@ -359,11 +359,11 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
                 .separator()
                 .services_with_text(tr("Services"))
                 .separator()
-                .hide_with_text(tr("Hide PiLight"))
+                .hide_with_text(tr("Hide LaserDog"))
                 .hide_others_with_text(tr("Hide Others"))
                 .show_all_with_text(tr("Show All"))
                 .separator()
-                .item(&item(app, "app.quit", &tr("Quit PiLight"), Some("Cmd+Q"))?)
+                .item(&item(app, "app.quit", &tr("Quit LaserDog"), Some("Cmd+Q"))?)
                 .build()?,
         );
     }

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "PiLight",
-  "version": "0.32.1",
-  "identifier": "com.stevemakeseverything.pilight",
+  "productName": "LaserDog",
+  "version": "0.32.2",
+  "identifier": "com.viledoglabs.laserdog",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -15,7 +15,7 @@
         "label": "main",
         "create": false,
         "acceptFirstMouse": true,
-        "title": "PiLight",
+        "title": "LaserDog",
         "width": 1280,
         "height": 1240,
         "center": true,

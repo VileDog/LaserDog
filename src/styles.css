@@ -1043,6 +1043,9 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 /* word mark in the logo artwork colors */
 .brand .brand-pi { color: var(--brand-pi); }
 .brand .brand-light { color: var(--brand-light); -webkit-text-stroke: var(--brand-outline); paint-order: stroke fill; }
+.brand .brand-laser { color: #d32b28; }
+.brand .brand-dog { color: var(--text); }
+.brand-icon { width: 25px; height: 25px; margin-right: 5px; border-radius: 4px; }
 .theme-actions { flex-wrap: wrap; gap: 6px; }
 /* a theme's colors beside its name in the Light / Dark theme pulldowns */
 .theme-chip { flex: none; display: inline-flex; gap: 3px; align-items: center; width: 34px; height: 16px; padding: 2px; box-sizing: border-box; border: 1px solid; border-radius: 4px; box-shadow: 0 0 0 1px rgba(128, 128, 128, 0.35); }

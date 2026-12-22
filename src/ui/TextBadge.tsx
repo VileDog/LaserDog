@@ -202,6 +202,7 @@ function TextOptions({ it, anchor, onClose }: { it: VectorItem; anchor: React.Re
           <Num label={vert ? t("Column spacing") : t("Line spacing")} value={s.lineSpacing ?? 1.2} min={0.5} max={5} step={0.1} onChange={(lineSpacing) => apply({ lineSpacing })} hint={vert ? t("Distance between columns, as a multiple of the text size") : t("Distance between lines, as a multiple of the text size")} />
         </>}
       </div>
+      <Toggle label={t("Optimized")} value={s.optimized ?? false} onChange={(optimized) => apply({ optimized })} hint={t("Merge overlapping outlines and reduce nodes where possible")} />
       <VariableTextBox showHelp onInsert={insert} />
     </FloatPanel>
   );

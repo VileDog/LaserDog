@@ -4,7 +4,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { radiusCapable, shapePaths, simplifyPts } from "../geom";
 import { libInfo } from "../shapeLibrary";
-import { autoSmooth, autoSymmetric, hasHandles, insertAt, nodesOf, pathHasCurves, segment, withNodes } from "../bezier";
+import { autoSmooth, autoSymmetric, cornerArc, cornerCuts, hasHandles, insertAt, nodesOf, pathHasCurves, segment, withNodes } from "../bezier";
 import { commit, getState, selectedItems, setState, toast } from "../store";
 import { t } from "../i18n";
 import type { CurveNode, Item, Path, Pt, VectorItem } from "../types";
@@ -257,6 +257,36 @@ export function setNodeKind(kind: "smooth" | "symmetric" | "corner") {
     });
     return fromNodes(out, p.closed);
   }, true);
+}
+
+/** Round only selected sharp nodes with straight segments on both sides. */
+export function roundSelectedNodes(radius: number) {
+  const it = editTarget();
+  const keys = getState().nodeSel;
+  if (!it || it.text || it.barcode || !keys.length || !Number.isFinite(radius) || radius <= 0) return;
+  const selected = new Set(keys);
+  let changed = false;
+  const paths = it.paths.map((p, pi) => {
+    const ns = nodesOf(p), n = ns.length;
+    const cuts = cornerCuts(ns, p.closed, 0).map((c, i) => {
+      if (!c || !selected.has(nodeKey(pi, i)) || segment(ns, (i + n - 1) % n) || segment(ns, i)) return null;
+      return c;
+    });
+    const out: CurveNode[] = [];
+    cuts.forEach((c, i) => {
+      if (!c) { out.push(ns[i]); return; }
+      const prev = cuts[(i + n - 1) % n], next = cuts[(i + 1) % n];
+      const t = Math.min(radius / c.tanHalf,
+        c.la / (1 + (prev ? c.tanHalf / prev.tanHalf : 0)),
+        c.lb / (1 + (next ? c.tanHalf / next.tanHalf : 0)));
+      if (t * c.tanHalf < 0.01) { out.push(ns[i]); return; }
+      changed = true;
+      out.push(...cornerArc(ns[i], c, t));
+    });
+    return fromNodes(out, p.closed);
+  });
+  if (changed) setPaths(it.id, paths, { nodeSel: [] });
+  else toast(t("Select sharp nodes between two straight segments."));
 }
 
 /** Set an exact node position (moves its handles with it). */

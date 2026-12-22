@@ -2,7 +2,7 @@
 import { connectionOf, realLink } from "../connKinds";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { open, save, ask } from "@tauri-apps/plugin-dialog";
+import { open, save, ask, message } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { syncLanguageMenu, t } from "../i18n";
 import { getPrefs, setPrefs } from "../prefs";
@@ -43,13 +43,14 @@ export async function saveProject(as = false) {
   let path = getState().projectPath;
   if (!path || as) {
     path = await save({ filters: [{ name: "PiLight Project", extensions: ["pilight"] }], defaultPath: "Untitled.pilight" });
-    if (!path) return;
+    if (!path) return false;
   }
   await api.writeText(path, JSON.stringify(projectFile()));
   setState({ projectPath: path, dirty: false });
   addRecent(path);
   clearAutosave();
   toast(t("Saved {v}", { v: String(path.split(/[\\/]/).pop()) }));
+  return true;
 }
 
 /** The current design as a project file (images embedded). */
@@ -188,18 +189,31 @@ export async function requestClose() {
   if (!(await leaveJobs(labels))) return;
   const unsaved = labels.filter((l) => l.dirty);
   if (unsaved.length) {
-    const leave = await ask(
+    const saveLabel = t("Save and close"), discardLabel = t("Close without saving"), keepLabel = t("Keep editing");
+    const choice = await message(
       unsaved.length === 1 && labels.length === 1
-        ? t("You have unsaved changes. Close without saving them?")
-        : t("Unsaved changes in: {tabs}. Close without saving them?", { tabs: unsaved.map((l) => l.file).join(", ") }),
+        ? t("You have unsaved changes. Save before closing?")
+        : t("Unsaved changes in: {tabs}. Save before closing?", { tabs: unsaved.map((l) => l.file).join(", ") }),
       {
         title: t("Unsaved changes"),
         kind: "warning",
-        okLabel: t("Close without saving"),
-        cancelLabel: t("Keep editing"),
+        buttons: { yes: saveLabel, no: discardLabel, cancel: keepLabel },
       },
     );
-    if (!leave) return;
+    if (choice === saveLabel) {
+      const front = getState().tabId;
+      for (const tab of unsaved) {
+        if (!switchTab(tab.id)) { toast(t("Wait until the job has gone to the laser, then switch tabs."), "info"); return; }
+        try {
+          if (!(await holdTab(() => saveProject()))) return;
+        } catch (e) {
+          toast(String(e), "error");
+          return;
+        }
+      }
+      switchTab(front);
+      if (tabLabels().some((l) => l.dirty)) return;
+    } else if (choice !== discardLabel) return;
   }
   await sessionOnQuit();
   await getCurrentWindow().destroy();
