@@ -10,7 +10,7 @@ import { t } from "../i18n";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { align, booleanSelection, copySelection, cutSelection, deleteSelection, distribute, duplicateSelection, enterGroup, exitGroup, flip, groupSelection, pasteClipboard, rotateSelection, traceSelection } from "./arrange";
 import { openLaserTest, openSetupChecklist, openHelp, reportIssue } from "./help";
-import { importDialog } from "./importing";
+import { importDialog, importLightBurnDialog } from "./importing";
 import { openSimWindow } from "../simLink";
 import { simulating } from "../connKinds";
 import { connectOrOffer, simulateLaser, disconnectLaser, exportMachineFile, frameJob, home, materialTest, pauseResume, startJob, stopLaser } from "./laser";
@@ -65,6 +65,7 @@ export function handleMenu(id: string) {
     "file.save": () => saveProject(false),
     "file.saveAs": () => saveProject(true),
     "file.import": importDialog,
+    "file.importLb": importLightBurnDialog,
     "file.export": exportMachineFile,
     "app.quit": () => requestClose(),
     "file.exportSvg": exportArtworkSvg,

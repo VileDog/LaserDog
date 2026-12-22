@@ -331,7 +331,7 @@ export type LbBarcode = {
   /** center, size, mm, and turn (clockwise on screen, degrees) */
   cx: number; cy: number; w: number; h: number; rotation: number;
 };
-export type LbItem = LbVector | LbImage | LbBarcode;
+export type LbItem = (LbVector | LbImage | LbBarcode) & { page?: number };
 
 /**
  * LightBurn saves a barcode's type as the number the Zint barcode library gives it (58 = QR code, seen in a
@@ -352,6 +352,8 @@ export interface LbProject {
   mirrorY: boolean;
   /** texts read (as the outlines LightBurn saved with them) */
   texts: number;
+  pages: string[];
+  currentPage: number;
 }
 
 const mimeOf = (b64: string) => (b64.startsWith("/9j/") ? "image/jpeg" : b64.startsWith("R0lG") ? "image/gif" : b64.startsWith("Qk") ? "image/bmp" : "image/png");
@@ -446,13 +448,23 @@ export function parseLbrn(text: string): LbProject {
         return skip(type ? `${type} shape` : "unknown shape");
     }
   };
-  for (const c of proj.children) if (c.name === "Shape") walk(c, undefined, screen);
+  // LightBurn 2.2 stores additional pages as groups with SubType="Page".
+  const pages = [proj.attrs.Page0Name || "Page 1"];
+  for (const c of proj.children) {
+    if (c.name !== "Shape") continue;
+    if (c.attrs.Type !== "Group" || c.attrs.SubType !== "Page") { walk(c, undefined, screen); continue; }
+    const page = pages.push(c.attrs.Name || `Page ${pages.length + 1}`) - 1;
+    const m = mul(screen, xformOf(c)), from = items.length;
+    for (const s of kid(c, "Children")?.children.filter((k) => k.name === "Shape") ?? []) walk(s, undefined, m);
+    for (let i = from; i < items.length; i++) items[i].page = page;
+  }
+  const currentPage = Math.min(pages.length - 1, Math.max(0, Math.round(num(proj.attrs.CurrentPage, 0))));
 
   const warnings = Object.entries(skipped).map(([what, n]) => {
     const w = what.includes("{s}") ? what : `${what}{s}`;
     return `${n} ${w.replace("{s}", n > 1 ? "s" : "")} skipped`;
   });
-  return { layers, items, warnings, mirrorX, mirrorY, texts };
+  return { layers, items, warnings, mirrorX, mirrorY, texts, pages, currentPage };
 }
 
 /** Bounding box of what was read (PiLight coordinates). */

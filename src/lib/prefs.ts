@@ -69,6 +69,8 @@ export interface Prefs {
   textSize: number;
   textBold: boolean;
   textItalic: boolean;
+  /** Additional typography remembered for new text across launches. */
+  textMore: { optimized?: boolean; orientation?: "horizontal" | "vertical"; align?: "left" | "center" | "right"; lineSpacing?: number; letterSpacing?: number };
   // import
   /** resolution assumed for bitmaps that don't say */
   imageDpi: number;
@@ -122,10 +124,11 @@ export const DEFAULT_PREFS: Prefs = {
   textSize: 12,
   textBold: true,
   textItalic: false,
+  textMore: {},
   imageDpi: 254,
   fitImports: true,
   imageOwnLayer: true,
-  centerAnchorOnImport: true,
+  centerAnchorOnImport: false,
   // both off: a picture looks as it did in its file until asked otherwise (the user, 2026-12-19, issue 67)
   showImageAdjustments: false,
   grayImports: false,
@@ -167,6 +170,17 @@ export function sanitizePrefs(raw: unknown): Prefs {
   p.autosaveMinutes = Math.max(0, Math.min(60, p.autosaveMinutes));
   p.snapStep = Math.max(0, Math.min(100, p.snapStep));
   p.textSize = Math.max(0.5, Math.min(500, p.textSize));
+  {
+    const m = p.textMore && typeof p.textMore === "object" && !Array.isArray(p.textMore) ? p.textMore : {};
+    const number = (v: unknown, min: number, max: number) => typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : undefined;
+    p.textMore = {
+      optimized: typeof m.optimized === "boolean" ? m.optimized : undefined,
+      orientation: m.orientation === "vertical" || m.orientation === "horizontal" ? m.orientation : undefined,
+      align: m.align === "left" || m.align === "center" || m.align === "right" ? m.align : undefined,
+      lineSpacing: number(m.lineSpacing, 0.5, 5),
+      letterSpacing: number(m.letterSpacing, -50, 50),
+    };
+  }
   if (!/^#[0-9a-f]{6}$/i.test(p.gridColor)) p.gridColor = DEFAULT_PREFS.gridColor;
   p.imageDpi = Math.max(10, Math.min(5000, p.imageDpi));
   return p;

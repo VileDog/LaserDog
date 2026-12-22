@@ -39,6 +39,7 @@ pub fn run_grbl<R: Runtime>(app: AppHandle<R>, link: Box<dyn Link>, machine: Mac
         idle_since: None,
         told_unanswered: false,
         welcomed: false,
+        manual_used: false,
     };
     super::run(&app, &rx, &mut s);
 }
@@ -65,6 +66,8 @@ struct Grbl {
     told_unanswered: bool,
     /// its welcome line has come (GRBL sends one when it starts, often because PiLight connected)
     welcomed: bool,
+    /// A typed command may have left the spindle output on.
+    manual_used: bool,
 }
 
 /// Idle this long with lines unanswered: their answers aren't coming (a line lost on the way, a reset PiLight didn't
@@ -90,6 +93,7 @@ impl Grbl {
 
 impl<R: Runtime> Session<R> for Grbl {
     fn line(&mut self, _h: &Host<R>, line: String) {
+        self.manual_used = true;
         self.manual.push_back(line);
     }
 
@@ -127,6 +131,11 @@ impl<R: Runtime> Session<R> for Grbl {
             let _ = self.link.write_all(&[0x18]);
             h.console("info", "Stopped the laser (soft reset).".into());
             // let the byte leave before the port closes
+            std::thread::sleep(Duration::from_millis(100));
+        } else if self.manual_used {
+            if self.link.write_all(b"M5\n").is_err() {
+                h.alert("Could not turn the laser off before disconnecting. Turn it off at the laser.".into());
+            }
             std::thread::sleep(Duration::from_millis(100));
         }
     }
@@ -191,7 +200,13 @@ impl<R: Runtime> Session<R> for Grbl {
                 self.idle_since = None;
             }
             if line == "ok" || line.starts_with("error") {
-                let of_job = self.inflight.pop_front().and_then(|l| l.1);
+                let answered = self.inflight.pop_front();
+                let of_job = answered.and_then(|l| l.1);
+                // Job acknowledgements are covered by progress. Show replies to
+                // manually entered commands in the console as well.
+                if line == "ok" && answered.is_some_and(|l| l.1.is_none()) {
+                    h.console("rx", line.clone());
+                }
                 if of_job.is_some() {
                     prog.acked += 1;
                 }

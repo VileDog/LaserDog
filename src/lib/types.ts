@@ -202,7 +202,7 @@ export interface VectorItem {
   groupId?: string;
   /** groups it was in before groupId, innermost first; Ungroup brings the last back */
   innerGroups?: string[];
-  /** Position & Size anchor, 0 / 0.5 / 1 across and down (none: the current default, `loadAnchor`) */
+  /** Position & Size anchor, 0 / 0.5 / 1 across and down (none: bottom left, `DEFAULT_ANCHOR`) */
   anchor?: [number, number];
 }
 
@@ -237,7 +237,7 @@ export interface ImageItem {
   groupId?: string;
   /** groups it was in before groupId, innermost first; Ungroup brings the last back */
   innerGroups?: string[];
-  /** Position & Size anchor, 0 / 0.5 / 1 across and down (none: the current default, `loadAnchor`) */
+  /** Position & Size anchor, 0 / 0.5 / 1 across and down (none: bottom left, `DEFAULT_ANCHOR`) */
   anchor?: [number, number];
 }
 
@@ -387,6 +387,8 @@ export interface Machine {
   frameLowPower?: boolean;
   /** % of full power for a low-power frame (FRAME_POWER_MAX at most) */
   framePower?: number;
+  /** Power for a short manual Fire pulse, as a percentage of full power. */
+  firePower?: number;
   baud: number;
   arcFitting: boolean;
   /** protocol family: "xtool-d", "xtool-s1", "xtool-v2" or "" */

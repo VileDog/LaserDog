@@ -233,11 +233,26 @@ const CODE_KEYS: Record<string, string> = {
   End: "End", PageUp: "PageUp", PageDown: "PageDown", Insert: "Insert",
 };
 
-/** A key press as a shortcut ("CmdOrCtrl+Shift+K"), by the key's place on the keyboard (so ⌥ + a letter on a Mac is
- *  still that letter); null for a modifier on its own or a key PiLight can't name. */
-export function accelFromEvent(e: Pick<KeyboardEvent, "code" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey">, mac = isMac): string | null {
+let keyboardLayout: Map<string, string> | null = null;
+const readKeyboardLayout = () => {
+  const keyboard = typeof navigator !== "undefined" ? (navigator as { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } }).keyboard : undefined;
+  keyboard?.getLayoutMap?.().then((map) => { keyboardLayout = map; }).catch(() => {});
+};
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  readKeyboardLayout();
+  window.addEventListener("focus", readKeyboardLayout);
+}
+
+function shortcutLetter(code: string, key?: string): string {
+  if (key && /^[a-z]$/i.test(key)) return key.toUpperCase();
+  const mapped = keyboardLayout?.get(code);
+  return mapped && /^[a-z]$/i.test(mapped) ? mapped.toUpperCase() : code[3];
+}
+
+/** A key press as a shortcut, using the active keyboard layout when available. */
+export function accelFromEvent(e: Pick<KeyboardEvent, "code" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey"> & { key?: string }, mac = isMac): string | null {
   const c = e.code;
-  const key = /^Key[A-Z]$/.test(c) ? c[3] : /^Digit\d$/.test(c) ? c[5] : /^Numpad\d$/.test(c) ? c[6] : /^F\d{1,2}$/.test(c) ? c : CODE_KEYS[c];
+  const key = /^Key[A-Z]$/.test(c) ? shortcutLetter(c, e.key) : /^Digit\d$/.test(c) ? c[5] : /^Numpad\d$/.test(c) ? c[6] : /^F\d{1,2}$/.test(c) ? c : CODE_KEYS[c];
   if (!key) return null;
   if (!mac && e.metaKey) return null; // the Windows key is the system's
   const mods = [mac && e.ctrlKey && "Ctrl", (mac ? e.metaKey : e.ctrlKey) && "CmdOrCtrl", e.altKey && "Alt", e.shiftKey && "Shift"].filter(Boolean);

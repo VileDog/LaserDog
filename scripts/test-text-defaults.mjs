@@ -1,21 +1,15 @@
 import assert from "node:assert/strict";
-import { createTextDefaults } from "../src/lib/textDefaults.ts";
+import { defaultText, textStylePrefs } from "../src/lib/textDefaults.ts";
 
 const prefs = { textFont: "Helvetica", textSize: 12, textBold: true, textItalic: false };
-const defaults = createTextDefaults();
-assert.deepEqual(defaults.get(prefs), { content: "PiLight", font: "Helvetica", size: 12, bold: true, italic: false });
-defaults.remember(prefs, {
-  content: "First", font: "Arial", size: 24, bold: false, italic: true,
-  orientation: "vertical", align: "center", lineSpacing: 1.5, letterSpacing: 0.4,
-  rotation: 90, onPath: {},
-});
-const next = defaults.get(prefs);
-assert.deepEqual(next, {
-  content: "PiLight", font: "Arial", size: 24, bold: false, italic: true,
-  orientation: "vertical", align: "center", lineSpacing: 1.5, letterSpacing: 0.4,
-});
+assert.deepEqual(defaultText(prefs), { content: "LaserDog", font: "Helvetica", size: 12, bold: true, italic: false });
+const style = { content: "First", font: "Arial", size: 24, bold: false, italic: true,
+  optimized: true, orientation: "vertical", align: "center", lineSpacing: 1.5, letterSpacing: 0.4,
+  rotation: 90 };
+const saved = JSON.stringify({ ...prefs, ...textStylePrefs(style) });
+const next = defaultText(JSON.parse(saved));
+assert.deepEqual(next, { content: "LaserDog", font: "Arial", size: 24, bold: false, italic: true,
+  optimized: true, orientation: "vertical", align: "center", lineSpacing: 1.5, letterSpacing: 0.4 });
 next.font = "Changed";
-assert.equal(defaults.get(prefs).font, "Arial");
-assert.equal(defaults.get({ ...prefs, textSize: 30 }).size, 30);
-assert.equal(defaults.get(prefs).size, 12);
+assert.equal(defaultText(JSON.parse(saved)).font, "Arial");
 console.log("Text defaults tests passed");

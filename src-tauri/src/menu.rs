@@ -206,6 +206,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&item(app, "file.saveAs", &tr("Save Project As…"), Some("CmdOrCtrl+Shift+S"))?)
         .separator()
         .item(&item(app, "file.import", &tr("Import Artwork…"), Some("CmdOrCtrl+I"))?)
+        .item(&item(app, "file.importLb", &tr("Import LightBurn Project…"), None)?)
         .item(&item(app, "file.export", &tr("Export G-Code File…"), Some("CmdOrCtrl+E"))?)
         .item(&item(app, "file.exportSvg", &tr("Export Artwork as SVG…"), None)?);
     if !mac {

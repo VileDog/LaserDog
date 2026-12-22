@@ -5,7 +5,7 @@ import { fmtLenU, fmtSizeU, rulerSteps, snapPitch, type Units } from "../lib/uni
 import { isMac, LB_ALT_ARROWS, accelFromEvent, commandForKey } from "../lib/shortcuts";
 import { upY } from "../lib/coords";
 import { rotaryArea, workArea } from "../lib/workArea";
-import { anchorOf, anchorPoint, loadAnchor, loadSizeLock, resizeBy } from "../lib/anchor";
+import { anchorOf, anchorPoint, DEFAULT_ANCHOR, loadSizeLock, resizeBy } from "../lib/anchor";
 import { getPrefs, usePrefs, useGridPreview } from "../lib/prefs";
 
 /** Does a selection box from `a` to `b` pick what it touches (else what's wholly inside)? Preferences ▸ Workspace. */
@@ -1285,7 +1285,7 @@ export function DesignCanvas() {
     if (h >= 0) {
       const its = doc.items.filter((i) => picked.has(i.id));
       const b = unionBox(its)!;
-      drag.current = { kind: "scale", handle: h, start: p, before: doc, box: b, ids: sel, anchor: anchorOf(its) ?? loadAnchor() };
+      drag.current = { kind: "scale", handle: h, start: p, before: doc, box: b, ids: sel, anchor: anchorOf(its) ?? DEFAULT_ANCHOR };
       return;
     }
     const corner = e.shiftKey ? null : cornerAt(p);

@@ -161,4 +161,14 @@ mod tests {
         assert!(!run.glyphs.is_empty());
         assert!(run.glyphs.iter().flat_map(|g| &g.paths).any(|p| p.nodes.as_ref().is_some_and(|ns| ns.iter().any(|n| n.out.is_some()))));
     }
+
+    #[test]
+    fn optimization_keeps_installed_font_outlines_editable() {
+        let Some(run) = shape_run("Arial", false, false, "SgO8", 12.0) else { return };
+        for glyph in run.glyphs {
+            let optimized = pilight_core::shapes::optimize_text(&glyph.paths, 0.006);
+            assert_eq!(optimized.len(), glyph.paths.len());
+            assert!(optimized.iter().all(|p| p.nodes.is_some()));
+        }
+    }
 }

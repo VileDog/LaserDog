@@ -65,37 +65,145 @@ pub fn boolean(items: &[Vec<Path>], op: BoolOp) -> Vec<Path> {
     to_paths(vec![acc])
 }
 
-/// Weld overlapping text outlines and fit the result to fewer editable nodes.
-/// Keep the original geometry when fitting does not reduce the node count.
+/// Preserve native curves unless contours actually need welding.
 pub fn optimize_text(paths: &[Path], tolerance: f64) -> Vec<Path> {
     if paths.is_empty() || paths.iter().any(|p| !p.closed) {
         return paths.to_vec();
     }
-    let tol = tolerance.clamp(0.002, 0.05);
-    let count = |ps: &[Path]| ps.iter().map(|p| p.nodes.as_ref().map_or(p.pts.len(), Vec::len)).sum::<usize>();
-    let options = crate::fit::FitOptions { tolerance: tol, corner_angle: 35.0 };
-    let mut best = paths.to_vec();
-    for (i, p) in paths.iter().enumerate() {
-        let fitted = crate::fit::fit_paths(std::slice::from_ref(p), options);
-        if count(&fitted) < count(std::slice::from_ref(p)) {
-            best[i] = fitted[0].clone();
+    let tol = if tolerance.is_finite() { tolerance.clamp(0.0005, 0.01) } else { return paths.to_vec() };
+    let polys: Vec<Path> = paths.iter().map(|p| p.resolved(tol * 0.125)).collect();
+    let bounds: Vec<_> = polys.iter().map(|p| {
+        p.pts.iter().fold((f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY),
+            |(x0, y0, x1, y1), q| (x0.min(q.x), y0.min(q.y), x1.max(q.x), y1.max(q.y)))
+    }).collect();
+    // Keep unrelated letters out of the polygon boolean operation.
+    let mut visited = vec![false; paths.len()];
+    let mut result = Vec::new();
+    for start in 0..paths.len() {
+        if visited[start] { continue; }
+        visited[start] = true;
+        let mut group = vec![start];
+        let mut cursor = 0;
+        while cursor < group.len() {
+            let a = bounds[group[cursor]];
+            for (j, b) in bounds.iter().enumerate() {
+                if !visited[j] && a.0 <= b.2 && b.0 <= a.2 && a.1 <= b.3 && b.1 <= a.3 {
+                    visited[j] = true;
+                    group.push(j);
+                }
+            }
+            cursor += 1;
+        }
+        let originals: Vec<Path> = group.iter().map(|&i| paths[i].clone()).collect();
+        let cs: Vec<Contour> = group.iter().filter_map(|&i| {
+            (polys[i].pts.len() >= 3).then(|| polys[i].pts.iter().map(|p| [p.x, p.y]).collect())
+        }).collect();
+        let welded = if cs.len() > 1 { to_paths(cs.simplify_shape(FillRule::NonZero)) } else { Vec::new() };
+        let signed_area = |ps: &[Path]| ps.iter().map(|p| polygon_area(&p.pts)).sum::<f64>().abs();
+        let original_area = group.iter().map(|&i| polygon_area(&polys[i].pts)).sum::<f64>().abs();
+        let area_changed = (original_area - signed_area(&welded)).abs() > (original_area * 1e-7).max(tol * tol);
+        // A union can change area without changing the number of contours.
+        // Counters alone retain their area and their original Béziers.
+        if !welded.is_empty() && (welded.len() < cs.len() || area_changed) {
+            // The general-purpose fitter densifies polylines. Bound its work
+            // for very large lettering and retain the precise polygon union.
+            let length: f64 = welded.iter().map(crate::geom::path_length).sum();
+            if length / tol > 40_000.0 {
+                result.extend(welded);
+                continue;
+            }
+            let options = crate::fit::FitOptions { tolerance: tol * 0.5, corner_angle: 35.0 };
+            let fitted = crate::fit::fit_paths(&welded, options);
+            if text_boundaries_close(&welded, &fitted, tol * 0.75) {
+                result.extend(fitted);
+            } else {
+                result.extend(welded);
+            }
+        } else {
+            result.extend(crate::text_optimize::simplify_paths(&originals, tol));
         }
     }
-    // Font outlines use opposite winding for counters. Non-zero fill preserves
-    // those holes while merging overlapping letters.
-    let contours: Vec<Contour> = paths.iter().map(|p| p.resolved(tol * 0.25))
-        .filter(|p| p.pts.len() >= 3)
-        .map(|p| p.pts.iter().map(|q| [q.x, q.y]).collect()).collect();
-    if !contours.is_empty() {
-        let welded = to_paths(contours.simplify_shape(FillRule::NonZero));
-        if !welded.is_empty() {
-            let fitted = crate::fit::fit_paths(&welded, options);
-            if welded.len() < paths.len() || count(&fitted) < count(&best) {
-                best = fitted;
+    result
+}
+
+/// Check both directions against the polygon boolean result. The sample
+/// spacing and flattening tolerance leave room inside the requested error.
+fn text_boundaries_close(a: &[Path], b: &[Path], tolerance: f64) -> bool {
+    if a.len() != b.len() || tolerance <= 0.0 { return false; }
+    let flatten = |ps: &[Path]| -> Vec<Vec<Pt>> {
+        ps.iter().map(|p| p.resolved(tolerance * 0.0625).pts).collect()
+    };
+    let (a, b) = (flatten(a), flatten(b));
+    let mut budget = 200_000usize;
+    let mut directed = |from: &[Vec<Pt>], to: &[Vec<Pt>]| {
+        let mut edges = Vec::new();
+        for line in to {
+            for i in 0..line.len() { edges.push((line[i], line[(i + 1) % line.len()])); }
+        }
+        let Some(tree) = EdgeTree::build(edges) else { return false };
+        for line in from {
+            for i in 0..line.len() {
+                let (p, q) = (line[i], line[(i + 1) % line.len()]);
+                let steps = (p.dist(q) / (tolerance * 0.25)).ceil().max(1.0) as usize;
+                if steps > budget { return false; }
+                budget -= steps;
+                for k in 0..steps {
+                    let t = k as f64 / steps as f64;
+                    let s = Pt::new(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t);
+                    if tree.distance(s, f64::INFINITY) > tolerance * 0.75 { return false; }
+                }
             }
         }
+        true
+    };
+    directed(&a, &b) && directed(&b, &a)
+}
+
+/// Bounding boxes accelerate distance queries against flattened contours.
+struct EdgeTree {
+    bounds: (f64, f64, f64, f64),
+    children: Option<Box<(EdgeTree, EdgeTree)>>,
+    edges: Vec<(Pt, Pt)>,
+}
+
+impl EdgeTree {
+    fn build(mut edges: Vec<(Pt, Pt)>) -> Option<Self> {
+        if edges.is_empty() { return None; }
+        let bounds = edges.iter().fold((f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY),
+            |(x0, y0, x1, y1), &(a, b)| (x0.min(a.x).min(b.x), y0.min(a.y).min(b.y),
+                x1.max(a.x).max(b.x), y1.max(a.y).max(b.y)));
+        if edges.len() <= 8 { return Some(Self { bounds, children: None, edges }); }
+        let x_axis = bounds.2 - bounds.0 >= bounds.3 - bounds.1;
+        edges.sort_by(|(a, b), (c, d)| {
+            let mid = |p: &Pt, q: &Pt| if x_axis { p.x + q.x } else { p.y + q.y };
+            mid(a, b).total_cmp(&mid(c, d))
+        });
+        let right = edges.split_off(edges.len() / 2);
+        let children = Box::new((Self::build(edges)?, Self::build(right)?));
+        Some(Self { bounds, children: Some(children), edges: Vec::new() })
     }
-    best
+
+    fn box_distance(&self, p: Pt) -> f64 {
+        let (x0, y0, x1, y1) = self.bounds;
+        (p.x - p.x.clamp(x0, x1)).hypot(p.y - p.y.clamp(y0, y1))
+    }
+
+    fn distance(&self, p: Pt, mut best: f64) -> f64 {
+        if self.box_distance(p) >= best { return best; }
+        if let Some(children) = &self.children {
+            let (a, b) = (&children.0, &children.1);
+            let (near, far) = if a.box_distance(p) < b.box_distance(p) { (a, b) } else { (b, a) };
+            best = near.distance(p, best);
+            return far.distance(p, best);
+        }
+        for &(a, b) in &self.edges {
+            let (dx, dy) = (b.x - a.x, b.y - a.y);
+            let d = dx * dx + dy * dy;
+            let t = if d > 0.0 { (((p.x - a.x) * dx + (p.y - a.y) * dy) / d).clamp(0.0, 1.0) } else { 0.0 };
+            best = best.min(p.dist(Pt::new(a.x + t * dx, a.y + t * dy)));
+        }
+        best
+    }
 }
 
 /// Offset closed shapes by `distance` mm (positive grows, negative shrinks).
@@ -246,6 +354,71 @@ mod tests {
         let result = optimize_text(&[outer, hole], 0.01);
         assert_eq!(result.len(), 2);
         assert!((area(&result) - 300.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn optimize_keeps_native_curves_in_separate_letters() {
+        use crate::model::CurveNode;
+        let n = |x, y| CurveNode { x, y, ..Default::default() };
+        let mut a = n(0.0, 0.0);
+        a.out = Some(Pt::new(0.0, 4.0));
+        let mut b = n(4.0, 0.0);
+        b.cin = Some(Pt::new(4.0, 4.0));
+        let p = Path { pts: vec![], closed: true, nodes: Some(vec![a, b, n(2.0, -2.0)]) };
+        let result = optimize_text(&[p.clone(), sq(10.0, 0.0, 2.0)], 0.001);
+        let nodes = result[0].nodes.as_ref().unwrap();
+        assert_eq!(nodes[0].out, a.out);
+        assert_eq!(nodes[1].cin, b.cin);
+    }
+
+    #[test]
+    fn boundary_check_rejects_displaced_contours() {
+        assert!(text_boundaries_close(&[sq(0.0, 0.0, 1.0)], &[sq(0.0, 0.0, 1.0)], 0.01));
+        assert!(!text_boundaries_close(&[sq(0.0, 0.0, 1.0)], &[sq(0.02, 0.0, 1.0)], 0.01));
+    }
+
+    #[test]
+    fn optimize_preserves_curves_in_a_letter_counter() {
+        use crate::model::CurveNode;
+        let circle = |r: f64, sign: f64| {
+            let k = 0.5522847498307936;
+            let coords = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)];
+            let nodes = coords.iter().map(|&(x, y)| {
+                let p = |x: f64, y: f64| Pt::new(x * r * sign, y * r);
+                CurveNode {
+                    x: x * r * sign, y: y * r,
+                    cin: Some(p(x + k * y, y - k * x)),
+                    out: Some(p(x - k * y, y + k * x)),
+                    smooth: true,
+                }
+            }).collect::<Vec<_>>();
+            Path { pts: vec![], closed: true, nodes: Some(nodes) }
+        };
+        let outer = circle(10.0, 1.0);
+        let hole = circle(5.0, -1.0);
+        let result = optimize_text(&[outer.clone(), hole.clone()], 0.001);
+        assert_eq!(result.len(), 2);
+        assert_eq!(result[0].nodes.as_ref().unwrap()[0].out, outer.nodes.as_ref().unwrap()[0].out);
+        assert_eq!(result[1].nodes.as_ref().unwrap()[0].out, hole.nodes.as_ref().unwrap()[0].out);
+    }
+
+    #[test]
+    fn optimize_welds_overlapping_curved_contours() {
+        use crate::model::CurveNode;
+        let circle = |cx: f64| {
+            let k = 0.5522847498307936;
+            let nodes = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)]
+                .iter().map(|&(x, y)| CurveNode {
+                    x: cx + x * 5.0, y: y * 5.0,
+                    cin: Some(Pt::new(cx + (x + k * y) * 5.0, (y - k * x) * 5.0)),
+                    out: Some(Pt::new(cx + (x - k * y) * 5.0, (y + k * x) * 5.0)),
+                    smooth: true,
+                }).collect();
+            Path { pts: vec![], closed: true, nodes: Some(nodes) }
+        };
+        let result = optimize_text(&[circle(0.0), circle(6.0)], 0.01);
+        assert_eq!(result.len(), 1);
+        assert!(result[0].nodes.is_some(), "expected a fitted curve for this overlap");
     }
 
     #[test]

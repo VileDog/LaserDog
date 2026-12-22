@@ -5,7 +5,8 @@ import { MacroButton } from "./Macros";
 import { isGrbl } from "../lib/macros";
 import { runKey } from "../lib/runOnly";
 import { clearConsole, getState, setState, toast, useStore, type ConnKind } from "../lib/store";
-import { canAutoFocus, connectLaser, disconnectLaser, exportMachineFile, focusLaser, openLaserTest, connectOrOffer, frameJob, home, jog, pauseResume, rotaryJog, startJob, stopLaser } from "../lib/actions";
+import { canAutoFocus, canHome, canFire, firePower, toggleFire, FIRE_POWER_MAX, connectLaser, disconnectLaser, exportMachineFile, focusLaser, openLaserTest, connectOrOffer, frameJob, home, jog, pauseResume, rotaryJog, startJob, stopLaser } from "../lib/actions";
+import { stopManualFire, useManualFire } from "../lib/manualFire";
 import { Num, Section, Segmented, Select, Toggle, PopSelect } from "./fields";
 import { fmtLen, fmtSizeU, type Units } from "../lib/units";
 import { bedUpY } from "../lib/coords";
@@ -373,6 +374,11 @@ export function LaserPane() {
 export function MovePane() {
   const machine = useStore((s) => s.machine);
   const connected = useStore((s) => s.connected);
+  const homeAvailable = useStore(canHome);
+  const fireAvailable = useStore(canFire);
+  const session = useStore(s => s.session);
+  const firing = useManualFire(session);
+  useEffect(() => () => { void stopManualFire(session).catch(e => toast(String(e), "error")); }, [session]);
   const units = useStore((s) => s.units);
   const status = useStore((s) => s.status);
   const [step, setStep] = useState(10);
@@ -411,7 +417,7 @@ export function MovePane() {
             <button disabled={!connected} onClick={() => jog(0, -1, step, jogFeed)}>▲</button>
             <span />
             <button disabled={!connected} onClick={() => jog(-1, 0, step, jogFeed)}>◀</button>
-            <button className="jog-home" disabled={!connected} onClick={home} title={t("Home ($H)")}>⌂</button>
+            <button className="jog-home" disabled={!homeAvailable} onClick={home} title={t("Home")}>{t("Home")}</button>
             <button disabled={!connected} onClick={() => jog(1, 0, step, jogFeed)}>▶</button>
             <span />
             <button disabled={!connected} onClick={() => jog(0, 1, step, jogFeed)}>▼</button>
@@ -431,6 +437,15 @@ export function MovePane() {
           </div>
         </div>
       </Section>
+      {machine && isGrbl(machine) && !galvo && (
+        <Section>
+          <Num label={t("Fire power")} unit="%" value={firePower(machine)} min={0.1} max={FIRE_POWER_MAX} step={0.1} disabled={firing}
+            onChange={(firePower) => patchMachine({ firePower })} />
+          <button className={`btn wide${firing ? " on" : ""}`} disabled={!firing && !fireAvailable} aria-pressed={firing}
+            onClick={() => void toggleFire()}>{t("Fire")}</button>
+          <div className="muted-text">{t("Fire keeps the beam on at the current position. It can burn the material.")}</div>
+        </Section>
+      )}
       </fieldset>
     </div>
   );
@@ -464,6 +479,7 @@ function MaterialHeightBox() {
 export function JobPane() {
   const machine = useStore((s) => s.machine);
   const connected = useStore((s) => s.connected);
+  const homeAvailable = useStore(canHome);
   const progress = useStore((s) => s.progress);
   const frameMode = useStore((s) => s.frameMode);
   const framing = useStore((s) => s.framing);
@@ -538,6 +554,9 @@ export function JobPane() {
           {!onLaser && <button className="btn danger" disabled={!connected} onClick={stopLaser}>{t("Stop")}</button>}
         </div>}
         {!toFile && onLaser && <div className="muted-text">{t("This laser pauses and carries on with its own button. PiLight can't stop or pause it.")}</div>}
+        {!toFile && machine && capsFor(machine).home && machine.motion !== "galvo" && (
+          <button className="btn wide" disabled={!homeAvailable} onClick={home}>⌂ {t("Home")}</button>
+        )}
         {/* the row under Start: Focus (auto focus lasers) and the camera; the four-column row above stays Frame, Start,
             Pause, Stop (the user, 2026-12-08: Focus wedged in there looked messy) */}
         {!toFile && (

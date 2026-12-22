@@ -190,7 +190,7 @@ function DockGroup({ where, grow, minHeight, first }: { where: Where; grow: numb
           // inactive tabs stay mounted (hidden) so they keep their state
           // (in the bottom half they're laid out invisibly instead, so the half can be sized to the tallest)
           <div key={id} className={`dock-body${where === "bottom" && g.active !== id ? " offstage" : ""}`} hidden={where !== "bottom" && g.active !== id} data-pane={id}>
-            {CONTENT[id]()}
+            {id === "move" && g.active !== id ? null : CONTENT[id]()}
           </div>
         ))
       ) : (

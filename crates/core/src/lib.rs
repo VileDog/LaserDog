@@ -28,6 +28,7 @@ pub mod ruida;
 pub mod ruida_job;
 pub mod topwisdom_job;
 pub mod shapes;
+mod text_optimize;
 pub mod trace;
 pub mod trocen_job;
 pub mod xcam;

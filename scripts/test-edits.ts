@@ -293,7 +293,10 @@ function check(ok: unknown, what: string) {
   check(g4.at(-1).pages === 2, "a fuller page isn't taken when it costs a page");
   fits = 2;
   endSearch();
-  await new Promise((r) => setTimeout(r, 5));
+  // The next page starts after the asynchronous repack has finished.
+  for (let i = 0; i < 100 && improvedFrom.length !== 3; i++) {
+    await new Promise((r) => setTimeout(r, 10));
+  }
   check(g4.at(-1).going && improvedFrom.length === 3, "then the next page is searched");
   C.stopImproving();
   await s4;

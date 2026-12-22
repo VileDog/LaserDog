@@ -4,7 +4,7 @@
 // toolbar area to show or hide toolbars.
 import { workArea } from "../lib/workArea";
 import { objectsOf } from "../lib/groups";
-import { anchorOf, loadAnchor, loadSizeLock, onAnchor, saveAnchor, saveSizeLock, type Anchor } from "../lib/anchor";
+import { anchorOf, DEFAULT_ANCHOR, loadSizeLock, saveSizeLock, type Anchor } from "../lib/anchor";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Menu } from "@tauri-apps/api/menu";
 import { addPage, getState, nextPageNames, removePage, type Page, renamePage, selectedItems, setState, switchPage, updateItems, useStore, type View } from "../lib/store";
@@ -383,18 +383,14 @@ function PropsBar() {
   const sel = useStore((s) => s.selection);
   useStore((s) => s.doc);
   const [lock, setLock] = useState(loadSizeLock);
-  // the default anchor (for new items, and items from before anchors were per item)
-  const [def, setDef] = useState<Anchor>(loadAnchor);
-  useEffect(() => onAnchor(setDef), []);
   const [rot, setRot] = useState("0");
   const items = selectedItems();
   // the selection's own anchor; when its items differ, none is lit and X / Y use the default
-  const shared = items.length ? anchorOf(items, def) : def;
-  const anchor = shared ?? def;
-  /** Give the selected items this anchor (one undo step), and make it the default for new ones. */
+  const shared = items.length ? anchorOf(items) : DEFAULT_ANCHOR;
+  const anchor = shared ?? DEFAULT_ANCHOR;
+  /** Give the selected items this anchor (one undo step). New ones keep the default. */
   const setAnchor = (a: Anchor) => {
     if (sel.length) updateItems(sel, (it) => ({ ...it, anchor: a }));
-    saveAnchor(a);
   };
   const b = unionBox(items);
   const none = !b;

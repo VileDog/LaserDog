@@ -235,7 +235,7 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .jog-pad button { height: 34px; border-radius: 7px; background: var(--panel-2); border: 1px solid var(--line); cursor: pointer; }
 /* arrows and the home glyph big enough to hit and read */
 .jog-pad button, .jog-rot button { font-size: 18px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0; color: var(--text); }
-.jog-pad button.jog-home { font-size: 24px; }
+.jog-pad button.jog-home { font-size: 11px; }
 .jog-pad button:disabled { opacity: 0.4; cursor: default; }
 /* as tall as the jog pad, so the two buttons sit either side of its home button's middle */
 .jog-rot { display: grid; grid-template-rows: 1fr 34px 34px 1fr; gap: 4px; justify-items: center; box-sizing: border-box; height: calc(3 * 34px + 2 * 4px + 2 * 6px + 2px); }

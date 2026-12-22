@@ -1,8 +1,8 @@
 // Text: glyphs to paths, editing text, text on a path, QR codes and barcodes.
 import { t as tr } from "../i18n";
 import { workArea } from "../workArea";
-import { getPrefs } from "../prefs";
-import { createTextDefaults } from "../textDefaults";
+import { getPrefs, setPrefs } from "../prefs";
+import { defaultText, textStylePrefs } from "../textDefaults";
 import { api } from "../api";
 import { itemBox, turnPaths, unionBox, uprightText } from "../geom";
 import { mapNode } from "../bezier";
@@ -17,7 +17,11 @@ import { plain } from "./shapes";
 // ---------------------------------------------------------------- text
 
 const glyphCache = new Map<string, Glyph>();
-const textDefaults = createTextDefaults();
+function rememberTextStyle(text: TextSpec) {
+  const prefs = getPrefs();
+  const style = textStylePrefs(text);
+  if (JSON.stringify(textStylePrefs(defaultText(prefs))) !== JSON.stringify(style)) setPrefs({ ...prefs, ...style });
+}
 
 /** Translate both the editable Béziers and their flattened hit-test points. */
 function movePaths(paths: Path[], dx: number, dy: number): Path[] {
@@ -135,7 +139,7 @@ async function rasterGlyphsFor(spec: TextSpec): Promise<Glyph[]> {
 export async function textToPaths(spec: TextSpec, x: number, y: number): Promise<Path[]> {
   const paths = await rawTextToPaths(spec, x, y);
   if (!spec.optimized) return paths;
-  return api.optimizeTextPaths(paths, Math.max(0.002, Math.min(0.05, spec.size * 0.001))).catch(() => paths);
+  return api.optimizeTextPaths(paths, Math.max(0.0005, Math.min(0.01, spec.size * 0.0005))).catch(() => paths);
 }
 
 async function rawTextToPaths(spec: TextSpec, x: number, y: number) {
@@ -221,7 +225,7 @@ async function verticalPaths(spec: TextSpec, x: number, y: number) {
 
 /** Add a text at (x, y); returns its id (null if it couldn't be drawn). */
 export async function addText(x: number, y: number, spec?: TextSpec): Promise<string | null> {
-  const s: TextSpec = spec ?? textDefaults.get(getPrefs());
+  const s: TextSpec = spec ?? defaultText(getPrefs());
   try {
     const paths = await textToPaths(s, x, y);
     const it: VectorItem = { kind: "vector", id: newId(), layerId: layerFor("fill"), name: `Text “${s.content.slice(0, 16)}”`, paths, text: s };
@@ -277,7 +281,7 @@ export function patchText(id: string, patch: Partial<TextSpec>) {
     const next = { ...cur, ...patch };
     // Typing and editing a text's path should not change the style for new text.
     if (["font", "size", "bold", "italic", "optimized", "orientation", "align", "lineSpacing", "letterSpacing"].some((k) => Object.hasOwn(patch, k))) {
-      textDefaults.remember(getPrefs(), next);
+      rememberTextStyle(next);
     }
     return editText(id, next);
   }
@@ -451,3 +455,13 @@ function follow() {
   if (next !== doc) setState({ doc: next });
 }
 subscribeStore(follow);
+
+// Picking an existing text to type in also makes its style the next default.
+let editingText: string | null = null;
+subscribeStore(() => {
+  const id = getState().textEditId;
+  if (id === editingText) return;
+  editingText = id;
+  const item = id ? getState().doc.items.find((i) => i.id === id) : undefined;
+  if (item?.kind === "vector" && item.text) rememberTextStyle(item.text);
+});

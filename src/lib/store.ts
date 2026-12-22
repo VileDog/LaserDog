@@ -6,7 +6,8 @@ import { freeLayerColor, NEW_LAYER_ORDER, withUniqueColors } from "./layerColors
 import { modeChoice, modePatch } from "./layerMode";
 import { settingsOf } from "./library";
 import { getPrefs } from "./prefs";
-import { loadAnchor } from "./anchor";
+import { DEFAULT_ANCHOR } from "./anchor";
+import { stopManualFire } from "./manualFire";
 import { isIn, levelOf, pathTo, putIn } from "./groups";
 
 // The app was called SME-Burn: carry its saved preferences over to the new names, once.
@@ -556,6 +557,7 @@ export const allPages = (): Page[] => state.pages.map((p) => (p.id === state.pag
 export function switchPage(id: string) {
   const target = state.pages.find((p) => p.id === id);
   if (!target || id === state.pageId) return;
+  void stopManualFire(state.session).catch(e => toast(String(e), "error"));
   histories.set(state.pageId, { u: [...undoStack], r: [...redoStack] });
   const h = histories.get(id) ?? { u: [], r: [] };
   undoStack.splice(0, undoStack.length, ...h.u);
@@ -758,6 +760,7 @@ export const tabHeld = () => held > 0;
 export function switchTab(id: string): boolean {
   if (id === state.tabId || !parked.has(id)) return id === state.tabId;
   if (held || quiet) return false;
+  void stopManualFire(state.session).catch(e => toast(String(e), "error"));
   const p = parked.get(id)!;
   parked.delete(id);
   parked.set(state.tabId, park());
@@ -771,6 +774,7 @@ export function switchTab(id: string): boolean {
 /** A new tab after the front one, with this state, brought to the front. */
 export function addTab(fresh: TabState): string | null {
   if (held || quiet) return null;
+  void stopManualFire(state.session).catch(e => toast(String(e), "error"));
   const id = `tab${Date.now().toString(36)}${(tabSeq++).toString(36)}`;
   parked.set(state.tabId, park());
   unpark(undefined, fresh);
@@ -880,9 +884,8 @@ export function removeSubLayer(key: string) {
 }
 
 export function addItems(items: Item[]) {
-  // new items take the current default anchor unless they bring their own (pasted copies, imported images)
-  const a = loadAnchor();
-  items = items.map((it) => (it.anchor ? it : { ...it, anchor: a }));
+  // new items take the bottom-left anchor unless they bring their own (pasted copies, imported images)
+  items = items.map((it) => (it.anchor ? it : { ...it, anchor: DEFAULT_ANCHOR }));
   commit({ ...state.doc, items: [...state.doc.items, ...items] }, { selection: items.map((i) => i.id) });
 }
 
@@ -941,8 +944,10 @@ export function ownImageLayer(): string {
   const { layers, items } = state.doc;
   const empty = layers.find((l) => l.mode === "image" && !items.some((i) => i.layerId === l.id));
   if (empty) return empty.id;
-  const n = layers.filter((l) => l.mode === "image").length;
-  const nl = makeLayer(layers.length, { name: n ? `Image ${n + 1}` : "Image", mode: "image", speed: 150, powerMax: 50, color: freeLayerColor(layers) });
+  const taken = new Set(layers.map((l) => l.name));
+  let name = "Image";
+  for (let n = 2; taken.has(name); n++) name = `Image ${n}`;
+  const nl = makeLayer(layers.length, { name, mode: "image", speed: 150, powerMax: 50, color: freeLayerColor(layers) });
   setState({ doc: { ...state.doc, layers: [...layers, nl] } });
   return nl.id;
 }

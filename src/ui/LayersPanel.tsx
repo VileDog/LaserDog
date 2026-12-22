@@ -222,10 +222,13 @@ export function LayersPanel() {
   }, [selKey]);
   // pictures go only on Image layers; shapes and text on any other kind
   const fits = fitsLayer;
-  /** Move the selected objects that suit layer `l` onto it. */
+  const pickedShapes = picked.filter((it) => it.kind !== "image");
+  /** Move selected shapes onto layer `l`. Images use Move to Layer. */
   const assign = (l: Layer) => {
-    const set = new Set(picked.filter((it) => fits(it, l)).map((it) => it.id));
+    const set = new Set(pickedShapes.filter((it) => fits(it, l) && it.layerId !== l.id).map((it) => it.id));
+    if (!set.size) return;
     commit({ ...getState().doc, items: items.map((it) => (set.has(it.id) ? { ...it, layerId: l.id } : it)) });
+    toast(set.size === 1 ? t("Moved 1 object to “{name}”", { name: l.name }) : t("Moved {n} objects to “{name}”", { n: set.size, name: l.name }));
   };
 
   const su = useSpeedUnit();
@@ -349,18 +352,17 @@ export function LayersPanel() {
           <div
             data-key={l.id}
             onPointerDown={(e) => rowDown(e, l.id)}
-            className={`layer-row ${dropAt === i ? "drop-above" : ""} ${dropAt === layers.length && i === layers.length - 1 ? "drop-below" : ""} ${l.id === layer?.id ? "active" : ""} ${l.enabled ? "" : "off"} ${selLayers.has(l.id) ? "has-sel" : ""} ${picked.length && !picked.some((it) => fits(it, l)) ? "no-fit" : ""}`}
+            className={`layer-row ${dropAt === i ? "drop-above" : ""} ${dropAt === layers.length && i === layers.length - 1 ? "drop-below" : ""} ${l.id === layer?.id ? "active" : ""} ${l.enabled ? "" : "off"} ${selLayers.has(l.id) ? "has-sel" : ""} ${pickedShapes.length && !pickedShapes.some((it) => fits(it, l)) ? "no-fit" : ""}`}
             title={
-              !picked.length ? t("Show “{name}” settings", { name: l.name })
-              : !picked.some((it) => fits(it, l)) ? (l.mode === "image" ? t("Only pictures can go on an Image layer") : t("Pictures can only go on an Image layer"))
-              : (l.mode === "image" ? t("Move the selected pictures to “{name}”", { name: l.name }) : t("Move the selected objects to “{name}”", { name: l.name }))
+              pickedShapes.length && !pickedShapes.some((it) => fits(it, l)) ? t("Only pictures can go on an Image layer")
+              : pickedShapes.some((it) => fits(it, l)) ? t("Move the selected objects to “{name}”", { name: l.name })
+              : t("Show “{name}” settings", { name: l.name })
             }
             onClick={() => {
               if (swallowClick.current) return;
-              if (picked.length) {
-                // with objects selected, clicking a layer puts the ones that suit it there; a layer that suits none does nothing
-                if (!picked.some((it) => fits(it, l))) return;
-                if (picked.some((it) => fits(it, l) && it.layerId !== l.id)) assign(l);
+              if (pickedShapes.length) {
+                if (!pickedShapes.some((it) => fits(it, l))) return;
+                assign(l);
               }
               setState({ activeLayerId: l.id });
             }}

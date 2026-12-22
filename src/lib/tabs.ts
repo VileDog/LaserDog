@@ -1,7 +1,7 @@
 // Laser tabs: what the tab bar does (CLAUDE.md "Connection numbers and several lasers at once"). The tabs' state is
 // kept in store.ts (`addTab`, `switchTab`, `removeTab`, `inTab`); this adds what goes with it: a new tab's laser, a
 // series' run that came due, and closing a tab's connection.
-import { ask } from "@tauri-apps/plugin-dialog";
+import { saveOrDiscard } from "./actions/project";
 import { api } from "./api";
 import { linkCaps } from "./caps";
 import { simulating } from "./connKinds";
@@ -103,12 +103,7 @@ export async function closeTabAsking(id: string): Promise<boolean> {
   }
   const l = tabLabels().find((x) => x.id === id);
   if (l?.dirty) {
-    const go = await ask(t("{file} has unsaved changes. Close the tab without saving them?", { file: l.file }), {
-      title: t("Unsaved changes"),
-      kind: "warning",
-      okLabel: t("Close without saving"),
-      cancelLabel: t("Keep editing"),
-    });
+    const go = await saveOrDiscard(t("{file} has unsaved changes.", { file: l.file }), [id]);
     if (!go) return false;
   }
   return closeLaserTab(id);

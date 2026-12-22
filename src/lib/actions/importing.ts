@@ -190,3 +190,9 @@ export async function importDialog() {
   if (!r) return;
   for (const p of Array.isArray(r) ? r : [r]) await importFile(p);
 }
+
+export async function importLightBurnDialog() {
+  const paths = await open({ multiple: true, filters: [{ name: "LightBurn Project", extensions: ["lbrn2", "lbrn"] }] });
+  if (!paths) return;
+  for (const path of Array.isArray(paths) ? paths : [paths]) await importFile(path);
+}

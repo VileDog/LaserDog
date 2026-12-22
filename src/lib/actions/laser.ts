@@ -22,6 +22,7 @@ import type { Machine } from "../types";
 import { controllerChanges, parseDollars } from "../grblSettings";
 import { frameEnd, frameMoves, galvoRotaryLoop } from "../frame";
 import { isGrbl } from "../macros";
+import { manualFireActive, setManualFire, stopManualFire } from "../manualFire";
 import { advanceVars, hasVariableText, refreshVariableText } from "./production";
 import { heldToRanges } from "../pidev/layerFields";
 import { runDoc, runKey, runsSelected } from "../runOnly";
@@ -198,11 +199,11 @@ async function syncFromController(session: number) {
       log({ dir: "info", text: t("Updated from the laser: {v}.", { v: String(changed.join(", ")) }) });
     }
     // GRBL lasers home here, once PiLight knows whether the laser has homing ($22) switched on
-    if (getState().machine?.homeOnConnect && fresh()) home();
+    if (getState().machine?.homeOnConnect && fresh()) homeOnConnection();
     return;
   }
   // the settings never came: go by what was saved
-  if (m0.homeOnConnect && fresh()) home();
+  if (m0.homeOnConnect && fresh()) homeOnConnection();
 }
 
 /** Connect as a new connection with its own number, ending this laser's last one. The number is set first, so
@@ -246,7 +247,7 @@ async function tryConnect(): Promise<string> {
     connectedNow(s.machine.name);
     void syncFromController(session);
     // lasers set to home when connected
-    if (s.machine.homeOnConnect && !capsFor(s.machine).grblCommands) home(); // GRBL: in syncFromController
+    if (s.machine.homeOnConnect && !capsFor(s.machine).grblCommands) homeOnConnection(); // GRBL: in syncFromController
     return "";
   } catch (e) {
     return String(e).replace(/^Error: /, "");
@@ -314,7 +315,7 @@ export async function autoConnect() {
     void syncFromController(session);
     log({ dir: "info", text: t("Connected to {name} automatically.", { name: String(m.name) }) });
     connectedNow(m.name);
-    if (m.homeOnConnect && !capsFor(m).grblCommands) home(); // GRBL: in syncFromController
+    if (m.homeOnConnect && !capsFor(m).grblCommands) homeOnConnection(); // GRBL: in syncFromController
   } catch (e) {
     log({ dir: "info", text: t("Couldn't connect to {name} automatically ({e}). Press Connect when it's ready.", { name: String(m.name), e: String(e) }) });
   }
@@ -364,6 +365,7 @@ export async function disconnectLaser(): Promise<boolean> {
     if (!go) return false;
   }
   cancelStart();
+  try { await stopManualFire(s.session); } catch (e) { toast(String(e), "error"); }
   await api.disconnect(s.session);
   setState({ connected: false, ...realLink(s), status: null });
   return true;
@@ -400,7 +402,10 @@ export const startNextRun = () => holdTab(async () => {
   if (starting) return toast(t("The job is already on its way to the laser."), "info");
   starting = true;
   try {
+    await stopManualFire(getState().session);
     await startJobNow();
+  } catch (e) {
+    toast(String(e), "error");
   } finally {
     starting = false;
   }
@@ -527,6 +532,7 @@ const dotFrames = (m: Machine) => m.motion === "gantry" && !!m.redDot?.on && m.r
 export const frameJob = (opts: { laserOff?: boolean } = {}) => holdTab(() => frameJobNow(opts));
 
 async function frameJobNow(opts: { laserOff?: boolean }) {
+  try { await stopManualFire(getState().session); } catch (e) { return toast(String(e), "error"); }
   if (nestShowing()) return;
   const s = getState();
   if (!s.connected) return toast(t("Press Connect in the Laser panel first. To try it without the laser, choose View ▸ Virtual Laser."), "error");
@@ -672,6 +678,7 @@ export async function focusLaser() {
 }
 
 export async function stopLaser() {
+  void stopManualFire(getState().session).catch(e => toast(String(e), "error"));
   cancelStart();
   jobStopping();
   setState({ framing: false, paused: false, series: { kind: "idle" } });
@@ -681,14 +688,68 @@ export async function stopLaser() {
   });
 }
 
-export const home = () => api.sendLine(getState().session, "$H").catch((e) => toast(String(e), "error"));
+/** Manual homing requires a known, stationary controller. An alarm can require homing. */
+export function canHome(s = getState()) {
+  return !!(s.connected && s.machine && capsFor(s.machine).home && s.machine.motion !== "galvo" &&
+    !s.progress?.running && !s.framing && !s.upload && !s.measuring &&
+    (s.status?.state === "Idle" || s.status?.state === "Alarm"));
+}
+
+function homeOnConnection() {
+  const s = getState();
+  if (!s.connected || !s.machine || !capsFor(s.machine).home || s.machine.motion === "galvo" ||
+      s.progress?.running || s.framing || s.upload || s.measuring ||
+      (s.status && s.status.state !== "Idle" && s.status.state !== "Alarm")) return;
+  // Ruida's session translates this request to its native Home order.
+  return api.sendLine(s.session, "$H").catch((e) => toast(String(e), "error"));
+}
+
+export async function home() {
+  const session = getState().session;
+  try {
+    await stopManualFire(session);
+    if (getState().session === session && canHome()) return homeOnConnection();
+  } catch (e) { toast(String(e), "error"); }
+}
+
+export const FIRE_POWER_MAX = 100;
+export function firePower(m: Machine): number {
+  const p = m.firePower;
+  return typeof p === "number" && Number.isFinite(p) ? Math.min(FIRE_POWER_MAX, Math.max(0.1, p)) : 1;
+}
+
+/** Manual pulses are available only on an idle GRBL gantry. */
+export function canFire(s = getState()) {
+  return !!(s.connected && s.machine && isGrbl(s.machine) && s.machine.motion === "gantry" &&
+    s.status?.state === "Idle" && !s.progress?.running && !s.framing && !s.upload && !s.measuring);
+}
+
+/** Toggle manual firing. Turning it off remains available even if the device changes state. */
+export async function toggleFire() {
+  const s = getState();
+  if (manualFireActive(s.session)) {
+    try { await stopManualFire(s.session); } catch (e) { toast(String(e), "error"); }
+    return;
+  }
+  if (!canFire(s) || !s.machine || !Number.isFinite(s.machine.sMax) || s.machine.sMax <= 0) return;
+  const power = Math.max(1, Math.round(s.machine.sMax * firePower(s.machine) / 100));
+  try {
+    await setManualFire(s.session, power);
+  } catch (e) {
+    toast(String(e), "error");
+  }
+}
 
 export function jog(dx: number, dy: number, step: number, feed: number) {
   // design Y is down; machine Y direction depends on origin
   const m = getState().machine;
   const ySign = m?.origin === "rearLeft" || m?.origin === "rearRight" ? 1 : -1;
   const xSign = m?.origin === "rearRight" ? -1 : 1;
-  api.sendLine(getState().session, `$J=G91 G21 X${(dx * step * xSign).toFixed(3)} Y${(dy * step * ySign).toFixed(3)} F${feed}`).catch((e) => toast(String(e), "error"));
+  const session = getState().session;
+  void stopManualFire(session).then(() => {
+    if (getState().session !== session) return;
+    return api.sendLine(session, `$J=G91 G21 X${(dx * step * xSign).toFixed(3)} Y${(dy * step * ySign).toFixed(3)} F${feed}`);
+  }).catch((e) => toast(String(e), "error"));
 }
 
 /** Move the laser head (beam off) over a point of the selection: (fx, fy) = 0 / 0.5 / 1 across and down its box.

@@ -75,6 +75,8 @@ export interface DriverCaps {
   /** it takes GRBL commands: its $ settings (read on connect, Machine Settings ▸ Read), $H to home, macros, the
    *  G-code tab, and a USB speed PiLight can find */
   grblCommands?: boolean;
+  /** The session handles the application's Home request using its own controller protocol. */
+  home?: boolean;
   /** its jobs are plain G-code PiLight writes, so Device Settings ▸ G-code (start / end of each job, air) applies */
   gcodeJobs?: boolean;
   /** jobs and frames start where the head is (G92 X0 Y0), or after homing (M28) with Home first */
@@ -362,7 +364,7 @@ export const DRIVERS: DriverDescriptor[] = [
     note: t("Ruida support is new: it has cut and engraved on real lasers, but framing and the current position may not work right yet. Stay at the laser, and try a small job at low power first."),
     motion: ["gantry"], kinds: ["co2"], links: ["usb", "ethernet", "wifi", "file"],
     baseByKind: { co2: "co2-ruida" },
-    caps: { jog: true, noRotary: true },
+    caps: { jog: true, home: true, noRotary: true },
     options: {
       jobStart: {
         values: ["panel", "run"], default: "panel", hint: t("Start stores the job on the laser and you press Start on its panel, or the laser runs it as soon as it arrives"),

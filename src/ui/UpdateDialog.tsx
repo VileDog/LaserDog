@@ -10,10 +10,12 @@ import { Markdown } from "./Markdown";
 
 /** what a start-up check found, so the dialog opens on it without asking GitHub again */
 let found: UpdateInfo | null = null;
+// LaserDog has no release feed yet. Do not offer PiLight installers to this app.
+const LASERDOG_RELEASES_CONFIGURED = false;
 
 /** At start-up (if that's switched on): quietly ask GitHub, and open the dialog only for a newer PiLight. */
 export function checkAtStart() {
-  if (!inTauri) return;
+  if (!inTauri || !LASERDOG_RELEASES_CONFIGURED) return;
   // the last update couldn't swap the app (macOS refused): say how to finish it by hand
   api.updateFailed().then((mnt) => {
     if (mnt == null) return;
@@ -41,6 +43,21 @@ export function checkAtStart() {
 const mb = (n: number) => `${(n / 1048576).toFixed(1)} MB`;
 
 export function UpdateDialog() {
+  const open = useStore((s) => s.updateOpen);
+  if (LASERDOG_RELEASES_CONFIGURED) return <ReleaseUpdateDialog />;
+  if (!open) return null;
+  const close = () => setState({ updateOpen: false });
+  return (
+    <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
+      <div className="modal update-dialog" role="dialog" aria-label={t("LaserDog Updates")}>
+        <header><h2>{t("LaserDog Updates")}</h2><button className="icon-btn" onClick={close} autoFocus>✕</button></header>
+        <div className="update-body"><p>{t("LaserDog releases are not configured yet.")}</p></div>
+      </div>
+    </div>
+  );
+}
+
+function ReleaseUpdateDialog() {
   const open = useStore((s) => s.updateOpen);
   const [info, setInfo] = useState<UpdateInfo | null>(null);
   const [err, setErr] = useState("");
