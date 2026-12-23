@@ -1,6 +1,7 @@
 // SVG → paths in millimeters. Handles every path command (incl. arcs),
 // basic shapes, nested transforms, viewBox and physical units.
 import type { CurveNode, Path, Pt } from "./types";
+import { cssHex, shapeColor } from "./importColors";
 import { arcToCubics, ellipseNodes, mapNode, withNodes } from "./bezier";
 
 
@@ -145,11 +146,63 @@ function shapePaths(el: Element): Path[] {
   return [];
 }
 
-/** One drawn element of an SVG (a path with its holes, a circle…), with the name the file gives it, if any. */
-export interface SvgElement { name: string; paths: Path[] }
+/** One drawn element of an SVG (a path with its holes, a circle…), with the name the file gives it, if any, and its color. */
+export interface SvgElement { name: string; paths: Path[]; color?: string }
 
-/** Parse SVG text into paths (mm), all together and by element. Uses the live DOM only to resolve transforms. */
-export function parseSvg(text: string): { paths: Path[]; elements: SvgElement[]; widthMm: number; heightMm: number; skipped: number } {
+/** A picture inside an SVG: the file's bytes, its box in the drawing, and how that box lies on the page (mm). */
+export interface SvgPicture { name: string; mime: string; b64: string; box: { x: number; y: number; w: number; h: number }; fit: string; m: { a: number; b: number; c: number; d: number; e: number; f: number } }
+
+/** The bytes of a `data:` picture PiLight can read; null for a linked file, or another kind (an SVG in the SVG). */
+export function dataPicture(href: string): { mime: string; b64: string } | null {
+  const m = href.trim().match(/^data:(image\/(?:png|jpe?g|bmp|gif|tiff|webp))((?:;[^,;]*)*),/i);
+  if (!m || !/;base64$/i.test(m[2])) return null;
+  let b64 = href.trim().slice(m[0].length);
+  if (b64.includes("%")) b64 = decodeURIComponent(b64);
+  b64 = b64.replace(/\s+/g, "");
+  return b64 ? { mime: m[1].toLowerCase().replace("jpg", "jpeg"), b64 } : null;
+}
+
+/**
+ * Where a picture of iw × ih pixels goes: its unturned box, mm, its turn and whether it's mirrored; `crop` = the box it's
+ * cut off at, when it's to fill it. A slant isn't kept (pictures can't have one).
+ */
+export function pictureFrame(p: SvgPicture, iw: number, ih: number) {
+  const { a, b, c, d, e, f } = p.m;
+  const at = (x: number, y: number): Pt => ({ x: a * x + c * y + e, y: b * x + d * y + f });
+  const w0 = p.box.w || iw, h0 = p.box.h || ih;
+  const [align, how] = p.fit.trim().split(/\s+/);
+  // as SVG has it: whole and in the middle of its box, unless the file says otherwise
+  const k = align === "none" ? null : how === "slice" ? Math.max(w0 / iw, h0 / ih) : Math.min(w0 / iw, h0 / ih);
+  const w = k === null ? w0 : iw * k, h = k === null ? h0 : ih * k;
+  const part = (s: string) => (s.includes("Min") ? 0 : s.includes("Max") ? 1 : 0.5);
+  const x = p.box.x + (w0 - w) * part(align.slice(0, 4)), y = p.box.y + (h0 - h) * part(align.slice(4));
+  const sx = Math.hypot(a, b), sy = sx ? (a * d - b * c) / sx : 0;
+  const mid = at(x + w / 2, y + h / 2);
+  const crop = how === "slice" && k !== null
+    ? [at(p.box.x, p.box.y), at(p.box.x + w0, p.box.y), at(p.box.x + w0, p.box.y + h0), at(p.box.x, p.box.y + h0)] : undefined;
+  return { x: mid.x - (w * sx) / 2, y: mid.y - (h * Math.abs(sy)) / 2, w: w * sx, h: h * Math.abs(sy), rotation: (Math.atan2(b, a) * 180) / Math.PI, flipY: sy < 0, crop };
+}
+
+/** A fill or stroke as `#rrggbb`; a gradient's is its first color. Null for none (or a pattern). */
+function paint(svg: Element, value: string, opacity: string): string | null {
+  if (parseFloat(opacity) === 0) return null;
+  const ref = value.match(/^url\(\s*["']?[^#"')]*#([^"')]+)["']?\s*\)/);
+  if (!ref) return cssHex(value);
+  let id = ref[1];
+  for (let k = 0; k < 8; k++) {
+    const g = [...svg.querySelectorAll("linearGradient,radialGradient")].find((e) => e.id === id);
+    const stop = g?.querySelector("stop");
+    if (stop) return cssHex(getComputedStyle(stop).stopColor);
+    const next = g?.getAttribute("href") ?? g?.getAttribute("xlink:href");
+    if (!next) return null;
+    id = next.replace(/^#/, "");
+  }
+  return null;
+}
+
+/** Parse SVG text into paths (mm), all together and by element, and the pictures in it. Uses the live DOM only to resolve
+ *  transforms and styles. What can't be seen (no fill and no outline, or fully see-through) is left out, unless that's all there is. */
+export function parseSvg(text: string): { paths: Path[]; elements: SvgElement[]; pictures: SvgPicture[]; widthMm: number; heightMm: number; skipped: number } {
   const doc = new DOMParser().parseFromString(text, "image/svg+xml");
   const svg = doc.documentElement as unknown as SVGSVGElement;
   if (svg.tagName.toLowerCase() !== "svg") throw new Error("Not an SVG file");
@@ -172,25 +225,54 @@ export function parseSvg(text: string): { paths: Path[]; elements: SvgElement[];
   host.appendChild(live);
   document.body.appendChild(host);
   const elements: SvgElement[] = [];
+  const unseen = new Set<SvgElement>();
+  const pictures: SvgPicture[] = [];
   let skipped = 0;
+  const clear = new Map<Element, boolean>();
+  const seeThrough = (el: Element | null): boolean => {
+    if (!el || el === host) return false;
+    const known = clear.get(el);
+    if (known !== undefined) return known;
+    const v = parseFloat(getComputedStyle(el).opacity) === 0 || seeThrough(el.parentElement);
+    clear.set(el, v);
+    return v;
+  };
+  const none = (value: string, opacity: string) => parseFloat(opacity) === 0 || (!value.startsWith("url(") && !cssHex(value) && !value.startsWith("color("));
   try {
     live.querySelectorAll("path,rect,circle,ellipse,line,polyline,polygon,text,image,use").forEach((el) => {
       if (el.closest("defs,clipPath,mask,symbol,marker,pattern")) return;
       const tag = el.tagName.toLowerCase();
-      if (tag === "text" || tag === "image" || tag === "use") { skipped++; return; }
+      if (tag === "text" || tag === "use") { skipped++; return; }
       const style = getComputedStyle(el);
       if (style.display === "none") return;
       const ctm = (el as SVGGraphicsElement).getCTM() as M | null;
+      if (tag === "image") {
+        if (seeThrough(el)) return;
+        const pic = dataPicture(el.getAttribute("href") ?? el.getAttribute("xlink:href") ?? "");
+        if (!pic) { skipped++; return; }
+        const n = (a: string) => parseFloat(el.getAttribute(a) || "0") || 0;
+        const { a, b, c, d, e, f } = ctm ?? new DOMMatrix();
+        pictures.push({ name: el.getAttribute("inkscape:label") || el.id, ...pic, box: { x: n("x"), y: n("y"), w: n("width"), h: n("height") }, fit: el.getAttribute("preserveAspectRatio") || "xMidYMid meet", m: { a, b, c, d, e, f } });
+        return;
+      }
       const out: Path[] = [];
       for (const p of shapePaths(el)) {
         const f = (q: Pt): Pt => { if (!ctm) return q; const r = new DOMPoint(q.x, q.y).matrixTransform(ctm); return { x: r.x, y: r.y }; };
         if (p.nodes) out.push(withNodes(p.nodes.map((n) => mapNode(n, f)), p.closed));
         else out.push({ closed: p.closed, pts: p.pts.map(f) });
       }
-      if (out.length) elements.push({ name: el.getAttribute("inkscape:label") || el.id, paths: out });
+      if (out.length) {
+        const lineless = parseFloat(style.strokeWidth) === 0;
+        const stroke = lineless ? null : paint(live, style.stroke, style.strokeOpacity);
+        const made: SvgElement = { name: el.getAttribute("inkscape:label") || el.id, paths: out, color: shapeColor(stroke, paint(live, style.fill, style.fillOpacity)) };
+        elements.push(made);
+        if (seeThrough(el) || ((lineless || none(style.stroke, style.strokeOpacity)) && none(style.fill, style.fillOpacity))) unseen.add(made);
+      }
     });
   } finally {
     host.remove();
   }
-  return { paths: elements.flatMap((e) => e.paths), elements, widthMm: wMm, heightMm: hMm, skipped };
+  const seen = elements.filter((e) => !unseen.has(e));
+  const keep = seen.length || pictures.length ? seen : elements;
+  return { paths: keep.flatMap((e) => e.paths), elements: keep, pictures, widthMm: wMm, heightMm: hMm, skipped };
 }

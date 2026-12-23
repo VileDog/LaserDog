@@ -56,6 +56,9 @@ export interface Prefs {
   speedTime: "auto" | "s" | "min";
   /** speeds in mm or inches whatever the lengths are in ("auto": the same as the lengths, until one is picked) */
   speedLen: "auto" | "mm" | "in";
+  /** units picked at a field itself, by clicking its unit (Num's `pick`): field → "mm", "in", "in/min"… Fields not here
+   *  follow the units above (the user, 2026-12-22) */
+  fieldUnits: Record<string, string>;
   showGrid: boolean;
   gridCustomColor: boolean;
   gridColor: string;
@@ -96,6 +99,7 @@ export const DEFAULT_PREFS: Prefs = {
   language: "auto",
   speedTime: "auto",
   speedLen: "auto",
+  fieldUnits: {},
   autosaveMinutes: 0.5,
   selectAfterDraw: false,
   eraserSize: 20,
@@ -158,7 +162,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
   // before 0.33 it was on or off, scroll panning; everyone starts on auto (the user, 2026-12-21)
   if (!["auto", "pan", "zoom"].includes(p.wheelMode)) p.wheelMode = "auto";
   if (!p.customKeys || Array.isArray(p.customKeys)) p.customKeys = {};
-  for (const k of ["soundEvents", "soundFiles"] as const) {
+  for (const k of ["soundEvents", "soundFiles", "fieldUnits"] as const) {
     const v = p[k];
     const want = k === "soundEvents" ? "boolean" : "string";
     (p as Record<string, unknown>)[k] = v && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === want)) : {};
@@ -227,4 +231,10 @@ export function setPrefs(p: Prefs) {
     /* not remembered */
   }
   subs.forEach((f) => f());
+}
+
+/** Show a field in another unit from now on; `null` = back to following the preferences. */
+export function setFieldUnit(field: string, unit: string | null) {
+  const { [field]: _, ...rest } = prefs.fieldUnits;
+  setPrefs({ ...prefs, fieldUnits: unit ? { ...rest, [field]: unit } : rest });
 }

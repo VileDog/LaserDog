@@ -7,7 +7,7 @@ import { unionBox } from "../lib/geom";
 import { alongPathCopies, circularCopies, clearNestPreview, commitCopies, improveNest, stopImproving, type NestFit, type NestGain, defaultRingCentre, gridCopies, nestSelection, nestSettings, pathGuide, previewNest, saveNestSettings, type NestSettings } from "../lib/actions";
 import { fmtLenU } from "../lib/units";
 import { upY } from "../lib/coords";
-import { Num, Select, Toggle } from "./fields";
+import { Num, Select, Toggle, useLengthUnit } from "./fields";
 import { MenuIcon } from "./MenuIcon";
 import { t } from "../lib/i18n";
 
@@ -52,6 +52,7 @@ export function ArrayButton() {
   const [group, setGroup] = useState(true);
 
   const items = doc.items.filter((i) => sel.includes(i.id));
+  const ringUnits = useLengthUnit("array.ring");
   const auto = items.length ? defaultRingCentre(items, radius) : { cx: 0, cy: 0 };
   const c = custom ? center : auto;
   const b = unionBox(items);
@@ -140,7 +141,7 @@ export function ArrayButton() {
           <>
             <div className="grid2">
               <Num label={t("Copies")} value={pathCount} min={1} max={1000} onChange={(v) => setPathCount(Math.max(1, Math.round(v)))} hint={t("Evenly spaced; an open path gets one at each end")} />
-              <Num label={t("Slide")} unit="mm" value={slide} step={1} onChange={setSlide} hint={t("Move them all along the path")} />
+              <Num label={t("Slide")} unit="mm" pick="array.slide" value={slide} step={1} onChange={setSlide} hint={t("Move them all along the path")} />
             </div>
             <Toggle label={t("Turn to follow the path")} value={follow} onChange={setFollow} />
           </>
@@ -148,8 +149,8 @@ export function ArrayButton() {
         <div className="grid2">
           <Num label={t("Columns")} value={cols} min={1} max={100} onChange={(v) => setCols(Math.round(v))} />
           <Num label={t("Rows")} value={rows} min={1} max={100} onChange={(v) => setRows(Math.round(v))} />
-          <Num label={t("Gap X")} unit="mm" value={gx} onChange={setGx} />
-          <Num label={t("Gap Y")} unit="mm" value={gy} onChange={setGy} />
+          <Num label={t("Gap X")} unit="mm" pick="array.gap" value={gx} onChange={setGx} />
+          <Num label={t("Gap Y")} unit="mm" pick="array.gap" value={gy} onChange={setGy} />
         </div>
       ) : (
         <>
@@ -158,17 +159,17 @@ export function ArrayButton() {
             <Num label={t("Angle to fill")} unit="°" value={span} min={1} max={360} step={15} onChange={setSpan} hint={t("360 = evenly round the full circle; less = an arc that includes both ends")} />
             {custom ? (
               <>
-                <Num label={t("Center X")} unit="mm" value={center.cx} onChange={(cx) => setCentre({ ...center, cx })} />
-                <Num label={t("Center Y")} unit="mm" value={upY(center.cy)} onChange={(cy) => setCentre({ ...center, cy: upY(cy) })} />
+                <Num label={t("Center X")} unit="mm" pick="array.ring" value={center.cx} onChange={(cx) => setCentre({ ...center, cx })} />
+                <Num label={t("Center Y")} unit="mm" pick="array.ring" value={upY(center.cy)} onChange={(cy) => setCentre({ ...center, cy: upY(cy) })} />
               </>
             ) : (
-              <Num label={t("Radius")} unit="mm" value={radius} min={0.1} onChange={setRadius} hint={t("The ring's center is placed directly below the selection, so the original sits at 12 o'clock")} />
+              <Num label={t("Radius")} unit="mm" pick="array.ring" value={radius} min={0.1} onChange={setRadius} hint={t("The ring's center is placed directly below the selection, so the original sits at 12 o'clock")} />
             )}
           </div>
           <div className="toggles">
             <Toggle label={t("Rotate copies")} value={spin} onChange={setSpin} hint={t("On: copies turn to face the center, like spokes. Off: they keep their orientation.")} />
             <Toggle label={t("Clockwise")} value={clockwise} onChange={setClockwise} />
-            <Toggle label={t("Custom center")} value={custom} hint={custom && items.length ? t("Radius from the selection to this center: {radius}", { radius: fmtLenU(effRadius, getState().units, getState().units === "in" ? 3 : 1) }) : undefined} onChange={(v) => { if (v) setCentre(auto); setCustom(v); }} />
+            <Toggle label={t("Custom center")} value={custom} hint={custom && items.length ? t("Radius from the selection to this center: {radius}", { radius: fmtLenU(effRadius, ringUnits, ringUnits === "in" ? 3 : 1) }) : undefined} onChange={(v) => { if (v) setCentre(auto); setCustom(v); }} />
           </div>
         </>
       )}
@@ -231,8 +232,8 @@ function NestPanel({ onDone }: { onDone: () => void }) {
         hint={t("How parts may turn to take up the smallest area")}
       />
       <div className="grid2">
-        <Num label={t("Page margin")} unit="mm" value={s.pageMargin ?? s.margin} min={0} step={0.5} onChange={(pageMargin) => up({ pageMargin })} hint={t("Space kept free along the edges of the work area or the piece of material")} />
-        <Num label={t("Part margin")} unit="mm" value={s.margin} min={0} step={0.5} onChange={(margin) => up({ margin })} hint={t("Gap between parts (allow for the kerf)")} />
+        <Num label={t("Page margin")} unit="mm" pick="nest.margin" value={s.pageMargin ?? s.margin} min={0} step={0.5} onChange={(pageMargin) => up({ pageMargin })} hint={t("Space kept free along the edges of the work area or the piece of material")} />
+        <Num label={t("Part margin")} unit="mm" pick="nest.margin" value={s.margin} min={0} step={0.5} onChange={(margin) => up({ margin })} hint={t("Gap between parts (allow for the kerf)")} />
       </div>
       <Select<NestSettings["into"]>
         label={t("Nest into")}
@@ -243,8 +244,8 @@ function NestPanel({ onDone }: { onDone: () => void }) {
       />
       {s.into === "piece" && (
         <div className="grid2">
-          <Num label={t("Width")} unit="mm" value={s.pieceW} min={1} max={area.w} step={10} onChange={(pieceW) => up({ pieceW })} hint={t("The piece of material's width")} />
-          <Num label={t("Height")} unit="mm" value={s.pieceH} min={1} max={area.h} step={10} onChange={(pieceH) => up({ pieceH })} hint={t("The piece of material's height")} />
+          <Num label={t("Width")} unit="mm" pick="nest.piece" value={s.pieceW} min={1} max={area.w} step={10} onChange={(pieceW) => up({ pieceW })} hint={t("The piece of material's width")} />
+          <Num label={t("Height")} unit="mm" pick="nest.piece" value={s.pieceH} min={1} max={area.h} step={10} onChange={(pieceH) => up({ pieceH })} hint={t("The piece of material's height")} />
         </div>
       )}
       <Toggle label={t("Multipage")} value={!!s.pages} onChange={(pages) => up({ pages })} hint={t("Parts that don't fit go onto new pages after this one and are nested there, as many pages as it takes. Off: they go beside the work area")} />

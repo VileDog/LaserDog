@@ -41,7 +41,7 @@ function OverscanField({ layer, up }: { layer: Layer; up: (p: Partial<Layer>) =>
   const speed = Math.max(0.1, run?.speed ?? layer.speed);
   const pct = layer.overscanPct ?? (layer.overscan / speed) * 100;
   const minPct = min != null ? Math.ceil((min / speed) * 100 * 10) / 10 : 0;
-  const su = useSpeedUnit();
+  const su = useSpeedUnit("layer.speed");
   const units = useStore((s) => s.units);
   const shown = Math.max(Math.round(pct * 10) / 10, minPct);
   const mm = (speed * shown) / 100;
@@ -231,7 +231,8 @@ export function LayersPanel() {
     toast(set.size === 1 ? t("Moved 1 object to “{name}”", { name: l.name }) : t("Moved {n} objects to “{name}”", { n: set.size, name: l.name }));
   };
 
-  const su = useSpeedUnit();
+  const su = useSpeedUnit("layer.speed");
+  const plasmaSu = useSpeedUnit("plasma.speed", "mm/min");
   const up = (p: Partial<Layer>) => layer && updateLayer(layer.id, p);
   const frequencyField = () => {
     const r = rng("frequency");
@@ -371,7 +372,7 @@ export function LayersPanel() {
             <div className="layer-main">
               <div className="layer-name">{l.name}</div>
               <div className="layer-sub">
-                {blade && l.mode === "line" ? t("cut · {speed} · blade {offset} mm · {n} obj", { speed: fmtSpeed(l.speed, su), offset: bladeOf(l).offset, n: counts.get(l.id) ?? 0 }) : plasma && l.mode === "line" ? t("cut · {speed} mm/min · kerf {kerf} mm · {n} obj", { speed: Math.round(l.speed * 60), kerf: plasmaOf(l).kerf, n: counts.get(l.id) ?? 0 }) : l.mode === "tool" ? t("tool · framed, not engraved · {n} obj", { n: counts.get(l.id) ?? 0 }) : t("{mode} · {speed} · {power}{passes} · {n} obj", { mode: modeName(l).toLowerCase(), speed: fmtSpeed(l.speed, su), power: !has("power") ? `${l.frequencyKhz} kHz` : `${l.powerMax}%`, passes: l.passes > 1 ? ` · ×${l.passes}` : "", n: counts.get(l.id) ?? 0 })}
+                {blade && l.mode === "line" ? t("cut · {speed} · blade {offset} mm · {n} obj", { speed: fmtSpeed(l.speed, su), offset: bladeOf(l).offset, n: counts.get(l.id) ?? 0 }) : plasma && l.mode === "line" ? t("cut · {speed} · kerf {kerf} mm · {n} obj", { speed: fmtSpeed(l.speed, plasmaSu), kerf: plasmaOf(l).kerf, n: counts.get(l.id) ?? 0 }) : l.mode === "tool" ? t("tool · framed, not engraved · {n} obj", { n: counts.get(l.id) ?? 0 }) : t("{mode} · {speed} · {power}{passes} · {n} obj", { mode: modeName(l).toLowerCase(), speed: fmtSpeed(l.speed, su), power: !has("power") ? `${l.frequencyKhz} kHz` : `${l.powerMax}%`, passes: l.passes > 1 ? ` · ×${l.passes}` : "", n: counts.get(l.id) ?? 0 })}
               </div>
             </div>
             <button
@@ -465,7 +466,7 @@ export function LayersPanel() {
           ) : layer.mode !== "tool" ? (
           <>
           <div className="grid2">
-            <Num label={t("Speed")} unit="mm/s" value={layer.speed} min={Math.max(0.1, rng("speed").min ?? 0)} max={rng("speed").max} step={rng("speed").step ?? 1} onChange={(speed) => up({ speed })} />
+            <Num label={t("Speed")} unit="mm/s" pick="layer.speed" value={layer.speed} min={Math.max(0.1, rng("speed").min ?? 0)} max={rng("speed").max} step={rng("speed").step ?? 1} onChange={(speed) => up({ speed })} />
             {has("power") && <Num label={t("Power")} unit="%" value={layer.powerMax} min={rng("power").min ?? 0} max={rng("power").max ?? 100} step={rng("power").step ?? 1} onChange={(powerMax) => up({ powerMax })} />}
             {/* galvos and xTool lasers: the laser source, frequency and pulse width come right after speed and power,
                 above DPI (the user, 2026-12-10: they matter most) */}
@@ -506,7 +507,7 @@ export function LayersPanel() {
               <div className="grid2 grid-row">
                 <Num label={t("DPI")} value={Math.round((25.4 / layer.interval) * 10) / 10} min={1} max={25400} step={1}
                   onChange={(d) => d > 0 && up({ interval: Math.round((25.4 / d) * 100000) / 100000 })} hint={t("Lines (and dots) per inch: the same setting as the line interval")} />
-                <Num label={t("Line interval")} unit="mm" value={layer.interval} min={0.001} step={0.01} onChange={(interval) => up({ interval })} hint={t("Distance between engraved lines (the same setting as DPI)")} />
+                <Num label={t("Line interval")} unit="mm" pick="layer.interval" value={layer.interval} min={0.001} step={0.01} onChange={(interval) => up({ interval })} hint={t("Distance between engraved lines (the same setting as DPI)")} />
               </div>
             )}
             {/* Overscan starts its own line, on the left, with Scan angle beside it (the user, 2026-12-04) */}
@@ -533,7 +534,7 @@ export function LayersPanel() {
               <Num
                 spin
                 label={t("Dot width correction")}
-                unit="mm"
+                unit="mm" pick="layer.dotWidth"
                 value={layer.dotWidth}
                 min={0}
                 step={0.01}
@@ -595,7 +596,7 @@ export function LayersPanel() {
             <>
               {layer.ramp && (
                 <div className="grid2">
-                  <Num label={t("Ramp length")} unit="mm" value={layer.rampLength} min={0.1} step={0.25} onChange={(rampLength) => up({ rampLength })} hint={t("How far in from the edge power reaches full")} />
+                  <Num label={t("Ramp length")} unit="mm" pick="layer.rampLength" value={layer.rampLength} min={0.1} step={0.25} onChange={(rampLength) => up({ rampLength })} hint={t("How far in from the edge power reaches full")} />
                   <Num label={t("Edge power")} unit="%" value={layer.rampMin} min={0} max={100} step={1} onChange={(rampMin) => up({ rampMin })} hint={t("Power right at the edge")} />
                 </div>
               )}
@@ -605,7 +606,7 @@ export function LayersPanel() {
             <div className="grid2">
               <Num
                 label={t("Dot size")}
-                unit="mm"
+                unit="mm" pick="layer.halftoneCell"
                 value={layer.halftoneCell}
                 min={Math.max(0.05, layer.interval * 2)}
                 step={0.1}
@@ -622,12 +623,12 @@ export function LayersPanel() {
                 <div className={!layer.cut ? "grid2" : layer.perforate || layer.tabs ? undefined : "grid-cut"}>
                   {!layer.perforate && !layer.tabs && (
                     <>
-                      <Num label={t("Overcut")} unit="mm" value={layer.overcut} min={0} step={0.5} onChange={(overcut) => up({ overcut })} hint={t("Carry closed cuts past where they started, so the last bit is sure to be through")} />
-                      <Num label={t("Lead-in")} unit="mm" value={layer.leadIn} min={0} step={0.5} onChange={(leadIn) => up({ leadIn })} hint={t("Start each closed cut this far out in the scrap (outside a part, inside a hole), so the start mark stays off the part. 0 = off")} />
+                      <Num label={t("Overcut")} unit="mm" pick="layer.overcut" value={layer.overcut} min={0} step={0.5} onChange={(overcut) => up({ overcut })} hint={t("Carry closed cuts past where they started, so the last bit is sure to be through")} />
+                      <Num label={t("Lead-in")} unit="mm" pick="layer.leadIn" value={layer.leadIn} min={0} step={0.5} onChange={(leadIn) => up({ leadIn })} hint={t("Start each closed cut this far out in the scrap (outside a part, inside a hole), so the start mark stays off the part. 0 = off")} />
                     </>
                   )}
                   {layer.cut && (
-                    <Num label={t("Kerf offset")} unit="mm" value={layer.kerfOffset ?? 0} step={0.01} onChange={(kerfOffset) => up({ kerfOffset })} hint={t("How far the cut moves outward, to make up for the width the beam burns away: enter half of that width. Outlines get bigger and holes smaller. A negative number moves it inward; 0 cuts right on the line")} />
+                    <Num label={t("Kerf offset")} unit="mm" pick="layer.kerfOffset" value={layer.kerfOffset ?? 0} step={0.01} onChange={(kerfOffset) => up({ kerfOffset })} hint={t("How far the cut moves outward, to make up for the width the beam burns away: enter half of that width. Outlines get bigger and holes smaller. A negative number moves it inward; 0 cuts right on the line")} />
                   )}
                 </div>
               )}
@@ -647,15 +648,15 @@ export function LayersPanel() {
               </div>
               {layer.perforate && (
                 <div className="grid2">
-                  <Num label={t("Cut||perforation: length of each burned dash")} unit="mm" value={layer.perfCut} min={0.05} step={0.5} onChange={(perfCut) => up({ perfCut })} hint={t("Length of each burned dash")} />
-                  <Num label={t("Skip||perforation: length of each gap")} unit="mm" value={layer.perfSkip} min={0.05} step={0.5} onChange={(perfSkip) => up({ perfSkip })} hint={t("Uncut gap between dashes")} />
+                  <Num label={t("Cut||perforation: length of each burned dash")} unit="mm" pick="layer.perfCut" value={layer.perfCut} min={0.05} step={0.5} onChange={(perfCut) => up({ perfCut })} hint={t("Length of each burned dash")} />
+                  <Num label={t("Skip||perforation: length of each gap")} unit="mm" pick="layer.perfSkip" value={layer.perfSkip} min={0.05} step={0.5} onChange={(perfSkip) => up({ perfSkip })} hint={t("Uncut gap between dashes")} />
                 </div>
               )}
               {layer.tabs && !layer.perforate && (
                 <>
                   <div className="grid2">
                     <Num label={t("Tabs per shape")} value={layer.tabCount} min={1} max={50} step={1} onChange={(v) => up({ tabCount: Math.max(1, Math.round(v)) })} />
-                    <Num label={t("Tab width")} unit="mm" value={layer.tabSize} min={0.05} step={0.1} onChange={(tabSize) => up({ tabSize })} />
+                    <Num label={t("Tab width")} unit="mm" pick="layer.tabSize" value={layer.tabSize} min={0.05} step={0.1} onChange={(tabSize) => up({ tabSize })} />
                   </div>
                   <Toggle label={t("Skip inner shapes")} value={layer.tabsSkipInner} onChange={(tabsSkipInner) => up({ tabsSkipInner })} hint={t("Holes and cut-outs inside a part drop free")} />
                 </>
@@ -665,9 +666,9 @@ export function LayersPanel() {
           {/* 3D slices have Step Z down by / Every N passes below instead, and no Focus offset (the user, 2026-12-10) */}
           {(has("zOffset") || has("zStep")) && !(layer.mode === "image" && layer.dither === "slices") && (
             <div className="grid2">
-              {has("zOffset") && <Num label={t("Focus offset")} unit="mm" value={layer.zOffset} step={0.5} onChange={(zOffset) => up({ zOffset })} hint={t("Move the focus this far into the material (negative = above it, to defocus)")} />}
+              {has("zOffset") && <Num label={t("Focus offset")} unit="mm" pick="layer.zOffset" value={layer.zOffset} step={0.5} onChange={(zOffset) => up({ zOffset })} hint={t("Move the focus this far into the material (negative = above it, to defocus)")} />}
               {has("zStep") && layer.passes > 1 && (
-                <Num label={t("Z step per pass")} unit="mm" value={layer.zStep} min={0} step={0.5} onChange={(zStep) => up({ zStep })} hint={t("Lower the focus this much after each pass — for cutting thick material. The head returns to focus at the end of the job (not on galvo lasers)")} />
+                <Num label={t("Z step per pass")} unit="mm" pick="layer.zStep" value={layer.zStep} min={0} step={0.5} onChange={(zStep) => up({ zStep })} hint={t("Lower the focus this much after each pass — for cutting thick material. The head returns to focus at the end of the job (not on galvo lasers)")} />
               )}
             </div>
           )}
@@ -678,7 +679,7 @@ export function LayersPanel() {
               <Num
                 spin
                 label={t("Step Z down by")}
-                unit="mm"
+                unit="mm" pick="layer.zStep"
                 value={layer.zStep}
                 min={0}
                 step={0.05}
@@ -715,7 +716,7 @@ export function LayersPanel() {
           </div>
           {layer.mode === "fill" && layer.outline && (
             <div className="grid2">
-              <Num label={t("Outline speed")} unit="mm/s" value={layer.outlineSpeed} min={0.1} step={1} onChange={(outlineSpeed) => up({ outlineSpeed })} />
+              <Num label={t("Outline speed")} unit="mm/s" pick="layer.speed" value={layer.outlineSpeed} min={0.1} step={1} onChange={(outlineSpeed) => up({ outlineSpeed })} />
               {has("power") && <Num label={t("Outline power")} unit="%" value={layer.outlinePower} min={rng("power").min ?? 0} max={rng("power").max ?? 100} step={1} onChange={(outlinePower) => up({ outlinePower })} />}
             </div>
           )}
@@ -764,8 +765,8 @@ export function LayersPanel() {
                   <Toggle label={t("Wobble")} value={layer.wobble} onChange={(wobble) => up({ wobble })} hint={t("Spiral along cut lines to widen the kerf")} />
                   {layer.wobble && (
                     <div className="grid2">
-                      <Num label={t("Wobble size")} unit="mm" value={layer.wobbleSize} min={0.01} step={0.05} onChange={(wobbleSize) => up({ wobbleSize })} />
-                      <Num label={t("Wobble step")} unit="mm" value={layer.wobbleStep} min={0.01} step={0.05} onChange={(wobbleStep) => up({ wobbleStep })} />
+                      <Num label={t("Wobble size")} unit="mm" pick="layer.wobbleSize" value={layer.wobbleSize} min={0.01} step={0.05} onChange={(wobbleSize) => up({ wobbleSize })} />
+                      <Num label={t("Wobble step")} unit="mm" pick="layer.wobbleStep" value={layer.wobbleStep} min={0.01} step={0.05} onChange={(wobbleStep) => up({ wobbleStep })} />
                     </div>
                   )}
                 </>
@@ -798,7 +799,7 @@ const LABELS: Record<string, string> = {
 function MaterialPicker({ layerId }: { layerId: string }) {
   const tip = useKeyTip();
   const units = useStore((s) => s.units);
-  const su = useSpeedUnit();
+  const su = useSpeedUnit("layer.speed");
   const layer = useStore((s) => findLayer(s.doc.layers, layerId))!;
   const entries = useStore((s) => s.library.entries);
   const machine = useStore((s) => s.machine);
@@ -875,7 +876,7 @@ function SaveForm({ layerId, onDone }: { layerId: string; onDone: () => void }) 
       <div className="grid2">
         <label className="field"><span className="field-label">{t("Material")}</span><input list="lib-mats" autoFocus value={material} placeholder={t("e.g. Birch plywood")} onChange={(e) => setMaterial(e.target.value)} /></label>
         <label className="field"><span className="field-label">{t("Name (optional)")}</span><input value={name} placeholder={t("e.g. Deep, Blue")} onChange={(e) => setName(e.target.value)} /></label>
-        <Num label={t("Thickness")} unit="mm" value={thickness} min={0} step={0.5} onChange={setThickness} hint={t("0 = doesn't matter (engraving)")} />
+        <Num label={t("Thickness")} unit="mm" pick="layer.thickness" value={thickness} min={0} step={0.5} onChange={setThickness} hint={t("0 = doesn't matter (engraving)")} />
       </div>
       <input placeholder={t("Notes (optional) — focus, air, supplier…")} value={notes} onChange={(e) => setNotes(e.target.value)} />
       <datalist id="lib-mats">{materials.map((m) => <option key={m} value={m} />)}</datalist>

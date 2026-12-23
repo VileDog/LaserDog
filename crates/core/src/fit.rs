@@ -450,3 +450,122 @@ pub fn fit_paths(paths: &[Path], o: FitOptions) -> Vec<Path> {
         })
         .collect()
 }
+
+fn point_segment_distance(p: Pt, a: Pt, b: Pt) -> f64 {
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let d = dx * dx + dy * dy;
+    if d <= 1e-24 { return p.dist(a); }
+    let t = (((p.x - a.x) * dx + (p.y - a.y) * dy) / d).clamp(0.0, 1.0);
+    p.dist(Pt::new(a.x + t * dx, a.y + t * dy))
+}
+
+// A segment inside the tolerance capsule of one target segment is wholly inside it.
+// Subdivide when it spans several capsules. Exhausting the work budget rejects the fit.
+fn segment_near(a: Pt, b: Pt, target: &[(Pt, Pt)], tol: f64, depth: u8, budget: &mut usize) -> bool {
+    if *budget < target.len() { return false; }
+    *budget -= target.len();
+    if target.iter().any(|&(c, d)| point_segment_distance(a, c, d) <= tol && point_segment_distance(b, c, d) <= tol) {
+        return true;
+    }
+    if depth >= 16 { return false; }
+    let m = Pt::new((a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
+    segment_near(a, m, target, tol, depth + 1, budget) && segment_near(m, b, target, tol, depth + 1, budget)
+}
+
+fn segments(pts: &[Pt], closed: bool) -> Vec<(Pt, Pt)> {
+    let mut out: Vec<_> = pts.windows(2).map(|w| (w[0], w[1])).collect();
+    if closed && pts.len() > 2 { out.push((pts[pts.len() - 1], pts[0])); }
+    out
+}
+
+/// Smooth the supplied editable anchors without adding nodes. The caller supplies the
+/// optimized paths. Paths that cannot be verified within the work budget are retained.
+pub fn smooth_paths(paths: &[Path], tolerance: f64, strength: f64, corner_angle: f64) -> Vec<Path> {
+    if !tolerance.is_finite() || tolerance <= 0.0 || !strength.is_finite() || strength <= 0.0 || !corner_angle.is_finite() {
+        return paths.to_vec();
+    }
+    paths.iter().map(|p| {
+        let flat_tol = (tolerance * 0.1).max(1e-8);
+        let src = p.resolved(flat_tol);
+        if src.pts.len() < 3 || src.pts.len() > 12000 || src.pts.iter().any(|q| !q.x.is_finite() || !q.y.is_finite()) { return p.clone(); }
+        let anchors: Vec<CurveNode> = p.nodes.clone().unwrap_or_else(|| src.pts.iter().map(|q| CurveNode { x: q.x, y: q.y, ..Default::default() }).collect());
+        if anchors.len() < 3 { return p.clone(); }
+        let n = anchors.len();
+        let original = segments(&src.pts, p.closed);
+        for attempt in 0..5 {
+            let amount = strength.clamp(0.0, 1.0) * 0.5_f64.powi(attempt);
+            let mut nodes = anchors.clone();
+            let mut changed = false;
+            for i in 0..n {
+                if !p.closed && (i == 0 || i == n - 1) { continue; }
+                let prev = anchors[(i + n - 1) % n];
+                let cur = anchors[i];
+                let next = anchors[(i + 1) % n];
+                let (a, b, c) = (Pt::new(prev.x, prev.y), Pt::new(cur.x, cur.y), Pt::new(next.x, next.y));
+                let (l, r) = (a.dist(b), b.dist(c));
+                let chord = sub(c, a);
+                let chord_len = len(chord);
+                if l < 1e-12 || r < 1e-12 || chord_len < 1e-12 { continue; }
+                let turn = dot(norm(sub(b, a)), norm(sub(c, b))).clamp(-1.0, 1.0).acos().to_degrees();
+                if turn >= corner_angle.clamp(1.0, 180.0) || (turn < 1e-7 && cur.cin.is_none() && cur.out.is_none()) { continue; }
+                let tangent = norm(chord);
+                let t = (dot(sub(b, a), chord) / (chord_len * chord_len)).clamp(0.0, 1.0);
+                let projected = add(a, chord, t);
+                let distance = b.dist(projected);
+                let shift = (amount * 0.5).min(tolerance * 0.25 / distance.max(1e-15));
+                let moved = Pt::new(b.x + (projected.x - b.x) * shift, b.y + (projected.y - b.y) * shift);
+                let blend_handle = |old: Option<Pt>, desired: Pt| {
+                    let old = old.map(|h| Pt::new(h.x + moved.x - b.x, h.y + moved.y - b.y)).unwrap_or(moved);
+                    Some(Pt::new(old.x + (desired.x - old.x) * amount, old.y + (desired.y - old.y) * amount))
+                };
+                nodes[i].x = moved.x; nodes[i].y = moved.y;
+                nodes[i].cin = blend_handle(cur.cin, add(moved, tangent, -l / 3.0));
+                nodes[i].out = blend_handle(cur.out, add(moved, tangent, r / 3.0));
+                nodes[i].smooth = true;
+                changed = true;
+            }
+            if !changed { return p.clone(); }
+            let pts = flatten_nodes(&nodes, p.closed, flat_tol);
+            let candidate = segments(&pts, p.closed);
+            let mut budget = 12_000_000;
+            let limit = tolerance * 0.8;
+            let close = !candidate.is_empty() && original.iter().all(|&(a, b)| segment_near(a, b, &candidate, limit, 0, &mut budget))
+                && candidate.iter().all(|&(a, b)| segment_near(a, b, &original, limit, 0, &mut budget));
+            if close { return Path { pts, closed: p.closed, nodes: Some(nodes) }; }
+        }
+        p.clone()
+    }).collect()
+}
+
+#[cfg(test)]
+mod smoothing_tests {
+    use super::*;
+
+    #[test]
+    fn smoothing_is_optional_and_keeps_open_ends() {
+        let pts: Vec<_> = (0..21).map(|i| Pt::new(i as f64 * 0.2, if i % 2 == 0 { 0.0 } else { 0.03 })).collect();
+        let p = Path { pts: pts.clone(), closed: false, nodes: None };
+        assert!(smooth_paths(&[p.clone()], 0.15, 0.0, 80.0)[0].nodes.is_none());
+        let result = smooth_paths(&[p], 0.15, 0.8, 80.0).remove(0);
+        let nodes = result.nodes.expect("a smooth fit");
+        assert_eq!(nodes.len(), pts.len());
+        assert_eq!(Pt::new(nodes[0].x, nodes[0].y), pts[0]);
+        let last = nodes.last().unwrap();
+        assert_eq!(Pt::new(last.x, last.y), *pts.last().unwrap());
+    }
+
+    #[test]
+    fn smoothing_preserves_sharp_corners() {
+        let p = Path { closed: true, nodes: None, pts: vec![
+            Pt::new(0.0, 0.0), Pt::new(2.0, 0.0), Pt::new(2.0, 2.0), Pt::new(0.0, 2.0),
+        ] };
+        let result = smooth_paths(&[p.clone()], 0.1, 1.0, 50.0).remove(0);
+        assert_eq!(result.pts, p.pts);
+    }
+
+    #[test]
+    fn rejects_distant_segments() {
+        let target = [(Pt::new(0.0, 0.0), Pt::new(1.0, 0.0))];
+        assert!(!segment_near(Pt::new(0.0, 2.0), Pt::new(1.0, 2.0), &target, 0.1, 0, &mut 1000));
+    }
+}

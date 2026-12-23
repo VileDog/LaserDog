@@ -8,7 +8,7 @@ use ::dxf::entities::{Entity, EntityType};
 use ::dxf::enums::Units;
 use ::dxf::Drawing;
 
-use super::{arc_into, finish, node, summarize_skipped, Affine, Imported, Piece};
+use super::{arc_into, finish, node, rgb, summarize_skipped, Affine, Imported, Piece, Rgb};
 use crate::model::Pt;
 
 fn unit_mm(u: Units) -> (f64, Option<String>) {
@@ -27,9 +27,56 @@ fn unit_mm(u: Units) -> (f64, Option<String>) {
     }
 }
 
+/// AutoCAD's numbered colors (1 to 255). 7 is black or white, whichever shows on the background: black here.
+fn aci(i: u8) -> Rgb {
+    match i {
+        1 => [255, 0, 0],
+        2 => [255, 255, 0],
+        3 => [0, 255, 0],
+        4 => [0, 255, 255],
+        5 => [0, 0, 255],
+        6 => [255, 0, 255],
+        8 => [128, 128, 128],
+        9 => [192, 192, 192],
+        10..=249 => {
+            // 24 hues, 15 degrees apart; five brightnesses of each, full and half strong
+            let hue = (i / 10 - 1) as f64 * 0.25;
+            let v = [1.0, 0.65, 0.5, 0.3, 0.15][(i % 10 / 2) as usize];
+            let low = if i % 2 == 1 { 0.5 } else { 0.0 };
+            let part = |shift: f64| {
+                let k = (hue + shift) % 6.0;
+                let on = (k.min(4.0 - k)).clamp(0.0, 1.0);
+                v * (low + (1.0 - low) * on)
+            };
+            rgb(part(2.0), part(0.0), part(4.0))
+        }
+        250 => [51, 51, 51],
+        251 => [80, 80, 80],
+        252 => [105, 105, 105],
+        253 => [130, 130, 130],
+        254 => [190, 190, 190],
+        255 => [255, 255, 255],
+        _ => [0, 0, 0],
+    }
+}
+
+/// An entity's color: its own, its layer's, or (in a block) that of where the block is put.
+fn color_of(d: &Drawing, e: &Entity, block: Rgb) -> Rgb {
+    let own = &e.common;
+    if own.color_24_bit > 0 {
+        let c = own.color_24_bit;
+        return [(c >> 16) as u8, (c >> 8) as u8, c as u8];
+    }
+    if own.color.is_by_block() {
+        return block;
+    }
+    let index = own.color.index().or_else(|| d.layers().find(|l| l.name == own.layer).and_then(|l| l.color.index()));
+    aci(index.unwrap_or(7))
+}
+
 struct Ctx<'a> {
     drawing: &'a Drawing,
-    groups: BTreeMap<String, Vec<Piece>>,
+    groups: BTreeMap<(String, Rgb), Vec<Piece>>,
     skipped: BTreeMap<String, usize>,
 }
 
@@ -84,11 +131,12 @@ fn bspline(degree: usize, knots: &[f64], ctrl: &[Pt], weights: &[f64], t: f64) -
     Pt::new(x / ww, y / ww)
 }
 
-fn entity(ctx: &mut Ctx, e: &Entity, t: &Affine, depth: usize) {
+fn entity(ctx: &mut Ctx, e: &Entity, t: &Affine, block_color: Rgb, depth: usize) {
     if !e.common.is_visible || e.common.is_in_paper_space {
         return;
     }
     let layer = if e.common.layer.is_empty() { "0".to_string() } else { e.common.layer.clone() };
+    let color = color_of(ctx.drawing, e, block_color);
     let mut out: Vec<Piece> = Vec::new();
     let p2 = |p: &::dxf::Point| Pt::new(p.x, p.y);
     match &e.specific {
@@ -209,7 +257,7 @@ fn entity(ctx: &mut Ctx, e: &Entity, t: &Affine, depth: usize) {
                         .then(&Affine::scale(ins.x_scale_factor, ins.y_scale_factor))
                         .then(&Affine::translate(-base.x, -base.y));
                     for be in &block.entities {
-                        entity(ctx, be, &m, depth + 1);
+                        entity(ctx, be, &m, color, depth + 1);
                     }
                 }
             }
@@ -224,7 +272,7 @@ fn entity(ctx: &mut Ctx, e: &Entity, t: &Affine, depth: usize) {
     }
     for mut p in out {
         p.map(t);
-        ctx.groups.entry(layer.clone()).or_default().push(p);
+        ctx.groups.entry((layer.clone(), color)).or_default().push(p);
     }
 }
 
@@ -234,13 +282,13 @@ pub fn import(bytes: &[u8]) -> Result<Imported, String> {
     let mut ctx = Ctx { drawing: &drawing, groups: BTreeMap::new(), skipped: BTreeMap::new() };
     let scale = Affine::scale(k, k);
     for e in drawing.entities() {
-        entity(&mut ctx, e, &scale, 0);
+        entity(&mut ctx, e, &scale, aci(7), 0);
     }
     let mut warnings: Vec<String> = unit_warn.into_iter().collect();
     if let Some(s) = summarize_skipped(&ctx.skipped, "text, hatches, dimensions and other non-path entities aren't imported") {
         warnings.push(s);
     }
-    let groups = std::mem::take(&mut ctx.groups);
+    let groups = std::mem::take(&mut ctx.groups).into_iter().map(|((layer, c), v)| (layer, Some(c), v)).collect();
     let (groups, w, h) = finish(groups, Some(0.01));
     if groups.is_empty() {
         return Err("No drawable lines, arcs or curves were found in that DXF.".into());

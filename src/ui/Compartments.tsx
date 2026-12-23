@@ -1,7 +1,7 @@
 import { t as tr } from "../lib/i18n";
 import { useRef } from "react";
 import type { BoxResult } from "../lib/boxMaker";
-import { useStore } from "../lib/store";
+import { useLengthUnit } from "./fields";
 import { fromDisplay, toDisplay } from "../lib/units";
 
 type Wanted = (number | null)[];
@@ -15,7 +15,7 @@ export function CompartmentRow(props: {
 }) {
   const { sizes } = props;
   const wanted = props.wanted ?? [];
-  const units = useStore((s) => s.units);
+  const units = useLengthUnit("box.size"); // as the box's own sizes
   // sizes are mm; the boxes show and take the preferred unit
   const show = (mm: number, d: number) => String(+toDisplay(mm, "mm", units).toFixed(units === "in" ? d + 2 : d));
   const set = (i: number, raw: string) => {

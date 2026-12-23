@@ -26,6 +26,7 @@ import { manualFireActive, setManualFire, stopManualFire } from "../manualFire";
 import { advanceVars, hasVariableText, refreshVariableText } from "./production";
 import { heldToRanges } from "../pidev/layerFields";
 import { runDoc, runKey, runsSelected } from "../runOnly";
+import { allowContourOutput } from "./contours";
 
 // ---------------------------------------------------------------- output
 
@@ -114,6 +115,7 @@ export async function generateNow() {
 export async function exportMachineFile() {
   if (nestShowing() || noneSelected()) return;
   const s = getState();
+  if (!(await allowContourOutput(runDoc(s.doc, s)))) return;
   const out = await generateNow();
   if (!out) return;
   const ext = s.drivers.find((d) => d.controller === s.machine?.controller && d.ready)?.ext ?? "gcode";
@@ -444,6 +446,8 @@ async function startJobNow() {
   // the selection may have changed while that was asked or drawn
   if (noneSelected()) return;
   const doc = runDoc(getState().doc, getState()); // the design as it burns, with that text
+  if (!(await allowContourOutput(doc))) return;
+  if (stopped()) return;
   const out = await generateNow();
   if (!out || stopped()) return;
   if (!out.stats.moves) return toast(t("Nothing to burn — add shapes and enable a layer."), "error");

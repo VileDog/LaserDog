@@ -18,7 +18,7 @@ import { isGrbl } from "../lib/macros";
 import {
   TOOLBARS, TOOLBAR_IDS, getToolbars, isShown, placeToolbar, resetToolbars, setToolbars, toggleToolbar, useToolbars, type ToolbarId,
 } from "../lib/toolbars";
-import { Num, Toggle } from "./fields";
+import { inPopList, Num, Toggle } from "./fields";
 import { MenuIcon } from "./MenuIcon";
 import { useKeyTip } from "./keyTip";
 import { usePrefs } from "../lib/prefs";
@@ -314,7 +314,7 @@ function PopButton({ title, icon, disabled, children }: { title: string; icon: R
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const close = (e: MouseEvent) => { if (!inPopList(e.target) && !ref.current?.contains(e.target as Node)) setOpen(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     window.addEventListener("mousedown", close);
     window.addEventListener("keydown", esc);
@@ -365,7 +365,7 @@ function ShapeBar() {
       <PopButton title={t("Smooth to curves: turn jagged outlines (traced images, offsets, polylines) into smooth curves; sharp corners stay sharp")} disabled={vecs < 1} icon={<MenuIcon id="tools.smooth" />}>
         {(close) => (
           <>
-            <Num label={t("Tolerance")} unit="mm" value={tol} min={0.005} step={0.01} onChange={setTol} hint={t("How far the curve may stray from the current outline. Bigger = fewer nodes, smoother.")} />
+            <Num label={t("Tolerance")} unit="mm" pick="tolerance" value={tol} min={0.005} step={0.01} onChange={setTol} hint={t("How far the curve may stray from the current outline. Bigger = fewer nodes, smoother.")} />
             <button className="btn small primary" onClick={() => { smoothSelection(tol); close(); }}>{t("Smooth")}</button>
           </>
         )}
@@ -404,15 +404,15 @@ function PropsBar() {
   return (
     <div className={`tb-fields ${none ? "off" : ""}`}>
       <div className="tb-col">
-        <Num label="X" unit="mm" value={ax} step={1} onChange={(x) => updateItems(ids, (it) => translate(it, x - ax, 0))} hint={t("Distance of the anchor point from the left edge (see the 3 × 3 grid)")} />
-        <Num label="Y" unit="mm" value={upY(ay)} step={1} onChange={(y) => updateItems(ids, (it) => translate(it, 0, upY(y) - ay))} hint={t("Height of the anchor point above the lower-left corner (see the 3 × 3 grid)")} />
+        <Num label="X" unit="mm" pick="size" value={ax} step={1} onChange={(x) => updateItems(ids, (it) => translate(it, x - ax, 0))} hint={t("Distance of the anchor point from the left edge (see the 3 × 3 grid)")} />
+        <Num label="Y" unit="mm" pick="size" value={upY(ay)} step={1} onChange={(y) => updateItems(ids, (it) => translate(it, 0, upY(y) - ay))} hint={t("Height of the anchor point above the lower-left corner (see the 3 × 3 grid)")} />
       </div>
       <button className={`tb-lock ${lock ? "on" : ""}`} title={lock ? t("Proportions locked — width and height change together") : t("Proportions unlocked")} onClick={() => { saveSizeLock(!lock); setLock(!lock); }}>
         <MenuIcon id={lock ? "size.lock" : "size.unlock"} />
       </button>
       <div className="tb-col">
-        <Num label={t("Width")} unit="mm" value={w} min={0.01} step={1} onChange={setW} />
-        <Num label={t("Height")} unit="mm" value={h} min={0.01} step={1} onChange={setH} />
+        <Num label={t("Width")} unit="mm" pick="size" value={w} min={0.01} step={1} onChange={setW} />
+        <Num label={t("Height")} unit="mm" pick="size" value={h} min={0.01} step={1} onChange={setH} />
       </div>
       <div className="tb-anchor" title={t("Anchor: the point X / Y refer to, and that stays put when you resize. Each object keeps its own; none is lit when the selected ones differ")}>
         {[0, 0.5, 1].map((yy) =>
@@ -576,7 +576,7 @@ function Overflow({ id, from, onClose }: { id: ToolbarId; from: number; onClose:
   useEffect(() => {
     const close = (e: MouseEvent) => {
       const el = e.target as HTMLElement;
-      if (!ref.current?.contains(el) && !el.closest?.(".tb-overbtn")) onClose();
+      if (!inPopList(el) && !ref.current?.contains(el) && !el.closest?.(".tb-overbtn")) onClose();
     };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("mousedown", close);

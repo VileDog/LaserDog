@@ -38,6 +38,8 @@ export const api = {
   fontOutlineRun: (font: string, bold: boolean, italic: boolean, text: string, size: number) =>
     invoke<{ glyphs: { paths: Path[]; advance: number }[]; ascent: number } | null>("font_outline_run", { font, bold, italic, text, size }),
   optimizeTextPaths: (paths: Path[], tolerance: number) => invoke<Path[]>("optimize_text_paths", { paths, tolerance }),
+  optimizeShapePaths: (paths: Path[], tolerance: number, curves: boolean, cornerAngle: number, smoothStrength: number, smoothAngle: number) =>
+    invoke<Path[]>("optimize_shape_paths", { paths, tolerance, curves, cornerAngle, smoothStrength, smoothAngle }),
   /** The eraser: null for an object it doesn't touch, else what's left: `rest` is still that object, and each of
    *  `pieces` came apart from it. `width` in mm. */
   eraseShapes: (items: { paths: Path[]; filled: boolean; layer: string }[], line: Pt[], width: number) => invoke<({ rest: Path[]; pieces: Path[][] } | null)[]>("erase_shapes", { items, line, width }),
@@ -60,7 +62,7 @@ export const api = {
     invoke<{ items: { outward: Path[]; inward: Path[] }[]; hasInner: boolean }>("offset_items", { items, options }),
   pdfPageCount: (path: string) => invoke<number>("pdf_page_count", { path }),
   importVector: (path: string, page?: number) =>
-    invoke<{ groups: [string, Path[]][]; widthMm: number; heightMm: number; warnings: string[] }>("import_vector", { path, page }),
+    invoke<{ groups: [name: string, paths: Path[], color: string | null][]; widthMm: number; heightMm: number; warnings: string[] }>("import_vector", { path, page }),
   fitCurves: (paths: Path[], tolerance: number, cornerAngle = 50) => invoke<Path[]>("fit_curves", { paths, tolerance, cornerAngle }),
   /** Look Online…: PiLight's signed list of laser devices (device_index.rs); fetched only when asked */
   deviceIndexFetch: () => invoke<import("./pidev/online").OnlineIndex>("device_index_fetch"),

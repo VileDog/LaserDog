@@ -782,6 +782,10 @@ function check(ok: unknown, what: string) {
     A.enterGroup("g1"); S.switchPage("none"); S.addPage("Other", { layers, items: [] });
     check(getState().inGroup === null, "another page: not in a group");
     setState({ inGroup: null });
+    // a picture's own box shows only when it's picked on its own, not as part of a group (the user, 2026-12-23)
+    const gi = (id: string, groupId?: string, innerGroups?: string[]) => ({ ...sq(id, 0), groupId, innerGroups } as any);
+    const some = [gi("a", "g"), gi("b", "g"), gi("c"), gi("d", "alone"), gi("e", "o", ["i"]), gi("f", "o", ["i"]), gi("h", "o")];
+    check([...G.groupedIds(some, null)].join() === "a,b,e,f,h" && [...G.groupedIds(some, "o")].join() === "a,b,e,f" && [...G.groupedIds(some, "i")].join() === "a,b", `groupedIds (${[...G.groupedIds(some, "i")]})`);
     // joined inside out again: the order of the groups holds
     check(G.groupPath(G.putIn(G.takeOut({ ...sq("z", 0), groupId: "o", innerGroups: ["i", "m"] } as any, "o"), ["o"])).join() === "o,m,i", "groups keep their order");
   }
@@ -804,6 +808,120 @@ function check(ok: unknown, what: string) {
     check((its()[1] as any).paths[0].pts[0].x - (its()[0] as any).paths[0].pts[0].x === 20 && (its()[0] as any).paths[0].pts[0].x === 187.5, "SVG: too far out, it's centered as a whole");
     reset([]); placeSvg("one.svg", [el("x", 10)]);
     check(its().length === 1 && !its()[0].groupId && its()[0].name === "one.svg", "SVG: a single shape needs no group");
+  }
+
+  // an import larger than the work area is scaled down to it, proportions kept (the user, 2026-12-23)
+  {
+    const { placeSvg, placeVector, fitScale } = await import("../src/lib/actions/importing");
+    const { workArea } = await import("../src/lib/workArea");
+    const { unionBox } = await import("../src/lib/geom");
+    const { getPrefs, setPrefs } = await import("../src/lib/prefs");
+    const { w: W, h: H } = workArea(getState().machine);
+    const box = (w: number, h: number, x = 0) => ({ name: "", paths: [{ closed: true, pts: [{ x, y: 0 }, { x: x + w, y: 0 }, { x: x + w, y: h }, { x, y: h }] }] });
+    const at = () => { const b = unionBox(getState().doc.items)!; return [b.minX, b.minY, b.maxX - b.minX, b.maxY - b.minY]; };
+    const is = (...want: number[]) => at().every((v, i) => Math.abs(v - want[i]) < 1e-6);
+    check(fitScale(W, H) === 1 && fitScale(W * 0.9, H) === 1 && fitScale(W * 2, H) === 0.5 && fitScale(W * 2, H * 4) === 0.25 && fitScale(W * 2, 0) === 0.5, "fit: only what's larger than the work area, by the side that needs it most");
+    reset([]); let note = placeSvg("big.svg", [box(W * 2, H / 2, 500), box(W, H / 2, 500)]);
+    check(is(0, H * 0.375, W, H / 4) && note.includes("50%"), `fit: an SVG, scaled as a whole and centered (${at()} ${note})`);
+    reset([]); note = placeSvg("full.svg", [box(W, H)]);
+    check(is(0, 0, W, H) && note === "", "fit: one exactly the size of the work area is left alone");
+    const part = (w: number, h: number) => ({ label: "", r: { groups: [["", box(w, h).paths, null]], widthMm: w, heightMm: h, warnings: [] } as any });
+    reset([]); placeVector("big.dxf", [part(W, H * 4)]);
+    check(is(W * 0.375, 0, W / 4, H), `fit: a DXF (${at()})`);
+    reset([]); placeVector("two.pdf", [part(W * 2, 10), part(W * 0.2, 10)]);
+    check(is(0, H / 2 - 2.5, W * 1.1 + 10, 5), `fit: pages by the same, for the largest (${at()})`);
+    setPrefs({ ...getPrefs(), fitImports: false });
+    reset([]); note = placeSvg("big.svg", [box(W * 2, 10)]);
+    check(is(-W / 2, H / 2 - 5, W * 2, 10) && note === "", "fit: turned off, it keeps its size");
+    setPrefs({ ...getPrefs(), fitImports: true });
+    check(getPrefs().fitImports, "fit: on again");
+  }
+
+  // a drawing's colors get layers of the same colors (the user, 2026-12-22)
+  {
+    const { placeSvg, placeVector } = await import("../src/lib/actions/importing");
+    const { cssHex, shapeColor, MAX_LAYERS } = await import("../src/lib/importColors");
+    const el = (color: string | undefined, at: number) => ({ name: "", paths: sq("", at).paths, color });
+    const its = () => getState().doc.items;
+    const colors = () => its().map((i) => getState().doc.layers.find((l) => l.id === i.layerId)!.color).join();
+    const was = getState().doc.layers, wasActive = getState().activeLayerId;
+    const line = (id: string, color: string, over = {}) => S.makeLayer(0, { id, color, speed: 77, ...over });
+    const start = (layers: any[], active = layers[0].id) => { reset([]); setState({ inGroup: null, doc: { ...getState().doc, layers, items: [] }, activeLayerId: active }); };
+    start([line("a", "#123456")]);
+    placeSvg("c.svg", [el("#ff0000", 0), el("#0000ff", 20), el("#FF0000", 40), el("#fe0201", 60)]);
+    check(colors() === "#ff0000,#0000ff,#ff0000,#fe0201" && getState().doc.layers.length === 3, `colors: a layer for each, shared by the same color (${colors()})`);
+    check(getState().doc.layers[0].id === "a" && getState().doc.layers[0].speed === 77, "colors: the empty layer worked on takes the first, settings kept");
+    S.undo();
+    check(its().length === 0 && getState().doc.layers.length === 1 && getState().doc.layers[0].color === "#123456", "colors: one undo takes the shapes and layers back");
+    // a layer with something on it isn't recolored; one with the color is used
+    start([line("a", "#123456"), line("b", "#00ff00")]);
+    setState({ doc: { ...getState().doc, items: [{ ...sq("mine", 0), layerId: "a" } as any] } });
+    placeSvg("c.svg", [el("#00ff00", 20), el("#ff0000", 40)]);
+    check(colors() === "#123456,#00ff00,#ff0000" && its()[1].layerId === "b", `colors: layers in use keep theirs (${colors()})`);
+    // image, tool, hidden and locked layers aren't used, whatever their color
+    for (const over of [{ mode: "image" }, { mode: "tool" }, { hidden: true }, { locked: true }]) {
+      start([line("a", "#123456"), line("b", "#ff0000", over)], "b");
+      placeSvg("c.svg", [el("#ff0000", 0)]);
+      check(its()[0].layerId !== "b" && new Set(getState().doc.layers.map((l) => l.color)).size === getState().doc.layers.length, `colors: not on a layer that's ${JSON.stringify(over)}`);
+    }
+    // no color: the layer worked on, which then keeps its own
+    start([line("a", "#123456")]);
+    placeSvg("c.svg", [el(undefined, 0), el("#ff0000", 20)]);
+    check(colors() === "#123456,#ff0000", "colors: a shape with none goes on the layer worked on");
+    start([line("a", "#123456")]);
+    placeSvg("c.svg", [el("#ff0000", 0), el("#ffffff", 20)]);
+    check(!colors().includes("#ffffff") && getState().doc.layers.length === 2, "colors: white gets a layer that shows");
+    start([line("a", "#123456")]);
+    placeSvg("c.svg", Array.from({ length: 200 }, (_, k) => el(`#${(k * 80000 + 4096).toString(16).padStart(6, "0")}`, k)));
+    check(its().length === 200 && getState().doc.layers.length <= MAX_LAYERS, `colors: not hundreds of layers (${getState().doc.layers.length})`);
+    const far = (n: number) => Array.from({ length: n }, (_, k) => el(`#${[k % 5, Math.floor(k / 5) % 5, Math.floor(k / 25)].map((v) => (v * 45 + 20).toString(16).padStart(2, "0")).join("")}`, k));
+    start([line("a", "#123456")]);
+    const t0 = performance.now();
+    check(placeSvg("c.svg", far(MAX_LAYERS)) === "" && getState().doc.layers.length === MAX_LAYERS, "colors: nothing to say when each has its layer");
+    console.log(`(${MAX_LAYERS} layers took ${Math.round(performance.now() - t0)} ms)`);
+    check(new Set(colors().split(",")).size === MAX_LAYERS, "colors: a hundred layers, each its own color");
+    start([line("a", "#123456")]);
+    const said = placeSvg("c.svg", far(MAX_LAYERS + 5));
+    check(said.includes("100") && said.endsWith(": 5"), `colors: says how many joined another layer (${said})`);
+    start([line("a", "#123456")]);
+    check(placeSvg("c.svg", Array.from({ length: 90 }, (_, k) => el(`#0000${(k + 1).toString(16).padStart(2, "0")}`, k))) === "" && new Set(colors().split(",")).size === 90, "colors: a program's numbered shades each get a layer");
+    start([line("a", "#123456")]);
+    placeVector("d.dxf", [{ label: "", r: { groups: far(MAX_LAYERS + 5).map((e, k) => [`${k}`, e.paths, e.color]), widthMm: 30, heightMm: 10, warnings: [] } as any }]);
+    check(!!getState().toast?.text.includes("closest one: 5"), "colors: said for a PDF, AI or DXF too");
+    // PDF, AI and DXF: a group for each color
+    start([line("a", "#123456")]);
+    placeVector("d.ai", [{ label: "", r: { groups: [["Page 1", sq("", 0).paths, "#00ffff"], ["Page 1", sq("", 20).paths, "#000000"]], widthMm: 30, heightMm: 10, warnings: [] } as any }]);
+    check(colors() === "#00ffff,#000000" && new Set(its().map((i) => i.groupId)).size === 1 && !!its()[0].groupId && its()[0].name === "d.ai", `colors: a PDF's too, in one group (${colors()})`);
+    check(cssHex("rgb(255, 0, 16)") === "#ff0010" && cssHex("rgba(1, 2, 3, 0)") === null && cssHex("none") === null && cssHex("color(srgb 1 0.5 0)") === "#ff8000", "colors: read as the browser writes them");
+    check(shapeColor("#000000", "#00ff00") === "#00ff00" && shapeColor("#ff0000", null) === "#ff0000" && shapeColor("#000000", "#ffffff") === "#000000" && shapeColor(null, "#ffffff") === "#ffffff" && shapeColor(null, null) === undefined, "colors: the fill's, else the outline's");
+    reset([]); setState({ doc: { ...getState().doc, layers: was }, activeLayerId: wasActive });
+  }
+
+  // pictures inside an SVG (the user, 2026-12-22)
+  {
+    const { pictureFrame, dataPicture } = await import("../src/lib/svg");
+    const { placeSvg } = await import("../src/lib/actions/importing");
+    const id = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+    const pic = (over = {}) => ({ name: "", mime: "image/png", b64: "x", box: { x: 10, y: 20, w: 100, h: 50 }, fit: "xMidYMid meet", m: id, ...over });
+    const say = (f: any) => [f.x, f.y, f.w, f.h, f.rotation].map((v) => +v.toFixed(4)).join();
+    check(say(pictureFrame(pic(), 200, 100)) === "10,20,100,50,0", "SVG picture: in its box");
+    check(say(pictureFrame(pic(), 100, 100)) === "35,20,50,50,0", "SVG picture: whole and in the middle of a box of another shape");
+    check(say(pictureFrame(pic({ fit: "none" }), 100, 100)) === "10,20,100,50,0", "SVG picture: stretched when the file says so");
+    const cut = pictureFrame(pic({ fit: "xMinYMin slice" }), 100, 100);
+    check(say(cut) === "10,20,100,100,0" && cut.crop?.map((p) => `${p.x} ${p.y}`).join() === "10 20,110 20,110 70,10 70", "SVG picture: cut off at a box it fills");
+    // scaled by 2 and turned a quarter: about its own middle
+    const turned = pictureFrame(pic({ m: { a: 0, b: 2, c: -2, d: 0, e: 300, f: 0 } }), 200, 100);
+    check(say(turned) === "110,70,200,100,90" && !turned.flipY, `SVG picture: scaled and turned (${say(turned)})`);
+    check(pictureFrame(pic({ m: { ...id, d: -1 } }), 200, 100).flipY, "SVG picture: mirrored");
+    check(dataPicture("data:image/png;base64,iV Bo\nRw==")?.b64 === "iVBoRw==" && dataPicture("photo.png") === null && dataPicture("https://a.b/c.png") === null && dataPicture("data:image/svg+xml;base64,PHN2Zz4=") === null, "SVG picture: only ones inside the file");
+    setState({ inGroup: null }); reset([]);
+    const image = { kind: "image", id: "pic", layerId: "locked", name: "p", imageId: "i", x: 40, y: 40, w: 10, h: 10, brightness: 0, contrast: 0, gamma: 1, invert: false } as any;
+    placeSvg("p.svg", [{ name: "", paths: sq("", 10).paths }], [image]);
+    const its = getState().doc.items;
+    check(its.length === 2 && its[1].kind === "image" && !!its[0].groupId && its[0].groupId === its[1].groupId, "SVG picture: in one group with the shapes");
+    reset([]); placeSvg("p.svg", [], [image]);
+    check(getState().doc.items.length === 1 && !getState().doc.items[0].groupId, "SVG picture: alone, no group");
+    reset([]);
   }
 
   // artwork drawn as one shape full of holes comes apart with Ungroup or Break Apart (issue 85)

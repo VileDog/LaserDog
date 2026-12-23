@@ -4,8 +4,9 @@
 import { saveOrDiscard } from "./actions/project";
 import { api } from "./api";
 import { linkCaps } from "./caps";
-import { simulating } from "./connKinds";
+import { connectionOf, simulating } from "./connKinds";
 import { t } from "./i18n";
+import { designName } from "./projectName";
 import { addTab, freshTab, getState, removeTab, switchTab, tabHeld, tabState, toast } from "./store";
 import { resumeSeriesIfDue } from "./actions/production";
 
@@ -54,7 +55,7 @@ export async function closeLaserTab(id: string): Promise<boolean> {
   return true;
 }
 
-/** Each tab's label: its file (or "Untitled"), its laser, connected / running / % done, unsaved. */
+/** Each tab's label: its file (or the LightBurn project it came from, or "Untitled"), its laser, connected / running / % done, unsaved. */
 export interface TabLabel {
   id: string;
   file: string;
@@ -78,7 +79,7 @@ export function tabLabels(): TabLabel[] {
     const p = ts.progress;
     return {
       id,
-      file: ts.projectPath ? ts.projectPath.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, "") : t("Untitled"),
+      file: designName(ts) ?? t("Untitled"),
       laser: ts.machine?.name ?? "",
       connected: ts.connected,
       running: !!p?.running,
@@ -116,9 +117,13 @@ export function nextTab(step: 1 | -1) {
   goToTab(tabs[(tabs.indexOf(tabId) + step + tabs.length) % tabs.length]);
 }
 
-/** Opening a project: into the tab in front if it's empty, else into a new tab. False if no tab could be had. */
+/** A tab for a project being opened: the one in front if it's empty, else a new tab with the
+ *  same laser, not connected (the user, 2026-12-22). A project made for a laser on the list then switches to that one.
+ *  False if no tab could be had. */
 export function tabForOpening(): boolean {
   const s = getState();
   const empty = !s.projectPath && !s.dirty && s.pages.every((p) => (p.id === s.pageId ? s.doc : p.doc).items.length === 0);
-  return empty || newLaserTab() !== null;
+  if (empty) return true;
+  const c = s.machine ? connectionOf(s.machine) : null;
+  return addTab(freshTab(s.machine, c?.kind ?? "virtual", c?.address ?? "")) !== null;
 }

@@ -12,6 +12,39 @@ use serde::{Deserialize, Serialize};
 use crate::geom::{polygon_area, rdp_closed};
 use crate::model::{Path, Pt};
 
+pub fn optimize_geometry(paths: &[Path], tolerance: f64, curves: bool, corner_angle: f64) -> Vec<Path> {
+    crate::text_optimize::optimize_geometry(paths, tolerance, curves, corner_angle)
+}
+
+pub fn optimize_and_smooth(paths: &[Path], tolerance: f64, curves: bool, corner_angle: f64, strength: f64, smooth_angle: f64) -> Vec<Path> {
+    // Always use the same optimization settings, regardless of the smoothing toggle.
+    let optimized = optimize_geometry(paths, tolerance, curves, corner_angle);
+    if strength <= 0.0 { return optimized; }
+    // Smoothing and its deviation check operate on the optimized geometry.
+    crate::fit::smooth_paths(&optimized, tolerance, strength, smooth_angle)
+}
+
+#[cfg(test)]
+mod optimization_order_tests {
+    use super::*;
+
+    #[test]
+    fn smoothing_uses_the_same_optimized_geometry() {
+        let paths = vec![Path {
+            closed: false,
+            nodes: None,
+            pts: (0..21).map(|i| Pt::new(i as f64 * 0.2, if i % 2 == 0 { 0.0 } else { 0.03 })).collect(),
+        }];
+        let optimized = optimize_geometry(&paths, 0.15, true, 15.0);
+        let plain = optimize_and_smooth(&paths, 0.15, true, 15.0, 0.0, 80.0);
+        assert_eq!(plain[0].pts, optimized[0].pts);
+        let expected = crate::fit::smooth_paths(&optimized, 0.15, 0.8, 80.0);
+        let actual = optimize_and_smooth(&paths, 0.15, true, 15.0, 0.8, 80.0);
+        assert_eq!(actual[0].pts, expected[0].pts);
+        assert_eq!(actual[0].nodes.as_ref().map(Vec::len), expected[0].nodes.as_ref().map(Vec::len));
+    }
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum BoolOp {

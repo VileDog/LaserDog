@@ -72,19 +72,23 @@ fn merge(left: Cubic, right: Cubic, straight: bool) -> Option<(Cubic, f64)> {
     Some((c, control_error(a, left).max(control_error(b, right))))
 }
 
-fn simplify(path: &Path, tolerance: f64) -> Path {
-    let Some(mut nodes) = path.nodes.clone() else {
-        return path.clone();
+fn simplify_with(path: &Path, tolerance: f64, options: Option<(bool, f64)>) -> Path {
+    let mut nodes = match &path.nodes {
+        Some(nodes) => nodes.clone(),
+        None if options.is_some() => path.pts.iter().map(|p| CurveNode { x: p.x, y: p.y, ..Default::default() }).collect(),
+        None => return path.clone(),
     };
-    if !path.closed || nodes.len() < 3 {
+    if (options.is_none() && !path.closed) || nodes.len() < 3 || !tolerance.is_finite() || tolerance <= 0.0 {
         return path.clone();
     }
     // Error accumulated by each outgoing segment relative to the original.
     let mut errors = vec![0.0_f64; nodes.len()];
     let mut changed = true;
-    while changed && nodes.len() > 2 {
+    let min_nodes = if path.closed && options.is_some() { 3 } else { 2 };
+    while changed && nodes.len() > min_nodes {
         changed = false;
-        for b in 0..nodes.len() {
+        let range = if path.closed { 0..nodes.len() } else { 1..nodes.len() - 1 };
+        for b in range {
             let n = nodes.len();
             let (a, c) = ((b + n - 1) % n, (b + 1) % n);
             let straight = nodes[a].out.is_none()
@@ -92,6 +96,23 @@ fn simplify(path: &Path, tolerance: f64) -> Path {
                 && nodes[b].out.is_none()
                 && nodes[c].cin.is_none();
             let (left, right) = (segment(nodes[a], nodes[b]), segment(nodes[b], nodes[c]));
+            if let Some((curves, angle)) = options {
+                if !straight && !curves { continue; }
+                if straight {
+                    // Coincident straight anchors can be removed without changing the path.
+                    if left[0].dist(left[3]) <= 1e-12 || right[0].dist(right[3]) <= 1e-12 {
+                        errors[a] = errors[a].max(errors[b]);
+                        nodes.remove(b);
+                        errors.remove(b);
+                        changed = true;
+                        break;
+                    }
+                    let u = (left[3].x - left[0].x, left[3].y - left[0].y);
+                    let v = (right[3].x - right[0].x, right[3].y - right[0].y);
+                    let scale = u.0.hypot(u.1) * v.0.hypot(v.1);
+                    if scale > 1e-20 && ((u.0 * v.0 + u.1 * v.1) / scale).clamp(-1.0, 1.0).acos().to_degrees() > angle { continue; }
+                }
+            }
             // Font outlines need not carry the editor's smooth flag.
             if !straight && !tangent_join(left, right) {
                 continue;
@@ -112,12 +133,24 @@ fn simplify(path: &Path, tolerance: f64) -> Path {
             break;
         }
     }
-    let pts = flatten_nodes(&nodes, true, 0.02);
+    let original_len = path.nodes.as_ref().map_or(path.pts.len(), Vec::len);
+    if options.is_some() && nodes.len() == original_len { return path.clone(); }
+    let flat_tol = if options.is_some() { (tolerance * 0.25).clamp(0.000001, 0.02) } else { 0.02 };
+    let pts = flatten_nodes(&nodes, path.closed, flat_tol);
     Path {
         pts,
-        closed: true,
+        closed: path.closed,
         nodes: Some(nodes),
     }
+}
+
+fn simplify(path: &Path, tolerance: f64) -> Path {
+    simplify_with(path, tolerance, None)
+}
+
+/// Reduce redundant straight and, optionally, tangent Bézier segments. Open endpoints remain fixed.
+pub fn optimize_geometry(paths: &[Path], tolerance: f64, curves: bool, corner_angle: f64) -> Vec<Path> {
+    paths.iter().map(|p| simplify_with(p, tolerance, Some((curves, corner_angle.clamp(0.0, 180.0))))).collect()
 }
 
 pub fn simplify_paths(paths: &[Path], tolerance: f64) -> Vec<Path> {
@@ -134,6 +167,20 @@ mod tests {
             y: p.y,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn geometry_keeps_open_endpoints_and_sharp_turns() {
+        let p = Path { closed: false, nodes: None, pts: vec![
+            Pt::new(0.0, 0.0), Pt::new(1.0, 0.0), Pt::new(1.0, 0.0),
+            Pt::new(2.0, 0.0), Pt::new(2.0, 2.0),
+        ] };
+        let result = optimize_geometry(&[p], 0.01, false, 15.0).remove(0);
+        let ns = result.nodes.unwrap();
+        assert_eq!(ns.len(), 3);
+        assert_eq!(point(ns[0]), Pt::new(0.0, 0.0));
+        assert_eq!(point(ns[2]), Pt::new(2.0, 2.0));
+        assert!(!result.closed);
     }
 
     #[test]

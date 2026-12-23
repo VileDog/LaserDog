@@ -49,6 +49,8 @@ import { ImageAdjustDialog } from "./ui/ImageAdjustDialog";
 import { RestoreLaserDialog } from "./ui/RestoreLaser";
 import { EditItemDialog } from "./ui/EditItemDialog";
 import { NodeRadiusDialog } from "./ui/NodeRadiusDialog";
+import { ShapeOptimizeDialog } from "./ui/ShapeOptimizeDialog";
+import { useDraggableDialogs } from "./lib/draggableDialogs";
 import { LaserTestWizard } from "./ui/LaserTestWizard";
 import { ConnectFailed } from "./ui/ConnectFailed";
 import { PairingPrompt } from "./ui/PairingPrompt";
@@ -121,6 +123,7 @@ function textSelected() {
 }
 
 export default function App() {
+  useDraggableDialogs();
   const view = useStore((s) => s.view);
   const tool = useStore((s) => s.tool);
   const toast = useStore((s) => s.toast);
@@ -458,6 +461,7 @@ export default function App() {
       <ImageAdjustDialog />
       <EditItemDialog />
       <NodeRadiusDialog />
+      <ShapeOptimizeDialog />
       <LaserTestWizard />
       <PreferencesDialog />
       <AboutDialog />

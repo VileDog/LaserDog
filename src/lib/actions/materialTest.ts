@@ -5,11 +5,11 @@ import { t as tr } from "../i18n";
 import { workArea } from "../workArea";
 import { rectPath, translate, unionBox } from "../geom";
 import { addPage, allPages, commit, getState, makeLayer, newId, removePage, setState, switchPage, toast } from "../store";
-import { PARAM_INFO, planTest, testName, type TestSpec } from "../materialTest";
+import { cutLayerSettings, PARAM_INFO, planTest, testName, type TestSpec } from "../materialTest";
 import type { Item, Layer, TextSpec } from "../types";
 import { getPrefs } from "../prefs";
 import { sansFont } from "../fonts";
-import { speedUnitFor } from "../units";
+import { pickedUnits, speedUnitFor } from "../units";
 import { textToPaths } from "./text";
 
 /** The test page's name; a page by this name holding only test layers is one left from a window PiLight was closed
@@ -22,11 +22,13 @@ export const TEST_PAGE = "Material test";
 export type TestPlace = { at: "center" } | { at: "position"; x: number; y: number };
 
 /** The test's squares and labels (one layer per square, so each burns with its own settings; the labels on one
- *  layer), grouped, not yet moved to their place. `first` numbers the new layers after those already there. */
+ *  layer) and the cut round them, grouped, not yet moved to their place. `first` numbers the new layers after those already there. */
 export async function buildTest(spec: TestSpec, first: number): Promise<{ layers: Layer[]; items: Item[] }> {
   const m = getState().machine;
   const galvo = m?.motion === "galvo";
-  const plan = planTest(spec, speedUnitFor(getState().units, getPrefs()));
+  // the card's values in the units a layer's Speed and Interval show, to copy the best square's across as they are
+  const { units } = getState(), prefs = getPrefs(), usual = speedUnitFor(units, prefs);
+  const plan = planTest(spec, pickedUnits("mm/s", prefs.fieldUnits["layer.speed"], units, usual).su, pickedUnits("mm", prefs.fieldUnits["layer.interval"], units, usual).u);
   const layers: Layer[] = [];
   const items: Item[] = [];
   const gid = newId("g");
@@ -36,7 +38,7 @@ export async function buildTest(spec: TestSpec, first: number): Promise<{ layers
     items.push({ kind: "vector", id: newId(), layerId: l.id, name: c.name, paths: [rectPath(c.x, c.y, spec.cell, spec.cell)], groupId: gid });
   }
   if (plan.labels.length) {
-    const lab = makeLayer(first + layers.length, { name: `${testName(spec)} labels`, mode: "fill", speed: galvo ? 1000 : Math.max(spec.base.speed, 100), powerMax: 30, interval: galvo ? 0.03 : 0.1, color: "#9aa3ad", ...(spec.source ? { laserSource: spec.source, frequencyKhz: spec.base.frequency } : {}),
+    const lab = makeLayer(first + layers.length, { name: `${testName(spec)} labels`, mode: "fill", speed: galvo ? 1000 : Math.max(spec.base.speed, 100), powerMax: 30, interval: galvo ? 0.03 : 0.1, airAssist: spec.air !== false, color: "#9aa3ad", ...(spec.source ? { laserSource: spec.source, frequencyKhz: spec.base.frequency } : {}),
       // the infrared source of a blue / infrared laser is the weak one: labels at 30 % may not show
       ...(spec.source === "ir" ? { powerMax: Math.max(80, spec.base.power) } : {}) });
     layers.push(lab);
@@ -48,6 +50,14 @@ export async function buildTest(spec: TestSpec, first: number): Promise<{ layers
         /* a missing label isn't worth failing the test for */
       }
     }
+  }
+  // last, so nothing moves before it's engraved; round what's really there, as the labels' planned widths are a guess
+  const box = spec.cut?.on ? unionBox(items) : null;
+  if (box) {
+    const l = makeLayer(first + layers.length, { ...cutLayerSettings(spec), name: `${testName(spec)}: cut out`, color: "#ff2d95" });
+    const m = spec.cut!.margin;
+    layers.push(l);
+    items.push({ kind: "vector", id: newId(), layerId: l.id, name: "Cut out", paths: [rectPath(box.minX - m, box.minY - m, box.maxX - box.minX + 2 * m, box.maxY - box.minY + 2 * m)], groupId: gid });
   }
   return { layers, items };
 }

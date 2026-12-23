@@ -8,19 +8,149 @@ use std::collections::BTreeMap;
 use lopdf::content::Content;
 use lopdf::{Dictionary, Document, Object, ObjectId};
 
-use super::{finish, node, summarize_skipped, Affine, Imported, Piece};
+use super::{finish, node, rgb, summarize_skipped, Affine, Imported, Piece, Rgb};
 use crate::model::Pt;
 
 const PT_MM: f64 = 25.4 / 72.0;
 
+/// A color space, as far as it's needed to turn its numbers into red, green and blue.
+#[derive(Clone)]
+enum Space {
+    Gray,
+    Rgb,
+    Cmyk,
+    Lab,
+    /// a spot color: the color space it's printed in instead, and the color there at no tint and at full tint
+    Spot(Box<Space>, Vec<f64>, Vec<f64>),
+    /// a pattern or shading: no one color
+    Pattern,
+    /// not read: darker with more of it
+    Ink,
+}
+
+impl Space {
+    fn read(doc: &Document, o: &Object, res: Option<&Dictionary>, depth: usize) -> Space {
+        if depth > 8 {
+            return Space::Ink;
+        }
+        match deref(doc, o) {
+            Object::Name(n) => match n.as_slice() {
+                b"DeviceGray" | b"CalGray" | b"G" => Space::Gray,
+                b"DeviceRGB" | b"CalRGB" | b"RGB" => Space::Rgb,
+                b"DeviceCMYK" | b"CMYK" => Space::Cmyk,
+                b"Pattern" => Space::Pattern,
+                _ => match res.and_then(|r| r.get(b"ColorSpace").ok()).and_then(|o| dict(doc, o)).and_then(|d| d.get(n).ok()) {
+                    Some(o) => Space::read(doc, o, res, depth + 1),
+                    None => Space::Ink,
+                },
+            },
+            Object::Array(a) => {
+                let Some(Object::Name(kind)) = a.first().map(|o| deref(doc, o)) else { return Space::Ink };
+                match (kind.as_slice(), a.len()) {
+                    (b"ICCBased", 2..) => match dict(doc, &a[1]).and_then(|d| d.get(b"N").ok()).map(|o| num(deref(doc, o)) as i64) {
+                        Some(1) => Space::Gray,
+                        Some(4) => Space::Cmyk,
+                        _ => Space::Rgb,
+                    },
+                    (b"Lab", _) => Space::Lab,
+                    (b"Separation", 4..) => {
+                        let to = Space::read(doc, &a[2], res, depth + 1);
+                        match ends(doc, &a[3]) {
+                            Some((c0, c1)) => Space::Spot(Box::new(to), c0, c1),
+                            None => Space::Ink,
+                        }
+                    }
+                    (_, 1) => Space::read(doc, &a[0], res, depth + 1),
+                    (b"CalRGB", _) => Space::Rgb,
+                    (b"CalGray", _) => Space::Gray,
+                    (b"Pattern", _) => Space::Pattern,
+                    _ => Space::Ink,
+                }
+            }
+            _ => Space::Ink,
+        }
+    }
+
+    /// The color a space starts with when it's chosen.
+    fn first(&self) -> Option<Rgb> {
+        match self {
+            Space::Cmyk => self.color(&[0.0, 0.0, 0.0, 1.0]),
+            Space::Spot(..) | Space::Ink => self.color(&[1.0]),
+            _ => self.color(&[0.0, 0.0, 0.0]),
+        }
+    }
+
+    fn color(&self, v: &[f64]) -> Option<Rgb> {
+        let n = |i: usize| v.get(i).copied().unwrap_or(0.0);
+        match self {
+            Space::Gray => Some(rgb(n(0), n(0), n(0))),
+            Space::Rgb => Some(rgb(n(0), n(1), n(2))),
+            Space::Cmyk => Some(rgb((1.0 - n(0)) * (1.0 - n(3)), (1.0 - n(1)) * (1.0 - n(3)), (1.0 - n(2)) * (1.0 - n(3)))),
+            Space::Lab => {
+                let y = (n(0) + 16.0) / 116.0;
+                let f = |t: f64| if t > 6.0 / 29.0 { t * t * t } else { 3.0 * (6.0f64 / 29.0).powi(2) * (t - 4.0 / 29.0) };
+                let (x, y, z) = (0.9505 * f(y + n(1) / 500.0), f(y), 1.089 * f(y - n(2) / 200.0));
+                let g = |c: f64| if c <= 0.0031308 { 12.92 * c } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 };
+                Some(rgb(g(3.2406 * x - 1.5372 * y - 0.4986 * z), g(-0.9689 * x + 1.8758 * y + 0.0415 * z), g(0.0557 * x - 0.204 * y + 1.057 * z)))
+            }
+            Space::Spot(to, c0, c1) => to.color(&c0.iter().zip(c1).map(|(a, b)| a + (b - a) * n(0)).collect::<Vec<_>>()),
+            Space::Pattern => None,
+            Space::Ink => {
+                let g = 1.0 - v.iter().copied().fold(0.0, f64::max);
+                Some(rgb(g, g, g))
+            }
+        }
+    }
+}
+
+/// What a spot color's function gives for no tint and for full tint: the two ends of a gradient (type 2), or the first
+/// and last entries of a table of bytes (type 0). Not read: the rest (type 4, a small program).
+fn ends(doc: &Document, f: &Object) -> Option<(Vec<f64>, Vec<f64>)> {
+    let f = deref(doc, f);
+    let d = dict(doc, f)?;
+    let list = |k: &[u8]| match d.get(k).ok().map(|o| deref(doc, o)) {
+        Some(Object::Array(a)) => Some(a.iter().map(|o| num(deref(doc, o))).collect::<Vec<f64>>()),
+        _ => None,
+    };
+    match num(deref(doc, d.get(b"FunctionType").ok()?)) as i64 {
+        2 => Some((list(b"C0").unwrap_or(vec![0.0]), list(b"C1").unwrap_or(vec![1.0]))),
+        0 => {
+            let Object::Stream(s) = f else { return None };
+            if num(deref(doc, d.get(b"BitsPerSample").ok()?)) as i64 != 8 || list(b"Size")?.len() != 1 {
+                return None;
+            }
+            let range = list(b"Decode").or_else(|| list(b"Range"))?;
+            let n = range.len() / 2;
+            let data = s.decompressed_content().unwrap_or_else(|_| s.content.clone());
+            let size = list(b"Size")?[0] as usize;
+            if n == 0 || size == 0 || data.len() < n * size {
+                return None;
+            }
+            let at = |k: usize| (0..n).map(|i| range[2 * i] + (range[2 * i + 1] - range[2 * i]) * data[k * n + i] as f64 / 255.0).collect();
+            Some((at(0), at(size - 1)))
+        }
+        _ => None,
+    }
+}
+
+#[derive(Clone)]
 struct Gs {
     ctm: Affine,
-    fill_white: bool,
+    fill: Option<Rgb>,
+    stroke: Option<Rgb>,
+    fill_space: Space,
+    stroke_space: Space,
+}
+
+const WHITE: u8 = 252;
+fn white(c: Option<Rgb>) -> bool {
+    c.is_some_and(|c| c.iter().all(|&v| v >= WHITE))
 }
 
 struct Run<'a> {
     doc: &'a Document,
-    pieces: Vec<Piece>,
+    /// each color with its shapes, in the order the colors first come
+    pieces: Vec<(Option<Rgb>, Vec<Piece>)>,
     skipped: BTreeMap<String, usize>,
     depth: usize,
 }
@@ -59,8 +189,8 @@ fn inherited<'a>(doc: &'a Document, page: ObjectId, key: &[u8]) -> Option<&'a Ob
 }
 
 impl Run<'_> {
-    fn content(&mut self, ops: &Content, resources: Option<&Dictionary>, start: Affine) {
-        let mut stack: Vec<Gs> = vec![Gs { ctm: start, fill_white: false }];
+    fn content(&mut self, ops: &Content, resources: Option<&Dictionary>, start: Gs) {
+        let mut stack: Vec<Gs> = vec![start];
         let mut path: Vec<Piece> = Vec::new();
         let mut cur: Option<Piece> = None;
         let mut current = Pt::new(0.0, 0.0);
@@ -73,8 +203,8 @@ impl Run<'_> {
             let tp = |x: f64, y: f64| ctm.apply(Pt::new(x, y));
             match op.operator.as_str() {
                 "q" => {
-                    let top = stack.last().unwrap();
-                    stack.push(Gs { ctm: top.ctm, fill_white: top.fill_white });
+                    let top = stack.last().unwrap().clone();
+                    stack.push(top);
                 }
                 "Q" => {
                     if stack.len() > 1 {
@@ -85,10 +215,25 @@ impl Run<'_> {
                     let m = Affine::new(n(0), n(1), n(2), n(3), n(4), n(5));
                     stack.last_mut().unwrap().ctm = ctm.then(&m);
                 }
-                // fill color: remember if it is white (to skip backgrounds)
-                "g" => stack.last_mut().unwrap().fill_white = n(0) >= 0.99,
-                "rg" => stack.last_mut().unwrap().fill_white = n(0) >= 0.99 && n(1) >= 0.99 && n(2) >= 0.99,
-                "k" => stack.last_mut().unwrap().fill_white = n(0) + n(1) + n(2) + n(3) <= 0.01,
+                // the colors: small letters fill, capitals stroke
+                "g" | "rg" | "k" | "cs" | "sc" | "scn" | "G" | "RG" | "K" | "CS" | "SC" | "SCN" => {
+                    let top = stack.last_mut().unwrap();
+                    let stroke = op.operator.as_bytes()[0].is_ascii_uppercase();
+                    let space = if stroke { &mut top.stroke_space } else { &mut top.fill_space };
+                    let chosen = match op.operator.to_ascii_lowercase().as_str() {
+                        "g" => Some(Space::Gray),
+                        "rg" => Some(Space::Rgb),
+                        "k" => Some(Space::Cmyk),
+                        "cs" => a.first().map(|o| Space::read(self.doc, o, resources, 0)),
+                        _ => None,
+                    };
+                    if let Some(s) = chosen {
+                        *space = s;
+                    }
+                    let v: Vec<f64> = a.iter().filter(|o| !matches!(o, Object::Name(_))).map(num).collect();
+                    let c = if matches!(op.operator.as_str(), "cs" | "CS") { space.first() } else { space.color(&v) };
+                    if stroke { top.stroke = c } else { top.fill = c }
+                }
                 "m" => {
                     if let Some(p) = cur.take() {
                         path.push(p);
@@ -143,9 +288,17 @@ impl Run<'_> {
                         path.push(p);
                     }
                     let fill_only = matches!(op.operator.as_str(), "f" | "F" | "f*");
-                    let skip = op.operator == "n" || (fill_only && stack.last().unwrap().fill_white);
+                    let top = stack.last().unwrap();
+                    let skip = op.operator == "n" || (fill_only && white(top.fill));
                     if !skip {
-                        self.pieces.extend(path.drain(..).filter(|p| p.nodes.len() >= 2));
+                        // a shape's color is its fill's, or its outline's when it has none (or a white one)
+                        let stroke_only = matches!(op.operator.as_str(), "S" | "s");
+                        let color = if stroke_only || (!fill_only && white(top.fill)) { top.stroke } else { top.fill };
+                        let drawn = path.drain(..).filter(|p| p.nodes.len() >= 2);
+                        match self.pieces.iter_mut().find(|(c, _)| *c == color) {
+                            Some((_, ps)) => ps.extend(drawn),
+                            None => self.pieces.push((color, drawn.collect())),
+                        }
                     } else {
                         if op.operator != "n" && !path.is_empty() {
                             *self.skipped.entry("white background fill(s)".into()).or_default() += 1;
@@ -177,7 +330,8 @@ impl Run<'_> {
                     let Ok(sub) = Content::decode(&data) else { continue };
                     let sub_res = stream.dict.get(b"Resources").ok().and_then(|o| dict(self.doc, o)).or(resources);
                     self.depth += 1;
-                    self.content(&sub, sub_res, ctm.then(&m));
+                    let inner = Gs { ctm: ctm.then(&m), ..stack.last().unwrap().clone() };
+                    self.content(&sub, sub_res, inner);
                     self.depth -= 1;
                 }
                 _ => {}
@@ -207,7 +361,9 @@ pub fn import(bytes: &[u8], page: usize) -> Result<Imported, String> {
     });
     let mut run = Run { doc: &doc, pieces: vec![], skipped: BTreeMap::new(), depth: 0 };
     // points → mm (Y stays up; `finish` flips it)
-    run.content(&ops, resources, Affine::scale(PT_MM, PT_MM));
+    let black = Some([0, 0, 0]);
+    let start = Gs { ctm: Affine::scale(PT_MM, PT_MM), fill: black, stroke: black, fill_space: Space::Gray, stroke_space: Space::Gray };
+    run.content(&ops, resources, start);
     let mut warnings = Vec::new();
     if pages.len() > 1 {
         warnings.push(format!("Imported page {page} of {}.", pages.len()));
@@ -215,8 +371,7 @@ pub fn import(bytes: &[u8], page: usize) -> Result<Imported, String> {
     if let Some(s) = summarize_skipped(&run.skipped, "text and images aren't imported — outline text before exporting") {
         warnings.push(s);
     }
-    let mut groups = BTreeMap::new();
-    groups.insert(format!("Page {page}"), std::mem::take(&mut run.pieces));
+    let groups = std::mem::take(&mut run.pieces).into_iter().map(|(c, ps)| (format!("Page {page}"), c, ps)).collect();
     // PDFs often draw shapes as touching open segments too
     let (groups, w, h) = finish(groups, Some(0.01));
     if groups.is_empty() {

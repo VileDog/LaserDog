@@ -10,7 +10,7 @@ import { t } from "../lib/i18n";
 import { tipKey, toolKeyLabel } from "../lib/shortcuts";
 import { isNodeTool, setState, useStore, type NodeTool, type Tool } from "../lib/store";
 import type { VectorItem } from "../lib/types";
-import { Num } from "./fields";
+import { inPopList, Num } from "./fields";
 import { MenuIcon } from "./MenuIcon";
 
 type RailNodeTool = Exclude<NodeTool, "nodeCut">;
@@ -38,7 +38,7 @@ export function NodeToolsButton() {
     if (!open) return;
     const away = (e: MouseEvent) => {
       const at = e.target as Element;
-      if (!ref.current?.contains(at) && !at.closest?.(".canvas-wrap")) setOpen(false);
+      if (!inPopList(at) && !ref.current?.contains(at) && !at.closest?.(".canvas-wrap")) setOpen(false);
     };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     window.addEventListener("mousedown", away);
@@ -104,8 +104,8 @@ function NodeActions() {
       <button className="btn" disabled={!some || !!it?.text || !!it?.barcode} onClick={() => setState({ nodeRadiusOpen: true })}>{t("Round selected nodes…")}</button>
       {one && (
         <div className="grid2">
-          <Num label="X" unit="mm" value={one.x} step={1} onChange={(x) => moveNodeTo(at[0][0], at[0][1], x, one.y)} />
-          <Num label="Y" unit="mm" value={upY(one.y)} step={1} onChange={(y) => moveNodeTo(at[0][0], at[0][1], one.x, upY(y))} />
+          <Num label="X" unit="mm" pick="size" value={one.x} step={1} onChange={(x) => moveNodeTo(at[0][0], at[0][1], x, one.y)} />
+          <Num label="Y" unit="mm" pick="size" value={upY(one.y)} step={1} onChange={(y) => moveNodeTo(at[0][0], at[0][1], one.x, upY(y))} />
         </div>
       )}
     </>

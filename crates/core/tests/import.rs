@@ -215,3 +215,69 @@ fn pdf_multi_page_selection() {
     assert!(near(c.width_mm, 50.8, 0.01), "page 3 {}", c.width_mm);
     assert!(import::pdf::import(&buf, 4).unwrap_err().contains("no page 4"));
 }
+
+/// Each color comes in as a group of its own, with the color it has in the file (the user, 2026-12-22).
+#[test]
+fn pdf_colors_are_kept_apart() {
+    let r = |v: f64| Object::Real(v as f32);
+    let name = |n: &str| Object::Name(n.as_bytes().to_vec());
+    let sq = |x: i64| Operation::new("re", vec![i(x), i(0), i(10), i(10)]);
+    let op = |o: &str, v: Vec<Object>| Operation::new(o, v);
+    let mut doc = Document::with_version("1.5");
+    let pages_id = doc.new_object_id();
+    let icc = doc.add_object(Stream::new(dictionary! { "N" => 3 }, vec![]));
+    // a spot color, as Illustrator writes one: magenta at full tint
+    let tint = doc.add_object(dictionary! { "FunctionType" => 2, "Domain" => vec![i(0), i(1)], "N" => 1,
+        "C0" => vec![i(0), i(0), i(0), i(0)], "C1" => vec![i(0), i(1), i(0), i(0)] });
+    let spaces = dictionary! {
+        "CS0" => vec![name("ICCBased"), icc.into()],
+        "CS1" => vec![name("Separation"), name("CutContour"), name("DeviceCMYK"), tint.into()],
+    };
+    let ops = vec![
+        op("RG", vec![i(1), i(0), i(0)]), sq(0), op("S", vec![]),
+        op("rg", vec![i(0), i(0), i(1)]), sq(20), op("f", vec![]),
+        // red again, by another way
+        op("cs", vec![name("CS0")]), op("scn", vec![i(1), i(0), i(0)]), sq(40), op("f", vec![]),
+        op("CS", vec![name("CS1")]), op("SCN", vec![i(1)]), sq(60), op("S", vec![]),
+        // filled and outlined: the fill's color
+        op("k", vec![i(1), i(0), i(1), i(0)]), sq(80), op("B", vec![]),
+        // a white fill doesn't count
+        op("q", vec![]), op("g", vec![i(1)]), sq(100), op("B", vec![]), op("Q", vec![]),
+        // back to what was before q
+        op("q", vec![]), op("g", vec![r(0.5)]), op("Q", vec![]), sq(120), op("f", vec![]),
+    ];
+    let c = doc.add_object(Stream::new(dictionary! {}, Content { operations: ops }.encode().unwrap()));
+    let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages_id, "Contents" => c, "Resources" => dictionary! { "ColorSpace" => spaces } });
+    doc.objects.insert(pages_id, Object::Dictionary(dictionary! { "Type" => "Pages", "Kids" => vec![page.into()], "Count" => 1, "MediaBox" => vec![i(0), i(0), i(612), i(792)] }));
+    let cat = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    doc.trailer.set("Root", cat);
+    let mut buf = Vec::new();
+    doc.save_to(&mut buf).unwrap();
+    let got: Vec<(String, usize)> = import::pdf::import(&buf, 1).unwrap().groups.into_iter().map(|(_, p, c)| (c.unwrap(), p.len())).collect();
+    let want = [("#ff0000", 2), ("#0000ff", 1), ("#ff00ff", 2), ("#00ff00", 2)].map(|(c, n)| (c.to_string(), n));
+    assert_eq!(got, want);
+}
+
+#[test]
+fn dxf_colors_are_kept_apart() {
+    let mut d = Drawing::new();
+    d.header.default_drawing_units = Units::Millimeters;
+    d.add_layer(dxf::tables::Layer { name: "ENGRAVE".into(), color: dxf::Color::from_index(5), ..Default::default() });
+    let mut add = |x: f64, layer: &str, color: Option<u8>| {
+        let mut e = ent(EntityType::Circle(Circle::new(Point::new(x, 0.0, 0.0), 5.0)));
+        e.common.layer = layer.into();
+        if let Some(c) = color {
+            e.common.color = dxf::Color::from_index(c);
+        }
+        d.add_entity(e);
+    };
+    add(0.0, "ENGRAVE", None); // its layer's color
+    add(20.0, "ENGRAVE", Some(1)); // its own
+    add(40.0, "0", None); // the usual black / white
+    add(60.0, "0", Some(30)); // orange
+    add(80.0, "0", Some(90)); // green
+    let mut got: Vec<(String, String)> = import::dxf::import(&dxf_bytes(&mut d)).unwrap().groups.into_iter().map(|(l, _, c)| (l, c.unwrap())).collect();
+    got.sort();
+    let want = [("0", "#000000"), ("0", "#00ff00"), ("0", "#ff8000"), ("ENGRAVE", "#0000ff"), ("ENGRAVE", "#ff0000")].map(|(a, b)| (a.to_string(), b.to_string()));
+    assert_eq!(got, want);
+}

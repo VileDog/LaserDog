@@ -19,6 +19,8 @@ import { PathBadge, TextBadge } from "./TextBadge";
 import { ShapeBadge } from "./ShapeBadge";
 import { ImageBadge } from "./ImageBadge";
 import { t } from "../lib/i18n";
+import { reviewLocations } from "../lib/contourCheck";
+import { goToContour } from "../lib/actions/contours";
 
 /** "42.30 mm · Δx 30.00 Δy 29.83 · 44.8°" (or inches). Angles are counterclockwise from →, as on paper. */
 export function measureText(a: Pt, b: Pt, u: Units) {
@@ -34,8 +36,9 @@ import { shownPaths, withoutShownPaths } from "../lib/pathText";
 import { closestOnSeg, distSeg, hitDist, imageCorners, itemBox, touchesBox, pathSpec, rotateAbout, scaleAbout, shapePath, shapePaths, translate, unionBox } from "../lib/geom";
 import { addTangentCircle, canMeasureHeight, measureMaterial, stopTangentCircles, tangentAt } from "../lib/actions";
 import { imageLook, pruneLooks, seeThrough } from "../lib/imageLook";
-import { isIn, levelOf, pathTo, unitOf } from "../lib/groups";
-import { addText, handleMenu, runCommand, cutSegmentAt, deleteNodeAt, deleteNodes, deleteSelection, enterGroup, exitGroup, selectedGroup, fromNodes, imageCache, insertNodeAt, nodeKey, nudgeNodes, parseKey, withGroups, zoomBus } from "../lib/actions";
+import { groupedIds, isIn, levelOf, pathTo, unitOf } from "../lib/groups";
+import { useLengthUnit } from "./fields";
+import { addText, handleMenu, runCommand, cutSegmentAt, deleteNodeAt, deleteNodes, deleteSelection, enterGroup, exitGroup, selectedGroup, setUnits, fromNodes, imageCache, insertNodeAt, nodeKey, nudgeNodes, parseKey, withGroups, zoomBus } from "../lib/actions";
 import { api } from "../lib/api";
 import { bendSegment, closestOnSegment, flattenNodes, insertAt, moveHandle, nodesOf } from "../lib/bezier";
 import { cornersOf, handleOf, radiusAt, roundCorner, type Corner } from "../lib/corners";
@@ -78,6 +81,10 @@ export function DesignCanvas() {
   const ref = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const doc = useStore((s) => s.doc);
+  const shapePreview = useStore((s) => s.shapePreview);
+  const contourReview = useStore((s) => s.contourReview);
+  const locations = useMemo(() => contourReview ? reviewLocations(doc, contourReview.blockingOnly) : [], [doc, contourReview?.blockingOnly]);
+  const reviewIndex = Math.min(contourReview?.index ?? 0, Math.max(0, locations.length - 1));
   const sel = useStore((s) => s.selection);
   const inGroup = useStore((s) => s.inGroup);
   const picked = useMemo(() => new Set(sel), [sel]);
@@ -134,6 +141,7 @@ export function DesignCanvas() {
   const bedSeen = useRef("");
   const guides = useRef<Guide[]>([]);
   const units = useStore((s) => s.units);
+  const radiusUnits = useLengthUnit("shape.radius"); // the radius shown at a corner being dragged
   const nodeSel = useStore((s) => s.nodeSel);
   const ghosts = useStore((s) => s.ghosts);
   const boolPreview = useStore((s) => s.boolPreview);
@@ -146,13 +154,15 @@ export function DesignCanvas() {
   const swipes = [...rubbed.current, ...(drag.current?.kind === "erase" ? [drag.current.pts] : [])];
   // (a swipe is known by its first point: Shift makes a new line from it at every step)
   const wipe = wiped.current && swipes.some((s) => s[0] === wiped.current!.pts[0]) ? wiped.current : null;
-  const drawn = wipe ? { ...doc, items: wipe.items } : packed ? { ...doc, items: doc.items.filter((i) => !waiting?.has(i.id)).map((i) => packed.get(i.id) ?? i) } : doc;
+  const liveShapePaths = shapePreview?.doc === doc ? shapePreview.items : null;
+  const drawn = wipe ? { ...doc, items: wipe.items } : packed ? { ...doc, items: doc.items.filter((i) => !waiting?.has(i.id)).map((i) => packed.get(i.id) ?? i) }
+    : liveShapePaths ? { ...doc, items: doc.items.map((i) => i.kind === "vector" && liveShapePaths.has(i.id) ? { ...i, paths: liveShapePaths.get(i.id)! } : i) } : doc;
   const camShow = useStore((s) => s.cameraOverlay);
   const camOpacity = useStore((s) => s.cameraOpacity);
   useStore((s) => s.cameraFrameSeq);
   // a group is one object (the user, 2026-12-11): its pieces' nodes and text can't be edited until it's ungrouped
   const nodeTool = isNodeTool(tool);
-  const editItem = nodeTool ? (doc.items.find((i) => i.id === sel[0] && i.kind === "vector" && !unitOf(i, inGroup)) as VectorItem | undefined) : undefined;
+  const editItem = nodeTool && !liveShapePaths ? (doc.items.find((i) => i.id === sel[0] && i.kind === "vector" && !unitOf(i, inGroup)) as VectorItem | undefined) : undefined;
   const editNodes = editItem ? editItem.paths.map(nodesOf) : [];
   /** Handles are shown for selected nodes and their neighbors. */
   const visibleHandles = (): { pi: number; ki: number; which: "in" | "out"; at: Pt }[] => {
@@ -209,6 +219,17 @@ export function DesignCanvas() {
     });
   const setView = (f: (v: { scale: number; ox: number; oy: number }) => { scale: number; ox: number; oy: number }) =>
     setViewRaw((v) => clampView(f(v)));
+  // Focus the current marker when review starts or the user moves to another location.
+  useEffect(() => {
+    if (!contourReview || !locations[reviewIndex]) return;
+    const p = locations[reviewIndex].point, g = geo.current;
+    if (!g.w || !g.h) return;
+    userZoomed.current = true;
+    setViewRaw((v) => {
+      const scale = clampScale(Math.max(v.scale, 12));
+      return { scale, ox: g.w / 2 - p.x * scale, oy: g.h / 2 - p.y * scale };
+    });
+  }, [contourReview]);
   const fit = () => {
     userZoomed.current = false;
     const s = fitScale();
@@ -493,6 +514,10 @@ export function DesignCanvas() {
     };
     const ordered = inBurnOrder(drawn);
     const overlaps = (a: BBox, b: BBox) => a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
+    // a picture gets a box only while it's selected (round every picture it's a distraction: the user, 2026-12-22), and
+    // not as part of a group, where it looked selected on its own (the user, 2026-12-23): the group's frame has it
+    const grouped = groupedIds(sel.length ? doc.items : [], inGroup);
+    const boxed = new Set(sel.filter((id) => !grouped.has(id)));
     // a picture hides what's under it: outlines that burn before one are drawn again over it
     const lastImage = ordered.map((it) => it.kind === "image" && !layers.get(it.layerId)?.hidden).lastIndexOf(true);
     for (const it of ordered) {
@@ -537,8 +562,10 @@ export function DesignCanvas() {
         } else {
           ctx.fillStyle = "#666"; ctx.fillRect(-w / 2, -h / 2, w, h);
         }
-        ctx.strokeStyle = color; ctx.lineWidth = 1;
-        ctx.strokeRect(-w / 2, -h / 2, w, h);
+        if (boxed.has(it.id)) {
+          ctx.strokeStyle = color; ctx.lineWidth = 1;
+          ctx.strokeRect(-w / 2, -h / 2, w, h);
+        }
         ctx.restore();
       } else {
         trace(it);
@@ -584,6 +611,7 @@ export function DesignCanvas() {
         const l = layers.get(it.layerId);
         if (!chosen.has(it.id) || l?.hidden) continue;
         if (it.kind === "image") {
+          if (!boxed.has(it.id)) continue;
           ctx.beginPath();
           imageCorners(it).map(toPx).forEach((v, i) => (i ? ctx.lineTo(v.x, v.y) : ctx.moveTo(v.x, v.y)));
           ctx.closePath();
@@ -713,7 +741,7 @@ export function DesignCanvas() {
       ctx.fill(); ctx.stroke();
       ctx.lineWidth = 1;
       if (turning) {
-        const label = `R ${fmtLenU(turning.r, units, units === "in" ? 3 : 2)}`;
+        const label = `R ${fmtLenU(turning.r, radiusUnits, radiusUnits === "in" ? 3 : 2)}`;
         ctx.font = "12px system-ui, sans-serif";
         const w = ctx.measureText(label).width;
         ctx.fillStyle = col("--panel");
@@ -760,6 +788,29 @@ export function DesignCanvas() {
           }
         }),
       );
+    }
+    // Show the actual preview anchors, including when optimization only removes collinear nodes.
+    if (liveShapePaths) {
+      ctx.save();
+      for (const it of doc.items) {
+        const paths = liveShapePaths.get(it.id);
+        if (!paths || it.kind !== "vector" || layers.get(it.layerId)?.hidden) continue;
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = "#ff9b54"; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+        trace(it); ctx.stroke(); ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = "#00b9d1"; ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (const path of paths) drawPath(path);
+        ctx.stroke();
+        for (const path of paths) for (const node of nodesOf(path)) {
+          const p = toPx(node);
+          if (p.x < -5 || p.y < -5 || p.x > size.w + 5 || p.y > size.h + 5) continue;
+          ctx.fillStyle = "#00b9d1"; ctx.strokeStyle = "#202020"; ctx.lineWidth = 1;
+          ctx.fillRect(p.x - 3, p.y - 3, 6, 6); ctx.strokeRect(p.x - 3, p.y - 3, 6, 6);
+        }
+      }
+      ctx.restore();
     }
     // Add, Delete and Scissors show what a click would do
     if (editItem && cursor && !drag.current) {
@@ -1004,6 +1055,26 @@ export function DesignCanvas() {
       ctx.strokeStyle = "#ff3d1a"; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(p.x - 12, p.y); ctx.lineTo(p.x + 12, p.y); ctx.moveTo(p.x, p.y - 12); ctx.lineTo(p.x, p.y + 12); ctx.stroke();
+    }
+    if (contourReview) {
+      const mark = (i: number, active: boolean) => {
+        const p = toPx(locations[i].point);
+        if (p.x < -32 || p.y < -32 || p.x > size.w + 32 || p.y > size.h + 32) return;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(p.x, p.y, active ? 7 : 4, 0, Math.PI * 2);
+        ctx.strokeStyle = "#202020"; ctx.lineWidth = 4; ctx.stroke();
+        ctx.strokeStyle = active ? "#ff5b29" : "#ffb52e"; ctx.lineWidth = 2; ctx.stroke();
+        if (active) {
+          ctx.beginPath(); ctx.moveTo(p.x + 25, p.y - 25); ctx.lineTo(p.x + 8, p.y - 8);
+          ctx.moveTo(p.x + 9, p.y - 17); ctx.lineTo(p.x + 8, p.y - 8); ctx.lineTo(p.x + 17, p.y - 9);
+          ctx.lineJoin = "round"; ctx.lineCap = "round";
+          ctx.strokeStyle = "#202020"; ctx.lineWidth = 5; ctx.stroke();
+          ctx.strokeStyle = "#ff5b29"; ctx.lineWidth = 2.5; ctx.stroke();
+        }
+        ctx.restore();
+      };
+      locations.forEach((_, i) => { if (i !== reviewIndex) mark(i, false); });
+      if (locations[reviewIndex]) mark(reviewIndex, true);
     }
   });
 
@@ -1352,7 +1423,7 @@ export function DesignCanvas() {
       preview({ ...d.before, items: d.before.items.map((it) => (ids.has(it.id) ? translate(it, dx, dy) : it)) });
     } else if (d.kind === "corner") {
       // in whole tenths of a mm (hundredths of an inch), finer with Alt
-      const step = (units === "in" ? 0.254 : 0.1) / (e.altKey ? 10 : 1);
+      const step = (radiusUnits === "in" ? 0.254 : 0.1) / (e.altKey ? 10 : 1);
       // on a wide corner a little movement is a lot of radius: Alt also slows the handle down
       const slow = e.altKey ? 0.1 : 1;
       d.at = { x: d.at.x + (p.x - d.last.x) * slow, y: d.at.y + (p.y - d.last.y) * slow };
@@ -1608,6 +1679,7 @@ export function DesignCanvas() {
         if (getState().headCam.picking) { setState((s) => ({ headCam: { ...s.headCam, picking: false } })); return; }
         if (measure.current) { measure.current = null; force((n) => n + 1); return; }
         if (getState().tangentPick) { stopTangentCircles(); return; }
+        if (getState().contourReview) { setState({ contourReview: null }); return; }
         if (nodeMode) setState({ tool: "select", nodeSel: [] });
         // editing inside a group: the first Esc deselects, the next leaves the group
         else if (getState().inGroup && getState().tool === "select" && !getState().selection.length) exitGroup();
@@ -1696,6 +1768,16 @@ export function DesignCanvas() {
         onWheel={onWheel}
       />
       {packing && <div className="canvas-busy" role="status"><span className="spinner" />{typeof packing === "number" ? t("Packing page {n}…", { n: packing }) : t("Packing the parts…")}</div>}
+      {contourReview && <div className="contour-review" role="region" aria-label={t("Check contours")}>
+        <strong>{t("Check contours")}</strong>
+        <span>{locations.length ? t("Location {n} of {total}", { n: reviewIndex + 1, total: locations.length }) : t("No marked locations remain.")}</span>
+        {locations[reviewIndex] && <small>{locations[reviewIndex].reason === "open" ? t("Open contour") : locations[reviewIndex].reason === "empty" ? t("Contour has no usable length") : t("Closed contour has no area")}</small>}
+        <div className="contour-review-buttons">
+          <button className="btn small" disabled={!locations.length} onClick={() => goToContour(reviewIndex - 1, contourReview.blockingOnly)}>{t("Previous")}</button>
+          <button className="btn small" disabled={!locations.length} onClick={() => goToContour(reviewIndex + 1, contourReview.blockingOnly)}>{t("Next")}</button>
+          <button className="btn small" onClick={() => setState({ contourReview: null })}>{t("Close")}</button>
+        </div>
+      </div>}
       <TextInPlace view={view} />
       {!packed && <TextBadge view={view} />}
       {!packed && <PathBadge view={view} />}
@@ -1703,6 +1785,7 @@ export function DesignCanvas() {
       {!packed && <ImageBadge view={view} />}
       <div className="canvas-foot">
       <PagesBar />
+      <button className="canvas-units" title={t("Switch mm / inches")} onClick={() => setUnits(units === "mm" ? "in" : "mm")}>{units}</button>
       <div className="canvas-hud">
         {cursor ? (units === "in" ? t("X {v}  Y {v2} in", { v: String((cursor.x / 25.4).toFixed(3)), v2: String((upY(cursor.y) / 25.4).toFixed(3)) }) : t("X {v}  Y {v2} mm", { v: String(cursor.x.toFixed(1)), v2: String(upY(cursor.y).toFixed(1)) })) : "—"}
 

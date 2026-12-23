@@ -9,6 +9,7 @@ mod link;
 mod linktest;
 mod icons;
 mod font_outlines;
+mod shape_optimize;
 mod bsl_link;
 mod feed;
 mod cyusb3;
@@ -1834,6 +1835,7 @@ fn main() {
             system_fonts,
             font_outlines::font_outline_run,
             font_outlines::optimize_text_paths,
+            shape_optimize::optimize_shape_paths,
             themes_list,
             themes_save,
             themes_reveal,

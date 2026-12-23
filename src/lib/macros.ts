@@ -99,3 +99,12 @@ export async function loadMacros(): Promise<Macro[]> {
 
 
 export const newMacroId = () => `m-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+
+/** The list with one macro moved to before place `at` (counted with it still in its old place). */
+export function moveMacro(list: Macro[], id: string, at: number): Macro[] {
+  const from = list.findIndex((m) => m.id === id);
+  if (from < 0) return list;
+  const rest = list.filter((m) => m.id !== id);
+  rest.splice(at > from ? at - 1 : at, 0, list[from]);
+  return rest;
+}

@@ -21,7 +21,7 @@ export function ShapeEditor({ item }: { item: VectorItem }) {
     <div className="sub-box">
       <div className="mini-title">{f.name}</div>
       <div className="grid2">
-        {f.radius && <Num label={t("Corner radius")} unit="mm" value={sh.radius} min={0} step={0.5} onChange={(radius) => updateShape(item.id, { radius })} />}
+        {f.radius && <Num label={t("Corner radius")} unit="mm" pick="shape.radius" value={sh.radius} min={0} step={0.5} onChange={(radius) => updateShape(item.id, { radius })} />}
         {f.count && <Num label={f.count} value={sh.sides} {...countRange(sh.type)} step={1} onChange={(v) => updateShape(item.id, { sides: Math.round(v) })} />}
         {f.inner && (
           <Num label={f.inner} unit="%" value={Math.round(sh.inner * 100)} min={5} max={95} step={5} onChange={(v) => updateShape(item.id, { inner: v / 100 })} />

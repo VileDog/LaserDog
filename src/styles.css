@@ -270,6 +270,13 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .canvas-busy .spinner { color: var(--accent); width: 1.2em; height: 1.2em; }
 @keyframes canvas-busy { from { opacity: 0; } }
 .canvas-wrap canvas { display: block; touch-action: none; }
+.contour-review {
+  position: absolute; top: 12px; right: 12px; z-index: 4; display: flex; flex-direction: column; gap: 5px;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.2); font-size: 12px;
+}
+.contour-review small { color: var(--muted); }
+.contour-review-buttons { display: flex; gap: 5px; }
 /* bottom-left of the canvas: the Pages controls, then the X/Y readout */
 .canvas-foot {
   position: absolute; left: 10px; bottom: 8px; right: 10px; display: flex; align-items: center; gap: 8px;
@@ -283,6 +290,11 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 /* the page list and name box open upward from the bottom */
 .canvas-foot .page-list, .canvas-foot .tb-pop { top: auto; bottom: calc(100% + 6px); }
 .canvas-foot .tb-name { left: 0; right: auto; }
+.canvas-units {
+  pointer-events: auto; flex: none; align-self: stretch; min-height: 24px; min-width: 34px; padding: 0 8px; font-size: 11px; font-weight: 600;
+  color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+}
+.canvas-units:hover { border-color: var(--accent); }
 .canvas-hud {
   font-size: 11px; color: var(--muted); align-self: stretch; display: flex; align-items: center;
   background: var(--panel); border: 1px solid var(--line); padding: 0 10px; border-radius: 8px; pointer-events: none;
@@ -380,6 +392,9 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .modal-back.see-through { background: transparent; } /* dialogs that preview colors live (Preferences) */
 .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 60px var(--shadow); display: flex; flex-direction: column; max-width: calc(100vw - 40px); max-height: calc(100vh - 40px); }
 .modal > header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.modal > header { cursor: grab; user-select: none; touch-action: none; }
+.modal > header:active { cursor: grabbing; }
+.modal > header :is(input, textarea, select, button, a) { cursor: auto; user-select: auto; }
 .modal > header h2 { margin: 0; font-size: 15px; }
 .modal > header .icon-btn { margin-left: auto; }
 .modal > footer { display: flex; gap: 8px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
@@ -603,9 +618,14 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .macro-drop { position: relative; flex: none; }
 .macro-toggle.on { border-color: var(--accent); }
 .macro-menu { position: fixed; z-index: 45; width: min(360px, 80vw); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px var(--shadow); padding: 4px; display: flex; flex-direction: column; }
-.macro-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.macro-item { position: relative; user-select: none; -webkit-user-select: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
 .macro-item:hover { background: var(--panel-2); }
 .macro-item.off { opacity: 0.6; }
+.macro-item.moving { opacity: 0.4; }
+/* dragging a macro: a line where it will land, as for layers */
+.macro-item.drop-above::before, .macro-item.drop-below::after { content: ""; position: absolute; left: 4px; right: 4px; height: 2px; background: var(--accent); border-radius: 1px; pointer-events: none; }
+.macro-item.drop-above::before { top: -1px; }
+.macro-item.drop-below::after { bottom: -1px; }
 .macro-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--line); box-sizing: border-box; }
 .macro-name { white-space: nowrap; }
 .macro-fire { color: var(--laser); font-size: 11px; }
@@ -659,8 +679,12 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .test-size { box-sizing: border-box; min-height: calc(2 * 1.45em + 14px); line-height: 1.45; padding: 6px 8px; border-width: 1px; border-style: solid; border-radius: 7px; font-size: 12px; }
 .test-size.muted-text { border-color: transparent; }
 .test-body { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; overflow: auto; }
-.test-axis { display: flex; flex-direction: column; gap: 6px; }
+/* the rows' and the columns' settings each sit in an inset box, like a layer's */
+.test-axis { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; background: var(--inset); border: 1px solid var(--line); border-radius: 8px; box-sizing: border-box; }
+.test-body > .test-name-row { margin-bottom: 10px; }
 .test-axis { min-width: 0; }
+/* From and To hold up to 24000 mm/min; Count two digits */
+.test-axis .grid3 { grid-template-columns: 1.25fr 1.25fr 0.75fr; }
 .test-values { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .test-name-row { display: flex; gap: 8px; align-items: flex-end; }
 .test-name-row .test-name { flex: 1.2; min-width: 0; }
@@ -681,6 +705,9 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .pop-check { width: 14px; text-align: center; flex: none; }
 .pop-select.auto { width: auto; max-width: 260px; }
 .pop-select.grow { flex: 1; min-width: 0; width: auto; }
+.unit-pick { flex: none; align-self: stretch; display: flex; }
+.pop-select.unit { width: auto; height: auto; min-height: 0; border: 0; background: none; padding: 0 7px 0 3px; font-size: 11px; color: var(--muted); }
+.pop-select.unit:hover { color: var(--accent); text-decoration: underline; }
 .pop-select:disabled { opacity: 0.5; cursor: default; }
 .pop-row.off { color: var(--muted); cursor: default; }
 .pop-row.in-group { padding-left: 12px; }
@@ -1270,6 +1297,8 @@ textarea.gcode-block { width: 100%; resize: vertical; font-size: 11px; backgroun
 .offset-dialog { width: 280px; outline: none; }
 /* over the panels on the right, the design clear to see the preview */
 .offset-back { background: none; justify-content: flex-end; align-items: flex-start; padding: 110px 20px 0 0; }
+.shape-optimize-back { background: none; pointer-events: none; justify-content: flex-end; align-items: flex-start; padding: 70px 20px 0 0; }
+.shape-optimize-back > .modal { pointer-events: auto; }
 .offset-form { display: flex; flex-direction: column; gap: 8px; }
 .offset-form .field { flex-direction: column; align-items: stretch; }
 .offset-form .field-label { text-align: left; min-width: 0; }

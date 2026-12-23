@@ -52,9 +52,9 @@ function BarcodeFields({ spec, onChange }: { spec: BarcodeSpec; onChange: (s: Ba
       </label>
       {hasTokens(data) && <div className="muted-text">{t("Next job encodes:")}{" "}<b>{expand(data, vars)}</b></div>}
       <div className="grid2">
-        <Num label={is1d ? t("Narrowest bar") : t("Module size")} unit="mm" value={spec.module} min={0.05} step={0.1} onChange={(module) => up({ module })} hint={is1d ? t("Width of the thinnest bar — 0.25–0.4 mm suits most scanners") : spec.kind === "qr" ? t("Size of one QR square — about 0.5 mm and up for phones") : t("Size of one square — 0.2–0.3 mm for a fiber laser and a handheld scanner, 0.5 mm and up for phones")} />
+        <Num label={is1d ? t("Narrowest bar") : t("Module size")} unit="mm" pick="code.module" value={spec.module} min={0.05} step={0.1} onChange={(module) => up({ module })} hint={is1d ? t("Width of the thinnest bar — 0.25–0.4 mm suits most scanners") : spec.kind === "qr" ? t("Size of one QR square — about 0.5 mm and up for phones") : t("Size of one square — 0.2–0.3 mm for a fiber laser and a handheld scanner, 0.5 mm and up for phones")} />
         {is1d ? (
-          <Num label={t("Bar height")} unit="mm" value={spec.height} min={1} step={1} onChange={(height) => up({ height })} />
+          <Num label={t("Bar height")} unit="mm" pick="code.height" value={spec.height} min={1} step={1} onChange={(height) => up({ height })} />
         ) : hasEc ? (
           <Select
             label={t("Error correction")}

@@ -2,8 +2,8 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
 import { useWin } from "../lib/panelsWindow";
 import { createPortal } from "react-dom";
 import { holdHistory, useStore } from "../lib/store";
-import { displayDigits, fromDisplay, niceStep, speedUnitFor, toDisplay, unitLabel, type SpeedUnit } from "../lib/units";
-import { usePrefs } from "../lib/prefs";
+import { displayDigits, fromDisplay, niceStep, pickedUnits, speedUnitFor, toDisplay, unitChoices, unitLabel, type SpeedUnit, type Units } from "../lib/units";
+import { setFieldUnit, usePrefs } from "../lib/prefs";
 import { t } from "../lib/i18n";
 
 interface NumProps {
@@ -12,6 +12,9 @@ interface NumProps {
   unit?: string;
   /** speed unit to show instead of the current laser's (Device Settings shows the laser being edited) */
   speedUnit?: SpeedUnit;
+  /** clicking the unit picks another one for this field, remembered under this name; fields with the same name switch
+   *  together */
+  pick?: string;
   value: number;
   onChange: (v: number) => void;
   step?: number;
@@ -33,22 +36,45 @@ interface NumProps {
 
 /** Numeric input that commits on Enter / blur (one undo step per edit). */
 /** The speed unit for the current mm / inch and per second / per minute preferences. */
-export function useSpeedUnit(): SpeedUnit {
+export function useSpeedUnit(pick?: string, usual?: SpeedUnit): SpeedUnit {
   const u = useStore((s) => s.units);
-  return speedUnitFor(u, usePrefs());
+  const prefs = usePrefs();
+  return pickedUnits("mm/s", pick && prefs.fieldUnits[pick], u, usual ?? speedUnitFor(u, prefs)).su;
+}
+
+/** The length unit shown for a field that has its own picked one (`pick`). */
+export function useLengthUnit(pick: string): Units {
+  const u = useStore((s) => s.units);
+  return pickedUnits("mm", usePrefs().fieldUnits[pick], u, "mm/s").u;
 }
 
 export function Num(props: NumProps) {
-  const u = useStore((s) => s.units);
+  const baseU = useStore((s) => s.units);
   const laserSu = useSpeedUnit();
-  const su = props.speedUnit ?? laserSu;
+  const baseSu = props.speedUnit ?? laserSu;
+  const prefs = usePrefs();
+  const { u, su } = pickedUnits(props.unit, props.pick && prefs.fieldUnits[props.pick], baseU, baseSu);
+  const choices = props.pick ? unitChoices(props.unit) : [];
+  const usual = unitLabel(props.unit, baseU, baseSu);
+  const unitPick = choices.length > 0 && (
+    <span className="unit-pick" onClick={(e) => e.preventDefault()}>
+      <PopSelect
+        className="unit"
+        value={unitLabel(props.unit, u, su)!}
+        options={choices.map((c) => ({ value: c, label: c, detail: c === usual ? t("default") : undefined }))}
+        onChange={(c) => setFieldUnit(props.pick!, c === usual ? null : c)}
+        hint={t("Click to show this in another unit")}
+      />
+    </span>
+  );
   const converts = props.unit === "mm/s" ? su !== "mm/s" : props.unit === "mm" && u === "in";
-  if (!converts) return <NumField {...props} />;
+  if (!converts) return <NumField {...props} unitPick={unitPick} />;
   // the field works in the shown unit (inches, mm/min, in/min …); values go back in mm or mm/s
   const td = (v: number) => toDisplay(v, props.unit, u, su);
   return (
     <NumField
       {...props}
+      unitPick={unitPick}
       digits={undefined}
       unit={unitLabel(props.unit, u, su)}
       value={td(props.value)}
@@ -63,7 +89,7 @@ export function Num(props: NumProps) {
   );
 }
 
-function NumField(props: NumProps & { precision?: number }) {
+function NumField(props: NumProps & { precision?: number; unitPick?: ReactNode }) {
   const p = 10 ** (props.precision ?? 3);
   const num = (v: number) => (props.digits != null ? v.toFixed(props.digits) : String(Math.round(v * p) / p));
   const fmt = (v: number) => (props.blank != null && v === props.blank ? "" : num(v));
@@ -150,7 +176,7 @@ function NumField(props: NumProps & { precision?: number }) {
             }
           }}
         />
-        {props.unit && <em>{props.unit}</em>}
+        {props.unitPick || (props.unit && <em>{props.unit}</em>)}
         {props.spin !== false && (
           <span className="num-spin">
             {([[1, "▲", t("Larger")], [-1, "▼", t("Smaller")]] as const).map(([dir, glyph, tip]) => (
@@ -221,6 +247,10 @@ export function Segmented<T extends string>(props: { value: T; options: ([T, str
 /** `icon`: a small picture before the label (in the list and on the button), e.g. a theme's colors */
 export interface PopOption { value: string; label: string; detail?: string; group?: string; disabled?: boolean; icon?: ReactNode }
 
+/** Is this in an open drop-down's list? The list is outside the pop-up panel its button is in, so a panel that closes on a
+ *  click elsewhere asks this first. */
+export const inPopList = (at: EventTarget | null) => !!(at as Element | null)?.closest?.(".pop-list");
+
 export function PopSelect(props: {
   label?: string;
   value: string;
@@ -230,7 +260,7 @@ export function PopSelect(props: {
   onChange: (v: string) => void;
   hint?: string;
   disabled?: boolean;
-  /** extra class on the button ("auto" = as wide as its text, for toolbars; "grow" in a row) */
+  /** extra class on the button ("auto" = as wide as its text, for toolbars; "grow" in a row; "unit" = bare text, no arrow) */
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -245,9 +275,11 @@ export function PopSelect(props: {
     const r = btn.current.getBoundingClientRect();
     const below = win.innerHeight - r.bottom - 12, above = r.top - 12;
     const want = Math.min(320, props.options.length * 30 + 12);
+    // a unit's list is wider than its button: kept inside the window
+    const left = props.className === "unit" ? Math.max(4, Math.min(r.left, win.innerWidth - 150)) : r.left;
     setAt(below >= want || below >= above
-      ? { left: r.left, width: r.width, top: r.bottom + 4, maxHeight: Math.max(80, Math.min(320, below)) }
-      : { left: r.left, width: r.width, bottom: win.innerHeight - r.top + 4, maxHeight: Math.max(80, Math.min(320, above)) });
+      ? { left, width: r.width, top: r.bottom + 4, maxHeight: Math.max(80, Math.min(320, below)) }
+      : { left, width: r.width, bottom: win.innerHeight - r.top + 4, maxHeight: Math.max(80, Math.min(320, above)) });
   }, [open, props.options.length]);
   useEffect(() => {
     if (!open) return;
@@ -307,8 +339,8 @@ export function PopSelect(props: {
     >
       {cur?.icon}
       <span className={cur ? "" : "pop-placeholder"}>{cur ? cur.label : (props.placeholder ?? t("Choose…"))}</span>
-      {cur?.detail && <span className="pop-detail">{cur.detail}</span>}
-      <span className="caret">▾</span>
+      {cur?.detail && props.className !== "unit" && <span className="pop-detail">{cur.detail}</span>}
+      {props.className !== "unit" && <span className="caret">▾</span>}
     </button>
   );
   return (

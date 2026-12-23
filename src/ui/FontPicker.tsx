@@ -1,10 +1,11 @@
 // Font picker: every font installed on the computer, searchable, each name
-// shown in its own typeface, recently used fonts first.
+// shown in its own typeface, recently used fonts first. Names come at once, typefaces as they load (lib/fontList.ts).
 import { t } from "../lib/i18n";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getPrefs, setPrefs } from "../lib/prefs";
 import { pickSans, setSansFont } from "../lib/fonts";
+import { FONT_ROW, loadInTurn, rowsInView, scrollToRow } from "../lib/fontList";
 
 const FALLBACK = ["Helvetica", "Arial", "Georgia", "Times New Roman", "Courier New", "Verdana"];
 let cache: Promise<string[]> | null = null;
@@ -50,6 +51,7 @@ export function FontPicker({ value, onChange, disabled }: { value: string; onCha
   const [hi, setHi] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState({ top: 0, height: 300 });
   useEffect(() => {
     let live = true;
     systemFonts().then((l) => { if (live) { setFonts(l); setReady(true); } });
@@ -72,6 +74,22 @@ export function FontPicker({ value, onChange, disabled }: { value: string; onCha
     const rest = all.filter((f) => match(f) && !recent.includes(f));
     return { recent, rest, all: [...recent, ...rest] };
   }, [fonts, q, open, value]);
+
+  // a new search, or the full list arriving, starts at the top
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    el.scrollTop = 0;
+    setView({ top: 0, height: el.clientHeight || 300 });
+  }, [open, q, fonts]);
+  const [from, to] = rowsInView(view.top, view.height, shown.all.length);
+  const inView = shown.all.slice(from, to);
+  const [, redraw] = useState(0);
+  const missing = open ? inView.filter((f) => !faces.has(f)) : [];
+  useEffect(
+    () => loadInTurn(missing, loadFace, (batch) => { batch.forEach((f) => faces.add(f)); redraw((n) => n + 1); }),
+    [open, inView.join("\n")],
+  );
 
   const pick = (f: string) => {
     noteRecent(f);
@@ -105,16 +123,21 @@ export function FontPicker({ value, onChange, disabled }: { value: string; onCha
                 e.preventDefault();
                 const n = Math.max(0, Math.min(shown.all.length - 1, hi + (e.key === "ArrowDown" ? 1 : -1)));
                 setHi(n);
-                list.current?.querySelector(`[data-i="${n}"]`)?.scrollIntoView({ block: "nearest" });
+                const el = list.current;
+                if (el) { el.scrollTop = scrollToRow(n, el.scrollTop, el.clientHeight); setView({ top: el.scrollTop, height: el.clientHeight }); }
               }
               if (e.key === "Enter" && shown.all[hi]) pick(shown.all[hi]);
               if (e.key === "Escape") setOpen(false);
             }}
           />
-          <div className="font-list" ref={list}>
-            {shown.all.map((f, i) => (
-              <FontRow key={f} i={i} f={f} on={f === value} hi={i === hi} sep={shown.recent.length > 0 && i === shown.recent.length} onPick={pick} />
-            ))}
+          <div className="font-list" ref={list} onScroll={(e) => setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight })}>
+            {shown.all.length > 0 && (
+              <div style={{ height: shown.all.length * FONT_ROW, position: "relative" }}>
+                {inView.map((f, k) => (
+                  <FontRow key={f} i={from + k} f={f} face={faces.has(f)} on={f === value} hi={from + k === hi} sep={shown.recent.length > 0 && from + k === shown.recent.length} onPick={pick} />
+                ))}
+              </div>
+            )}
             {!shown.all.length && <div className="muted-text">{t("No font matches “")}{q}”.</div>}
           </div>
         </div>
@@ -123,11 +146,22 @@ export function FontPicker({ value, onChange, disabled }: { value: string; onCha
   );
 }
 
-function FontRow({ i, f, on, hi, sep, onPick }: { i: number; f: string; on: boolean; hi: boolean; sep: boolean; onPick: (f: string) => void }) {
+/** The fonts loaded so far: their names are shown in their own typeface. */
+const faces = new Set<string>();
+let pen: CanvasRenderingContext2D | null = null;
+/** Load a font by measuring its name in it. */
+function loadFace(f: string) {
+  pen ??= document.createElement("canvas").getContext("2d");
+  if (!pen) return;
+  pen.font = `16px "${f}", sans-serif`;
+  pen.measureText(f);
+}
+
+function FontRow({ i, f, face, on, hi, sep, onPick }: { i: number; f: string; face: boolean; on: boolean; hi: boolean; sep: boolean; onPick: (f: string) => void }) {
   return (
     <>
-      {sep && <div className="font-sep" />}
-      <div data-i={i} className={`font-row${on ? " on" : ""}${hi ? " hi" : ""}`} style={{ fontFamily: `"${f}", sans-serif` }} onMouseDown={(e) => { e.preventDefault(); onPick(f); }} title={f}>
+      {sep && <div className="font-sep" style={{ top: i * FONT_ROW }} />}
+      <div className={`font-row${on ? " on" : ""}${hi ? " hi" : ""}`} style={{ top: i * FONT_ROW, height: FONT_ROW, lineHeight: `${FONT_ROW}px`, ...(face ? { fontFamily: `"${f}", sans-serif` } : {}) }} onMouseDown={(e) => { e.preventDefault(); onPick(f); }} title={f}>
         {f}
       </div>
     </>

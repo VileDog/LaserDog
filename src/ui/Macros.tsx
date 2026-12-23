@@ -1,13 +1,13 @@
 // Macros: the user's own saved commands for GRBL lasers, kept with each laser, behind
 // one "Macros ▾" drop-down (Console and Job pane). Click one to send it; ✎ or a
-// right-click to edit, duplicate, reorder or delete; "New macro…" at the bottom.
+// right-click to edit, duplicate, reorder or delete, or drag it to another place; "New macro…" at the bottom.
 // The editor offers ready-made ones and says in plain words what the commands
 // will do (laser on, relative moves left on, settings written). Macros that
 // turn the laser on always ask first.
 import { InMainWindow } from "./InMainWindow";
 import { popupMenu, useWin } from "../lib/panelsWindow";
 import { t } from "../lib/i18n";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { Menu } from "@tauri-apps/api/menu";
 import { ask } from "@tauri-apps/plugin-dialog";
@@ -15,7 +15,7 @@ import { api } from "../lib/api";
 import { getState, toast, useStore } from "../lib/store";
 import { catalog, patchMachine } from "../lib/machineSettings";
 import { makerMacros } from "../lib/pidev/deviceUpdates";
-import { MACRO_COLORS, STARTERS, checkMacro, loadMacros, macroLines, newMacroId, isGrbl, type Macro } from "../lib/macros";
+import { MACRO_COLORS, STARTERS, checkMacro, loadMacros, macroLines, moveMacro, newMacroId, isGrbl, type Macro } from "../lib/macros";
 import { Toggle } from "./fields";
 
 /** The list drops down from the button, or pops up when there isn't room below (wherever the pane is). */
@@ -97,6 +97,43 @@ export function MacroButton() {
       }
     }
   };
+  // drag a macro up or down to another place (PiLight#144); the click that ends a drag must never run it
+  const [drag, setDrag] = useState<{ id: string; at: number } | null>(null);
+  const dragged = useRef(false);
+  const startDrag = (e: ReactPointerEvent, id: string) => {
+    dragged.current = false;
+    if (e.button !== 0 || (e.target as Element).closest("button")) return;
+    const y0 = e.clientY;
+    let at: number | null = null;
+    const onMove = (ev: PointerEvent) => {
+      if (!dragged.current && Math.abs(ev.clientY - y0) < 5) return;
+      dragged.current = true;
+      win.document.body.classList.add("dragging-layer");
+      const menu = menuRef.current;
+      if (!menu) return;
+      const box = menu.getBoundingClientRect();
+      if (ev.clientY < box.top + 20) menu.scrollTop -= 10;
+      else if (ev.clientY > box.bottom - 20) menu.scrollTop += 10;
+      const rows = [...menu.querySelectorAll(".macro-item")].map((r) => r.getBoundingClientRect());
+      at = rows.filter((r) => ev.clientY > r.top + r.height / 2).length;
+      setDrag({ id, at });
+    };
+    const end = (keep: boolean) => {
+      win.removeEventListener("pointermove", onMove);
+      win.removeEventListener("pointerup", onUp);
+      win.removeEventListener("pointercancel", onCancel);
+      win.document.body.classList.remove("dragging-layer");
+      setDrag(null);
+      if (!keep || at === null || !menuRef.current) return; // Esc closed the list: nothing moves
+      const next = moveMacro(macros, id, at);
+      if (next.some((m, i) => m !== macros[i])) store(next);
+    };
+    const onUp = () => end(true);
+    const onCancel = () => end(false);
+    win.addEventListener("pointermove", onMove);
+    win.addEventListener("pointerup", onUp);
+    win.addEventListener("pointercancel", onCancel);
+  };
   const edit = (m: Macro) => { setOpen(false); setEditing(m); };
   const remove = async (m: Macro) => {
     const back = theirs(m.id) ? t("It's {by}'s: you can bring it back from the bottom of the Macros list.", { by: String(mk!.by) }) : "";
@@ -131,15 +168,16 @@ export function MacroButton() {
       <button type="button" className={`btn macro-toggle ${open ? "on" : ""}`} title={t("Your macros: saved commands to send with one click")} onClick={() => setOpen(!open)}>{t("Macros ▾")}</button>
       {open && createPortal(
         <div className="macro-menu" role="menu" ref={menuRef} style={pos}>
-          {macros.map((m) => {
+          {macros.map((m, i) => {
             const c = checkMacro(m.gcode);
             return (
               <div
                 key={m.id}
-                className={`macro-item ${canRun ? "" : "off"}`}
+                className={`macro-item ${canRun ? "" : "off"}${drag?.id === m.id ? " moving" : ""}${drag?.at === i ? " drop-above" : ""}${drag && drag.at === macros.length && i === macros.length - 1 ? " drop-below" : ""}`}
                 role="menuitem"
-                title={t("{v}{v2}\n\nRight-click for more", { v: String(macroLines(m.gcode).join("\n")), v2: String(c.fires ? ("\n\n" + t("Turns the laser on: asks first")) : "") })}
-                onClick={() => run(m)}
+                title={t("{v}{v2}\n\nDrag to change the order. Right-click for more", { v: String(macroLines(m.gcode).join("\n")), v2: String(c.fires ? ("\n\n" + t("Turns the laser on: asks first")) : "") })}
+                onPointerDown={(e) => startDrag(e, m.id)}
+                onClick={() => { if (!dragged.current) void run(m); }}
                 onContextMenu={(e) => { e.preventDefault(); showMenu(m).catch(() => {}); }}
               >
                 <span className="macro-dot" style={m.color ? { background: m.color } : undefined} />

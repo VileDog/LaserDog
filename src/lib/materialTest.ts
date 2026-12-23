@@ -2,10 +2,11 @@
 // columns; every cell gets its own layer so it burns with its own values.
 // Pure functions only, so they can be tested in node.
 import { t as tr } from "./i18n";
+import { modePatch } from "./layerMode";
 import type { Layer, LayerMode } from "./types";
-import { fmtSpeed, type SpeedUnit } from "./units";
+import { fmtSpeed, type SpeedUnit, type Units } from "./units";
 
-export type TestParam = "speed" | "power" | "interval" | "passes" | "frequency";
+export type TestParam = "speed" | "power" | "interval" | "passes" | "frequency" | "pulse";
 
 // `short` goes in front of the value in the test's layer names ("S100 · P50%"); passes read "2×" by themselves
 export const PARAM_INFO: Record<TestParam, { label: string; short: string; unit: string; key: keyof Layer; integer?: boolean }> = {
@@ -14,6 +15,7 @@ export const PARAM_INFO: Record<TestParam, { label: string; short: string; unit:
   interval: { label: tr("Line interval"), short: "I", unit: "mm", key: "interval" },
   passes: { label: tr("Passes"), short: "", unit: "×", key: "passes", integer: true },
   frequency: { label: tr("Frequency"), short: "F", unit: "kHz", key: "frequencyKhz" },
+  pulse: { label: tr("Q-Pulse"), short: "Q", unit: "ns", key: "pulseNs" },
 };
 
 export interface Axis {
@@ -28,11 +30,14 @@ export interface TestSpec {
   name?: string;
   rows: Axis;
   cols: Axis;
+  /** the test type: "line" is Cut, "fill" is Engrave (the user, 2026-12-23) */
   mode: LayerMode;
   /** which source burns it, on lasers with two (as `Layer.laserSource`); none = the laser's first */
   source?: string;
+  /** air assist, labels included; left out = on, as tests saved before it had a switch (PiLight#150) */
+  air?: boolean;
   /** settings for whatever isn't being varied */
-  base: { speed: number; power: number; interval: number; passes: number; frequency: number };
+  base: { speed: number; power: number; interval: number; passes: number; frequency: number; /** left out: a new layer's */ pulse?: number };
   cell: number;
   gap: number;
   /** top-left of the grid (labels sit above and to the left of it) */
@@ -41,7 +46,31 @@ export interface TestSpec {
   labels: boolean;
   /** label text height, mm */
   labelSize: number;
+  /** a cut round the whole test, labels included, run last so the test comes out as a card (the user, 2026-12-23) */
+  cut?: TestCut;
 }
+
+export interface TestCut {
+  on: boolean;
+  /** from the outermost square or label to the cut, mm */
+  margin: number;
+  /** the cut layer's settings, `material` too when they came from the material library */
+  set: Partial<Layer>;
+}
+
+/** What cutting out starts with: a new Cut layer's settings, or on a galvo laser a faster cut in more passes. */
+export const freshCut = (galvo: boolean): TestCut => ({ on: false, margin: galvo ? 3 : 5, set: galvo ? { speed: 200, powerMax: 80, passes: 10, airAssist: true } : { speed: 10, powerMax: 80, passes: 1, airAssist: true } });
+
+/** The cut layer's settings, with the test's own laser source unless the cut has one. */
+export const cutLayerSettings = (s: TestSpec): Partial<Layer> => ({ ...(s.source ? { laserSource: s.source } : {}), ...s.cut?.set, ...modePatch("cut") });
+
+/** Every test runs one pass at this line interval unless it varies them, so neither has a field of its own (the user,
+ *  2026-12-23). */
+export const fixedBase = (galvo: boolean) => ({ interval: galvo ? 0.03 : 0.1, passes: 1 });
+
+/** A saved test as the dialog's settings: what an older or plainer preset doesn't say goes back to its default,
+ *  rather than staying as the last test had it. An older preset's own interval and passes, which no longer show, do too. */
+export const fromPreset = (p: TestSpec, at: { x: number; y: number }, galvo: boolean): TestSpec => ({ ...p, base: { ...p.base, ...fixedBase(galvo) }, air: p.air, source: p.source, cut: p.cut, x: at.x, y: at.y });
 
 /** Evenly spaced values from `from` to `to`: whole numbers for everything but the line interval (the user,
  *  2026-12-15: "137.5 mm/s" was more than a test card needs), at least 1 for speed and passes. */
@@ -53,10 +82,10 @@ export function axisValues(a: Axis): number[] {
   return vals.map((v) => Math.max(least, Math.round(v)));
 }
 
-/** A value as written on the test card; speeds in the laser's speed unit (stored in mm/s). */
-export const fmtValue = (p: TestParam, v: number, su: SpeedUnit = "mm/s") =>
+/** A value as written on the test card; speeds in the speed unit shown (stored in mm/s), line intervals in `lu`. */
+export const fmtValue = (p: TestParam, v: number, su: SpeedUnit = "mm/s", lu: Units = "mm") =>
   p === "speed" ? fmtSpeed(v, su).split(" ")[0]
-  : p === "interval" && su.startsWith("in") ? String(+(v / 25.4).toFixed(4))
+  : p === "interval" && lu === "in" ? String(+(v / 25.4).toFixed(4))
   : p === "interval" ? v.toFixed(3) // always three places, "0.100" (the user, 2026-12-15)
   : `${v}${p === "power" ? "%" : p === "passes" ? "×" : ""}`;
 
@@ -78,17 +107,20 @@ export interface LabelPlan {
 }
 
 /** `width` / `height`: the squares; `fullWidth` / `fullHeight`: everything that burns, labels included (their widths
- *  estimated a little over, so a test that "fits" does). */
-export function planTest(s: TestSpec, su: SpeedUnit = "mm/s"): { cells: CellPlan[]; labels: LabelPlan[]; width: number; height: number; fullWidth: number; fullHeight: number } {
+ *  estimated a little over, so a test that "fits" does) and the cut round it. */
+export function planTest(s: TestSpec, su: SpeedUnit = "mm/s", lu: Units = "mm"): { cells: CellPlan[]; labels: LabelPlan[]; width: number; height: number; fullWidth: number; fullHeight: number } {
   const rv = axisValues(s.rows), cv = axisValues(s.cols);
   const ri = PARAM_INFO[s.rows.param], ci = PARAM_INFO[s.cols.param];
   const baseSettings: Partial<Layer> = {
-    mode: s.mode,
+    // a Cut test's squares are Cut layers, so the best one saves to the library as a Cut
+    ...(s.mode === "line" ? modePatch("cut") : { mode: s.mode }),
     speed: s.base.speed,
     powerMax: s.base.power,
     interval: s.base.interval,
     passes: s.base.passes,
     frequencyKhz: s.base.frequency,
+    ...(s.base.pulse !== undefined ? { pulseNs: s.base.pulse } : {}),
+    airAssist: s.air !== false,
     ...(s.source ? { laserSource: s.source } : {}),
   };
   const pitch = s.cell + s.gap;
@@ -102,20 +134,20 @@ export function planTest(s: TestSpec, su: SpeedUnit = "mm/s"): { cells: CellPlan
         x: s.x + j * pitch,
         y: s.y + i * pitch,
         settings,
-        name: `${testName(s)}: ${ri.short}${fmtValue(s.rows.param, r, su)} · ${ci.short}${fmtValue(s.cols.param, c, su)}`,
+        name: `${testName(s)}: ${ri.short}${fmtValue(s.rows.param, r, su, lu)} · ${ci.short}${fmtValue(s.cols.param, c, su, lu)}`,
       });
     }),
   );
   const labels: LabelPlan[] = [];
   if (s.labels) {
     const h = s.labelSize;
-    const rowTexts = rv.map((r) => fmtValue(s.rows.param, r, su));
+    const rowTexts = rv.map((r) => fmtValue(s.rows.param, r, su, lu));
     const rowTitle = `${ri.label} ↓`;
     // the row values' column is as wide as the longest of them, then a gap before the squares
     const left = s.x - Math.max(...rowTexts.map((t) => labelWidth(t, h))) - h;
     // column values above each column, row values to the left of each row; both axis names on the top line, the
     // rows' over the row values and the columns' after it, so neither runs into a value ("Speed ↓ 20%")
-    cv.forEach((c, j) => labels.push({ text: fmtValue(s.cols.param, c, su), x: s.x + j * pitch, y: s.y - h * 1.8 }));
+    cv.forEach((c, j) => labels.push({ text: fmtValue(s.cols.param, c, su, lu), x: s.x + j * pitch, y: s.y - h * 1.8 }));
     rowTexts.forEach((t, i) => labels.push({ text: t, x: left, y: s.y + i * pitch + (s.cell - h) / 2 }));
     labels.push({ text: rowTitle, x: left, y: s.y - h * 3.8 });
     labels.push({ text: `${ci.label} →`, x: Math.max(s.x, left + labelWidth(rowTitle, h) + h * 1.5), y: s.y - h * 3.8 });
@@ -126,7 +158,8 @@ export function planTest(s: TestSpec, su: SpeedUnit = "mm/s"): { cells: CellPlan
     x0 = Math.min(x0, l.x); y0 = Math.min(y0, l.y);
     x1 = Math.max(x1, l.x + labelWidth(l.text, s.labelSize)); y1 = Math.max(y1, l.y + s.labelSize);
   }
-  return { cells, labels, width, height, fullWidth: x1 - x0, fullHeight: y1 - y0 };
+  const m = s.cut?.on ? s.cut.margin : 0;
+  return { cells, labels, width, height, fullWidth: x1 - x0 + 2 * m, fullHeight: y1 - y0 + 2 * m };
 }
 
 /** A label's width in mm, a little over Helvetica Bold's (about 0.6 of the height per character on average), so
@@ -146,12 +179,13 @@ export function withPreset(list: TestSpec[], spec: TestSpec): TestSpec[] {
 
 /** Sensible starting ranges for each setting. `ir`: the 2 W-class infrared source of a blue / infrared laser marks
  *  metal only slowly (Mecpow's own table for the X1: fills at 100 %, steel and brass 30 mm/s, iron 50, anodized
- *  aluminum 100). `khz`: the frequencies the laser takes. */
-export function defaultAxis(p: TestParam, galvo: boolean, ir = false, khz: { min?: number; max?: number } = {}): Axis {
+ *  aluminum 100). `takes`: the frequencies or pulse widths the laser takes. */
+export function defaultAxis(p: TestParam, galvo: boolean, ir = false, takes: { min?: number; max?: number } = {}): Axis {
   if (ir && p === "speed") return { param: p, from: 20, to: 100, count: 5 };
-  if (p === "frequency") {
-    const from = Math.max(20, khz.min ?? 0), to = Math.min(100, khz.max ?? 100);
-    return from < to ? { param: p, from, to, count: 5 } : { param: p, from: khz.min ?? to, to, count: 5 };
+  if (p === "frequency" || p === "pulse") {
+    const top = p === "pulse" ? 200 : 100;
+    const from = Math.max(20, takes.min ?? 0), to = Math.min(top, takes.max ?? top);
+    return from < to ? { param: p, from, to, count: 5 } : { param: p, from: takes.min ?? to, to, count: 5 };
   }
   switch (p) {
     case "speed": return galvo ? { param: p, from: 250, to: 2000, count: 5 } : { param: p, from: 50, to: 400, count: 5 };
@@ -159,6 +193,23 @@ export function defaultAxis(p: TestParam, galvo: boolean, ir = false, khz: { min
     case "interval": return galvo ? { param: p, from: 0.01, to: 0.05, count: 5 } : { param: p, from: 0.05, to: 0.25, count: 5 };
     case "passes": return { param: p, from: 1, to: 4, count: 4 };
   }
+}
+
+/** The rows or the columns changed to `axis`. Both can pick any of the laser's settings (`params`, in the pulldown's
+ *  order); when that's what the other one has, the other moves to the first that isn't (the user, 2026-12-23). */
+export function withAxis(s: Pick<TestSpec, "rows" | "cols">, which: "rows" | "cols", axis: Axis, params: TestParam[], fresh: (p: TestParam) => Axis): Pick<TestSpec, "rows" | "cols"> {
+  const other = which === "rows" ? "cols" : "rows";
+  const free = s[other].param === axis.param ? params.find((p) => p !== axis.param) : undefined;
+  return { rows: s.rows, cols: s.cols, [which]: axis, ...(free ? { [other]: fresh(free) } : {}) };
+}
+
+/** Rows and columns the laser (or its chosen source) doesn't have moved to its first free setting. */
+export function axesFor(s: Pick<TestSpec, "rows" | "cols">, params: TestParam[], fresh: (p: TestParam) => Axis): Pick<TestSpec, "rows" | "cols"> {
+  let { rows, cols } = s;
+  const free = (other: TestParam) => params.find((p) => p !== other);
+  if (!params.includes(rows.param)) { const p = free(cols.param); if (p) rows = fresh(p); }
+  if (!params.includes(cols.param)) { const p = free(rows.param); if (p) cols = fresh(p); }
+  return { rows, cols };
 }
 
 /** Roughly how much a square's settings put into the material: power and passes, over speed, and over the line

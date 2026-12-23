@@ -14,6 +14,7 @@ import { translate } from "../geom";
 import { cacheImage } from "./importing";
 import { clearAutosave } from "./project";
 import { addRecent } from "../recent";
+import { nameFrom } from "../projectName";
 import { freeLayerColor } from "../layerColors";
 
 export const isLightBurnFile = (path: string) => /\.lbrn2?$/i.test(path);
@@ -152,7 +153,7 @@ export async function openLightBurn(path: string) {
     clearAutosave();
     setPages(pages, pages[p.currentPage]?.id ?? pages[0].id);
     // not a PiLight file: Save asks where to keep it
-    setState({ projectPath: null, dirty: true, series: { kind: "idle" } });
+    setState({ projectPath: null, projectName: nameFrom(path), dirty: true, series: { kind: "idle" } });
     addRecent(path);
     toast(summary(name, p, layers, items, at.centered));
   } catch (e) {

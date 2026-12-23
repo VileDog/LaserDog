@@ -36,13 +36,19 @@ export interface BoxParams {
   rowDepths?: (number | null)[];
   /** gap between laid-out panels, mm */
   spacing: number;
+  /** explicit odd finger counts; undefined = auto from `finger` width */
+  fingerCountW?: number;
+  fingerCountD?: number;
+  fingerCountH?: number;
+  /** central hole diameter in the lid, mm (0 = none) */
+  lidHole: number;
 }
 
 export const DEFAULT_BOX: BoxParams = {
-  width: 120, depth: 80, height: 60, inside: false, thickness: 3, finger: 10, kerf: 0.15, closedTop: false, dividersX: 0, dividersY: 0, spacing: 6,
+  width: 120, depth: 80, height: 60, inside: false, thickness: 3, finger: 10, kerf: 0.15, closedTop: false, dividersX: 0, dividersY: 0, spacing: 6, lidHole: 0,
 };
 
-type EdgeType = "F" | "f" | "E";
+export type EdgeType = "F" | "f" | "E";
 
 export interface Panel {
   name: string;
@@ -52,25 +58,48 @@ export interface Panel {
   paths: Path[];
 }
 
-/** Odd finger count for an edge of length L. */
-export function fingerCount(L: number, finger: number, t: number): number {
+/** The nearest odd finger count >= 3 (even counts are rounded up). */
+export const oddFingerCount = (wanted: number): number => {
+  const n = Math.max(3, Math.round(wanted));
+  return n % 2 === 0 ? n + 1 : n;
+};
+
+/** Odd finger count for an edge of length L: auto from `finger`, or an explicit count. */
+export function fingerCount(L: number, finger: number, t: number, wanted?: number | null): number {
+  if (wanted != null && isFinite(wanted)) return oddFingerCount(wanted);
   let n = Math.max(3, Math.round(L / Math.max(finger, t * 1.5)));
   if (n % 2 === 0) n += n * finger < L ? 1 : -1;
   return Math.max(3, n);
+}
+
+/** A closed circular path (a hole) centered at cx, cy. */
+export const circlePath = (cx: number, cy: number, r: number, segments = 48): Path => ({
+  closed: true,
+  pts: Array.from({ length: segments }, (_, i) => {
+    const a = (i / segments) * 2 * Math.PI;
+    return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
+  }),
+});
+
+export interface EdgeCounts {
+  /** finger count on edges parallel to the panel width (or along the hex side) */
+  w?: number | null;
+  /** finger count on edges parallel to the panel height */
+  h?: number | null;
 }
 
 /**
  * Outline of a w×h panel walked clockwise (screen coords). `edges` are
  * [top, right, bottom, left]; `t` is the joint depth.
  */
-function fingerPanel(w: number, h: number, edges: [EdgeType, EdgeType, EdgeType, EdgeType], t: number, finger: number): Pt[] {
+export function fingerPanel(w: number, h: number, edges: [EdgeType, EdgeType, EdgeType, EdgeType], t: number, finger: number, counts?: EdgeCounts): Pt[] {
   const corners = [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }];
   const dirs = [{ x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }, { x: 0, y: -1 }];
   const normals = [{ x: 0, y: 1 }, { x: -1, y: 0 }, { x: 0, y: -1 }, { x: 1, y: 0 }]; // inward
   const lens = [w, h, w, h];
   const offsets = edges.map((e, i) => {
     if (e === "E") return [0];
-    const n = fingerCount(lens[i], finger, t);
+    const n = fingerCount(lens[i], finger, t, i % 2 === 0 ? counts?.w : counts?.h);
     return Array.from({ length: n }, (_, k) => ((k % 2 === 0) === (e === "F") ? 0 : t));
   });
   const pts: Pt[] = [];
@@ -100,9 +129,9 @@ function fingerPanel(w: number, h: number, edges: [EdgeType, EdgeType, EdgeType,
 }
 
 /** Finger offsets for an edge: 0 = tab (outer line), t = recessed. */
-function fingerOffsets(type: EdgeType, L: number, t: number, finger: number): number[] {
+function fingerOffsets(type: EdgeType, L: number, t: number, finger: number, wanted?: number | null): number[] {
   if (type === "E") return [0];
-  const n = fingerCount(L, finger, t);
+  const n = fingerCount(L, finger, t, wanted);
   return Array.from({ length: n }, (_, k) => ((k % 2 === 0) === (type === "F") ? 0 : t));
 }
 
@@ -126,10 +155,10 @@ function runEdge(pts: Pt[], A: Pt, d: Pt, nv: Pt, L: number, o: number[], startS
  * short of the back so the rail above it stays attached. Fingers on the front
  * edge only cover the lower `hf` (the height of the shortened front wall).
  */
-function slidingSideWall(D: number, H: number, hf: number, rail: number, slotH: number, t: number, finger: number): Pt[] {
-  const back = fingerOffsets("f", H, t, finger);
-  const bottom = fingerOffsets("f", D, t, finger);
-  const front = fingerOffsets("f", hf, t, finger);
+function slidingSideWall(D: number, H: number, hf: number, rail: number, slotH: number, t: number, finger: number, counts?: EdgeCounts): Pt[] {
+  const back = fingerOffsets("f", H, t, finger, counts?.h);
+  const bottom = fingerOffsets("f", D, t, finger, counts?.w);
+  const front = fingerOffsets("f", hf, t, finger, counts?.h);
   const pts: Pt[] = [{ x: 0, y: 0 }, { x: D - back[0], y: 0 }];
   runEdge(pts, { x: D, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }, H, back, 0, H - bottom[0]);
   runEdge(pts, { x: D, y: H }, { x: -1, y: 0 }, { x: 0, y: -1 }, D, bottom, back[back.length - 1], D - front[0]);
@@ -234,13 +263,33 @@ export function makeBox(p: BoxParams): BoxResult {
   const lidZone = rail + slotH; // height used by rail + groove at the top of the walls
   const H = p.inside ? p.height + t + (fitted ? t : sliding ? lidZone : 0) : p.height;
   if (Math.min(W, D, H) < 4 * t) warnings.push(tr("The box is very small for this material thickness."));
-  if (p.finger < 2 * t) warnings.push(tr("Fingers narrower than twice the thickness are fragile."));
+  const manual = [p.fingerCountW, p.fingerCountD, p.fingerCountH].filter((v): v is number => v != null && isFinite(v));
+  let fragile = false;
+  if (manual.length) {
+    if (manual.some((v) => oddFingerCount(v) !== Math.max(3, Math.round(v)))) warnings.push(tr("Finger counts must be odd — rounded to the next odd number."));
+    const widths: number[] = [];
+    if (p.fingerCountW != null) widths.push(W / fingerCount(W, p.finger, t, p.fingerCountW));
+    if (p.fingerCountD != null) widths.push(D / fingerCount(D, p.finger, t, p.fingerCountD));
+    if (p.fingerCountH != null) widths.push(H / fingerCount(H, p.finger, t, p.fingerCountH));
+    if (widths.length && Math.min(...widths) < 2 * t) fragile = true;
+  } else fragile = p.finger < 2 * t;
+  if (fragile) warnings.push(tr("Fingers narrower than twice the thickness are fragile."));
 
   const lidEdge: EdgeType = fitted ? "f" : "E";
   const hf = H - lidZone; // sliding: the front wall stops below the groove so the lid passes over it
   const panels: Panel[] = [];
   const add = (name: string, w: number, h: number, outline: Pt[], holes: Path[] = []) =>
     panels.push({ name, w, h, paths: [{ closed: true, pts: outline }, ...holes] });
+
+  const lidW = W - 2 * clear, lidL = D - 2 * t - clear; // sliding lid's size
+  // central hole in the lid (fitted or sliding)
+  const holeR = p.lidHole > 0 ? p.lidHole / 2 : 0;
+  const lidHoles: Path[] = [];
+  if (holeR > 0 && (fitted || sliding)) {
+    const holeMax = Math.min(fitted ? W : lidW, fitted ? D : lidL) / 2 - t;
+    if (holeR > holeMax) warnings.push(tr("The lid hole is too big for the lid — choose a smaller diameter."));
+    else lidHoles.push(circlePath(fitted ? W / 2 : lidW / 2, fitted ? D / 2 : lidL / 2, holeR));
+  }
 
   // divider geometry: tab-and-slot into floor / walls / lid, egg-crate where they cross
   const nX = Math.max(0, Math.round(p.dividersX));
@@ -275,26 +324,28 @@ export function makeBox(p: BoxParams): BoxResult {
   const slotRow = (positions: number[], panelH = H): Path[] =>
     positions.map((pos) => rect(pos - t / 2, panelH - t - Hd / 2 - endTabH / 2, t, endTabH));
 
-  add(tr("Bottom||box panel"), W, D, fingerPanel(W, D, ["F", "F", "F", "F"], t, p.finger), floorSlots());
-  if (fitted) add(tr("Lid"), W, D, fingerPanel(W, D, ["F", "F", "F", "F"], t, p.finger), floorSlots());
+  const cW = { w: p.fingerCountW, h: p.fingerCountD }; // panels whose sides are W x D
+  const cWH = { w: p.fingerCountW, h: p.fingerCountH }; // panels whose sides are W x H
+  const cDH = { w: p.fingerCountD, h: p.fingerCountH }; // panels whose sides are D x H
+  add(tr("Bottom||box panel"), W, D, fingerPanel(W, D, ["F", "F", "F", "F"], t, p.finger, cW), floorSlots());
+  if (fitted) add(tr("Lid"), W, D, fingerPanel(W, D, ["F", "F", "F", "F"], t, p.finger, cW), [...floorSlots(), ...lidHoles]);
   if (sliding) {
     if (hf < 3 * t) warnings.push(tr("The box is too shallow for a sliding lid at this thickness."));
-    add(tr("Front||box panel"), W, hf, fingerPanel(W, hf, ["E", "F", "f", "F"], t, p.finger), slotRow(xs, hf));
-  } else add(tr("Front||box panel"), W, H, fingerPanel(W, H, [lidEdge, "F", "f", "F"], t, p.finger), slotRow(xs));
+    add(tr("Front||box panel"), W, hf, fingerPanel(W, hf, ["E", "F", "f", "F"], t, p.finger, cWH), slotRow(xs, hf));
+  } else add(tr("Front||box panel"), W, H, fingerPanel(W, H, [lidEdge, "F", "f", "F"], t, p.finger, cWH), slotRow(xs));
   // Walls are drawn as seen from outside the box, so every part is cut with
   // its outside face up: the back and left side see the slots mirrored.
-  add(tr("Back||box panel"), W, H, fingerPanel(W, H, [lidEdge, "F", "f", "F"], t, p.finger), slotRow(xs.map((x) => W - x)));
+  add(tr("Back||box panel"), W, H, fingerPanel(W, H, [lidEdge, "F", "f", "F"], t, p.finger, cWH), slotRow(xs.map((x) => W - x)));
   if (sliding) {
     // right side has the front at x = 0; the left side is its mirror image
-    const right = slidingSideWall(D, H, hf, rail, slotH, t, p.finger);
+    const right = slidingSideWall(D, H, hf, rail, slotH, t, p.finger, cDH);
     const left = right.map((q) => ({ x: D - q.x, y: q.y })).reverse();
     add(tr("Left side"), D, H, left, slotRow(ys.map((y) => D - y)));
     add(tr("Right side"), D, H, right, slotRow(ys));
-    const lidW = W - 2 * clear, lidL = D - 2 * t - clear;
-    add(tr("Sliding lid"), lidW, lidL, slidingLid(lidW, lidL));
+    add(tr("Sliding lid"), lidW, lidL, slidingLid(lidW, lidL), lidHoles);
   } else {
-    add(tr("Left side"), D, H, fingerPanel(D, H, [lidEdge, "f", "f", "f"], t, p.finger), slotRow(ys.map((y) => D - y)));
-    add(tr("Right side"), D, H, fingerPanel(D, H, [lidEdge, "f", "f", "f"], t, p.finger), slotRow(ys));
+    add(tr("Left side"), D, H, fingerPanel(D, H, [lidEdge, "f", "f", "f"], t, p.finger, cDH), slotRow(ys.map((y) => D - y)));
+    add(tr("Right side"), D, H, fingerPanel(D, H, [lidEdge, "f", "f", "f"], t, p.finger, cDH), slotRow(ys));
   }
   const shift = (pts: Pt[]) => pts.map((q) => ({ x: q.x + t, y: q.y + (fitted ? t : 0) }));
   const divH = Hd + t + (fitted ? t : 0);

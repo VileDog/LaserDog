@@ -12,6 +12,7 @@ import type { Doc, ImageItem } from "../types";
 import { cacheImage, imageCache } from "./importing";
 import { isLightBurnFile, openLightBurn } from "./lightburn";
 import { addRecent, dropRecent } from "../recent";
+import { designName } from "../projectName";
 import { stopManualFire } from "../manualFire";
 
 // ---------------------------------------------------------------- project
@@ -37,17 +38,17 @@ export async function newProject() {
   clearAutosave();
   setPages([{ id: newPageId(), name: "Page 1", doc }], "");
   // a series repeats the design it began with
-  setState({ projectPath: null, dirty: false, series: { kind: "idle" } });
+  setState({ projectPath: null, projectName: null, dirty: false, series: { kind: "idle" } });
 }
 
 export async function saveProject(as = false) {
   let path = getState().projectPath;
   if (!path || as) {
-    path = await save({ filters: [{ name: "PiLight Project", extensions: ["pilight"] }], defaultPath: "Untitled.pilight" });
+    path = await save({ filters: [{ name: "PiLight Project", extensions: ["pilight"] }], defaultPath: `${designName(getState()) ?? "Untitled"}.pilight` });
     if (!path) return false;
   }
   await api.writeText(path, JSON.stringify(projectFile()));
-  setState({ projectPath: path, dirty: false });
+  setState({ projectPath: path, projectName: null, dirty: false });
   addRecent(path);
   clearAutosave();
   toast(t("Saved {v}", { v: String(path.split(/[\\/]/).pop()) }));
@@ -97,7 +98,7 @@ function projectFile(): ProjectFile {
 }
 
 /** Put a project file into the editor. */
-async function loadProjectFile(f: ProjectFile, path: string | null, dirty: boolean) {
+async function loadProjectFile(f: ProjectFile, path: string | null, dirty: boolean, name: string | null = null) {
   if (f.app !== "PiLight" && f.app !== "SME-Burn") throw new Error("Not a PiLight project");
   // projects saved before a setting existed get its default
   const fix = (d: Doc): Doc => ({ ...d, layers: d.layers.map((l, i) => makeLayer(i, l)), items: ownIds(d.items) });
@@ -111,7 +112,7 @@ async function loadProjectFile(f: ProjectFile, path: string | null, dirty: boole
   const m = getState().machines.find((x) => x.id === f.machineId);
   resetHistory();
   setPages(pages, f.page ?? "");
-  setState({ projectPath: path, dirty, series: { kind: "idle" }, ...(m ? { machine: m } : {}) });
+  setState({ projectPath: path, projectName: path ? null : name, dirty, series: { kind: "idle" }, ...(m ? { machine: m } : {}) });
 }
 
 // ---------------------------------------------------------------- autosave / recovery, per laser tab
@@ -127,6 +128,7 @@ interface TabSave {
   connKind: ConnKind;
   address: string;
   projectPath: string | null;
+  projectName?: string;
   /** the unsaved work, when there is some */
   project?: ProjectFile;
 }
@@ -151,7 +153,7 @@ function session(unsaved: boolean): Session {
           machineId: ts.machine?.id,
           ...realLink(ts),
           projectPath: ts.projectPath,
-          ...(work ? { project: projectFile() } : {}),
+          ...(work ? { project: projectFile(), ...(ts.projectName ? { projectName: ts.projectName } : {}) } : {}),
         };
       })!,
   );
@@ -287,7 +289,7 @@ export async function offerRecovery() {
   if (unsaved.length) {
     const when = ses.savedAt ? new Date(ses.savedAt).toLocaleString() : "";
     const yes = await ask(
-      t("PiLight closed with unsaved changes to {files} (autosaved {when}). Recover them?", { files: unsaved.map((x) => fileName(x.projectPath)).join(", "), when }),
+      t("PiLight closed with unsaved changes to {files} (autosaved {when}). Recover them?", { files: unsaved.map((x) => x.projectPath ? fileName(x.projectPath) : x.projectName ?? t("Untitled")).join(", "), when }),
       { title: t("Recover unsaved work"), kind: "warning", okLabel: t("Recover"), cancelLabel: t("Discard") },
     );
     if (!yes) for (const x of unsaved) delete x.project;
@@ -315,7 +317,7 @@ export async function offerRecovery() {
     await holdTab(async () => {
       try {
         if (x.project) {
-          await loadProjectFile(x.project, x.projectPath, true);
+          await loadProjectFile(x.project, x.projectPath, true, x.projectName ?? null);
           recovered = true;
         } else if (x.projectPath) {
           await loadProjectFile(JSON.parse(await api.readText(x.projectPath)) as ProjectFile, x.projectPath, false);
@@ -369,7 +371,7 @@ export function openWaitingFiles() {
 /** one file after another, also when more come in meanwhile */
 let opening = Promise.resolve();
 
-async function openProjectFile(path: string) {
+export async function openProjectFile(path: string) {
   // into the tab in front if it's empty, else a new tab (laser tabs); held in front while it loads
   if (!tabForOpening()) return toast(t("Wait until the job has gone to the laser, then open the project."), "info");
   await holdTab(async () => {

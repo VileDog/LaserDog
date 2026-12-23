@@ -25,6 +25,15 @@ export const speedUnitFor = (u: Units, p: { speedTime: SpeedTime | string; speed
   return p.speedTime === "s" || p.speedTime === "min" ? (`${l}/${p.speedTime}` as SpeedUnit) : defaultSpeedUnit(l);
 };
 
+/** What a field's unit can be switched to by clicking it (none: a unit with nothing to switch to, such as % or kHz). */
+export const unitChoices = (unit: string | undefined): string[] => (unit === "mm" ? ["mm", "in"] : unit === "mm/s" ? ["mm/s", "mm/min", "in/s", "in/min"] : []);
+
+/** The units a field shows in: its own picked one if there is one, else the preferences'. */
+export function pickedUnits(unit: string | undefined, picked: string | undefined, u: Units, su: SpeedUnit): { u: Units; su: SpeedUnit } {
+  if (!picked || !unitChoices(unit).includes(picked)) return { u, su };
+  return unit === "mm" ? { u: picked as Units, su } : { u, su: picked as SpeedUnit };
+}
+
 /** "120 mm/s", "7200 mm/min", "4.72 in/s", "283 in/min" for read-only text. */
 export function fmtSpeed(mmPerS: number, su: SpeedUnit): string {
   const v = mmPerS * SPEED_K[su];

@@ -10,8 +10,8 @@ export function PlasmaLayerFields({ layer, up }: { layer: Layer; up: (p: Partial
   return (
     <>
       <div className="grid2">
-        <Num label={t("Cutting speed")} unit="mm/min" value={Math.round(layer.speed * 6000) / 100} min={1} step={50} onChange={(v) => up({ speed: v / 60 })} />
-        <Num label={t("Kerf width")} unit="mm" value={c.kerf} min={0} step={0.1} onChange={(kerf) => set({ kerf })} hint={t("The whole width the torch cuts away. Cuts move over by half of it, so parts come out the size they're drawn")} />
+        <Num label={t("Cutting speed")} unit="mm/s" speedUnit="mm/min" pick="plasma.speed" value={layer.speed} min={1 / 60} step={50 / 60} onChange={(speed) => up({ speed })} />
+        <Num label={t("Kerf width")} unit="mm" pick="plasma.kerf" value={c.kerf} min={0} step={0.1} onChange={(kerf) => set({ kerf })} hint={t("The whole width the torch cuts away. Cuts move over by half of it, so parts come out the size they're drawn")} />
       </div>
       <Select<PlasmaSide>
         label={t("Cut side")}
@@ -21,11 +21,11 @@ export function PlasmaLayerFields({ layer, up }: { layer: Layer; up: (p: Partial
         hint={t("Automatic looks at this layer's own shapes: one inside another is a hole. For holes on a layer of their own, choose Inside")}
       />
       <div className="grid2">
-        <Num label={t("Pierce height")} unit="mm" value={c.pierceHeight} step={0.1} onChange={(pierceHeight) => set({ pierceHeight })} hint={t("Torch height while it pierces, above the sheet")} />
+        <Num label={t("Pierce height")} unit="mm" pick="plasma.pierceHeight" value={c.pierceHeight} step={0.1} onChange={(pierceHeight) => set({ pierceHeight })} hint={t("Torch height while it pierces, above the sheet")} />
         <Num label={t("Pierce delay")} unit="s" value={c.pierceDelay} min={0} step={0.1} onChange={(pierceDelay) => set({ pierceDelay })} hint={t("How long it waits there with the torch on")} />
-        <Num label={t("Cut height")} unit="mm" value={c.cutHeight} step={0.1} onChange={(cutHeight) => set({ cutHeight })} hint={t("Torch height while it cuts")} />
-        <Num label={t("Lead-in")} unit="mm" value={c.leadIn} min={0} step={0.5} onChange={(leadIn) => set({ leadIn })} hint={t("Pierce this far out in the scrap, so the pierce mark stays off the part. 0 = pierce on the line")} />
-        <Num label={t("Overcut")} unit="mm" value={c.overcut} min={0} step={0.5} onChange={(overcut) => set({ overcut })} hint={t("Carry closed cuts past where they started, so the last bit is sure to be through")} />
+        <Num label={t("Cut height")} unit="mm" pick="plasma.cutHeight" value={c.cutHeight} step={0.1} onChange={(cutHeight) => set({ cutHeight })} hint={t("Torch height while it cuts")} />
+        <Num label={t("Lead-in")} unit="mm" pick="plasma.leadIn" value={c.leadIn} min={0} step={0.5} onChange={(leadIn) => set({ leadIn })} hint={t("Pierce this far out in the scrap, so the pierce mark stays off the part. 0 = pierce on the line")} />
+        <Num label={t("Overcut")} unit="mm" pick="plasma.overcut" value={c.overcut} min={0} step={0.5} onChange={(overcut) => set({ overcut })} hint={t("Carry closed cuts past where they started, so the last bit is sure to be through")} />
       </div>
     </>
   );

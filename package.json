@@ -2,7 +2,7 @@
   "name": "pilight",
   "license": "MIT OR Apache-2.0",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -27,6 +27,8 @@
     "test-jobs": "esbuild scripts/test-jobs.ts --bundle --platform=node --format=esm --outfile=target/test-jobs.mjs --log-level=warning && node target/test-jobs.mjs",
     "test-text": "esbuild scripts/test-text.ts --bundle --platform=node --format=esm --outfile=target/test-text.mjs --log-level=warning && node target/test-text.mjs",
     "test-edits": "esbuild scripts/test-edits.ts --bundle --platform=node --format=esm --outfile=target/test-edits.mjs --log-level=warning && node target/test-edits.mjs",
+    "test-contours": "esbuild scripts/test-contours.ts --bundle --platform=node --format=esm --outfile=target/test-contours.mjs --log-level=warning && node target/test-contours.mjs",
+    "test-box": "esbuild scripts/test-box.ts --bundle --platform=node --format=esm --outfile=target/test-box.mjs --log-level=warning && node target/test-box.mjs",
     "test-laser-test": "esbuild scripts/test-laser-test.ts --bundle --platform=node --format=esm --outfile=target/test-laser-test.mjs --log-level=warning && node target/test-laser-test.mjs",
     "test-kept": "esbuild scripts/test-kept.ts --bundle --platform=node --format=esm --outfile=target/test-kept.mjs --log-level=warning && node target/test-kept.mjs",
     "test-sounds": "esbuild scripts/test-sounds.ts --bundle --platform=node --format=esm --outfile=target/test-sounds.mjs --log-level=warning && node target/test-sounds.mjs",

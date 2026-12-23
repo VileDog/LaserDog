@@ -13,12 +13,27 @@ use crate::model::{flatten_nodes, CurveNode, Path, Pt};
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Imported {
-    /// (group name — DXF layer / PDF page —, paths)
-    pub groups: Vec<(String, Vec<Path>)>,
+    /// (group name — DXF layer / PDF page —, paths, their color in the file as `#rrggbb`): a group for each color
+    pub groups: Vec<(String, Vec<Path>, Option<String>)>,
     pub width_mm: f64,
     pub height_mm: f64,
     pub warnings: Vec<String>,
 }
+
+/// A color in the file, 8 bits each of red, green and blue.
+pub type Rgb = [u8; 3];
+
+pub fn hex(c: Rgb) -> String {
+    format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2])
+}
+
+/// From red, green and blue 0 to 1.
+pub fn rgb(r: f64, g: f64, b: f64) -> Rgb {
+    [r, g, b].map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
+}
+
+/// What's drawn, by its group's name and its color.
+pub type Drawn = Vec<(String, Option<Rgb>, Vec<Piece>)>;
 
 /// 2D affine map: x' = a·x + c·y + e,  y' = b·x + d·y + f  (PDF order).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -201,11 +216,11 @@ pub fn to_path(p: &Piece) -> Path {
 
 /// Map raw Y-up pieces (already in mm) to design space: flip Y and move the
 /// artwork's top-left to (0, 0). Returns (groups, width, height).
-pub fn finish(groups: BTreeMap<String, Vec<Piece>>, chain_tol: Option<f64>) -> (Vec<(String, Vec<Path>)>, f64, f64) {
-    let mut gs: Vec<(String, Vec<Piece>)> =
-        groups.into_iter().map(|(k, v)| (k, if let Some(t) = chain_tol { chain(v, t) } else { v })).collect();
+pub fn finish(groups: Drawn, chain_tol: Option<f64>) -> (Vec<(String, Vec<Path>, Option<String>)>, f64, f64) {
+    let mut gs: Drawn =
+        groups.into_iter().map(|(k, c, v)| (k, c, if let Some(t) = chain_tol { chain(v, t) } else { v })).collect();
     let (mut x0, mut y0, mut x1, mut y1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
-    for (_, ps) in &gs {
+    for (_, _, ps) in &gs {
         for p in ps {
             for q in flatten_nodes(&p.nodes, p.closed, 0.05) {
                 x0 = x0.min(q.x);
@@ -219,12 +234,12 @@ pub fn finish(groups: BTreeMap<String, Vec<Piece>>, chain_tol: Option<f64>) -> (
         return (vec![], 0.0, 0.0);
     }
     let t = Affine::new(1.0, 0.0, 0.0, -1.0, -x0, y1);
-    for (_, ps) in &mut gs {
+    for (_, _, ps) in &mut gs {
         for p in ps.iter_mut() {
             p.map(&t);
         }
     }
-    let out = gs.into_iter().filter(|(_, ps)| !ps.is_empty()).map(|(k, ps)| (k, ps.iter().map(to_path).collect())).collect();
+    let out = gs.into_iter().filter(|(_, _, ps)| !ps.is_empty()).map(|(k, c, ps)| (k, ps.iter().map(to_path).collect(), c.map(hex))).collect();
     (out, x1 - x0, y1 - y0)
 }
 

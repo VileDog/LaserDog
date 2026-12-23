@@ -10,13 +10,13 @@ export function BladeLayerFields({ layer, up }: { layer: Layer; up: (p: Partial<
   return (
     <>
       <div className="grid2">
-        <Num label={t("Speed")} unit="mm/s" value={layer.speed} min={0.1} step={10} onChange={(speed) => up({ speed })} />
-        <Num label={t("Blade offset")} unit="mm" value={c.offset} min={0} max={5} step={0.05} onChange={(offset) => set({ offset })} hint={t("How far the blade's tip trails behind its center: 0.25 mm for most 45° blades, 0.5 mm for 60°. Corners get a small swing round them so they come out sharp. 0 for a fixed knife")} />
-        <Num label={t("Overcut")} unit="mm" value={c.overcut} min={0} step={0.5} onChange={(overcut) => set({ overcut })} hint={t("Carry closed shapes on past where they started, so they lift out cleanly")} />
+        <Num label={t("Speed")} unit="mm/s" pick="layer.speed" value={layer.speed} min={0.1} step={10} onChange={(speed) => up({ speed })} />
+        <Num label={t("Blade offset")} unit="mm" pick="blade.offset" value={c.offset} min={0} max={5} step={0.05} onChange={(offset) => set({ offset })} hint={t("How far the blade's tip trails behind its center: 0.25 mm for most 45° blades, 0.5 mm for 60°. Corners get a small swing round them so they come out sharp. 0 for a fixed knife")} />
+        <Num label={t("Overcut")} unit="mm" pick="blade.overcut" value={c.overcut} min={0} step={0.5} onChange={(overcut) => set({ overcut })} hint={t("Carry closed shapes on past where they started, so they lift out cleanly")} />
         <Num label={t("Corner angle")} unit="°" value={c.cornerAngle} min={0} max={180} step={5} onChange={(cornerAngle) => set({ cornerAngle })} hint={t("Corners that turn more than this get the swing for the blade offset; gentler bends and curves are cut straight on")} />
       </div>
       <Toggle label={t("Weeding box")} value={c.weedBox} onChange={(weedBox) => set({ weedBox })} hint={t("Cut a rectangle round this layer's shapes, last, so the vinyl round the design is easy to peel away")} />
-      {c.weedBox && <Num label={t("Weeding box margin")} unit="mm" value={c.weedMargin} min={0} step={1} onChange={(weedMargin) => set({ weedMargin })} hint={t("How far the box is from the shapes")} />}
+      {c.weedBox && <Num label={t("Weeding box margin")} unit="mm" pick="blade.weedMargin" value={c.weedMargin} min={0} step={1} onChange={(weedMargin) => set({ weedMargin })} hint={t("How far the box is from the shapes")} />}
     </>
   );
 }

@@ -70,6 +70,8 @@ export interface AppState {
   generating: boolean;
   genError: string | null;
   projectPath: string | null;
+  /** a design with no project file yet: the name of the LightBurn project it was opened from (`designName`) */
+  projectName: string | null;
   dirty: boolean;
   connected: boolean;
   connKind: ConnKind;
@@ -154,6 +156,9 @@ export interface AppState {
   /** text, shape or barcode open in the Edit… dialog (null = closed) */
   editItemId: string | null;
   nodeRadiusOpen: boolean;
+  shapeOptimizeOpen: boolean;
+  /** Transient geometry for the optimization dialog; never written to the document. */
+  shapePreview: { doc: Doc; items: Map<string, import("./types").Path[]> } | null;
   /** text being typed into on the design (null = none) */
   textEditId: string | null;
   /** the Laser test wizard (null = closed): the laser, or none (one that isn't in PiLight can be recorded too);
@@ -217,6 +222,8 @@ export interface AppState {
   libShape: import("./shapeLibrary").LibType;
   /** selected nodes while editing nodes: "pathIndex:pointIndex" */
   nodeSel: string[];
+  /** Temporary contour review position, cleared when changing pages. */
+  contourReview: { index: number; blockingOnly: boolean } | null;
   snapGrid: boolean;
   /** display units (documents are always mm) */
   units: import("./units").Units;
@@ -337,6 +344,7 @@ let state: AppState = {
   generating: false,
   genError: null,
   projectPath: null,
+  projectName: null,
   dirty: false,
   connected: false,
   connKind: "virtual",
@@ -393,6 +401,8 @@ let state: AppState = {
   imageAdjustId: null,
   editItemId: null,
   nodeRadiusOpen: false,
+  shapeOptimizeOpen: false,
+  shapePreview: null,
   textEditId: null,
   laserTest: null,
   materialTestOpen: false,
@@ -422,6 +432,7 @@ let state: AppState = {
   pdfPicker: null,
   libShape: "heart",
   nodeSel: [],
+  contourReview: null,
   snapGrid: getPrefs().snapGridDefault,
   units: (() => {
     try {
@@ -564,7 +575,7 @@ export function switchPage(id: string) {
   redoStack.splice(0, redoStack.length, ...h.r);
   setState({
     pages: allPages(), pageId: id, doc: target.doc,
-    selection: [], inGroup: null, nodeSel: [], ghosts: [], activeLayerId: target.doc.layers[0]?.id ?? "", output: null,
+    selection: [], inGroup: null, nodeSel: [], contourReview: null, ghosts: [], activeLayerId: target.doc.layers[0]?.id ?? "", output: null,
   });
 }
 
@@ -638,7 +649,7 @@ export function setPages(pages: Page[], activeId: string) {
   pages = pages.map((p) => ({ ...p, doc: withUniqueColors(p.doc) }));
   const active = pages.find((p) => p.id === activeId) ?? pages[0];
   histories.clear();
-  setState({ pages, pageId: active.id, doc: active.doc, selection: [], inGroup: null, nodeSel: [], activeLayerId: active.doc.layers[0]?.id ?? "", output: null });
+  setState({ pages, pageId: active.id, doc: active.doc, selection: [], inGroup: null, nodeSel: [], contourReview: null, activeLayerId: active.doc.layers[0]?.id ?? "", output: null });
 }
 
 // ---------------------------------------------------------------- laser tabs
@@ -651,10 +662,10 @@ export function setPages(pages: Page[], activeId: string) {
  *  app's, whichever tab is in front. */
 export const TAB_KEYS = [
   "doc", "pages", "pageId", "selection", "inGroup", "activeLayerId", "tangentPick", "view", "machine", "output", "outputFor", "generating", "genError",
-  "projectPath", "dirty", "connected", "connKind", "address", "status", "progress", "jobPageId", "console", "simSpeed",
+  "projectPath", "projectName", "dirty", "connected", "connKind", "address", "status", "progress", "jobPageId", "console", "simSpeed",
   "selectedOnly", "outputKey", "frameMode", "framing", "runFrom", "paused", "session", "materialHeight", "heightSet", "heightOk", "measuring", "heightPicking", "headCam",
   "heightTarget", "laserModel", "upload", "seriesCfg", "series", "ghosts", "nodeSel", "textEditId", "imageAdjustId",
-  "editItemId", "nodeRadiusOpen", "pdfPicker", "cameraDevice",
+  "editItemId", "nodeRadiusOpen", "pdfPicker", "cameraDevice", "contourReview",
 ] as const satisfies readonly (keyof AppState)[];
 export type TabKey = (typeof TAB_KEYS)[number];
 export type TabState = Pick<AppState, TabKey>;
@@ -883,10 +894,10 @@ export function removeSubLayer(key: string) {
   );
 }
 
-export function addItems(items: Item[]) {
+export function addItems(items: Item[], layers = state.doc.layers) {
   // new items take the bottom-left anchor unless they bring their own (pasted copies, imported images)
   items = items.map((it) => (it.anchor ? it : { ...it, anchor: DEFAULT_ANCHOR }));
-  commit({ ...state.doc, items: [...state.doc.items, ...items] }, { selection: items.map((i) => i.id) });
+  commit({ ...state.doc, layers, items: [...state.doc.items, ...items] }, { selection: items.map((i) => i.id) });
 }
 
 /** Can this item be clicked, selected or moved? (not on a hidden or locked layer) */
@@ -968,12 +979,12 @@ export function cutLayerFor(kerfOffset: number, name: string): { id: string; lay
   return { id: nl.id, layers: [...layers, nl] };
 }
 
-export function toast(text: string, kind: "info" | "error" = "info") {
+export function toast(text: string, kind: "info" | "error" = "info", ms = kind === "error" ? 6000 : 3000) {
   setState({ toast: { text, kind } });
   const t = state.toast;
   setTimeout(() => {
     if (state.toast === t) setState({ toast: null });
-  }, kind === "error" ? 6000 : 3000);
+  }, ms);
 }
 
 export function log(m: ConsoleMsg) {

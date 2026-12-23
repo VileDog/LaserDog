@@ -376,6 +376,21 @@ const order = () => calls.map((x) => x[0]).filter((x) => /^(start_job|stop_job|f
     setState({ selectedOnly: false, selection: [], doc: plain });
   }
 
+  // a unit picked at the field itself (the user, 2026-12-22)
+  {
+    const U = await import("../src/lib/units");
+    const P = await import("../src/lib/prefs");
+    check(U.pickedUnits("mm", "in", "mm", "mm/s").u === "in" && U.pickedUnits("mm/s", "in/min", "mm", "mm/s").su === "in/min", "a picked unit is used");
+    check(U.pickedUnits("mm", undefined, "in", "in/min").u === "in" && U.pickedUnits("mm", "in/s", "mm", "mm/s").u === "mm", "without one, or with one that doesn't fit, the preferences' is");
+    check(!U.unitChoices("%").length && !U.unitChoices("kHz").length && U.unitChoices("mm/s").length === 4, "only lengths and speeds can switch");
+    P.setFieldUnit("size", "in");
+    P.setFieldUnit("layer.speed", "mm/min");
+    check(JSON.stringify(P.sanitizePrefs(JSON.parse(JSON.stringify(P.getPrefs()))).fieldUnits) === '{"size":"in","layer.speed":"mm/min"}', "picked units are remembered");
+    P.setFieldUnit("size", null);
+    P.setFieldUnit("layer.speed", null);
+    check(!Object.keys(P.getPrefs().fieldUnits).length && !Object.keys(P.sanitizePrefs({ fieldUnits: [1] }).fieldUnits).length, "and forgotten when it's the default again");
+  }
+
   if (failed) {
     console.error(`${failed} of ${checks} job checks failed.`);
     process.exit(1);

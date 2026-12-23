@@ -18,6 +18,7 @@ import { exportArtworkSvg } from "./printAndCut";
 import { chooseLanguage, newProject, openProject, openRecent, requestClose, saveProject } from "./project";
 import { startTangentCircles } from "./tangent";
 import { breakApart, cleanUp, combineSelection, convertToPath, maskImage, ungroupOrBreakApart } from "./shapes";
+import { inspectContours } from "./contours";
 
 // ---------------------------------------------------------------- units
 
@@ -125,6 +126,8 @@ export function handleMenu(id: string) {
     "tools.boxMaker": () => setState({ boxMakerOpen: true }),
     "tools.barcode": () => setState({ barcodeOpen: true }),
     "tools.join": () => cleanUp("join"),
+    "tools.checkContours": inspectContours,
+    "tools.optimizeShapes": () => setState({ shapeOptimizeOpen: true }),
     "tools.mask": maskImage,
     "tools.artLibrary": () => setState({ artLibraryOpen: true }),
     "arrange.breakApart": breakApart,

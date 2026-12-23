@@ -26,6 +26,14 @@ export function unitOf(it: Item, inside = entered()): string | undefined {
   return path[start(path, inside)];
 }
 
+/** The objects a click selects together with others, as part of a group; the rest are picked on their own. */
+export function groupedIds(items: Item[], inside = entered()): Set<string> {
+  const n = new Map<string, number>();
+  const units = items.map((it) => unitOf(it, inside));
+  for (const u of units) if (u) n.set(u, (n.get(u) ?? 0) + 1);
+  return new Set(items.filter((_, i) => units[i] && n.get(units[i]!)! > 1).map((it) => it.id));
+}
+
 /** The groups entered to get to `gid`, the outermost first, itself last; empty when nothing is in it. */
 export function pathTo(items: Item[], gid: string | null): string[] {
   const it = gid ? items.find((i) => isIn(i, gid)) : undefined;

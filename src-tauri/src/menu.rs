@@ -272,6 +272,8 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .separator()
         .item(&item(app, "tools.offset", &tr("Offset Shapes…"), Some("CmdOrCtrl+Shift+O"))?)
         .item(&item(app, "tools.join", &tr("Auto-join Shapes"), None)?)
+        .item(&item(app, "tools.checkContours", &tr("Check Contours…"), None)?)
+        .item(&item(app, "tools.optimizeShapes", &tr("Optimize Shapes…"), None)?)
         .item(&item(app, "tools.dedupe", &tr("Delete Duplicates"), None)?)
         .item(&item(app, "tools.array", &tr("Grid / Circular Array…"), None)?)
         .item(&item(app, "tools.tangent", &tr("Tangent Circles"), None)?)

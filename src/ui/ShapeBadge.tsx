@@ -67,7 +67,7 @@ export function ShapeBadge({ view }: { view: View }) {
         <FloatPanel anchor={badge} onClose={() => setOpen(false)} className="text-options shape-options">
           <div className="shape-fields">
             {fields.radius && (
-              <Num label={t("Corner radius")} unit="mm" value={it.shape.radius} min={0} step={0.5} onChange={(radius) => updateShape(it.id, { radius })} />
+                <Num label={t("Corner radius")} unit="mm" pick="shape.radius" value={it.shape.radius} min={0} step={0.5} onChange={(radius) => updateShape(it.id, { radius })} />
             )}
             {fields.count && (
               <Num

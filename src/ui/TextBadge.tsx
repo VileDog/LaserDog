@@ -10,7 +10,7 @@ import { itemBox } from "../lib/geom";
 import { isPathText, type PathText } from "../lib/pathText";
 import { isNodeTool, setState, useStore } from "../lib/store";
 import type { TextSpec, VectorItem } from "../lib/types";
-import { Num, Segmented, Toggle } from "./fields";
+import { inPopList, Num, Segmented, Toggle } from "./fields";
 import { FontPicker } from "./FontPicker";
 import { VariableTextBox } from "./VariableText";
 import { t } from "../lib/i18n";
@@ -86,7 +86,7 @@ export function FloatPanel({ anchor, onClose, clearOf, className, children, onMo
     if (!onClose) return;
     const down = (e: PointerEvent) => {
       const t = e.target as Node;
-      if (!pop.current?.contains(t) && !anchor.current?.contains(t)) onClose();
+      if (!inPopList(t) && !pop.current?.contains(t) && !anchor.current?.contains(t)) onClose();
     };
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("pointerdown", down, true);
@@ -137,9 +137,9 @@ export function PathBadge({ view }: { view: View }) {
       {path && (
         <FloatPanel anchor={badge} clearOf={clearOf()} className="text-options">
           <div className="grid2">
-            <Num label={t("Slide")} unit="mm" value={o.offset} step={1} onChange={(offset) => apply({ offset })} hint={t("Move the text along the curve")} />
-            <Num label={t("Offset")} unit="mm" value={o.lift} step={0.5} onChange={(lift) => apply({ lift })} hint={t("Gap between the curve and the baseline")} />
-            <Num label={t("Letter spacing")} unit="mm" value={o.spacing} step={0.1} onChange={(spacing) => apply({ spacing })} hint={t("Extra space between letters (negative tightens)")} />
+            <Num label={t("Slide")} unit="mm" pick="text.path" value={o.offset} step={1} onChange={(offset) => apply({ offset })} hint={t("Move the text along the curve")} />
+            <Num label={t("Offset")} unit="mm" pick="text.path" value={o.lift} step={0.5} onChange={(lift) => apply({ lift })} hint={t("Gap between the curve and the baseline")} />
+            <Num label={t("Letter spacing")} unit="mm" pick="text.spacing" value={o.spacing} step={0.1} onChange={(spacing) => apply({ spacing })} hint={t("Extra space between letters (negative tightens)")} />
             <div style={{ paddingTop: 14 }}>
               <Toggle label={t("Flip to other side")} value={o.flip} onChange={(flip) => apply({ flip })} hint={t("On a circle: inside, along the bottom")} />
             </div>
@@ -183,7 +183,7 @@ function TextOptions({ it, anchor, onClose }: { it: VectorItem; anchor: React.Re
         </div>
       )}
       <div className="grid2">
-        <Num label={t("Size")} unit="mm" value={s.size} min={1} step={1} onChange={(size) => apply({ size })} hint={t("Height of the text")} />
+        <Num label={t("Size")} unit="mm" pick="text.size" value={s.size} min={1} step={1} onChange={(size) => apply({ size })} hint={t("Height of the text")} />
         <div className="field">
           <span className="field-label">{t("Style")}</span>
           <div className="row text-options-btns">
@@ -198,7 +198,7 @@ function TextOptions({ it, anchor, onClose }: { it: VectorItem; anchor: React.Re
           </div>
         </div>
         {!s.onPath && <>
-          <Num label={t("Letter spacing")} unit="mm" value={s.letterSpacing ?? 0} step={0.1} onChange={(letterSpacing) => apply({ letterSpacing })} hint={t("Extra space between letters (negative tightens)")} />
+          <Num label={t("Letter spacing")} unit="mm" pick="text.spacing" value={s.letterSpacing ?? 0} step={0.1} onChange={(letterSpacing) => apply({ letterSpacing })} hint={t("Extra space between letters (negative tightens)")} />
           <Num label={vert ? t("Column spacing") : t("Line spacing")} value={s.lineSpacing ?? 1.2} min={0.5} max={5} step={0.1} onChange={(lineSpacing) => apply({ lineSpacing })} hint={vert ? t("Distance between columns, as a multiple of the text size") : t("Distance between lines, as a multiple of the text size")} />
         </>}
       </div>

@@ -35,7 +35,7 @@ export function OffsetForm({ done, buttonClass = "btn small primary" }: { done: 
         ["in", t("Inward"), t("Smaller than the shape; holes get bigger")],
         ["both", t("Both"), t("One outline on each side of the shape")],
       ]} />
-      <Num label={t("Distance")} unit="mm" value={v.distance} min={0.01} step={0.1} onChange={(distance) => set({ distance })} onTyping={setTyping} />
+      <Num label={t("Distance")} unit="mm" pick="offset.distance" value={v.distance} min={0.01} step={0.1} onChange={(distance) => set({ distance })} onTyping={setTyping} />
       <div className="field">
         <span className="field-label">{t("Corners")}</span>
         <Segmented value={v.corners} onChange={(corners) => set({ corners })} options={[
