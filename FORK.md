@@ -1,52 +1,19 @@
-# LaserDog
+# LaserDog development
 
-LaserDog is a desktop laser design application developed by VileDog Labs.
+LaserDog is maintained by VileDog Labs and derives from [PiLight](https://github.com/stevemakeseverything/PiLight). The source history and original license notices are retained.
 
-This project is derived from [PiLight](https://github.com/stevemakeseverything/PiLight).
-The original source history and license notices are retained.
+## Building on Windows
 
-## Repository
+Install Node.js with npm, Rust with the MSVC toolchain, and Visual Studio C++ Build Tools. Run `npm ci` from the repository root. Use `npm run app` for development or `npm run tauri build -- --bundles nsis` for a Windows installer.
 
-The local development branch is `project/development`. The `upstream` remote
-points to the original PiLight repository.
+## Tests
 
-To review upstream changes, run `git fetch upstream` and inspect
-`git log --oneline HEAD..upstream/main`. Merge or cherry-pick changes after
-reviewing them and testing the resulting build.
+Run `npm run build` for the frontend production build. Useful automated checks include `npm run test-contours`, `npm run test-edits`, `npm run test-tabs`, `npm run test-box` and `npm run test-jobs`. Run `cargo test -p pilight-core --test import` for vector import tests.
 
-## Local changes
+## Upstream changes
 
-- Remember the last text style across application launches.
-- Add a finer metric grid and configurable grid color.
-- Round selected nodes with a specified radius.
-- Save projects when closing a tab or the application.
-- Read native font outlines and optionally optimize text contours.
-- Open and import multi-page LightBurn 2.2 projects.
-- Start new objects with a bottom-left anchor.
-
-## PiLight 0.33.0 review
-
-The upstream changes through `6aa31fd` were reviewed individually. LaserDog
-adapted the tab-save dialog, image-layer click and naming fixes, and keyboard
-layout handling. The native font and selected-node implementations remain in
-place.
-
-LightBurn page import, persistent text settings and bottom-left default
-anchors have been adapted. Cove corners remain a possible future feature.
-The grid's zoom-dependent visibility is also worth comparing with LaserDog's
-grid colors.
-
-The inherited PiLight release feed is not used by the LaserDog update dialog.
-Configure a LaserDog release feed when publishing releases is ready.
-
-## Build on Windows
-
-Install Node.js, Rust with the MSVC toolchain, and Visual Studio C++ Build Tools.
-From the repository root, run `npm ci`, then
-`npm run tauri build -- --bundles nsis`.
+The `upstream` remote, when configured, points to PiLight. Review upstream changes before selectively adapting them to LaserDog. The 0.5.0 release incorporates compatible editor and import changes from PiLight 0.34.0. Device-controller changes were deferred for separate validation.
 
 ## Distribution
 
-PiLight is available under MIT or Apache-2.0. Keep the applicable license
-text and copyright notices with distributions. Check the licenses of bundled
-third-party assets and dependencies before publishing.
+See [release notes](docs/releases/0.5.0.md), [third-party notices](THIRD_PARTY_NOTICES.md) and the [MIT](LICENSE-MIT) and [Apache-2.0](LICENSE-APACHE) licenses. Confirm rights for separately sourced artwork before public distribution.
