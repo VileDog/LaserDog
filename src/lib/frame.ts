@@ -6,6 +6,14 @@ import { workArea } from "./workArea";
  *  more than this would burn, so the field stops here. */
 export const FRAME_POWER_MAX = 5;
 
+/** A tiny closed path keeps a galvo card's low-power pointer visible without tracing an actual outline. */
+export function redDotFrame(m: Machine): { path: [number, number][]; machine: Machine } {
+  const r = 0.1, x = m.bedW / 2, y = m.bedH / 2;
+  const machine: Machine = { ...m, rotary: { ...m.rotary, enabled: false } };
+  if (machine.galvo) machine.galvo = { ...machine.galvo, frameSpeed: 50 };
+  return { path: [[x - r, y], [x, y - r], [x + r, y], [x, y + r], [x - r, y]], machine };
+}
+
 /** the low-power frame's power, in % of full power (1 % unless set; never above FRAME_POWER_MAX) */
 export function framePowerPct(m: Machine): number {
   const p = m.framePower;

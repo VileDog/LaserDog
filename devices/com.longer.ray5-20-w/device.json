@@ -1,11 +1,12 @@
 {
   "pidev": 1,
   "id": "com.longer.ray5-20-w",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "Longer",
   "model": "Ray5 20 W",
   "author": "PiLight",
   "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
+  "verified": true,
   "laser": { "kind": "diode", "motion": "gantry", "watts": [20], "workArea": { "x": 400, "y": 365 } },
   "driver": { "id": "grbl" },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }

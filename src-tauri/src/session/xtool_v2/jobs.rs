@@ -170,12 +170,15 @@ impl XtoolV2 {
 
     /// P3: the laser-off frame xTool Studio sends, ready for the laser's button until Stop. The bed stays where it is, as
     /// Studio's does (it asks for the position first), so a wrong material height can't raise the material into the head.
-    fn send_p3_frame(&mut self, h: &Host, path: &[(f64, f64)], machine: &Machine) {
+    /// Only if a photo lowered it does it go back up to where it was (`frame_lift`).
+    fn send_p3_frame(&mut self, h: &Host, path: &[(f64, f64)], machine: &Machine, thickness: f64) {
         use pilight_core::xtool_p3 as p3;
         self.gs_stop_sent = false;
+        let (before, focus) = (self.lift_before_photo, p3::lift_for_height(p3::job_height(thickness, self.measured_lift)));
         let client = &mut self.client;
         let mut send = || -> Result<bool, String> {
             let (_, _, v) = client.p3_coord()?;
+            let v = p3::frame_lift(v, before, focus);
             let (g, held) = p3::p3_frame_gcode(path, machine, v)?;
             client.p3_send_frame(&g)?;
             Ok(held)
@@ -206,7 +209,7 @@ impl XtoolV2 {
             return;
         }
         if self.gs && self.option("jobFormat") == "gcode" && self.option("jobStart") != "upload" {
-            self.send_p3_frame(h, path, machine);
+            self.send_p3_frame(h, &shapes.concat(), machine, thickness);
             return;
         }
         if self.gs && (machine.motion == pilight_core::machine::Motion::Gantry || self.option("jobFormat") == "gcode") {

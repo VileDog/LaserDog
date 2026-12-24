@@ -1,11 +1,12 @@
 {
   "pidev": 1,
   "id": "com.twotrees.tts-55-pro-tts-10-pro-plus-extension-kit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "TwoTrees",
   "model": "TTS-55 Pro / TTS-10 Pro + extension kit",
   "author": "PiLight",
   "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
+  "verified": true,
   "laser": { "kind": "diode", "motion": "gantry", "watts": [5.5, 10], "workArea": { "x": 600, "y": 600 } },
   "driver": { "id": "grbl" },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }

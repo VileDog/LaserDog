@@ -190,7 +190,7 @@ impl Session_ {
         match (&self.job, state) {
             (Job::Ready { est_ms, .. } | Job::Unsure { est_ms }, 3 | 5 | 6) => {
                 let est = *est_ms;
-                h.console("info", "The button was pressed: the laser is getting ready…".into());
+                h.console("info", "The button was pressed: the laser is getting ready. It takes about 30 seconds before it starts; don't press the button again.".into());
                 self.job = Job::Preparing { since: Instant::now(), est_ms: est };
             }
             (Job::Unsure { .. }, 4) => {

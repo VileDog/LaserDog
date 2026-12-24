@@ -67,6 +67,8 @@ closePane("console"); showPane("console");
 check(placeOf(getLayout(), "console") === "top", "the Console reopens at the top");
 closePane("job"); showPane("job");
 check(placeOf(getLayout(), "job") === "bottom", "the Job panel reopens at the bottom");
+showPane("printcut");
+check(placeOf(getLayout(), "printcut") === "top" && getLayout().top.active === "printcut", "Print & Cut opens at the top");
 
 console.log(failed ? `${failed} of ${checks} dock checks failed` : `${checks} dock checks passed`);
 process.exit(failed ? 1 : 0);

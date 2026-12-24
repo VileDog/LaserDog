@@ -1,0 +1,24 @@
+{
+  "pidev": 1,
+  "id": "com.hansmaker.f1-pro",
+  "version": "1.0.0",
+  "manufacturer": "Hansmaker",
+  "model": "F1 Pro",
+  "author": "PiLight",
+  "about": "20 W fiber galvo, set up as a BSL card. Copy the Galvo 1 and Galvo 2 numbers from the black card that came with the laser into Laser Settings. Not tried with PiLight yet: frame first to check nothing comes out mirrored, then start low, on scrap.",
+  "laser": { "kind": "fiber", "motion": "galvo", "watts": [20] },
+  "driver": {
+    "id": "bsl",
+    "settings": {
+      "galvo2IsX": true,
+      "galvo1": { "reverse": true, "scale": 100, "bulge": 1, "skew": 1, "trapezoid": 1 },
+      "galvo2": { "reverse": true, "scale": 100, "bulge": 1, "skew": 1, "trapezoid": 1 }
+    }
+  },
+  "connect": { "start": "usb", "usb": {} },
+  "layerFields": { "ranges": { "frequency": { "min": 5, "max": 150 }, "speed": { "max": 10000 } } },
+  "variants": [
+    { "id": "110", "label": "110 mm lens", "default": true, "set": { "laser.workArea": { "x": 110, "y": 110 } } },
+    { "id": "175", "label": "175 mm lens", "set": { "laser.workArea": { "x": 175, "y": 175 } } }
+  ]
+}

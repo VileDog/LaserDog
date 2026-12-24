@@ -65,7 +65,7 @@ export function giveBack(fresh: Machine, old: Machine): Machine {
     rotary: old.rotary ? { ...fresh.rotary, ...old.rotary, enabled: false } : fresh.rotary,
     macros: old.macros ?? fresh.macros,
     testPresets: old.testPresets ?? fresh.testPresets,
-    jobDone: old.jobDone, worksSent: old.worksSent,
+    jobDone: old.jobDone, worksSent: old.worksSent, printCut: old.printCut,
   };
   if (fresh.motion === "galvo" && old.galvo) {
     // a lens calibration only holds with the work area, mirrors and lens it was made with (`calBasis`): all or nothing

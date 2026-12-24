@@ -3,7 +3,8 @@
 import { t as tr } from "./i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { api, events, type XtoolPhoto } from "./api";
-import { applyH, distort, invert3, sameShape, undistort, warpToBed, type CameraCalib } from "./camera";
+import { applyH, bedToImage, distort, invert3, sameShape, undistort, warpToBed, type CameraCalib } from "./camera";
+import { brightness, type BedPicture } from "./findMarks";
 import { X1_TARGET_COUNT, x1CalibAt, x1ModelFromBlobs, type Blob, type DotSeen } from "./xcamAlign";
 import type { Pt } from "./types";
 import { getState, inTab, setState, tabLocal, toast } from "./store";
@@ -236,10 +237,12 @@ export async function refreshXtoolField(): Promise<string> {
   // up to 2 minutes for the lid to be opened (P3), then the photo itself
   const result = once<XtoolPhoto>((f) => events.photo((p) => { if (p.camera === "field") f(p); }), 200_000, { camera: "field", path: null, error: tr("The laser didn't send a photo (timed out)."), blobs: [] });
   // the P3 straightens its photo for the material's thickness
-  await api.xtoolCameraSnap(getState().session, "main", getState().materialHeight || 0);
+  const height = getState().materialHeight || 0;
+  await api.xtoolCameraSnap(getState().session, "main", height);
   const r = await result;
   if (!r.path) throw new Error(r.error ?? tr("No photo."));
   const img = await decodePhoto(r.path);
+  heightAt.set(img, height);
   const ppm = img.naturalWidth / m.bedW; // the photo covers the field exactly
   const old = getState().cameraCalibs[m.id];
   const calib: CameraCalib = {
@@ -415,6 +418,42 @@ export function photoMapping(): { frame: ImageData; toBed: (px: Pt) => Pt; toPx:
     toBed: (px) => applyH(c.h, undistort(px, k1, c.imageW, c.imageH, k2, k3)),
     toPx: (bed) => distort(applyH(c.hInv, bed), k1, c.imageW, c.imageH, k2, k3),
   };
+}
+
+/** The photo laid flat on the bed, as sharp as it was taken: to look for something in it. Null without a photo. */
+export function bedPicture(): BedPicture | null {
+  const c = effectiveCalib(), m = getState().machine, frame = grabFrame();
+  if (!c || !m || !frame) return null;
+  const a = bedToImage(c, { x: m.bedW / 2, y: m.bedH / 2 }), b = bedToImage(c, { x: m.bedW / 2 + 1, y: m.bedH / 2 });
+  const own = Math.hypot(b.x - a.x, b.y - a.y) * (frame.width / c.imageW);
+  // no more pixels than the photo has, nor than can be searched in a few seconds
+  const ppm = Math.min(own, Math.sqrt(8e6 / (m.bedW * m.bedH)));
+  return brightness(warpToBed(frame, c, m.bedW, m.bedH, ppm), ppm);
+}
+
+/** the material height each of the laser's own photos was taken for */
+const heightAt = new WeakMap<HTMLElement, number>();
+/** photos of a print that has been taken off the bed since (Print & Cut's Next Print) */
+const before = new WeakSet<HTMLElement>();
+/** What's on the bed changes now: the photo doesn't show it any more. */
+export function photoIsOld() {
+  const el = sourceElement();
+  if (el && isStill(getState().cameraDevice)) before.add(el);
+}
+
+/** There's a photo that shows what's on this laser's bed (each new one is drawn: `cameraFrameSeq`). */
+export function hasBedPhoto(): boolean {
+  const el = overlay && currentCalib() ? sourceElement() : null;
+  if (!el || before.has(el)) return false;
+  // the P3 straightens each photo for the material height: measured since, the old one is a little off
+  const at = heightAt.get(el), s = getState();
+  return at == null || Math.abs(at - s.materialHeight) < 0.2 || s.machine?.options?.camera !== "lidOpen";
+}
+
+/** A photo can be taken now: by the laser's own camera over the network, or by a camera over the bed that's lined up. */
+export function cameraReady(s: ReturnType<typeof getState>): boolean {
+  const kind = capsFor(s.machine).camera, calib = s.machine ? s.cameraCalibs[s.machine.id] : undefined, tools = s.connected && !!linkCaps(s).tools;
+  return kind === "field" ? tools : kind === "head" ? tools && !!calib?.x1 : !!calib;
 }
 
 /** Take a new picture with the laser's camera (its own straightened photo, the X1's, or the camera over the bed) and

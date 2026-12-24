@@ -1,0 +1,117 @@
+{
+  "pidev": 1,
+  "id": "com.commarker.omni-xe",
+  "version": "1.0.1",
+  "manufacturer": "ComMarker",
+  "model": "Omni XE",
+  "author": "PiLight",
+  "app": "ComMarker Studio",
+  "about": "The open-frame Omni X: a UV galvo with a fixed-power source (speed and frequency set the mark), on a BSL card. Settings from ComMarker's manual. The 250 mm lens is confirmed by an owner.",
+  "laser": {
+    "kind": "uv",
+    "motion": "galvo",
+    "watts": [
+      6,
+      12
+    ]
+  },
+  "driver": {
+    "id": "bsl",
+    "settings": {
+      "galvo2IsX": true,
+      "frameSpeed": 4000,
+      "qPulse": true
+    }
+  },
+  "connect": {
+    "start": "usb",
+    "usb": {}
+  },
+  "layerFields": {
+    "hide": [
+      "power"
+    ],
+    "ranges": {
+      "frequency": {
+        "min": 20,
+        "max": 200
+      },
+      "qPulse": {
+        "min": 1,
+        "max": 50
+      }
+    }
+  },
+  "variants": [
+    {
+      "id": "70",
+      "label": "70 mm lens",
+      "default": true,
+      "set": {
+        "laser.workArea": {
+          "x": 70,
+          "y": 70
+        },
+        "corrections.lens": {
+          "fieldSize": 80
+        }
+      },
+      "materials": "70"
+    },
+    {
+      "id": "150",
+      "label": "150 mm lens",
+      "set": {
+        "laser.workArea": {
+          "x": 150,
+          "y": 150
+        },
+        "corrections.lens": {
+          "fieldSize": 165
+        }
+      },
+      "materials": "150"
+    },
+    {
+      "id": "250",
+      "label": "250 mm lens",
+      "verified": true,
+      "set": {
+        "laser.workArea": {
+          "x": 250,
+          "y": 250
+        },
+        "corrections.lens": {
+          "fieldSize": 275
+        },
+        "laser.watts": [
+          12
+        ]
+      },
+      "materials": "250"
+    }
+  ],
+  "materials": {
+    "sets": {
+      "70": {
+        "source": "ComMarker's settings sheet (PDF) for the 70 mm lens",
+        "byWatts": {
+          "6": "materials/70-6W.json",
+          "12": "materials/70-12W.json"
+        }
+      },
+      "150": {
+        "source": "ComMarker's settings sheet (PDF) for the 150 mm lens",
+        "byWatts": {
+          "6": "materials/150-6W.json"
+        }
+      },
+      "250": {
+        "source": "ComMarker's settings sheet (PDF) for the 250 mm lens",
+        "byWatts": {
+          "12": "materials/250-12W.json"
+        }
+      }
+    }
+  }
+}

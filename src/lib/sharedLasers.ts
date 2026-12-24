@@ -47,6 +47,7 @@ export function shareLaser(m: Machine, maker: string, model: string, usb?: Share
   const machine: Partial<Machine> = { ...rest, maker: maker.trim(), model: model.trim() };
   delete (machine as Record<string, unknown>).virtualLaser;
   delete (machine as Record<string, unknown>).simulator;
+  delete (machine as Record<string, unknown>).printCut;
   // its stamps of its device file's values only matter on this computer
   delete (machine as Record<string, unknown>).deviceBase;
   let lensCorrections: string | undefined;

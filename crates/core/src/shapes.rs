@@ -356,6 +356,26 @@ pub fn offset_items(items: &[Vec<Path>], o: &OffsetOptions) -> OffsetResult {
     OffsetResult { items, has_inner }
 }
 
+/// One cut line round everything these objects cover, `distance` mm outside their edge (negative: inside; 0: on it), for
+/// Print & Cut. Objects that touch, or whose lines would cross, are cut out together. `holes`: cut the holes inside too.
+pub fn cut_line(items: &[Vec<Path>], distance: f64, corners: Corners, holes: bool) -> Vec<Path> {
+    let edges = |ps: Vec<Path>| if holes { ps } else { outer_edges(&ps) };
+    let joined = edges(if holes { boolean(items, BoolOp::Union) } else { items.concat() });
+    let tidy = |ps: Vec<Path>| -> Vec<Path> {
+        ps.into_iter()
+            .map(|p| Path::new(rdp_closed(&p.pts, OFFSET_TOL), true))
+            .filter(|p| p.pts.len() >= 3 && polygon_area(&p.pts).abs() > 1e-4)
+            .collect()
+    };
+    if distance.abs() < 1e-6 {
+        return tidy(joined);
+    }
+    let o = OffsetOptions { distance: distance.abs(), outward: distance > 0.0, inward: distance < 0.0, corners, outer_only: false };
+    let r = offset_items(&[joined], &o).items.remove(0);
+    // lines that meet round a gap would leave the gap as a hole
+    tidy(edges(if distance > 0.0 { r.outward } else { r.inward }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -365,6 +385,30 @@ mod tests {
     }
     fn area(p: &[Path]) -> f64 {
         p.iter().map(|q| polygon_area(&q.pts)).sum::<f64>().abs()
+    }
+
+    #[test]
+    fn cut_line_goes_round_everything() {
+        let two = [vec![sq(0.0, 0.0, 10.0)], vec![sq(12.0, 0.0, 10.0)]];
+        // on the edge: each its own; 2 mm out they meet and become one
+        assert_eq!(cut_line(&two, 0.0, Corners::Round, false).len(), 2);
+        assert!((area(&cut_line(&two, 0.0, Corners::Round, false)) - 200.0).abs() < 1e-6);
+        let one = cut_line(&two, 2.0, Corners::Sharp, false);
+        assert_eq!(one.len(), 1);
+        assert!((area(&one) - 26.0 * 14.0).abs() < 0.1, "{}", area(&one));
+        // inside: 1 mm in on every side
+        assert!((area(&cut_line(&two, -1.0, Corners::Sharp, false)) - 128.0).abs() < 0.1);
+        assert!(cut_line(&two, -6.0, Corners::Sharp, false).is_empty());
+        // a ring: its hole only when asked for, and shapes round a gap leave no line in it
+        let ring = [vec![sq(0.0, 0.0, 20.0), sq(5.0, 5.0, 10.0)]];
+        assert_eq!(cut_line(&ring, 1.0, Corners::Round, false).len(), 1);
+        assert_eq!(cut_line(&ring, 1.0, Corners::Round, true).len(), 2);
+        assert_eq!(cut_line(&ring, 0.0, Corners::Round, true).len(), 2);
+        let r = |x: f64, y: f64, w: f64, h: f64| vec![Path::new(vec![Pt::new(x, y), Pt::new(x + w, y), Pt::new(x + w, y + h), Pt::new(x, y + h)], true)];
+        let frame = [r(0.0, 0.0, 30.0, 4.0), r(0.0, 26.0, 30.0, 4.0), r(0.0, 5.0, 4.0, 20.0), r(26.0, 5.0, 4.0, 20.0)];
+        assert_eq!(cut_line(&frame, 1.0, Corners::Round, false).len(), 1);
+        // open lines have no inside to cut round
+        assert!(cut_line(&[vec![Path::new(vec![Pt::new(0.0, 0.0), Pt::new(5.0, 5.0)], false)]], 1.0, Corners::Round, false).is_empty());
     }
 
     #[test]

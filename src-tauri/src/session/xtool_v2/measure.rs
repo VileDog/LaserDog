@@ -43,6 +43,7 @@ impl XtoolV2 {
         };
         let r = measure();
         self.measured_lift = r.as_ref().ok().copied();
+        self.lift_before_photo = None;
         let _ = self.client.p3_ir(false);
         let _ = self.client.p3_head_to(0.0, 0.0);
         match r {

@@ -31,10 +31,13 @@ export function measureText(a: Pt, b: Pt, u: Units) {
 }
 import { addItems, commit, getState, inBurnOrder, packedPiece, packedPreview, packedSheets, pickable, shown, isNodeTool, layerFor, newId, preview, pushHistory, setState, toast as toastMsg, useStore } from "../lib/store";
 import { headOnDesign, jobOrigin } from "../lib/frame";
+import { placeOf, useDock } from "../lib/dock";
+import { marksOf, runFor } from "../lib/printCut";
 import { wheelAction } from "../lib/wheel";
 import { shownPaths, withoutShownPaths } from "../lib/pathText";
 import { closestOnSeg, distSeg, hitDist, imageCorners, itemBox, touchesBox, pathSpec, rotateAbout, scaleAbout, shapePath, shapePaths, translate, unionBox } from "../lib/geom";
-import { addTangentCircle, canMeasureHeight, measureMaterial, stopTangentCircles, tangentAt } from "../lib/actions";
+import { addTangentCircle, canMeasureHeight, markClicked, measureMaterial, stopTangentCircles, tangentAt } from "../lib/actions";
+import { drawnPath, movedFrom } from "../lib/drawPath";
 import { imageLook, pruneLooks, seeThrough } from "../lib/imageLook";
 import { groupedIds, isIn, levelOf, pathTo, unitOf } from "../lib/groups";
 import { useLengthUnit } from "./fields";
@@ -97,6 +100,8 @@ export function DesignCanvas() {
   // that), but while a job runs only on the page it was started from
   const headHere = useStore((s) => !s.progress?.running || s.jobPageId === s.pageId);
   const origin = useMemo(() => (machine ? jobOrigin(withoutShownPaths(doc), machine) : null), [doc, machine]);
+  // Print & Cut's two marks are numbered while its pane is open
+  const printCut = placeOf(useDock(), "printcut") != null;
   const ownFocus = useStore((s) => canMeasureHeight(s));
   const heightTarget = useStore((s) => s.heightTarget);
   const measuring = useStore((s) => s.measuring);
@@ -104,6 +109,9 @@ export function DesignCanvas() {
   const picking = useStore((s) => s.heightPicking);
   // head camera: after "Look at a spot" a target follows the mouse; a click sends the head there
   const looking = useStore((s) => s.headCam.picking);
+  // Print & Cut: the next click shows a printed mark in the photo; and where the marks were found
+  const markPicking = useStore((s) => s.markPicking);
+  const printRun = useStore((s) => s.printCut);
   const materialHeight = useStore((s) => s.materialHeight);
   const sides = useStore((s) => s.polygonSides);
   const [view, setViewRaw] = useState({ scale: 2, ox: 40, oy: 40 });
@@ -350,9 +358,13 @@ export function DesignCanvas() {
   useEffect(() => {
     const c = ref.current!;
     const dpr = window.devicePixelRatio || 1;
-    c.width = size.w * dpr;
-    c.height = size.h * dpr;
     const ctx = c.getContext("2d")!;
+    // a new size makes a new, blank canvas, which can show for a moment: only when it did change (PiLight#165)
+    const cw = Math.floor(size.w * dpr), ch = Math.floor(size.h * dpr);
+    if (c.width !== cw || c.height !== ch || !ctx.reset) {
+      c.width = cw;
+      c.height = ch;
+    } else ctx.reset();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const css = getComputedStyle(document.documentElement);
     const col = (n: string) => css.getPropertyValue(n).trim();
@@ -484,13 +496,14 @@ export function DesignCanvas() {
     const layers = new Map(doc.layers.map((l) => [l.id, l]));
     pruneLooks(new Set(doc.items.map((i) => i.id)));
     const textPaths = shownPaths(doc);
-    const outline = (l: Layer | undefined, it: Item) => {
-      ctx.strokeStyle = l?.color ?? "#888";
-      ctx.lineWidth = 1.25;
-      // what never runs draws dashed, so it reads as a guide: tool layers, and a text's path being edited
-      if (l?.mode === "tool" || textPaths.has(it.id)) ctx.setLineDash([5, 4]);
-      ctx.stroke();
+    /** draw with the object's outline (in mm): widths and dashes in `f` are divided by `s` to come out in pixels */
+    const inMm = (it: VectorItem, f: (p: Path2D) => void) => {
+      const d = drawnPath(it.paths);
+      ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (view.ox + d.dx * s), dpr * (view.oy + d.dy * s));
+      f(d.path);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.setLineDash([]);
+      ctx.lineWidth = 1.25;
     };
     const drawPath = (p: Path) => {
       const ns = p.nodes;
@@ -512,6 +525,13 @@ export function DesignCanvas() {
       ctx.beginPath();
       for (const p of it.paths) drawPath(p);
     };
+    const outline = (l: Layer | undefined, it: VectorItem) => inMm(it, (p) => {
+      ctx.strokeStyle = l?.color ?? "#888";
+      ctx.lineWidth = 1.25 / s;
+      // what never runs draws dashed, so it reads as a guide: tool layers, and a text's path being edited
+      if (l?.mode === "tool" || textPaths.has(it.id)) ctx.setLineDash([5 / s, 4 / s]);
+      ctx.stroke(p);
+    });
     const ordered = inBurnOrder(drawn);
     const overlaps = (a: BBox, b: BBox) => a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
     // a picture gets a box only while it's selected (round every picture it's a distraction: the user, 2026-12-22), and
@@ -568,11 +588,11 @@ export function DesignCanvas() {
         }
         ctx.restore();
       } else {
-        trace(it);
-        if ((l?.mode === "fill" || l?.mode === "image") && !textPaths.has(it.id)) {
-          ctx.fillStyle = color + "55";
-          ctx.fill("evenodd");
-        }
+        if ((l?.mode === "fill" || l?.mode === "image") && !textPaths.has(it.id))
+          inMm(it, (p) => {
+            ctx.fillStyle = color + "55";
+            ctx.fill(p, "evenodd");
+          });
         outline(l, it);
       }
     }
@@ -583,7 +603,6 @@ export function DesignCanvas() {
       const b = itemBox(it);
       if (!ordered.some((o, j) => j > i && o.kind === "image" && !layers.get(o.layerId)?.hidden && overlaps(itemBox(o), b))) continue;
       ctx.globalAlpha = (l && !l.enabled ? 0.3 : 1) * (fading.has(it.id) || outside.has(it.id) ? 0.25 : 1);
-      trace(it);
       outline(l, it);
     }
     ctx.globalAlpha = 1;
@@ -610,16 +629,16 @@ export function DesignCanvas() {
       for (const it of ordered) {
         const l = layers.get(it.layerId);
         if (!chosen.has(it.id) || l?.hidden) continue;
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha = 0.4;
         if (it.kind === "image") {
           if (!boxed.has(it.id)) continue;
+          ctx.lineWidth = 5;
           ctx.beginPath();
           imageCorners(it).map(toPx).forEach((v, i) => (i ? ctx.lineTo(v.x, v.y) : ctx.moveTo(v.x, v.y)));
           ctx.closePath();
-        } else trace(it);
-        ctx.strokeStyle = accent;
-        ctx.globalAlpha = 0.4;
-        ctx.lineWidth = 5;
-        ctx.stroke();
+          ctx.stroke();
+        } else inMm(it, (p) => { ctx.lineWidth = 5 / s; ctx.stroke(p); });
         ctx.globalAlpha = l && !l.enabled ? 0.3 : 1;
         if (it.kind === "vector") outline(l, it);
       }
@@ -1031,6 +1050,36 @@ export function DesignCanvas() {
       ctx.fillText(t("Click to measure here"), tp.x + 13, tp.y - 11);
     }
 
+    // Print & Cut: which mark is 1 and which is 2
+    const marks = printCut ? marksOf(doc) : null;
+    if (marks)
+      [marks.p1, marks.p2].forEach((m, i) => {
+        const p = toPx(m);
+        ctx.fillStyle = "#1f6fd6"; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(p.x + 16, p.y - 16, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ffffff"; ctx.font = "bold 11px -apple-system, system-ui, sans-serif"; ctx.textAlign = "center";
+        ctx.fillText(String(i + 1), p.x + 16, p.y - 12);
+        ctx.textAlign = "left";
+      });
+
+    // …and where they were found on the bed, until the design is lined up with them
+    const run = printCut ? runFor(doc, printRun) : null;
+    if (run && !run.aligned)
+      [run.m1, run.m2].forEach((m, i) => {
+        if (!m) return;
+        const p = toPx(m), r = Math.max(9, 4.5 * view.scale);
+        ctx.strokeStyle = "#1fa34a"; ctx.fillStyle = "#1fa34a"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(p.x, p.y, 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.font = "bold 13px -apple-system, system-ui, sans-serif";
+        ctx.fillText(String(i + 1), p.x + r * 0.75 + 3, p.y + r * 0.75 + 11);
+      });
+    if (markPicking && cursor) {
+      const tp = toPx(cursor);
+      ctx.fillStyle = "#1fa34a"; ctx.font = "11px -apple-system, system-ui, sans-serif";
+      ctx.fillText(markPicking === 1 ? t("Click mark 1") : t("Click mark 2"), tp.x + 14, tp.y - 12);
+    }
+
     // head-camera spot (follows the mouse after "Look at a spot")
     if (looking && cursor) {
       const tp = toPx(cursor);
@@ -1086,7 +1135,14 @@ export function DesignCanvas() {
     if (tool !== "select" || packed || sel.length !== 1 || getState().textEditId) return [];
     const it = doc.items.find((i) => i.id === sel[0]);
     if (it?.kind !== "vector" || unitOf(it, inGroup) || !pickable(it)) return [];
-    return cornersOf(it).filter((c) => (c.max / c.tanHalf) * view.scale >= 24);
+    const roomy = (c: Corner) => (c.max / c.tanHalf) * view.scale >= 24;
+    // being moved: the corners it had before, shifted, instead of finding them again at every step
+    const d = drag.current, was = d?.kind === "move" ? d.before.items.find((i) => i.id === it.id) : undefined;
+    if (was?.kind === "vector" && was !== it) {
+      const a = itemBox(was), b = itemBox(it), dx = b.minX - a.minX, dy = b.minY - a.minY;
+      return cornersOf(was).filter(roomy).map((c) => ({ ...c, at: { x: c.at.x + dx, y: c.at.y + dy } }));
+    }
+    return cornersOf(it).filter(roomy);
   };
   const cornerAt = (p: Pt): Corner | null => {
     let best: Corner | null = null, near = 8 / view.scale;
@@ -1285,6 +1341,8 @@ export function DesignCanvas() {
       cam.headCamLookAt({ x: Math.max(0, Math.min(bedW, p.x)), y: Math.max(0, Math.min(bedH, p.y)) }).catch((err: unknown) => toastMsg(String(err), "error"));
       return;
     }
+    // Print & Cut: a click on a printed mark in the photo
+    if (markPicking) return markClicked(p);
     // measuring: a click measures where the target is (under the mouse), then the target goes away
     if (ownFocus && picking) {
       setState({ heightTarget: { x: Math.max(0, Math.min(bedW, p.x)), y: Math.max(0, Math.min(bedH, p.y)) }, heightPicking: false });
@@ -1420,7 +1478,12 @@ export function DesignCanvas() {
       const ids = new Set(d.ids);
       const b0 = unionBox(d.before.items.filter((it) => ids.has(it.id)));
       if (b0) ({ dx, dy } = snapBox(b0, dx, dy, ids, e.altKey));
-      preview({ ...d.before, items: d.before.items.map((it) => (ids.has(it.id) ? translate(it, dx, dy) : it)) });
+      preview({ ...d.before, items: d.before.items.map((it) => {
+        if (!ids.has(it.id)) return it;
+        const to = translate(it, dx, dy);
+        if (it.kind === "vector" && to.kind === "vector") movedFrom(to.paths, it.paths, dx, dy);
+        return to;
+      }) });
     } else if (d.kind === "corner") {
       // in whole tenths of a mm (hundredths of an inch), finer with Alt
       const step = (radiusUnits === "in" ? 0.254 : 0.1) / (e.altKey ? 10 : 1);
@@ -1676,6 +1739,7 @@ export function DesignCanvas() {
         if (drag.current?.kind === "erase") { drag.current = null; force((n) => n + 1); return; }
         if (pen.current.length) { finishPen(false); return; }
         if (getState().heightPicking && !getState().measuring) { setState({ heightPicking: false }); return; }
+        if (getState().markPicking) { setState({ markPicking: 0 }); return; }
         if (getState().headCam.picking) { setState((s) => ({ headCam: { ...s.headCam, picking: false } })); return; }
         if (measure.current) { measure.current = null; force((n) => n + 1); return; }
         if (getState().tangentPick) { stopTangentCircles(); return; }
@@ -1717,7 +1781,7 @@ export function DesignCanvas() {
 
   const editsPath = sel.length === 1 && shownPaths(doc).has(sel[0]);
   const onCorner = drag.current?.kind === "corner" || (tool === "select" && !drag.current && !!cursor && !!cornerAt(cursor));
-  const cursorStyle = onCorner ? "pointer" : (ownFocus && picking) || looking ? CROSS_CURSOR : tool === "pan" || spaceDown.current ? "grab" : tool === "select" ? "default" : tool === "eraser" ? "none" : tool === "nodeCut" ? SCISSORS_CURSOR : CROSS_CURSOR;
+  const cursorStyle = onCorner ? "pointer" : (ownFocus && picking) || looking || markPicking ? CROSS_CURSOR : tool === "pan" || spaceDown.current ? "grab" : tool === "select" ? "default" : tool === "eraser" ? "none" : tool === "nodeCut" ? SCISSORS_CURSOR : CROSS_CURSOR;
 
   return (
     <div className="canvas-wrap" ref={wrap}>

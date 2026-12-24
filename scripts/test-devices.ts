@@ -237,6 +237,23 @@ for (const c of LASER_CATALOG) for (const model of c.models) for (const w of mod
   ok((n.match(new RegExp(`(^|[^\\d.])${w} ?W\\b`, "gi")) ?? []).length === 1, `${n}: says ${w} W once`);
 }
 ok(twoPowers.every((n) => (n.match(/\d ?W\b/g) ?? []).length === 1 && !/\([^)]*$/.test(n)), `one power, no cut-off bracket: ${twoPowers.join(", ")}`);
+// the Omni X as ComMarker's manual sets it up (PiLight#142)
+const omniX = fromCatalog(profiles, "ComMarker", LASER_CATALOG.find((c) => c.maker === "ComMarker")!.models.find((x) => x.model === "Omni X (70 mm lens)")!, 6)!;
+{
+  const g = omniX.galvo!;
+  const got = [g.galvo2IsX, g.minFreqKhz, g.maxFreqKhz, g.frameSpeed, g.jumpSpeed, g.maxSpeed, g.laserOnDelay, g.laserOffDelay, g.endDelay, g.polygonDelay, g.minJumpDelay, g.maxJumpDelay, g.jumpDistanceLimit].join();
+  const want = "true,20,200,4000,4000,7000,0,100,50,80,200,400,10";
+  if (got !== want) { console.error(`Omni X: ${got}, not ${want}`); process.exit(1); }
+  const q = layerFieldsFor(omniX).range("qPulse");
+  if (q.min !== 1 || q.max !== 50) { console.error(`Omni X pulse: ${q.min}–${q.max}`); process.exit(1); }
+  // the Omni XE is the same laser in an open frame
+  const models = LASER_CATALOG.find((c) => c.maker === "ComMarker")!.models;
+  for (const lens of ["70 mm", "150 mm", "250 mm"]) {
+    const x = fromCatalog(profiles, "ComMarker", models.find((k) => k.model === `Omni X (${lens} lens)`)!, 12)!;
+    const xe = fromCatalog(profiles, "ComMarker", models.find((k) => k.model === `Omni XE (${lens} lens)`)!, 12)!;
+    if (JSON.stringify([x.galvo, x.bedW, x.bedH, x.kind]) !== JSON.stringify([xe.galvo, xe.bedW, xe.bedH, xe.kind])) { console.error(`Omni XE, ${lens}: not as the Omni X`); process.exit(1); }
+  }
+}
 const diode = fromCatalog(profiles, "Ortur", LASER_CATALOG.find((c) => c.maker === "Ortur")!.models.find((x) => x.model === "Aufero 2 S2")!, 10)!;
 ok(heldToRanges([makeLayer(0, { frequencyKhz: 99999 })], diode).held.length === 0, "fields a laser doesn't show aren't touched");
 
@@ -728,6 +745,18 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
   const differ = ms.filter((m) => m?.family !== "aliencell" && m?.controller !== "ruida" && m?.controller !== "topwisdom" && m?.controller !== "trocen").filter((m) => !same(connKindsFor(m), oldKinds(m)) || !same(linksFor(m), oldLinks(m))).map((m) => `${(m as Machine | null)?.name ?? m?.controller}`);
   ok(differ.length === 0, `connection lists match the checks they replace: ${differ.slice(0, 10).join(", ")}`);
   ok(ms.length > 300, `connection lists checked on ${ms.length} lasers`);
+}
+
+// makers' lasers with a motorized Z get the Move pane's Z buttons from the start (the user, 2026-12-22, PiLight#137). The Acmer X1's own focus
+// macro probes down with −Z, so it's not reversed
+{
+  const z = (maker: string, model: string) => {
+    const cm = LASER_CATALOG.find((c) => c.maker === maker)?.models.find((m) => m.model === model);
+    return cm ? fromCatalog(profiles, maker, cm, cm.powers[0]) : null;
+  };
+  const x1 = z("Acmer", "X1");
+  ok(!!x1?.zAxis && !x1.zReverse, "Acmer X1: motorized Z, up is +Z");
+  ok(!!z("NEJE", "Max 4")?.zAxis && !!z("Sculpfun", "S70 MAX")?.zAxis && z("Sculpfun", "S9")?.zAxis === false, "motorized Z only on the models that have one");
 }
 
 // the UI's controller / family checks (docs/PLUGINS.md §7) became driver capabilities and data: every catalog laser

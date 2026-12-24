@@ -5,8 +5,7 @@ import { MacroButton } from "./Macros";
 import { isGrbl } from "../lib/macros";
 import { runKey } from "../lib/runOnly";
 import { clearConsole, getState, setState, toast, useStore, type ConnKind } from "../lib/store";
-import { canAutoFocus, canHome, canFire, firePower, toggleFire, FIRE_POWER_MAX, connectLaser, disconnectLaser, exportMachineFile, focusLaser, openLaserTest, connectOrOffer, frameJob, home, jog, pauseResume, rotaryJog, startJob, stopLaser } from "../lib/actions";
-import { stopManualFire, useManualFire } from "../lib/manualFire";
+import { canAutoFocus, canJogZ, connectLaser, disconnectLaser, exportMachineFile, focusLaser, openLaserTest, connectOrOffer, frameJob, jogZ, pauseResume, rotaryJog, showRedDot, startJob, stopLaser } from "../lib/actions";
 import { Num, Section, Segmented, Select, Toggle, PopSelect } from "./fields";
 import { fmtLen, fmtSizeU, type Units } from "../lib/units";
 import { bedUpY } from "../lib/coords";
@@ -22,16 +21,17 @@ import { getPrefs, usePrefs } from "../lib/prefs";
 import { VariableTextBox } from "./VariableText";
 import { openMachineSettings, openNewMachine } from "./MachineDialog";
 import { MenuIcon } from "./MenuIcon";
+import { canOutline, frameModeOn, nextFrameMode } from "../lib/frame";
 import { showConsoleMenu } from "./contextMenu";
 import { clearJobs, jobList, jobsCsv, onJobs, type JobRecord, type JobResult } from "../lib/jobLog";
 import { ask, save } from "@tauri-apps/plugin-dialog";
 import { canMeasureHeight, cancelHeightPick, measureMaterial, setMaterialHeight, setsOwnFocus, startHeightPick } from "../lib/actions";
-import { capsFor, linkCaps, rotaryRefused } from "../lib/caps";
+import { capsFor, linkCaps, rotaryRefused, holdsRedDot } from "../lib/caps";
 import { ownDriver } from "../lib/pidev/drivers";
-import { cancelSeries, addRegistrationMarks, alignToPrint, exportArtworkSvg, hasVariableText, useSelectedAsMarks } from "../lib/actions";
-import { lengthError } from "../lib/printCut";
+import { cancelSeries, hasVariableText } from "../lib/actions";
+import { MaterialHeightBox } from "./HeightBox";
+import { JogArrows, JogSteps } from "./JogPad";
 import { describe } from "../lib/series";
-import type { Pt } from "../lib/types";
 import { useKeyTip } from "./keyTip";
 import { t } from "../lib/i18n";
 
@@ -91,66 +91,6 @@ function StartFromBox() {
           <span className="spacer" />
           <MacroButton />
         </div>
-      )}
-    </div>
-  );
-}
-
-/** Print & Cut: line the cut up with a print by jogging to its two registration marks. */
-function PrintCutBox() {
-  const marks = useStore((s) => s.doc.regMarks);
-  const status = useStore((s) => s.status);
-  const connected = useStore((s) => s.connected);
-  const units = useStore((s) => s.units);
-  const [m1, setM1] = useState<Pt | null>(null);
-  const [m2, setM2] = useState<Pt | null>(null);
-  const [scale, setScale] = useState(false);
-  const havePos = connected && !!status?.hasPos;
-  const here = (): Pt | null => (status ? { x: status.x, y: status.y } : null);
-  const fmt = (p: Pt) => fmtPt(p.x, p.y, units);
-  const err = marks && m1 && m2 ? lengthError(marks.p1, marks.p2, m1, m2) : null;
-  return (
-    <div className="print-cut">
-      <div className="row">
-        <button className="btn small" onClick={addRegistrationMarks} title={t("Two marks round the selection (or everything), on a layer that isn't burned")}>{t("Add marks")}</button>
-        <button className="btn small" onClick={useSelectedAsMarks} title={t("Your artwork already has marks: select the two of them")}>{t("Use 2 selected")}</button>
-        <button className="btn small" onClick={exportArtworkSvg} title={t("Print this at 100 % with the marks")}>{t("Export SVG…")}</button>
-      </div>
-      {!marks ? (
-        <div className="muted-text">{t("1. Add marks (or pick your own) · 2. print the artwork at actual size · 3. put the print on the bed · 4. jog to each mark and record it · 5. align.")}</div>
-      ) : (
-        <>
-          <div className="pc-step">
-            <span>{t("Mark 1")} <em>{t("(top-left)")}</em>: {m1 ? <b>{fmt(m1)}</b> : <span className="muted-text">{t("jog the laser onto it")}</span>}</span>
-            <button className="btn small" disabled={!havePos} onClick={() => setM1(here())}>{t("Record")}</button>
-          </div>
-          <div className="pc-step">
-            <span>{t("Mark 2")} <em>{t("(bottom-right)")}</em>: {m2 ? <b>{fmt(m2)}</b> : <span className="muted-text">{t("then onto this one")}</span>}</span>
-            <button className="btn small" disabled={!havePos} onClick={() => setM2(here())}>{t("Record")}</button>
-          </div>
-          {err != null && (
-            <div className={Math.abs(err) > 1 ? "warning" : "muted-text"}>
-              {err >= 0
-                ? Math.abs(err) > 1 ? t("Marks measured {len} further apart than designed — check you're on the right marks.", { len: fmtLen(Math.abs(err), units) }) : t("Marks measured {len} further apart than designed.", { len: fmtLen(Math.abs(err), units) })
-                : Math.abs(err) > 1 ? t("Marks measured {len} closer together than designed — check you're on the right marks.", { len: fmtLen(Math.abs(err), units) }) : t("Marks measured {len} closer together than designed.", { len: fmtLen(Math.abs(err), units) })}
-            </div>
-          )}
-          <div className="row">
-            <Toggle label={t("Allow scale")} value={scale} onChange={setScale} hint={t("Stretch the cut to match if your printer shrinks or grows prints slightly")} />
-            <span className="spacer" />
-            <button
-              className="btn small primary"
-              disabled={!m1 || !m2}
-              onClick={() => {
-                alignToPrint(m1!, m2!, scale);
-                setM1(null);
-                setM2(null);
-              }}
-            >
-              {t("Align cut to print")}
-            </button>
-          </div>
-        </>
       )}
     </div>
   );
@@ -374,11 +314,6 @@ export function LaserPane() {
 export function MovePane() {
   const machine = useStore((s) => s.machine);
   const connected = useStore((s) => s.connected);
-  const homeAvailable = useStore(canHome);
-  const fireAvailable = useStore(canFire);
-  const session = useStore(s => s.session);
-  const firing = useManualFire(session);
-  useEffect(() => () => { void stopManualFire(session).catch(e => toast(String(e), "error")); }, [session]);
   const units = useStore((s) => s.units);
   const status = useStore((s) => s.status);
   const [step, setStep] = useState(10);
@@ -391,6 +326,10 @@ export function MovePane() {
   // a galvo steers the beam with mirrors: there's no head to jog or home
   const galvo = machine?.motion === "galvo";
   const rotary = !galvo && !!machine?.rotary?.enabled;
+  const running = useStore((s) => !!s.progress?.running);
+  // never the big steps: Z has little room, and nothing stops the head at the material
+  const zStep = Math.min(step, units === "in" ? 2.54 : 10);
+  const zBy = units === "in" ? `${+(zStep / 25.4).toFixed(3)} in` : `${zStep} mm`;
   return (
     <div className={galvo ? "pane-off" : undefined}>
       {galvo && <div className="pane-note muted-text">{t("Galvo lasers have no moving head to jog or home. Use Frame to see where a job will go.")}</div>}
@@ -412,17 +351,7 @@ export function MovePane() {
           </button>
         </div>
         <div className="jog">
-          <div className="jog-pad">
-            <span />
-            <button disabled={!connected} onClick={() => jog(0, -1, step, jogFeed)}>▲</button>
-            <span />
-            <button disabled={!connected} onClick={() => jog(-1, 0, step, jogFeed)}>◀</button>
-            <button className="jog-home" disabled={!homeAvailable} onClick={home} title={t("Home")}>{t("Home")}</button>
-            <button disabled={!connected} onClick={() => jog(1, 0, step, jogFeed)}>▶</button>
-            <span />
-            <button disabled={!connected} onClick={() => jog(0, 1, step, jogFeed)}>▼</button>
-            <span />
-          </div>
+          <JogArrows step={step} />
           {rotary && (
             <div className="jog-rot" title={t("Turn the object on the rotary by the step size, measured on its surface")}>
               <span className="field-label">{t("Rotary")}</span>
@@ -430,59 +359,36 @@ export function MovePane() {
               <button disabled={!connected} onClick={() => rotaryJog(1, step, jogFeed)} title={t("Turn the object so the design moves down")}>▼</button>
             </div>
           )}
-          <div className="jog-steps">
-            {(units === "in" ? [[0.254, "0.01 in"], [2.54, "0.1 in"], [25.4, "1 in"], [50.8, "2 in"]] as const : [[0.1, "0.1 mm"], [1, "1 mm"], [10, "10 mm"], [50, "50 mm"]] as const).map(([s, l]) => (
-              <button key={l} className={Math.abs(s - step) < 1e-9 ? "on" : ""} onClick={() => setStep(s)}>{l}</button>
-            ))}
-          </div>
+          {canJogZ(machine) && (
+            <div className="jog-rot">
+              <span className="field-label">Z</span>
+              <button disabled={!connected || running} onClick={() => jogZ(zStep)} title={t("Z up {d}: more room between the head and the material", { d: zBy })}>▲</button>
+              <button disabled={!connected || running} onClick={() => jogZ(-zStep)} title={t("Z down {d}: the head and the material get closer. If they move apart, turn on Reverse Z in Device Settings", { d: zBy })}>▼</button>
+            </div>
+          )}
+          <JogSteps step={step} setStep={setStep} />
         </div>
       </Section>
-      {machine && isGrbl(machine) && !galvo && (
-        <Section>
-          <Num label={t("Fire power")} unit="%" value={firePower(machine)} min={0.1} max={FIRE_POWER_MAX} step={0.1} disabled={firing}
-            onChange={(firePower) => patchMachine({ firePower })} />
-          <button className={`btn wide${firing ? " on" : ""}`} disabled={!firing && !fireAvailable} aria-pressed={firing}
-            onClick={() => void toggleFire()}>{t("Fire")}</button>
-          <div className="muted-text">{t("Fire keeps the beam on at the current position. It can burn the material.")}</div>
-        </Section>
-      )}
       </fieldset>
     </div>
   );
 }
 
 /** Job pane: where it starts, repeats, frame / start / pause / stop and progress. */
-/** Material height for lasers that focus themselves (xTool X1 …): typed in, or measured with the red dot. */
-function MaterialHeightBox() {
-  const height = useStore((s) => s.materialHeight);
-  const measuring = useStore((s) => s.measuring);
-  const picking = useStore((s) => s.heightPicking);
-  const hasMeasure = useStore((s) => canMeasureHeight(s));
-  const galvoMeasure = useStore((s) => capsFor(s.machine).measure === "center");
-  const canMeasure = useStore((s) => s.connected && linkCaps(s).tools && !s.progress?.running);
-  return (
-    <div className="material-height">
-      <div className="material-height-row">
-        <Num label={t("Height")} unit="mm" value={height} min={0} max={80} step={0.5} digits={1} onChange={setMaterialHeight}
-          hint={t("How thick the material is. The laser adjusts its focus for this thickness.")} />
-        {hasMeasure && (
-          <button className={picking ? "btn small primary" : "btn small"} disabled={!canMeasure || measuring} onClick={picking ? cancelHeightPick : startHeightPick}
-            title={picking ? t("Click on the design where the material should be measured (Esc or Measure again to cancel)") : galvoMeasure ? t("Measure the material and focus (at the center of the field)") : t("Measure the material with the laser's red dot: then click on the design where")}>
-            {t("Measure")}
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
+/** A letter's outer edge, next to the ▭ and ⬠ of the other frames. */
+const OutlineIcon = () => (
+  <svg className="outline-icon" viewBox="0 0 20 20" aria-hidden="true">
+    <path d="M8 3h4l5.5 14h-4l-1.2-3.2H7.7L6.5 17h-4z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+  </svg>
+);
 
 export function JobPane() {
   const machine = useStore((s) => s.machine);
   const connected = useStore((s) => s.connected);
-  const homeAvailable = useStore(canHome);
   const progress = useStore((s) => s.progress);
-  const frameMode = useStore((s) => s.frameMode);
+  const frameMode = useStore((s) => frameModeOn(s.frameMode, s.machine));
   const framing = useStore((s) => s.framing);
+  const dotOn = useStore((s) => s.dotOn);
   const hasVar = useStore((s) => hasVariableText(s.doc));
   const paused = useStore((s) => s.paused);
   // USB galvo cards: Stop only
@@ -523,21 +429,27 @@ export function JobPane() {
             {/* outline / box choice on the left of Frame (the user, 2026-12-04) */}
             <button
               className="btn frame-mode"
-              title={frameMode === "outline" ? t("Framing the outline (rubber band) — click for the box") : t("Framing the box — click to frame the outline round what burns (rubber band)")}
-              onClick={() => setState({ frameMode: frameMode === "outline" ? "box" : "outline" })}
+              title={frameMode === "outline" ? t("Framing the outline (the outer edge of each shape) — click for the box") : frameMode === "box" ? t("Framing the box — click for the rubber band (one line stretched round everything)") : canOutline(machine) ? t("Framing the rubber band (one line stretched round everything) — click for the outline (the outer edge of each shape)") : t("Framing the rubber band (one line stretched round everything) — click for the box")}
+              onClick={() => setState({ frameMode: nextFrameMode(frameMode, machine) })}
             >
-              {frameMode === "outline" ? "⬠" : "▭"}
+              {frameMode === "outline" ? <OutlineIcon /> : frameMode === "band" ? "⬠" : "▭"}
             </button>
             {/* a looping frame: the same button stops it (Stop works too) */}
             <button
               className={`btn${framing ? " on" : ""}`}
               disabled={!connected || noFrame || (running && !framing)}
               onClick={framing ? stopLaser : () => frameJob()}
-              title={noFrame ? t("PiLight can't frame on this laser yet. Take a photo to see where the job goes.") : framing ? t("Stop framing") : frameMode === "outline" ? t("Trace the outline round everything that burns") : t("Trace the job's bounding box")}
+              title={noFrame ? t("PiLight can't frame on this laser yet. Take a photo to see where the job goes.") : framing ? t("Stop framing") : frameMode === "outline" ? t("Trace the outer edge of each shape that burns") : frameMode === "band" ? t("Trace a rubber band stretched round everything that burns") : t("Trace the job's bounding box")}
             >
               {framing ? t("Framing…") : t("Frame")}
             </button>
           </span>
+          {machine && holdsRedDot(machine) && (
+            <button className={`btn${dotOn ? " on" : ""}`} disabled={!connected || focusing || (running && !framing)} aria-pressed={dotOn}
+              onClick={() => (dotOn ? void stopLaser() : void showRedDot())}
+              title={dotOn ? t("Turn the red dot off") : t("Hold the red dot at the center of the field, to line the material up (laser off)")}
+            >{t("Red Dot")}</button>
+          )}
           <button className="btn go" disabled={!connected || running || uploading} onClick={startJob}>{uploading ? <><span className="spinner" />{t("Sending…")}</> : sim ? t("Start simulation") : t("Start")}</button>
           {onLaser ? (
             <>
@@ -554,9 +466,6 @@ export function JobPane() {
           {!onLaser && <button className="btn danger" disabled={!connected} onClick={stopLaser}>{t("Stop")}</button>}
         </div>}
         {!toFile && onLaser && <div className="muted-text">{t("This laser pauses and carries on with its own button. PiLight can't stop or pause it.")}</div>}
-        {!toFile && machine && capsFor(machine).home && machine.motion !== "galvo" && (
-          <button className="btn wide" disabled={!homeAvailable} onClick={home}>⌂ {t("Home")}</button>
-        )}
         {/* the row under Start: Focus (auto focus lasers) and the camera; the four-column row above stays Frame, Start,
             Pause, Stop (the user, 2026-12-08: Focus wedged in there looked messy) */}
         {!toFile && (
@@ -582,13 +491,6 @@ export function JobPane() {
   );
 }
 
-export function PrintCutPane() {
-  return (
-    <Section title={t("Print & Cut")}>
-      <PrintCutBox />
-    </Section>
-  );
-}
 export function RotaryPane() {
   const machine = useStore((s) => s.machine);
   const refused = useStore((s) => rotaryRefused(s));

@@ -12,7 +12,7 @@ import { fmtLen, fmtSpeed } from "../lib/units";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { capsFor } from "../lib/caps";
 import { layerFieldsFor } from "../lib/pidev/layerFields";
-import { differences, isFavorite, summary, thicknessLabel, typeAndName } from "../lib/library";
+import { differences, isFavorite, libraryType, summary, thicknessLabel, typeAndName } from "../lib/library";
 import { MODE_CHOICES, modeChoice, modeHint, modeName, modePatch, modeText, type ModeChoice } from "../lib/layerMode";
 import { applyEntry, saveLayerAsEntry, updateEntryFromLayer } from "../lib/libraryActions";
 import { fitsLayer } from "../lib/actions";
@@ -796,7 +796,8 @@ const LABELS: Record<string, string> = {
 };
 
 /** Pick settings from the material library, save to it, and show drift from the linked entry. */
-function MaterialPicker({ layerId }: { layerId: string }) {
+/** `cuts`: only settings that cut or mark lines, for the Print & Cut line. */
+export function MaterialPicker({ layerId, cuts }: { layerId: string; cuts?: boolean }) {
   const tip = useKeyTip();
   const units = useStore((s) => s.units);
   const su = useSpeedUnit("layer.speed");
@@ -805,7 +806,7 @@ function MaterialPicker({ layerId }: { layerId: string }) {
   const machine = useStore((s) => s.machine);
   const [saving, setSaving] = useState(false);
   // only the materials starred for this laser in the material library
-  const favs = entries.filter((e) => isFavorite(e, machine?.id));
+  const favs = entries.filter((e) => isFavorite(e, machine?.id) && (!cuts || ["cut", "line"].includes(libraryType(e))));
   const linked = layer.material ? entries.find((e) => e.id === layer.material!.entryId) : undefined;
   const diff = linked ? differences(layer, linked) : [];
   const byMaterial = (list: typeof entries) => {

@@ -1,11 +1,12 @@
 {
   "pidev": 1,
   "id": "com.mecpow.x3",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "Mecpow",
   "model": "X3",
   "author": "PiLight",
   "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
+  "verified": true,
   "laser": { "kind": "diode", "motion": "gantry", "watts": [5], "workArea": { "x": 410, "y": 400 } },
   "driver": { "id": "grbl" },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }

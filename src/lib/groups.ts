@@ -66,7 +66,9 @@ export function objectsOf<T extends Item>(items: T[], inside = entered()): T[][]
   const out = new Map<string, T[]>();
   for (const it of items) {
     const k = unitOf(it, inside) ?? `#${it.id}`;
-    out.set(k, [...(out.get(k) ?? []), it]);
+    const o = out.get(k);
+    if (o) o.push(it);
+    else out.set(k, [it]);
   }
   return [...out.values()];
 }

@@ -40,10 +40,16 @@ export function itemBox(it: Item): BBox {
     imageCorners(it).forEach((q) => addPt(b, q));
     return b;
   }
-  const b = emptyBox();
-  for (const p of it.paths) for (const q of p.pts) addPt(b, q);
-  return b;
+  // asked for many times at every step of a drag; an outline is never changed in place, a changed one is a new list
+  let b = boxes.get(it.paths);
+  if (!b) {
+    b = emptyBox();
+    for (const p of it.paths) for (const q of p.pts) addPt(b, q);
+    boxes.set(it.paths, b);
+  }
+  return { ...b };
 }
+const boxes = new WeakMap<Path[], BBox>();
 
 export function unionBox(items: Item[]): BBox | null {
   if (!items.length) return null;
@@ -105,6 +111,8 @@ export function mapItem(it: Item, f: (p: Pt) => Pt): Item {
 
 export function translate(it: Item, dx: number, dy: number): Item {
   const out = mapItem(it, (p) => ({ x: p.x + dx, y: p.y + dy }));
+  const b = it.kind === "vector" ? boxes.get(it.paths) : undefined;
+  if (b && out.kind === "vector") boxes.set(out.paths, { minX: b.minX + dx, minY: b.minY + dy, maxX: b.maxX + dx, maxY: b.maxY + dy });
   if (it.kind === "vector" && it.shape && out.kind === "vector") out.shape = { ...it.shape, x: it.shape.x + dx, y: it.shape.y + dy };
   return withPathShape(out, it, (s) => translate(s, dx, dy));
 }

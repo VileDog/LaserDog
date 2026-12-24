@@ -243,13 +243,18 @@ export interface ImageItem {
 
 export type Item = VectorItem | ImageItem;
 
+/** Where the two registration marks were found on the bed, mm. */
+export interface MarkSpots { m1: Pt; m2: Pt }
+
 export interface Doc {
   layers: Layer[];
   items: Item[];
   /** variable text state (serial number, CSV row) — saved with the project */
   vars?: import("./variableText").VarText;
   /** Print & Cut: where the two registration marks are in the design */
-  regMarks?: { p1: Pt; p2: Pt };
+  /** Print & Cut: the temporary layer its cut line is on, and the layers it turned off to run only that one */
+  cutLine?: { layer: string; off?: string[] };
+  regMarks?: { p1: Pt; p2: Pt; /** the shapes that make up each mark: their place counts when they've been moved */ ids?: [string[], string[]]; /** the layers picked marks were on, by shape: Reset puts them back */ from?: Record<string, string> };
 }
 
 /** "plasma": a plasma torch on a GRBL board, not a laser (src/lib/plasma.ts) */
@@ -423,6 +428,9 @@ export interface Machine {
    *  never saved with the laser */
   pageSends?: import("./deviceTabs").PageSend[];
   makerSettings?: Record<string, Record<string, number | string | boolean>>;
+  /** Print & Cut on this laser: prints go in the same place every time (a jig), and where the two marks were last found
+   *  on the bed, on the laser itself and on the virtual one */
+  printCut?: { jig?: boolean; last?: MarkSpots; simLast?: MarkSpots };
   /** a job has finished on this laser in PiLight (an unverified catalog laser then asks whether it works) */
   jobDone?: boolean;
   /** the user told PiLight this laser works (sent once; hides the question) */

@@ -1,11 +1,12 @@
 {
   "pidev": 1,
   "id": "com.ortur.aufero-1-al1",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "manufacturer": "Ortur",
   "model": "Aufero 1 (AL1)",
   "author": "PiLight",
   "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
+  "verified": true,
   "laser": { "kind": "diode", "motion": "gantry", "watts": [], "workArea": { "x": 180, "y": 180 } },
   "driver": { "id": "grbl" },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }

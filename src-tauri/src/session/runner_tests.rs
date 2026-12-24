@@ -472,6 +472,38 @@ fn a_refused_move_stops_the_job() {
     }
 }
 
+/// The unlock after Stop is sent again while the laser stays locked (an Ortur drops the first one), a few times at most,
+/// and never for a new alarm.
+#[test]
+fn the_unlock_after_stop_is_sent_until_it_works() {
+    for (then, want) in [("unlocks", 2), ("stays locked", 4), ("new alarm", 1)] {
+        let app = tauri::test::mock_app();
+        let h = app.handle().clone();
+        let log = record(&h, &["laser-console"]);
+        let (sent, says) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Mutex::new(Vec::new())));
+        let link: Box<dyn Link> = Box::new(Scripted { sent: sent.clone(), says: says.clone() });
+        let (tx, rx) = channel();
+        let t = std::thread::spawn(move || run_grbl(h, link, Machine::default(), rx, Flow::grbl()));
+        let unlocks = || String::from_utf8_lossy(&sent.lock().unwrap()).matches("$X").count();
+        tx.send(Cmd::Stop).unwrap();
+        assert!(wait_for(&log, |ev| console_has(ev, "Stopped")));
+        says.lock().unwrap().extend_from_slice(b"ALARM:3\r\nGrbl 1.1f ['$' for help]\r\n");
+        assert!(wait_for(&log, |_| unlocks() == 1), "sent once GRBL is back");
+        if then == "new alarm" {
+            says.lock().unwrap().extend_from_slice(b"ALARM:1\r\n");
+        }
+        let t0 = Instant::now();
+        while t0.elapsed() < Duration::from_millis(3200) {
+            let free = then == "unlocks" && unlocks() == 2;
+            says.lock().unwrap().extend_from_slice(if free { b"<Idle|MPos:0,0,0>\r\n" } else { b"<Alarm:3|MPos:0,0,0>\r\n" });
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        assert_eq!(unlocks(), want, "{then}");
+        tx.send(Cmd::Disconnect).unwrap();
+        t.join().unwrap();
+    }
+}
+
 /// A refused line typed in the Console during a job isn't the job's: the job goes on.
 #[test]
 fn a_refused_console_line_doesnt_stop_the_job() {

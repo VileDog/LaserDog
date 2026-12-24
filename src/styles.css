@@ -586,8 +586,15 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .barcode-body textarea, .sub-box textarea { width: 100%; box-sizing: border-box; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
 
 /* ---- Print & Cut */
-.print-cut { display: flex; flex-direction: column; gap: 8px; }
+.print-cut ol { gap: 4px; }
+.pc-title { display: flex; gap: 8px; align-items: baseline; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pc-title:disabled { cursor: default; opacity: 0.7; }
+.print-cut li.now .pc-title { font-weight: 600; }
+.pc-body { display: flex; flex-direction: column; gap: 8px; }
+.pc-body .pc-step .row { flex: none; }
 .print-cut .row { flex-wrap: wrap; }
+/* Finished and Start Over stay in sight however far the steps scroll (the user, 2026-12-22) */
+.print-cut > .row { position: sticky; bottom: 0; z-index: 1; padding: 8px 0; background: var(--panel); }
 .pc-step { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
 .pc-step em { color: var(--muted); font-style: normal; }
 

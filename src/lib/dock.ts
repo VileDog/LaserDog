@@ -193,10 +193,11 @@ export const raiseFloat = (id: PaneId) => {
   });
 };
 
-/** Show a pane: bring it forward where it is, or put a hidden one in `where`. */
-/** Where a pane sits in the starting layout: the Console and Layers at the top, the laser's panels below (the user, 2026-12-20). */
-const homeOf = (id: PaneId): Where => (DEFAULT_LAYOUT.top.tabs.includes(id) ? "top" : "bottom");
+/** Where a pane sits in the starting layout: the Console and Layers at the top, the laser's panels below (the user, 2026-12-20).
+ *  Print & Cut, closed to begin with, opens at the top, where its steps have room (the user, 2026-12-22). */
+const homeOf = (id: PaneId): Where => (id === "printcut" || DEFAULT_LAYOUT.top.tabs.includes(id) ? "top" : "bottom");
 
+/** Show a pane: bring it forward where it is, or put a hidden one in `where`. */
 export function showPane(id: PaneId, where: Where = homeOf(id)) {
   const p = placeOf(layout, id);
   if (p === "float") return raiseFloat(id);

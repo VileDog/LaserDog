@@ -1,5 +1,5 @@
 // npm run test-laser-test: which lasers the laser test can record, and how (src/lib/laserTest.ts).
-import { appFor, leastBytes, cantRecord, startArgs, stepsFor, targetOf, targetsFound, wayFor, type Target } from "../src/lib/laserTest";
+import { appFor, leastBytes, cantRecord, pressFor, startArgs, stepsFor, targetOf, targetsFound, wayFor, type Target } from "../src/lib/laserTest";
 import type { Machine } from "../src/lib/types";
 
 let n = 0, bad = 0;
@@ -54,7 +54,11 @@ const card = { controller: "bjjcz", connKind: "usb-galvo", motion: "galvo" } as 
 is("steps on a galvo card", steps(card, true), "connect frame run stop");
 is("steps recording its app", steps(card, false), "connect frame run pause stop");
 is("steps on GRBL", steps({ connKind: "serial" }, true), "connect frame run pause stop");
+is("steps on an Aliencell", [steps({ connKind: "aliencell" } as Partial<Machine>, true), steps({ connKind: "aliencell" } as Partial<Machine>, false)], ["connect frame run", "connect frame run pause stop"]);
 is("steps with no laser", stepsFor(null, true).length, 5);
+
+// a step can't count as worked before the laser was asked to do it
+is("pressed first", stepsFor(null, true).map((x) => pressFor(x.id)), [null, "Frame", "Start", "Start", "Start"]);
 
 is("least recorded", [leastBytes("xtool"), leastBytes("serial")], [2000, 1]);
 

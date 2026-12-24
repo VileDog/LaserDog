@@ -6,7 +6,7 @@ import { open, save, ask, message } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
 import { syncLanguageMenu, t } from "../i18n";
 import { getPrefs, setPrefs } from "../prefs";
-import { ownIds, addTab, defaultDoc, freshTab, getState, holdTab, inTab, makeLayer, resetHistory, setState, switchTab, toast, allPages, newPageId, setPages, type ConnKind } from "../store";
+import { ownIds, addTab, defaultDoc, freshTab, getState, holdTab, inTab, makeLayer, resetHistory, setState, stopRedDotFrame, switchTab, toast, allPages, newPageId, setPages, type ConnKind } from "../store";
 import { tabForOpening, tabLabels, type TabLabel } from "../tabs";
 import type { Doc, ImageItem } from "../types";
 import { cacheImage, imageCache } from "./importing";
@@ -216,6 +216,7 @@ async function leaveJobs(labels: TabLabel[]): Promise<boolean> {
  */
 export async function requestClose() {
   try { await stopManualFire(getState().session); } catch (e) { toast(String(e), "error"); }
+  stopRedDotFrame();
   // every laser tab counts: a job running in any, unsaved work in any
   const labels = tabLabels();
   if (!(await leaveJobs(labels))) return;

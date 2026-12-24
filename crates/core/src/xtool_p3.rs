@@ -61,6 +61,25 @@ pub fn focus_lift(v_now: f64, distance: f64) -> f64 {
     v_now + distance - FOCUS_DISTANCE
 }
 
+/// The lift the lid camera's photo is made for: near the bottom, where the bed is once the laser has started. xTool
+/// Studio's photo was taken there (recorded 2026-12-02). With the bed left up by Measure or a job the picture is
+/// off by about 20 mm (the user's P3, 2026-12-23).
+pub const PHOTO_LIFT: f64 = 30.0;
+
+/// Where to lower the bed for a photo, from where it is; None when it's low enough. Never raises it.
+pub fn photo_lift(v_now: f64) -> Option<f64> {
+    (v_now > PHOTO_LIFT + 0.5).then_some(PHOTO_LIFT)
+}
+
+/// The lift to frame at: where the bed is, or, if a photo lowered it, back up to where it was before the photo, but
+/// never above the focus for the material height (`focus`), which is as far as the job itself raises it.
+pub fn frame_lift(v_now: f64, before_photo: Option<f64>, focus: f64) -> f64 {
+    match before_photo {
+        Some(v) if (v_now - PHOTO_LIFT).abs() < 1.0 => v.min(focus).max(v_now),
+        _ => v_now,
+    }
+}
+
 /// The P3's fixed start and end of a job, seconds (bed to focus, setup moves, going home): two
 /// runs of one picture (2026-12-02) took 28 s and 31 s longer than their motion estimates.
 pub const JOB_OVERHEAD_S: f64 = 30.0;
@@ -367,6 +386,20 @@ pub fn build_bgcode(job: &Job, m: &Machine, height: f64) -> Result<Vec<u8>, Stri
 mod tests {
     use super::*;
     use crate::xtool_gs::decode_bgcode;
+
+    #[test]
+    fn the_bed_goes_down_for_a_photo_and_back_for_the_frame() {
+        assert_eq!(photo_lift(174.8), Some(30.0));
+        assert_eq!(photo_lift(30.0), None);
+        assert_eq!(photo_lift(12.0), None, "never raised for a photo");
+        // measured, photo, frame: back to where Measure left it
+        assert_eq!(frame_lift(30.0, Some(173.4), lift_for_height(5.0)), 173.4);
+        // thicker material since: only as far up as its own focus
+        assert_eq!(frame_lift(30.0, Some(179.0), lift_for_height(20.0)), lift_for_height(20.0));
+        // no photo lowered it, or it has been moved since: it stays where it is
+        assert_eq!(frame_lift(30.0, None, 179.0), 30.0);
+        assert_eq!(frame_lift(120.0, Some(173.4), 179.0), 120.0);
+    }
 
     #[test]
     fn frames_like_studio_with_the_laser_off() {

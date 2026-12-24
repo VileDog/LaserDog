@@ -60,6 +60,10 @@ export const api = {
   /** the Offset form: each object outward, inward or both; `hasInner`: there are holes or objects inside others */
   offsetItems: (items: Path[][], options: { distance: number; outward: boolean; inward: boolean; corners: "round" | "bevel" | "sharp"; outerOnly: boolean }) =>
     invoke<{ items: { outward: Path[]; inward: Path[] }[]; hasInner: boolean }>("offset_items", { items, options }),
+  /** Print & Cut: one line round what these objects cover, `distance` mm outside their edge (negative: inside) */
+  cutLine: (items: Path[][], distance: number, corners: "round" | "bevel" | "sharp", holes: boolean) => invoke<Path[]>("cut_line", { items, distance, corners, holes }),
+  /** round what a picture shows, without its white or see-through edges (design mm); empty: it's blank */
+  imageOutline: (item: ImageItem) => invoke<Path[]>("image_outline", { item }),
   pdfPageCount: (path: string) => invoke<number>("pdf_page_count", { path }),
   importVector: (path: string, page?: number) =>
     invoke<{ groups: [name: string, paths: Path[], color: string | null][]; widthMm: number; heightMm: number; warnings: string[] }>("import_vector", { path, page }),

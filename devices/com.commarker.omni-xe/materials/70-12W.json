@@ -1,0 +1,1003 @@
+[
+ {
+  "material": "Crystal",
+  "thickness": null,
+  "name": "3D inner engraving (ComMarker's dot time 300 µs)",
+  "settings": {
+   "mode": "fill",
+   "frequencyKhz": 40,
+   "pulseNs": 16,
+   "interval": 0.06,
+   "speed": 200
+  },
+  "tested": false
+ },
+ {
+  "material": "Glass",
+  "thickness": null,
+  "name": "Engrave",
+  "settings": {
+   "mode": "fill",
+   "speed": 500,
+   "frequencyKhz": 40,
+   "pulseNs": 2,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Glass",
+  "thickness": null,
+  "name": "Deep engrave / matte glass",
+  "settings": {
+   "mode": "fill",
+   "speed": 400,
+   "frequencyKhz": 40,
+   "pulseNs": 2,
+   "interval": 0.01
+  },
+  "tested": false
+ },
+ {
+  "material": "Glass",
+  "thickness": 0.3,
+  "name": "Cut; Mind the heat",
+  "settings": {
+   "speed": 10,
+   "passes": 50,
+   "frequencyKhz": 40,
+   "pulseNs": 1,
+   "mode": "line"
+  },
+  "tested": false
+ },
+ {
+  "material": "Glass",
+  "thickness": null,
+  "name": "Thick glass subsurface photo (ComMarker's dot time 500 µs)",
+  "settings": {
+   "mode": "image",
+   "frequencyKhz": 50,
+   "pulseNs": 3,
+   "interval": 0.03,
+   "speed": 60
+  },
+  "tested": false
+ },
+ {
+  "material": "Glass",
+  "thickness": null,
+  "name": "Glass plate photo; negative image (ComMarker's dot time 1200 µs)",
+  "settings": {
+   "mode": "image",
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.0635,
+   "speed": 53
+  },
+  "tested": false
+ },
+ {
+  "material": "Aluminum",
+  "thickness": null,
+  "name": "Engrave",
+  "settings": {
+   "mode": "fill",
+   "speed": 2500,
+   "passes": 3,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Aluminum",
+  "thickness": null,
+  "name": "Photo (ComMarker's dot time 600 µs)",
+  "settings": {
+   "mode": "image",
+   "frequencyKhz": 50,
+   "pulseNs": 12,
+   "interval": 0.0635,
+   "speed": 106
+  },
+  "tested": false
+ },
+ {
+  "material": "Aluminum",
+  "thickness": 0.5,
+  "name": "Cut; Mind the heat",
+  "settings": {
+   "speed": 15,
+   "passes": 12,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "mode": "line"
+  },
+  "tested": false
+ },
+ {
+  "material": "Brass",
+  "thickness": null,
+  "name": "Engrave",
+  "settings": {
+   "mode": "fill",
+   "speed": 1000,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Brass",
+  "thickness": null,
+  "name": "Deep brown mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 200,
+   "frequencyKhz": 60,
+   "pulseNs": 7,
+   "interval": 0.01
+  },
+  "tested": false
+ },
+ {
+  "material": "Brass",
+  "thickness": null,
+  "name": "Photo (ComMarker's dot time 600 µs)",
+  "settings": {
+   "mode": "image",
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.0635,
+   "speed": 106
+  },
+  "tested": false
+ },
+ {
+  "material": "Stainless Steel",
+  "thickness": null,
+  "name": "Engrave",
+  "settings": {
+   "mode": "fill",
+   "speed": 2500,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Stainless Steel",
+  "thickness": null,
+  "name": "Photo (ComMarker's dot time 700 µs)",
+  "settings": {
+   "mode": "image",
+   "frequencyKhz": 50,
+   "pulseNs": 10,
+   "interval": 0.0635,
+   "speed": 91
+  },
+  "tested": false
+ },
+ {
+  "material": "Stainless Steel",
+  "thickness": null,
+  "name": "Brown mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 2000,
+   "frequencyKhz": 40,
+   "pulseNs": 1,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Stainless Steel",
+  "thickness": null,
+  "name": "Brown photo; negative image (ComMarker's dot time 300 µs)",
+  "settings": {
+   "mode": "image",
+   "frequencyKhz": 50,
+   "pulseNs": 8,
+   "interval": 0.0635,
+   "speed": 212
+  },
+  "tested": false
+ },
+ {
+  "material": "Stainless Steel",
+  "thickness": null,
+  "name": "Black mark; defocus 10 mm",
+  "settings": {
+   "mode": "fill",
+   "speed": 25,
+   "frequencyKhz": 40,
+   "pulseNs": 2,
+   "interval": 0.01
+  },
+  "tested": false
+ },
+ {
+  "material": "Mirror Stainless Steel",
+  "thickness": null,
+  "name": "Engrave",
+  "settings": {
+   "mode": "fill",
+   "speed": 2500,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Mirror Stainless Steel",
+  "thickness": null,
+  "name": "Photo (ComMarker's dot time 50 µs)",
+  "settings": {
+   "mode": "image",
+   "frequencyKhz": 40,
+   "pulseNs": 50,
+   "interval": 0.0635,
+   "speed": 1270
+  },
+  "tested": false
+ },
+ {
+  "material": "Painted Metal",
+  "thickness": null,
+  "name": "Engrave",
+  "settings": {
+   "mode": "fill",
+   "speed": 2500,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Painted Metal",
+  "thickness": null,
+  "name": "Photo; negative image (ComMarker's dot time 800 µs)",
+  "settings": {
+   "mode": "image",
+   "frequencyKhz": 60,
+   "pulseNs": 5,
+   "interval": 0.0635,
+   "speed": 79
+  },
+  "tested": false
+ },
+ {
+  "material": "White Coated Tumbler",
+  "thickness": null,
+  "name": "Remove coating; defocus 10 mm",
+  "settings": {
+   "mode": "fill",
+   "speed": 2000,
+   "passes": 3,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.01
+  },
+  "tested": false
+ },
+ {
+  "material": "Black Coated Tumbler",
+  "thickness": null,
+  "name": "Remove coating; defocus 10 mm",
+  "settings": {
+   "mode": "fill",
+   "speed": 1000,
+   "passes": 3,
+   "frequencyKhz": 40,
+   "pulseNs": 1,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Black Acrylic",
+  "thickness": null,
+  "name": "Engrave",
+  "settings": {
+   "mode": "fill",
+   "speed": 2500,
+   "frequencyKhz": 60,
+   "pulseNs": 5,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Black Acrylic",
+  "thickness": null,
+  "name": "Photo; negative image (ComMarker's dot time 500 µs)",
+  "settings": {
+   "mode": "image",
+   "frequencyKhz": 50,
+   "pulseNs": 16,
+   "interval": 0.0635,
+   "speed": 127
+  },
+  "tested": false
+ },
+ {
+  "material": "Black Acrylic",
+  "thickness": 3,
+  "name": "Cut",
+  "settings": {
+   "speed": 15,
+   "passes": 18,
+   "frequencyKhz": 50,
+   "pulseNs": 1,
+   "mode": "line"
+  },
+  "tested": false
+ },
+ {
+  "material": "Transparent Acrylic",
+  "thickness": null,
+  "name": "Engrave",
+  "settings": {
+   "mode": "fill",
+   "speed": 1500,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.06
+  },
+  "tested": false
+ },
+ {
+  "material": "Transparent Acrylic",
+  "thickness": null,
+  "name": "Photo (ComMarker's dot time 300 µs)",
+  "settings": {
+   "mode": "image",
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.0635,
+   "speed": 212
+  },
+  "tested": false
+ },
+ {
+  "material": "Transparent Acrylic",
+  "thickness": null,
+  "name": "Lamp base engrave",
+  "settings": {
+   "mode": "fill",
+   "speed": 2500,
+   "passes": 2,
+   "frequencyKhz": 60,
+   "pulseNs": 3,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Colorful Acrylic",
+  "thickness": null,
+  "name": "Engrave",
+  "settings": {
+   "mode": "fill",
+   "speed": 2200,
+   "frequencyKhz": 50,
+   "pulseNs": 1,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Colorful Acrylic",
+  "thickness": null,
+  "name": "Photo; negative image (ComMarker's dot time 100 µs)",
+  "settings": {
+   "mode": "image",
+   "frequencyKhz": 50,
+   "pulseNs": 18,
+   "interval": 0.0635,
+   "speed": 635
+  },
+  "tested": false
+ },
+ {
+  "material": "Colorful Acrylic",
+  "thickness": 3,
+  "name": "Cut",
+  "settings": {
+   "speed": 200,
+   "passes": 30,
+   "frequencyKhz": 60,
+   "pulseNs": 1,
+   "mode": "line"
+  },
+  "tested": false
+ },
+ {
+  "material": "PC/ABS",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 2500,
+   "frequencyKhz": 50,
+   "pulseNs": 17,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "PC Plastic",
+  "thickness": 0.5,
+  "name": "Cut",
+  "settings": {
+   "speed": 200,
+   "passes": 5,
+   "frequencyKhz": 40,
+   "pulseNs": 2,
+   "mode": "line"
+  },
+  "tested": false
+ },
+ {
+  "material": "Nylon",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 2000,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.1
+  },
+  "tested": false
+ },
+ {
+  "material": "TPU",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 1000,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "PET/PI Film",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 2000,
+   "frequencyKhz": 40,
+   "pulseNs": 3,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "PVC",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 2000,
+   "frequencyKhz": 40,
+   "pulseNs": 1,
+   "interval": 0.01
+  },
+  "tested": false
+ },
+ {
+  "material": "Self-Adhesive Labels",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 100,
+   "frequencyKhz": 40,
+   "pulseNs": 3,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Silicone",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 2500,
+   "frequencyKhz": 40,
+   "pulseNs": 17,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Rubber",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 2000,
+   "frequencyKhz": 40,
+   "pulseNs": 5,
+   "interval": 0.05
+  },
+  "tested": false
+ },
+ {
+  "material": "Wood",
+  "thickness": null,
+  "name": "Engrave, light color",
+  "settings": {
+   "mode": "fill",
+   "speed": 2000,
+   "frequencyKhz": 50,
+   "pulseNs": 7,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Wood",
+  "thickness": null,
+  "name": "Photo (ComMarker's dot time 300 µs)",
+  "settings": {
+   "mode": "image",
+   "frequencyKhz": 80,
+   "pulseNs": 15,
+   "interval": 0.0635,
+   "speed": 212
+  },
+  "tested": false
+ },
+ {
+  "material": "Wood",
+  "thickness": null,
+  "name": "Engrave, dark color",
+  "settings": {
+   "mode": "fill",
+   "speed": 200,
+   "frequencyKhz": 40,
+   "pulseNs": 7,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Plywood",
+  "thickness": 3,
+  "name": "Cut",
+  "settings": {
+   "speed": 100,
+   "passes": 7,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "mode": "line"
+  },
+  "tested": false
+ },
+ {
+  "material": "Wood",
+  "thickness": null,
+  "name": "3D engrave",
+  "settings": {
+   "mode": "fill",
+   "speed": 2000,
+   "passes": 20,
+   "frequencyKhz": 40,
+   "pulseNs": 5,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Walnut Wood",
+  "thickness": null,
+  "name": "Engrave",
+  "settings": {
+   "mode": "fill",
+   "speed": 500,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.02
+  },
+  "tested": false
+ },
+ {
+  "material": "Bamboo",
+  "thickness": null,
+  "name": "Engrave",
+  "settings": {
+   "mode": "fill",
+   "speed": 500,
+   "frequencyKhz": 60,
+   "pulseNs": 5,
+   "interval": 0.02
+  },
+  "tested": false
+ },
+ {
+  "material": "Cork Coaster",
+  "thickness": null,
+  "name": "Engrave",
+  "settings": {
+   "mode": "fill",
+   "speed": 2000,
+   "frequencyKhz": 50,
+   "pulseNs": 7,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Cork Coaster",
+  "thickness": null,
+  "name": "Deep engrave",
+  "settings": {
+   "mode": "fill",
+   "speed": 800,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Leather",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 1500,
+   "frequencyKhz": 40,
+   "pulseNs": 10,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Leather",
+  "thickness": null,
+  "name": "Black mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 2000,
+   "passes": 3,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Black Leather",
+  "thickness": null,
+  "name": "White mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 500,
+   "passes": 3,
+   "frequencyKhz": 40,
+   "pulseNs": 5,
+   "interval": 0.05
+  },
+  "tested": false
+ },
+ {
+  "material": "Denim",
+  "thickness": null,
+  "name": "Mark (jean)",
+  "settings": {
+   "mode": "fill",
+   "speed": 2500,
+   "frequencyKhz": 50,
+   "pulseNs": 9,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Towel",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 4000,
+   "frequencyKhz": 50,
+   "pulseNs": 10,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Felt",
+  "thickness": null,
+  "name": "Cut",
+  "settings": {
+   "speed": 500,
+   "passes": 5,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "mode": "line"
+  },
+  "tested": false
+ },
+ {
+  "material": "Black Cotton T-Shirt",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 4000,
+   "frequencyKhz": 60,
+   "pulseNs": 18,
+   "interval": 0.1
+  },
+  "tested": false
+ },
+ {
+  "material": "Phone Case (TPU)",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 1000,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Charger Adaptor",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 2000,
+   "frequencyKhz": 50,
+   "pulseNs": 15,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "PCB",
+  "thickness": null,
+  "name": "Mark; Mind the heat",
+  "settings": {
+   "mode": "fill",
+   "speed": 500,
+   "passes": 2,
+   "frequencyKhz": 50,
+   "pulseNs": 5,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "USB Drive",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 3000,
+   "frequencyKhz": 40,
+   "pulseNs": 15,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Orange",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 2500,
+   "passes": 2,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Chocolate",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 3000,
+   "frequencyKhz": 60,
+   "pulseNs": 7,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Walnut",
+  "thickness": null,
+  "name": "Mark (food)",
+  "settings": {
+   "mode": "fill",
+   "speed": 300,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Biscuit",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 2500,
+   "frequencyKhz": 50,
+   "pulseNs": 5,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Baseball",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 2000,
+   "frequencyKhz": 60,
+   "pulseNs": 10,
+   "interval": 0.02
+  },
+  "tested": false
+ },
+ {
+  "material": "Table Tennis Ball",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 3000,
+   "frequencyKhz": 60,
+   "pulseNs": 5,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Slate",
+  "thickness": null,
+  "name": "Grey mark; note: 180 (unlabeled, likely hatch angle)",
+  "settings": {
+   "mode": "fill",
+   "speed": 2500,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Slate",
+  "thickness": null,
+  "name": "White mark; defocus 15 mm",
+  "settings": {
+   "mode": "fill",
+   "speed": 250,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.05,
+   "bidir": true
+  },
+  "tested": false
+ },
+ {
+  "material": "Slate",
+  "thickness": null,
+  "name": "3D engrave",
+  "settings": {
+   "mode": "fill",
+   "speed": 1838,
+   "passes": 120,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Stone",
+  "thickness": null,
+  "name": "Mark; note: -90 (unlabeled, likely hatch angle)",
+  "settings": {
+   "mode": "fill",
+   "speed": 1000,
+   "frequencyKhz": 50,
+   "pulseNs": 2,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Stone",
+  "thickness": null,
+  "name": "Deep engrave 3 mm; note: 0 (unlabeled, likely hatch angle)",
+  "settings": {
+   "mode": "fill",
+   "speed": 500,
+   "passes": 200,
+   "frequencyKhz": 40,
+   "pulseNs": 2,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Paper",
+  "thickness": null,
+  "name": "Mark",
+  "settings": {
+   "mode": "fill",
+   "speed": 4000,
+   "frequencyKhz": 50,
+   "pulseNs": 10,
+   "interval": 0.03
+  },
+  "tested": false
+ },
+ {
+  "material": "Paper",
+  "thickness": null,
+  "name": "Cut",
+  "settings": {
+   "speed": 100,
+   "passes": 2,
+   "frequencyKhz": 40,
+   "pulseNs": 1,
+   "mode": "line"
+  },
+  "tested": false
+ },
+ {
+  "material": "Paper",
+  "thickness": null,
+  "name": "Photo; Color paper (negative image) (ComMarker's dot time 100 µs)",
+  "settings": {
+   "mode": "image",
+   "passes": 2,
+   "frequencyKhz": 50,
+   "pulseNs": 10,
+   "interval": 0.0635,
+   "speed": 635
+  },
+  "tested": false
+ },
+ {
+  "material": "Leaf",
+  "thickness": null,
+  "name": "Photo (ComMarker's dot time 50 µs)",
+  "settings": {
+   "mode": "image",
+   "frequencyKhz": 100,
+   "pulseNs": 20,
+   "interval": 0.0635,
+   "speed": 1270
+  },
+  "tested": false
+ }
+]

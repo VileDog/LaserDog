@@ -1,0 +1,13 @@
+{
+  "pidev": 1,
+  "id": "com.wizmaker.wand",
+  "version": "1.0.0",
+  "manufacturer": "Wizmaker",
+  "model": "Wand",
+  "author": "PiLight",
+  "verified": true,
+  "about": "GRBL laser. An owner confirmed it works with PiLight over USB. PiLight reads its work area from the laser when it connects.",
+  "laser": { "kind": "diode", "motion": "gantry", "watts": [12], "workArea": { "x": 300, "y": 300 } },
+  "driver": { "id": "grbl" },
+  "connect": { "start": "usb", "usb": {} }
+}

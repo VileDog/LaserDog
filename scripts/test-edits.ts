@@ -1063,6 +1063,187 @@ function check(ok: unknown, what: string) {
     check(S.layerFor("image") === a, "with the preference off, the first image layer");
   }
 
+  // a detailed object being dragged (PiLight#165): its outline and box follow it without being worked out again
+  {
+    const D = await import("../src/lib/drawPath"), B = await import("../src/lib/geom");
+    const it = { kind: "vector", id: "v", layerId: "l", name: "v", paths: [{ closed: true, pts: [{ x: 1, y: 2 }, { x: 11, y: 2 }, { x: 6, y: 22 }] }] } as any;
+    B.itemBox(it).minX = -99;
+    check(B.itemBox(it).minX === 1, "a box asked for is the caller's own to change");
+    const a = B.translate(it, 5, -1) as any, b = B.translate(a, 2, 3) as any;
+    D.movedFrom(a.paths, it.paths, 5, -1);
+    D.movedFrom(b.paths, a.paths, 2, 3);
+    const from = D.baseOf(b.paths), box = B.itemBox(b), fresh = B.itemBox({ ...b, paths: structuredClone(b.paths) });
+    check(from.base === it.paths && from.dx === 7 && from.dy === 2, "an outline moved twice is the first one, shifted by both");
+    check(box.minX === 8 && box.minY === 4 && box.maxX === 18 && box.maxY === 24 && JSON.stringify(box) === JSON.stringify(fresh), "the box moves with the object");
+    check(D.baseOf(it.paths).base === it.paths && D.baseOf(it.paths).dx === 0, "an object that wasn't moved is its own");
+  }
+
+  // Print & Cut: the two selected marks, which one is 1, and marks that follow the artwork
+  {
+    const S = await import("../src/lib/store");
+    const G = await import("../src/lib/geom");
+    const M = await import("../src/lib/printCut");
+    const P = await import("../src/lib/actions/printAndCut");
+    const cut = S.makeLayer(0);
+    const dot = (id: string, x: number, y: number, groupId?: string) => ({ kind: "vector", id, layerId: cut.id, name: id, groupId, paths: M.markPaths(x, y).slice(2) }) as any;
+    const cross = (id: string, x: number, y: number, groupId?: string) => ({ ...dot(id, x, y, groupId), paths: M.markPaths(x, y).slice(0, 2) }) as any;
+    const start = (items: any[], selection = items.map((i) => i.id)) => S.setState({ doc: { layers: [cut], items } as any, selection, inGroup: null } as never);
+    const at = () => { const m = M.marksOf(S.getState().doc); return m && [m.p1.x, m.p1.y, m.p2.x, m.p2.y].map((v) => Math.round(v)).join(","); };
+    start([dot("a", 100, 80), dot("b", 10, 20), dot("c", 50, 50)], ["a", "b"]);
+    P.useSelectedAsMarks();
+    const d = S.getState().doc, off = d.layers.find((l) => l.name === "Registration marks");
+    check(at() === "10,20,100,80", `print and cut: the two selected are the marks, the top one first (${at()})`);
+    check(off?.enabled === false && d.items.filter((i) => i.layerId === off.id).map((i) => i.id).join() === "a,b", "print and cut: picked marks go on the layer that isn't burned");
+    S.setState({ doc: { ...d, items: d.items.map((i) => G.translate(i, 5, 7)) } });
+    check(at() === "15,27,105,87", `print and cut: moved artwork takes its marks along (${at()})`);
+    P.alignToPrint({ x: 15, y: 27 }, { x: 105, y: 87 }, false);
+    check(at() === "15,27,105,87" && Math.abs(G.itemBox(S.getState().doc.items[2]).minX + 2.1 - 55) < 0.1, "print and cut: a print lying where it's drawn moves nothing");
+    P.alignToPrint({ x: 25, y: 27 }, { x: 115, y: 87 }, false);
+    check(at() === "25,27,115,87", `print and cut: aligned, the marks are where they were found (${at()})`);
+    // the steps: marks, printed, found, aligned
+    const on = () => M.stepsDone(S.getState().doc, M.runFor(S.getState().doc, S.getState().printCut)).indexOf(false);
+    check(on() === 4, `print and cut: aligned, on to framing (step ${on()})`);
+    P.nextPrint();
+    check(on() === 2, "print and cut: the next print is on to finding its marks");
+    const was = S.getState();
+    S.setState({ connected: true, status: { x: 30, y: 40, hasPos: true, state: "Idle" }, machine: { id: "m", motion: "gantry", bedW: 400, bedH: 400, redDot: { on: true, x: 3, y: -2, frame: true }, startFrom: { mode: "absolute" } } } as never);
+    P.recordMark(1);
+    check(on() === 2 && S.getState().printCut?.m1?.x === 33 && S.getState().printCut?.m1?.y === 38, "print and cut: a mark found with the red dot is where the dot is");
+    P.recordMark(2);
+    check(on() === 3, "print and cut: both found, on to aligning");
+    // in a photo: how the marks look, and a click where there's no photo to look closer in
+    {
+      const own = { ...S.getState().doc.items[0], name: "Registration mark 1" } as any, doc = S.getState().doc;
+      const looks = P.markLooks(doc, 1), xs = looks[0].paths.flatMap((p) => p.pts.map((q) => q.x));
+      check(looks.map((l) => l.filled).join() === "false,true" && Math.abs(Math.min(...xs) + Math.max(...xs)) < 0.01, "marks in a photo: the user's own, about its middle, as lines or filled");
+      const id = doc.regMarks!.ids![0][0];
+      check(P.markLooks({ ...doc, items: doc.items.map((i) => (i.id === id ? { ...own, id } : i)) } as any, 1).length === 1, "marks in a photo: PiLight's own are printed as lines");
+      S.setState({ markPicking: 1 } as never);
+      P.markClicked({ x: 12, y: 34 });
+      check(S.getState().printCut?.m1?.x === 12 && S.getState().markPicking === 0, "marks in a photo: the spot clicked, and no other mark left to click");
+      S.setState({ markPicking: 2 } as never);
+      P.markClicked({ x: 500, y: 34 });
+      check(S.getState().printCut?.m2?.x !== 500 && S.getState().markPicking === 0, "marks in a photo: a click off the work area is no mark");
+      const C = await import("../src/lib/caps");
+      check(C.linkCaps({ connKind: "xtool-v2", machine: null }).noJog && !C.linkCaps({ connKind: "serial", machine: null }).noJog && !C.linkCaps({ connKind: "virtual", machine: null }).noJog, "print and cut: no arrows where the head can't be moved");
+    }
+    const back = S.getState().doc;
+    P.alignToPrint({ x: 40, y: 27 }, { x: 130, y: 87 }, false);
+    check(on() === 4, "print and cut: aligned");
+    S.setState({ doc: back });
+    check(on() === 3, "print and cut: undone, it's to be aligned again");
+    S.setState({ connected: was.connected, status: was.status, machine: was.machine });
+    S.setState({ doc: { ...S.getState().doc, items: S.getState().doc.items.filter((i) => i.id !== "a") } });
+    check(at() === null && on() === 0, "print and cut: a deleted mark isn't one any more");
+    // marks at the other two corners, each a circle and a separate cross
+    const four = [dot("a", 100, 20), cross("a2", 100, 20), dot("b", 10, 80), cross("b2", 10, 80)];
+    start(four);
+    P.useSelectedAsMarks();
+    check(at() === "100,20,10,80", `print and cut: a cross in a circle is one mark (${at()})`);
+    check(M.twoMarks([dot("a", 0, 0, "g"), cross("a2", 9, 0, "g"), dot("b", 90, 0, "h"), cross("b2", 99, 0, "h")])?.map((m) => m.length).join() === "2,2", "print and cut: a group is one mark");
+    check(!M.twoMarks([dot("a", 0, 0)]) && !M.twoMarks([dot("a", 0, 0), dot("b", 50, 0), dot("c", 99, 0)]), "print and cut: one or three aren't two marks");
+    start([dot("c", 50, 50)]);
+    P.addRegistrationMarks();
+    const own = S.getState().doc.items.filter((i) => i.name.startsWith("Registration"));
+    check(M.twoMarks(own)?.map((m) => m[0].id).join() === S.getState().doc.regMarks?.ids?.map((i) => i[0]).join(), "print and cut: PiLight's own two marks, though grouped, are two");
+    P.resetPrintAndCut();
+    check(!S.getState().doc.regMarks && S.getState().doc.items.map((i) => i.id).join() === "c" && S.getState().doc.layers.length === 1, "print and cut: Reset takes PiLight's marks and their layer off");
+    start([dot("a", 100, 80), dot("b", 10, 20), dot("c", 50, 50)], ["a", "b"]);
+    P.useSelectedAsMarks();
+    S.setState({ selection: ["a", "c"] });
+    P.useSelectedAsMarks();
+    check(S.getState().doc.items.map((i) => (i.layerId === cut.id ? "cut" : "mark")).join() === "mark,cut,mark", "print and cut: a mark no longer used goes back to its layer");
+    const mach = S.getState().machine;
+    S.setState({ machine: { id: "m", startFrom: { mode: "current", anchor: 4, userX: 0, userY: 0, headX: 0, headY: 0 } } } as never);
+    P.alignToPrint({ x: 50, y: 50 }, { x: 100, y: 80 }, false);
+    check(S.getState().machine?.startFrom.mode === "absolute" && S.getState().machine?.startFrom.anchor === 4, "print and cut: aligning sets Start from to Absolute");
+    S.setState({ machine: mach });
+    P.resetPrintAndCut();
+    check(S.getState().doc.items.every((i) => i.layerId === cut.id) && S.getState().doc.items.length === 3 && !S.getState().doc.regMarks, "print and cut: Reset puts picked marks back on their layers");
+    // the cut line: on a temporary layer, the only one that runs, gone when the job is done (the user, 2026-12-22)
+    {
+      const J = await import("../src/lib/jobLog");
+      const { api } = await import("../src/lib/api");
+      const real = api.cutLine, asked: any[] = [];
+      api.cutLine = (async (items: any[], distance: number) => { asked.push([items.length, distance]); return [M.markPaths(50, 50)[2]]; }) as never;
+      const quiet = S.makeLayer(1, { enabled: false }), art = S.makeLayer(2);
+      S.setState({ doc: { layers: [cut, quiet, art], items: [dot("a", 100, 80), dot("b", 10, 20), { ...dot("c", 50, 50), layerId: art.id }, dot("d", 60, 50)] } as any, selection: ["a", "b"], printCut: null, series: { kind: "idle" }, activeLayerId: art.id } as never);
+      P.useSelectedAsMarks();
+      P.alignToPrint({ x: 10, y: 20 }, { x: 100, y: 80 }, false);
+      const o = { distance: 2, corners: "round", holes: false } as const;
+      const doc = () => S.getState().doc, line = () => M.cutLayer(doc());
+      const outputs = () => doc().layers.filter((l) => l.enabled).map((l) => l.id).join();
+      const was = outputs();
+      check(on() === 4 && M.cutAround(doc(), ["a", "d"]).map((i) => i.id).join() === "d" && M.cutAround(doc(), ["a"]).map((i) => i.id).join() === "c,d", "cut line: round what's selected or everything, never the marks");
+      await P.makeCutLine(o, []);
+      check(!!line() && line()!.mode === "line" && !!line()!.cut && asked.at(-1).join() === "2,2" && S.getState().activeLayerId === line()!.id, "cut line: on a cut layer of its own");
+      check(on() === 5, "cut line: its settings come next");
+      P.cutLineSet();
+      check(on() === 6, "cut line: on to cutting");
+      S.updateLayer(line()!.id, { speed: 7, powerMax: 65 });
+      const id = line()!.id;
+      await P.makeCutLine({ ...o, distance: 3 }, []);
+      check(line()!.id === id && line()!.speed === 7 && doc().items.filter((i) => i.layerId === id).length === 1, "cut line: made again, it takes the old one's place and keeps the settings");
+      check(!M.runsOnlyCutLine(doc()), "cut line: an ordinary job isn't the cut");
+      const only = M.onlyCutLine(doc());
+      check(only.layers.filter((l) => l.enabled).map((l) => l.id).join() === id && M.onlyCutLine(only) === only, "cut line: every other layer is off");
+      check(M.withoutCutLine(only).layers.filter((l) => l.enabled).map((l) => l.id).join() === was, "cut line: only the layers that were on come back on");
+      const unwatch = P.watchCutLine();
+      const run = (how: "done" | "stop") => {
+        J.jobStarted({ project: "", machine: "", connection: "", layers: [], estimateS: 1, cutMm: 1 });
+        J.jobProgress({ running: true, acked: 0, total: 9, errors: 0, elapsedS: 0 } as never);
+        J.jobProgress({ running: false, acked: how === "done" ? 9 : 4, total: 9, errors: 0, elapsedS: 1 } as never);
+      };
+      run("done");
+      check(!!line(), "cut line: another job finishing leaves it");
+      S.setState({ doc: only });
+      run("stop");
+      check(line()?.id === id && outputs() === id, "cut line: a stopped cut can be started again");
+      run("done");
+      check(line()?.id === id && outputs() === id && !!S.getState().printCut?.cutDone && on() === 6, "cut line: done, everything stays set for the next print");
+      await P.nextPrint();
+      check(on() === 2 && line()?.id === id && outputs() === id && !S.getState().printCut?.cutDone, "cut line: the next print keeps the line, with the other layers off");
+      const kept = S.getState();
+      P.finishPrintAndCut();
+      check(!line() && outputs() === was && M.stepsDone(doc(), S.getState().printCut!).every(Boolean), "cut line: Next Print pressed by mistake, Finished still ends it");
+      S.setState({ doc: kept.doc, printCut: kept.printCut });
+      P.alignToPrint({ x: 10, y: 20 }, { x: 100, y: 80 }, false);
+      run("done");
+      P.finishPrintAndCut();
+      check(!line() && !doc().cutLine && outputs() === was && doc().items.map((i) => i.id).join() === "a,b,c,d" && M.stepsDone(doc(), S.getState().printCut!).every(Boolean), "cut line: Finished, its layer is gone and the others are on again");
+      check(S.getState().activeLayerId !== id && doc().layers.some((l) => l.id === S.getState().activeLayerId), "cut line: another layer is active then");
+      await P.nextPrint();
+      check(on() === 2 && line()?.speed === 7 && line()?.powerMax === 65 && asked.at(-1).join() === "2,3", "cut line: a print after Finished has it again, with its settings");
+      P.alignToPrint({ x: 10, y: 20 }, { x: 100, y: 80 }, false);
+      check(on() === 6, "cut line: the next print goes from aligning to cutting");
+      // a jig: the next print lies where the last one did (the user, 2026-12-22)
+      const laser = S.getState().machine;
+      S.setState({ machine: { id: "m", startFrom: { mode: "absolute" } } } as never);
+      P.setJig(true);
+      P.alignToPrint({ x: 12, y: 20 }, { x: 102, y: 80 }, false);
+      S.setState({ doc: M.onlyCutLine(doc()) });
+      run("done");
+      check(!!S.getState().printCut?.cutDone, "jig: a cut is done");
+      await P.nextPrint();
+      check(on() === 6 && !S.getState().printCut?.cutDone && !!line(), "jig: Next Print goes straight to cutting");
+      P.finishPrintAndCut();
+      await P.nextPrint();
+      check(on() === 6 && !!line(), "jig: also after Finished");
+      P.setJig(false);
+      await P.nextPrint();
+      check(on() === 2 && P.lastSpots()?.m1.x === 12, "jig: off, the marks are to be found again; the last positions are kept");
+      P.useLastSpots();
+      check(on() === 3 && S.getState().printCut?.m2?.x === 102, "jig: the last positions are used, on to aligning");
+      S.setState({ machine: laser });
+      S.commit(M.onlyCutLine(doc()));
+      P.resetPrintAndCut();
+      check(!doc().cutLine && doc().items.length === 4 && doc().layers.filter((l) => l.enabled).map((l) => l.id).join() === was, "cut line: Start Over takes it off too");
+      unwatch();
+      api.cutLine = real;
+    }
+    check(M.marksOf({ layers: [], items: [], regMarks: { p1: { x: 1, y: 2 }, p2: { x: 3, y: 4 } } } as any)?.p2.y === 4, "print and cut: marks from an older project");
+  }
+
   console.log(failed ? `${failed} of ${checks} edit checks failed.` : `All ${checks} edit checks passed.`);
   process.exit(failed ? 1 : 0);
 })();

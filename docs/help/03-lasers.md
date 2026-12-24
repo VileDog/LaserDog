@@ -338,12 +338,15 @@ Then follow the five steps:
 
 1. **Connect the laser.**
 2. **Frame a 20 mm square.**
-3. **Run the square.**
+3. **Run the square.** Most lasers fill it line by line, which takes about a minute. Let it finish.
 4. **Run it, pause, resume.**
 5. **Run it, stop partway.**
 
+PiLight leaves out the steps it can't do on your laser. An Aliencell on Wi-Fi, for example, is paused with its own button.
+
 After each one press **Done, next step**, or **It didn't work** to say what happened, or **Skip**. **Back** returns to
-the step before. When PiLight runs the laser, the square is on a page of its own, which is removed when the test closes.
+the step before. When PiLight runs the laser, a step only counts as worked once you've pressed **Frame** or **Start** in
+it. When PiLight runs the laser, the square is on a page of its own, which is removed when the test closes.
 
 ### Recording another app
 

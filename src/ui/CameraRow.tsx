@@ -5,7 +5,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { setState, toast, useStore } from "../lib/store";
 import { capsFor, linkCaps } from "../lib/caps";
-import { isStill, setLive, startSavedCamera, takePhoto, updateOverlay } from "../lib/cameraRuntime";
+import { cameraReady, isStill, setLive, startSavedCamera, takePhoto, updateOverlay } from "../lib/cameraRuntime";
 import { t } from "../lib/i18n";
 
 export function CameraRow({ focus }: { focus?: ReactNode }) {
@@ -17,6 +17,8 @@ export function CameraRow({ focus }: { focus?: ReactNode }) {
   const tools = useStore((s) => s.connected && linkCaps(s).tools);
   const headCamOk = useStore((s) => linkCaps(s).tools && capsFor(s.machine).camera === "head");
   const materialHeight = useStore((s) => s.materialHeight);
+  // the laser's own camera takes its photo over the network; a camera over the bed once it's aligned
+  const ready = useStore(cameraReady);
   const [busy, setBusy] = useState(false);
 
   // a camera over the bed reconnects when its laser is picked
@@ -33,8 +35,6 @@ export function CameraRow({ focus }: { focus?: ReactNode }) {
   if (!machine) return null;
   const hasCamera = fieldCam || x1 || !!machine.camera || !!calib;
   if (!hasCamera && !focus) return null;
-  // the laser's own camera takes its photo over the network; a camera over the bed once it's aligned
-  const ready = fieldCam ? tools : x1 ? tools && !!calib?.x1 : !!calib;
   const why = ready ? t("Take a photo of the bed and show the material under the design") : fieldCam || x1 ? (tools ? t("Line the camera up first with Tools ▸ Calibrate Laser…") : t("Connect to the laser over the network first.")) : t("Align the camera first with Tools ▸ Calibrate Laser…");
 
   const snap = async () => {

@@ -4,7 +4,7 @@ import { rotarySteps } from "../rotarySteps";
 import { expandSubLayers, fullName } from "../subLayers";
 import { pageSendsFor } from "../deviceTabs";
 import { fmtLen } from "../units";
-import { capsFor, linkCaps, measureHow, rotaryRefused } from "../caps";
+import { capsFor, holdsRedDot, linkCaps, measureHow, rotaryRefused } from "../caps";
 import { openSimWindow } from "../simLink";
 import { patchMachine } from "../machineSettings";
 import { connectionOf, linkOf, realLink, simulating } from "../connKinds";
@@ -20,7 +20,7 @@ import { sound } from "../eventSounds";
 import { onStart } from "../series";
 import type { Machine } from "../types";
 import { controllerChanges, parseDollars } from "../grblSettings";
-import { frameEnd, frameMoves, galvoRotaryLoop } from "../frame";
+import { frameEnd, frameMoves, galvoRotaryLoop, redDotFrame } from "../frame";
 import { isGrbl } from "../macros";
 import { manualFireActive, setManualFire, stopManualFire } from "../manualFire";
 import { advanceVars, hasVariableText, refreshVariableText } from "./production";
@@ -297,6 +297,20 @@ export const simulateLaser = () => holdTab(async () => {
   openSimWindow().catch((e) => toast(String(e), "error"));
 });
 
+/** Connect in Print & Cut: to the laser, or to the virtual one if the laser can't be reached (the user, 2026-12-22; only
+ *  there: Connect in the Laser pane asks first). It says so, and the steps keep saying it's the virtual laser. */
+export const connectOrSimulate = () => holdTab(async () => {
+  const s = getState();
+  if (!s.machine) return toast(t("Add a laser first."), "error");
+  if (s.connected) return;
+  const why = realLink(s).connKind === "file" ? t("PiLight only saves job files for it.") : await tryConnect();
+  if (!why) return;
+  await simulateLaser();
+  const laser = getState().machine?.name ?? "";
+  if (simulating(getState())) toast(t("Couldn't connect to {laser}, so this is the virtual laser: nothing is really cut. ({why})", { laser, why }), "info", 9000);
+  else toast(why, "error");
+});
+
 /** At launch: connect to the last-used laser the way it connected before.
  * Quiet when it can't be reached (a note in the console, no error pop-up). */
 export async function autoConnect() {
@@ -347,7 +361,7 @@ export function connectionClosed() {
   // a laser that has the whole job carries on by itself; one PiLight was sending lines to stopped
   const own = linkCaps(s).upload;
   setState({
-    connected: false, ...realLink(s), status: null, framing: false, paused: false, measuring: false, heightPicking: false, laserModel: "", upload: null,
+    connected: false, ...realLink(s), status: null, framing: false, dotOn: false, paused: false, measuring: false, heightPicking: false, laserModel: "", upload: null,
     ...(running ? { progress: { ...s.progress!, running: false } } : {}),
   });
   jobLost(own ? "unknown" : "stopped");
@@ -435,10 +449,7 @@ async function startJobNow() {
   // a frame still running (galvos loop theirs until stopped) is stopped first, and the job waits for the laser to
   // stop (the user, 2026-12-11). Not through stopLaser: that also ends a series and logs a stopped job.
   if (s.framing) {
-    setState({ framing: false });
-    await api.stopJob(s.session).catch(() => {});
-    for (let i = 0; i < 50 && getState().status?.state === "Run"; i++) await new Promise((r) => setTimeout(r, 100));
-    if (getState().status?.state === "Run") return toast(t("The laser is still framing. Press Stop, then Start again."), "error");
+    if (!(await endFrame(s.session))) return toast(t("The laser is still framing. Press Stop, then Start again."), "error");
   }
   if (stopped()) return;
   if (!(await heightReady())) return;
@@ -528,12 +539,35 @@ async function frameOutput() {
 }
 
 /** Frame traces with the head's red dot (a gantry laser without a rotary on). */
-const dotFrames = (m: Machine) => m.motion === "gantry" && !!m.redDot?.on && m.redDot.frame && !(m.rotary?.enabled);
+export const dotFrames = (m: Machine) => m.motion === "gantry" && !!m.redDot?.on && m.redDot.frame && !(m.rotary?.enabled);
 
 /** Frame: trace the job's box or outline. `laserOff` (the AI assistant's frame) never turns the beam on, whatever
  * the laser's settings. */
 /** Frame: the tab is held in front until the frame has gone to its laser. */
 export const frameJob = (opts: { laserOff?: boolean } = {}) => holdTab(() => frameJobNow(opts));
+
+/** Stop a looping frame and wait until the controller is ready for its next command. */
+async function endFrame(session: number): Promise<boolean> {
+  setState({ framing: false, dotOn: false });
+  await api.stopJob(session).catch(() => {});
+  for (let i = 0; i < 50 && getState().status?.state === "Run"; i++) await new Promise((r) => setTimeout(r, 100));
+  return getState().status?.state !== "Run";
+}
+
+/** Keep a galvo card's pointer on at the field centre until the button is pressed again or another action takes over. */
+export const showRedDot = () => holdTab(async () => {
+  const s = getState(), m = s.machine;
+  if (!s.connected || !m) return toast(t("Connect to the device first."), "error");
+  if (!holdsRedDot(m) || s.connKind !== "usb-galvo") return;
+  if (starting || s.upload || (s.progress?.running && !s.framing)) return toast(t("The laser is still running a job. Stop it or wait for it to finish."), "info");
+  const before = stops;
+  if (s.framing && !(await endFrame(s.session))) return toast(t("The laser is still framing. Press Stop first."), "error");
+  if (stops !== before) return;
+  const { path, machine } = redDotFrame(m);
+  await api.frameXtoolV2(s.session, path, placedMachine(machine), s.materialHeight)
+    .then(() => setState({ framing: true, dotOn: true }))
+    .catch((e) => toast(String(e), "error"));
+});
 
 async function frameJobNow(opts: { laserOff?: boolean }) {
   try { await stopManualFire(getState().session); } catch (e) { return toast(String(e), "error"); }
@@ -544,12 +578,14 @@ async function frameJobNow(opts: { laserOff?: boolean }) {
   const busy = () => starting || !!getState().upload || !!getState().progress?.running;
   const BUSY = t("The laser is running a job. Frame when it's done, or stop it first.");
   if (busy()) return toast(BUSY, "info");
-  if (s.framing) return; // already tracing
+  if (s.framing && !s.dotOn) return; // already tracing
   if (s.machine && capsFor(s.machine).noFrame && !simulating(s)) return toast(t("PiLight can't frame on this laser yet. Take a photo to see where the job goes."), "error");
   if (rotaryRefused(s)) return toast(ROTARY_REFUSED, "error");
   if (jobsHere && !s.status?.hasPos) return toast(t("The laser hasn't reported where the head is yet. Try again in a moment."), "error");
   if (noneSelected()) return;
   const before = stops;
+  if (s.framing && !(await endFrame(s.session))) return toast(t("The laser is still framing. Press Stop first."), "error");
+  if (stops !== before) return;
   setState({ runFrom: s.status?.hasPos ? { x: s.status.x, y: s.status.y } : null });
   const out = await frameOutput();
   if (!out || !s.machine || stops !== before) return;
@@ -685,7 +721,7 @@ export async function stopLaser() {
   void stopManualFire(getState().session).catch(e => toast(String(e), "error"));
   cancelStart();
   jobStopping();
-  setState({ framing: false, paused: false, series: { kind: "idle" } });
+  setState({ framing: false, dotOn: false, paused: false, series: { kind: "idle" } });
   const s = getState();
   await api.stopJob(s.session).catch((e) => {
     if (getState().connected) toast(t("Stop didn't reach the laser: stop it at the laser. ({e})", { e: String(e) }), "error");
@@ -876,7 +912,7 @@ export function startHeightPick() {
   if (!s.machine || !s.connected || !linkCaps(s).tools) return toast(t("Connect to the laser over the network first."), "error");
   // a galvo (F2 Ultra) measures at the field's center: no target to place
   if (capsFor(s.machine).measure === "center") return void measureMaterial();
-  setState({ heightPicking: true });
+  setState({ heightPicking: true, markPicking: 0 });
 }
 
 export const cancelHeightPick = () => setState({ heightPicking: false });

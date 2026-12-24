@@ -51,7 +51,8 @@ export function ArrayButton() {
 
   const [group, setGroup] = useState(true);
 
-  const items = doc.items.filter((i) => sel.includes(i.id));
+  const chosen = new Set(sel);
+  const items = doc.items.filter((i) => chosen.has(i.id));
   const ringUnits = useLengthUnit("array.ring");
   const auto = items.length ? defaultRingCentre(items, radius) : { cx: 0, cy: 0 };
   const c = custom ? center : auto;
@@ -69,7 +70,7 @@ export function ArrayButton() {
           : [];
 
   // live preview: ghost outlines on the canvas
-  const sig = JSON.stringify([open, kind, cols, rows, gx, gy, count, radius, span, clockwise, spin, custom, center, sel, doc.items.length, pathCount, follow, slide]);
+  const sig = !open ? "" : JSON.stringify([open, kind, cols, rows, gx, gy, count, radius, span, clockwise, spin, custom, center, sel, doc.items.length, pathCount, follow, slide]);
   useEffect(() => {
     setState({ ghosts: copies });
   }, [sig]);

@@ -30,9 +30,16 @@ export const STEPS = [
 ] as const;
 
 /** The steps of PiLight's own test of this laser: no pausing where PiLight can't pause it, or the test says it failed
- *  (a galvo, issue 90). A recording of another app has them all. */
-export const stepsFor = (m: Machine | null | undefined, mine: boolean) =>
-  STEPS.filter((x) => !(mine && x.id === "pause" && linkCaps({ machine: m, connKind: m?.connKind }).noPause));
+ *  (a galvo, issue 90), and no pausing or stopping where only the laser's own button does (Aliencell over Wi-Fi, the
+ *  user, 2026-12-23). A recording of another app has them all. */
+export const stepsFor = (m: Machine | null | undefined, mine: boolean) => {
+  const link = linkCaps({ machine: m, connKind: m?.connKind });
+  return STEPS.filter((x) => !(mine && ((x.id === "pause" && (link.noPause || link.controlsOnLaser)) || (x.id === "stop" && link.controlsOnLaser))));
+};
+
+/** What has to be pressed in a step of PiLight's own test before it can count as worked (the user, 2026-12-23: tests
+ *  came in with steps marked as worked that were never run). */
+export const pressFor = (id: (typeof STEPS)[number]["id"]): "Frame" | "Start" | null => (id === "connect" ? null : id === "frame" ? "Frame" : "Start");
 
 /** PiLight's laser as something to record; null while its address isn't known (it has to be found or typed). */
 export function targetOf(m: Machine): Target | null {

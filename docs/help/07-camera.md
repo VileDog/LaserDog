@@ -148,23 +148,65 @@ Keep the lid closed while it takes a close-up. The window stays open while you w
 
 ## Print & Cut
 
-**Print & Cut** cuts around artwork you printed on paper or card. It doesn't use a camera: you line the cut up by
-moving the laser head onto two registration marks (small targets printed with the artwork). Open it with
-**View ▸ Print & Cut**. You need a laser that reports where its head is.
+**Print & Cut** cuts around artwork you printed on paper or card. The cut is lined up by two registration marks (small
+targets printed with the artwork). PiLight finds them in a photo from the laser's camera or a camera over the bed, or you
+move the laser head onto them. A galvo laser has no moving head, so it needs the camera.
 
-1. Press **Add marks**: two marks go round the selection (or the whole design) on a layer called
-   "Registration marks", whose output is off so they're never burned. If your artwork already has marks, select the
-   two of them and press **Use 2 selected** instead.
-2. Press **Export SVG…** and print the file at 100 % (actual size), marks included.
-3. Put the print on the bed.
-4. Jog the head (see [The Move pane](06-running-jobs.md#the-move-pane)) onto **Mark 1** (top left) and press
-   **Record**, then onto **Mark 2** (bottom right) and press **Record**.
-5. Press **Align cut to print**. PiLight turns the design to match the print.
-6. Frame to check, then cut.
+Open it with **View ▸ Print & Cut**. It takes you through seven steps and opens the next one when a step is done. Click
+an earlier step to go back to it.
+
+1. **Mark the artwork**: press **Add marks**. Two marks go round the selection (or the whole design) on a layer called
+   "Registration marks", whose output is off so they're never engraved. If your artwork already has marks, select both
+   of them and press **Use 2 selected** instead (the button stays gray until exactly two marks are selected). They move
+   to the same layer. A small **1** and **2** on the design show which mark is which.
+2. **Print it**: press **Export SVG…** and print the file at 100 % (actual size), marks included. If you've printed it
+   already, press **It's Printed**.
+3. **Find the marks on the bed**: put the print on the bed. If the laser isn't connected, press **Connect to the Laser**.
+   When it can't be reached, PiLight connects to the virtual laser instead and says so, so you can try the steps (nothing
+   is really cut).
+   **With a camera**: if your laser focuses by the material's height (most newer xTool lasers do), the height is at the
+   top of this step: press **Measure** and click on the print, or type it. An xTool P3 lowers its bed for the photo.
+   Then press **Take Photo and Find Marks** (or
+   **Find in Photo** if you've taken one already). Green circles 1 and 2 show where PiLight found the marks: check that
+   they're on the marks in the photo. If it can't find them, click the middle of mark 1 in the photo, then mark 2. Zoom in
+   to click exactly. **Pick in Photo** lets you click one of them again, and **New Photo** looks again after you've moved
+   the print. The cut is as exact as the camera's alignment.
+   **With the head**: move the head with the arrows until the laser points at the middle of mark 1, and press **Record**.
+   **Go Near It** then moves the head about to where mark 2 should be. Line it up, and press **Record** again. If you've
+   set up a [red dot](10-calibration.md#red-dot) that's used for framing, line up the dot: PiLight allows for its
+   distance from the beam. PiLight can't move the head of xTool's newer lasers (such as the X1, P2 and P3), so use the camera
+   with those. Don't move the print after this.
+4. **Align the cut**: press **Align cut to print**. PiLight moves and turns the design to match the print, and sets
+   **Start from** to **Absolute** if it was on something else, so the cut goes where the marks were found.
+5. **Cut line**: PiLight draws the line to cut along, round all the artwork or just what's selected. **Offset** is how
+   far outside the artwork's edge to cut: 0 cuts right on the edge, and less than 0 cuts inside it. The line shows on the
+   design before you add it. Around a picture it follows what the picture shows, leaving out white and see-through
+   edges. Turn on **Cut holes too** to cut out the middle of an O as well. Press **Add Cut Line**, and it goes on a
+   temporary layer of its own.
+6. **Cut settings**: set the cut layer's speed, power and passes, or pick one of your favorite materials, then press
+   **Next**. The next prints keep these settings. Click this step to change them.
+7. **Frame, then cut**: press **Frame** to check, then **Start**. These two run only the cut line: PiLight turns every
+   other layer's output off first, so the artwork and the marks are never engraved. (**Start** in the Laser panel runs the
+   layers as they are.) Everything stays set for cutting afterwards, so you can start again or cut more copies.
+
+For another copy of the same print, press **Next Print** and find its two marks. The cut line and its settings are kept.
+
+**Using a jig?** Turn on **Material Aligned with a Jig** in the last step. Each print then lies exactly where the last one
+did, so there's nothing to line up again: put the next one in and press **Start**. PiLight also remembers, for each laser,
+where the marks were last found. To carry on another day, or with other artwork in the same jig, press **Use Last
+Positions** in "Find the marks on the bed" and then align. The laser's zero has to be in the same place as before, so home
+it first if it can home. If it can't, move the head to the same starting corner before you turn the laser on.
+
+When you've cut the last one, press **Finished** at the bottom (also there if you pressed **Next Print** by mistake): the
+temporary layer is removed and the layers PiLight turned off are on
+again.
 
 PiLight tells you if the marks measured further apart or closer together than designed. A big difference usually
 means the head was on the wrong mark. If your printer shrinks or stretches prints slightly, turn on **Allow scale**
 before aligning, and PiLight stretches the cut to match.
+
+**Start Over** forgets the marks and the recorded positions, and removes the cut line. Marks PiLight added are removed, and marks you picked go
+back to their own layers. The artwork stays where it is.
 
 ## See also
 

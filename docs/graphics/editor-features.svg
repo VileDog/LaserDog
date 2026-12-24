@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="300" viewBox="0 0 960 300" role="img" aria-labelledby="title desc">
+  <title id="title">LaserDog contour editing tools</title>
+  <desc id="desc">Illustrations of open contour markers, selective corner rounding, and contour smoothing.</desc>
+  <defs>
+    <pattern id="grid" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path d="M12 0H0V12" fill="none" stroke="#343741" stroke-width="0.7"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10Z" fill="#ff5050"/>
+    </marker>
+  </defs>
+  <rect width="960" height="300" rx="14" fill="#111318"/>
+  <g font-family="Segoe UI,Arial,sans-serif">
+    <g transform="translate(12 12)">
+      <rect width="304" height="276" rx="10" fill="#1c1e25" stroke="#3b3e48"/>
+      <rect x="12" y="12" width="280" height="186" rx="6" fill="#15171d"/>
+      <rect x="12" y="12" width="280" height="186" rx="6" fill="url(#grid)"/>
+      <path d="M105 64H221V151H78V64H96" fill="none" stroke="#e9edf4" stroke-width="3" stroke-linejoin="round"/>
+      <g fill="#e9edf4"><rect x="217" y="60" width="8" height="8"/><rect x="217" y="147" width="8" height="8"/><rect x="74" y="147" width="8" height="8"/></g>
+      <g fill="#15171d" stroke="#ff5050" stroke-width="2.5"><circle cx="105" cy="64" r="5"/><circle cx="96" cy="64" r="5"/></g>
+      <path d="M137 31 109 54" stroke="#ff5050" stroke-width="2.5" marker-end="url(#arrow)"/>
+      <text x="14" y="229" fill="#fff" font-size="19" font-weight="700">Open contours</text>
+      <text x="14" y="253" fill="#b9bfcc" font-size="14">Locate disconnected endpoints.</text>
+    </g>
+    <g transform="translate(328 12)">
+      <rect width="304" height="276" rx="10" fill="#1c1e25" stroke="#3b3e48"/>
+      <rect x="12" y="12" width="280" height="186" rx="6" fill="#15171d"/>
+      <rect x="12" y="12" width="280" height="186" rx="6" fill="url(#grid)"/>
+      <path d="M91 48H220V155H82V57Q82 48 91 48Z" fill="none" stroke="#e9edf4" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M82 57Q82 48 91 48" fill="none" stroke="#ff5050" stroke-width="5"/>
+      <g fill="#e9edf4"><rect x="216" y="44" width="8" height="8"/><rect x="216" y="151" width="8" height="8"/><rect x="78" y="151" width="8" height="8"/></g>
+      <circle cx="86" cy="52" r="6" fill="#ff5050" stroke="#15171d" stroke-width="2"/>
+      <path d="M49 31 75 45" stroke="#ff5050" stroke-width="2.5" marker-end="url(#arrow)"/>
+      <text x="14" y="229" fill="#fff" font-size="19" font-weight="700">Selected nodes</text>
+      <text x="14" y="253" fill="#b9bfcc" font-size="14">Round individual corners.</text>
+    </g>
+    <g transform="translate(644 12)">
+      <rect width="304" height="276" rx="10" fill="#1c1e25" stroke="#3b3e48"/>
+      <rect x="12" y="12" width="280" height="186" rx="6" fill="#15171d"/>
+      <rect x="12" y="12" width="280" height="186" rx="6" fill="url(#grid)"/>
+      <path d="M34 145 52 118 68 89 83 63 101 48 119 50 137 67 156 99 174 127 194 140 212 135 229 111 248 77 269 56" fill="none" stroke="#8c93a2" stroke-width="2" stroke-dasharray="5 5"/>
+      <path d="M34 145C63 110 72 48 104 48S153 139 194 140 239 77 269 56" fill="none" stroke="#ff5050" stroke-width="3.5"/>
+      <g fill="#ff5050" stroke="#15171d" stroke-width="1.5"><circle cx="34" cy="145" r="4.5"/><circle cx="104" cy="48" r="4.5"/><circle cx="194" cy="140" r="4.5"/><circle cx="269" cy="56" r="4.5"/></g>
+      <text x="14" y="229" fill="#fff" font-size="19" font-weight="700">Shape optimization</text>
+      <text x="14" y="253" fill="#b9bfcc" font-size="14">Preview smoother curves.</text>
+    </g>
+  </g>
+</svg>

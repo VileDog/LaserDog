@@ -35,6 +35,7 @@ pub fn run_grbl<R: Runtime>(app: AppHandle<R>, link: Box<dyn Link>, machine: Mac
         last_poll: Instant::now(),
         last_prog: Instant::now(),
         unlock_after_reset: false,
+        unlocking: None,
         idle_seen_after_job: 0,
         idle_since: None,
         told_unanswered: false,
@@ -59,6 +60,8 @@ struct Grbl {
     last_poll: Instant,
     last_prog: Instant,
     unlock_after_reset: bool,
+    /// the unlock after PiLight's own reset: when it was last sent, and how often (none: the laser isn't locked any more)
+    unlocking: Option<(Instant, u32)>,
     idle_seen_after_job: u32,
     /// the laser has reported Idle, with nothing else said, since then
     idle_since: Option<Instant>,
@@ -69,6 +72,18 @@ struct Grbl {
     /// A typed command may have left the spindle output on.
     manual_used: bool,
 }
+
+/// No status report this long after connecting: an empty line shows what it is. GRBL just says `ok`; Marlin only reads whole
+/// lines, so it answers all the `?` it was sent with "Unknown command".
+const SILENT: Duration = Duration::from_secs(4);
+
+/// Still locked this long after the unlock that follows Stop: the laser wasn't listening yet, so it's sent again. An Ortur
+/// Aufero 2 S2 says it's ready a moment too early and drops it, and then refused the next job (2026-12-23).
+const UNLOCK_AGAIN: Duration = Duration::from_millis(500);
+const UNLOCK_TRIES: u32 = 4;
+
+/// Room kept free in GRBL's buffer for the lines something else sends it (`$` and its line end).
+const STRAY_ROOM: usize = 4;
 
 /// Idle this long with lines unanswered: their answers aren't coming (a line lost on the way, a reset PiLight didn't
 /// see). Longer than any pause (G4) jobs have, which GRBL also reports as Idle.
@@ -121,6 +136,7 @@ impl<R: Runtime> Session<R> for Grbl {
             crate::session::emit(&h.app, "laser-progress", self.prog.clone());
         }
         self.unlock_after_reset = true;
+        self.unlocking = None;
         h.console("info", "Stopped (soft reset).".into());
     }
 
@@ -224,6 +240,16 @@ impl<R: Runtime> Session<R> for Grbl {
                 }
             } else if line.starts_with('<') {
                 if let Some(st) = parse_status(&line, &self.machine) {
+                    if let Some((sent, tries)) = self.unlocking {
+                        if !st.state.starts_with("Alarm") || prog.running || tries >= UNLOCK_TRIES {
+                            self.unlocking = None;
+                        } else if sent.elapsed() > UNLOCK_AGAIN && self.manual.is_empty() && self.inflight.len() <= 1 {
+                            // the one before was never answered
+                            self.inflight.clear();
+                            self.manual.push_back("$X".into());
+                            self.unlocking = Some((Instant::now(), tries + 1));
+                        }
+                    }
                     if prog.running && prog.acked >= prog.total && st.state == "Idle" {
                         self.idle_seen_after_job += 1;
                     }
@@ -239,6 +265,8 @@ impl<R: Runtime> Session<R> for Grbl {
                 // GRBL resets itself after an alarm: what it had is gone, and so are the answers (a failed homing's
                 // would otherwise be waited for for good, and the next job never counted as done)
                 self.inflight.clear();
+                // a new alarm is the user's to look at
+                self.unlocking = None;
                 if prog.running {
                     self.job.clear();
                     prog.running = false;
@@ -262,6 +290,7 @@ impl<R: Runtime> Session<R> for Grbl {
                 if line.starts_with("Grbl") && self.unlock_after_reset {
                     self.unlock_after_reset = false;
                     self.manual.push_back("$X".into());
+                    self.unlocking = Some((Instant::now(), 1));
                 }
                 h.console("rx", line);
             }

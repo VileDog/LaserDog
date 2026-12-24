@@ -117,12 +117,12 @@ export function capsFor(m: M | null | undefined): Caps {
 
 /** What a connection does (by `connKind`): a laser that takes the whole job as a file (Start uploads it first),
  *  whose button resumes a paused job, and over which the driver's tools (Measure, the head camera) work. */
-const LINKS: Record<string, { upload?: boolean; buttonResumes?: boolean; controlsOnLaser?: boolean; noPause?: boolean; tools?: boolean; autoFocus?: boolean; plannedJob?: boolean }> = {
-  "xtool-v2": { upload: true, buttonResumes: true, tools: true, plannedJob: true },
+const LINKS: Record<string, { upload?: boolean; buttonResumes?: boolean; controlsOnLaser?: boolean; noPause?: boolean; noJog?: boolean; tools?: boolean; autoFocus?: boolean; plannedJob?: boolean }> = {
+  "xtool-v2": { upload: true, buttonResumes: true, noJog: true, tools: true, plannedJob: true },
   "xtool-wifi": { upload: true },
   // Aliencell on Wi-Fi: the planned job goes up as an .al file, framed and started on the laser itself; its bed photo
   // pause, carry on and stop only with the laser's button: Aliencell Space has none either (the user, 2026-12-08)
-  aliencell: { upload: true, plannedJob: true, tools: true, controlsOnLaser: true },
+  aliencell: { upload: true, plannedJob: true, noJog: true, tools: true, controlsOnLaser: true },
   // a Ruida on the network or its USB cable: the planned job goes up as its own file
   ruida: { upload: true, plannedJob: true },
   // no pause was ever recorded on a galvo card: Stop is all PiLight has
@@ -142,6 +142,8 @@ export interface LinkCaps {
   autoFocus: boolean;
   /** Start and Frame hand the session the planned job (it builds the laser's file or moves), not G-code lines */
   plannedJob: boolean;
+  /** PiLight can't move the head over it: no jog or home buttons (the xTool V2 and Aliencell Wi-Fi connections) */
+  noJog: boolean;
 }
 
 export function linkCaps(s: { connKind?: string | null; machine?: Machine | null }): LinkCaps {
@@ -154,6 +156,7 @@ export function linkCaps(s: { connKind?: string | null; machine?: Machine | null
     buttonResumes: !!l.buttonResumes,
     controlsOnLaser: !!l.controlsOnLaser,
     noPause: !!l.noPause,
+    noJog: !!l.noJog,
     tools: !!l.tools,
     autoFocus: !!l.autoFocus && !!m && capsFor(m).autoFocusSetting && !!m.autoFocus,
     // only on a connection the laser's driver offers (an xTool D can't take the V2's planned job)
@@ -170,3 +173,6 @@ export function rotaryRefused(s: { connKind?: string | null; machine?: Machine |
 
 /** Lasers with a galvo card (JCZ, BSL…; not G-code galvos): their setup tools are in Device Settings ▸ Advanced. */
 export const galvoCard = (m: Machine) => m.motion === "galvo" && !capsFor(m).gcodeJobs;
+
+/** Red Dot can hold a galvo card's low-power pointer still while its frame runs. Some UV cards would mark one spot. */
+export const holdsRedDot = (m: Machine) => galvoCard(m) && !(m.controller === "bjjcz" && m.kind === "uv");

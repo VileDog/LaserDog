@@ -19,7 +19,8 @@ import { api } from "../lib/api";
 import { t } from "../lib/i18n";
 import { getState, setState, toast, useStore } from "../lib/store";
 import { LayersPanel } from "./LayersPanel";
-import { ConsolePane, HistoryPane, JobPane, LaserPane, MovePane, PrintCutPane, RotaryPane } from "./LaserPanel";
+import { ConsolePane, HistoryPane, JobPane, LaserPane, MovePane, RotaryPane } from "./LaserPanel";
+import { PrintCutPane } from "./PrintCut";
 
 const CONTENT: Record<PaneId, () => ReactNode> = {
   layers: () => <LayersPanel />,

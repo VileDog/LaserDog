@@ -8,6 +8,7 @@ import { settingsOf } from "./library";
 import { getPrefs } from "./prefs";
 import { DEFAULT_ANCHOR } from "./anchor";
 import { stopManualFire } from "./manualFire";
+import { api } from "./api";
 import { isIn, levelOf, pathTo, putIn } from "./groups";
 
 // The app was called SME-Burn: carry its saved preferences over to the new names, once.
@@ -90,6 +91,8 @@ export interface AppState {
   frameMode: "box" | "outline";
   /** a frame that loops until stopped is running (galvo lasers): the Frame button reads "Framing…" and stops it */
   framing: boolean;
+  /** the galvo Red Dot button is holding its pointer on */
+  dotOn: boolean;
   /** where the head was when the last job or frame was sent (Start From: Current position puts the job there): the
    *  canvas draws the head on the design while it runs (PiLight#86) */
   runFrom: Pt | null;
@@ -112,6 +115,10 @@ export interface AppState {
   headCam: { open: boolean; src: string | null; busy: boolean; picking: boolean; at: string };
   /** where on the bed to measure the material height (design mm); null = middle of the bed */
   heightTarget: { x: number; y: number } | null;
+  /** Print & Cut: the steps done so far on this tab */
+  printCut: import("./printCut").PrintCutRun | null;
+  /** Print & Cut: the mark that the next click on the photo shows (0: none) */
+  markPicking: 0 | 1 | 2;
   /** the model the connected laser reports about itself ("P3"…), when it says; "" otherwise */
   laserModel: string;
   /** a job file on its way to the laser (lasers that take a whole file): preparing it, then sending
@@ -358,6 +365,7 @@ let state: AppState = {
   outputKey: "",
   frameMode: "box",
   framing: false,
+  dotOn: false,
   runFrom: null,
   paused: false,
   session: 0,
@@ -382,6 +390,8 @@ let state: AppState = {
   heightPicking: false,
   headCam: { open: false, src: null, busy: false, picking: false, at: "" },
   heightTarget: null,
+  printCut: null,
+  markPicking: 0,
   laserModel: "",
   upload: null,
   toast: null,
@@ -562,6 +572,14 @@ const histories = new Map<string, { u: Doc[]; r: Doc[] }>();
 let pageSeq = 1;
 export const newPageId = () => `page${Date.now().toString(36)}${(pageSeq++).toString(36)}`;
 
+/** A held galvo Red Dot is a looping frame: always stop it before leaving its tab or closing the app. */
+export function stopRedDotFrame() {
+  if (!state.dotOn) return;
+  const session = state.session;
+  setState({ dotOn: false, framing: false });
+  void api.stopJob(session).catch((e) => toast(String(e), "error"));
+}
+
 /** Every page with its current design (the active one taken from `doc`). */
 export const allPages = (): Page[] => state.pages.map((p) => (p.id === state.pageId ? { ...p, doc: state.doc } : p));
 
@@ -569,6 +587,7 @@ export function switchPage(id: string) {
   const target = state.pages.find((p) => p.id === id);
   if (!target || id === state.pageId) return;
   void stopManualFire(state.session).catch(e => toast(String(e), "error"));
+  stopRedDotFrame();
   histories.set(state.pageId, { u: [...undoStack], r: [...redoStack] });
   const h = histories.get(id) ?? { u: [], r: [] };
   undoStack.splice(0, undoStack.length, ...h.u);
@@ -663,8 +682,8 @@ export function setPages(pages: Page[], activeId: string) {
 export const TAB_KEYS = [
   "doc", "pages", "pageId", "selection", "inGroup", "activeLayerId", "tangentPick", "view", "machine", "output", "outputFor", "generating", "genError",
   "projectPath", "projectName", "dirty", "connected", "connKind", "address", "status", "progress", "jobPageId", "console", "simSpeed",
-  "selectedOnly", "outputKey", "frameMode", "framing", "runFrom", "paused", "session", "materialHeight", "heightSet", "heightOk", "measuring", "heightPicking", "headCam",
-  "heightTarget", "laserModel", "upload", "seriesCfg", "series", "ghosts", "nodeSel", "textEditId", "imageAdjustId",
+  "selectedOnly", "outputKey", "frameMode", "framing", "dotOn", "runFrom", "paused", "session", "materialHeight", "heightSet", "heightOk", "measuring", "heightPicking", "markPicking", "headCam",
+  "heightTarget", "printCut", "laserModel", "upload", "seriesCfg", "series", "ghosts", "nodeSel", "textEditId", "imageAdjustId",
   "editItemId", "nodeRadiusOpen", "pdfPicker", "cameraDevice", "contourReview",
 ] as const satisfies readonly (keyof AppState)[];
 export type TabKey = (typeof TAB_KEYS)[number];
@@ -772,6 +791,7 @@ export function switchTab(id: string): boolean {
   if (id === state.tabId || !parked.has(id)) return id === state.tabId;
   if (held || quiet) return false;
   void stopManualFire(state.session).catch(e => toast(String(e), "error"));
+  stopRedDotFrame();
   const p = parked.get(id)!;
   parked.delete(id);
   parked.set(state.tabId, park());
@@ -786,6 +806,7 @@ export function switchTab(id: string): boolean {
 export function addTab(fresh: TabState): string | null {
   if (held || quiet) return null;
   void stopManualFire(state.session).catch(e => toast(String(e), "error"));
+  stopRedDotFrame();
   const id = `tab${Date.now().toString(36)}${(tabSeq++).toString(36)}`;
   parked.set(state.tabId, park());
   unpark(undefined, fresh);
@@ -837,6 +858,7 @@ export function freshTab(machine: Machine | null, connKind: ConnKind, address: s
     // the camera set up for this laser, if any
     cameraDevice: (machine && state.cameraCalibs[machine.id]?.source) || "",
     headCam: { open: false, src: null, busy: false, picking: false, at: "" },
+    markPicking: 0,
     console: [],
     selection: [],
     inGroup: null,

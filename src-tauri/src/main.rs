@@ -421,6 +421,29 @@ fn nest_stop(run: u64) {
     NEST_STOPPED.fetch_max(run, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Print & Cut: the line that cuts these objects out, `distance` mm outside their edge.
+#[tauri::command]
+async fn cut_line(items: Vec<Vec<Path>>, distance: f64, corners: pilight_core::shapes::Corners, holes: bool) -> R<Vec<Path>> {
+    tauri::async_runtime::spawn_blocking(move || pilight_core::shapes::cut_line(&items, distance, corners, holes)).await.map_err(|e| e.to_string())
+}
+
+/// Round what a picture shows, white and see-through edges left out, in design mm; its mask if it has one. Empty for a
+/// blank picture.
+#[tauri::command]
+async fn image_outline(state: State<'_, AppState>, item: pilight_core::model::ImageItem) -> R<Vec<Path>> {
+    if !item.mask.is_empty() {
+        return Ok(item.mask);
+    }
+    let images = state.images.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let store = images.lock().unwrap();
+        let img = store.get(&item.image_id).ok_or("image not loaded")?;
+        Ok(pilight_core::picture_outline::burn_outline(img, &item))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// The Offset form: each object outward, inward or both ways.
 #[tauri::command]
 async fn offset_items(items: Vec<Vec<Path>>, options: pilight_core::shapes::OffsetOptions) -> R<pilight_core::shapes::OffsetResult> {
@@ -1817,6 +1840,8 @@ fn main() {
             import_vector,
             pdf_page_count,
             offset_items,
+            cut_line,
+            image_outline,
             nest_parts,
             nest_improve,
             nest_stop,

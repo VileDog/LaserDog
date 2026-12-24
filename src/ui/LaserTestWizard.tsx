@@ -15,7 +15,7 @@ import { addPage, getState, makeLayer, newId, removePage, setState, switchPage, 
 import type { Doc, Machine, VectorItem } from "../lib/types";
 import { makerAppFor } from "../lib/laserCatalog";
 import { capsFor } from "../lib/caps";
-import { appFor, cantRecord, leastBytes, startArgs, stepsFor, targetOf, targetsFound, wayFor, type Os, type Target } from "../lib/laserTest";
+import { appFor, cantRecord, leastBytes, startArgs, pressFor, stepsFor, targetOf, targetsFound, wayFor, type Os, type Target } from "../lib/laserTest";
 import { Num } from "./fields";
 
 const OS: Os = typeof navigator === "undefined" || /Mac/.test(navigator.platform) ? "mac" : /Win/.test(navigator.platform) ? "windows" : "linux";
@@ -86,6 +86,9 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
   // said before anything is run: the laser in PiLight can't be recorded with another app (unless it keeps its last job)
   const knownNo = known && !caps.lastJob ? cantRecord(known, OS) : null;
   const running = !!progress?.running;
+  // PiLight's own test: the laser did something in this step (Frame / Start here, or from the main window)
+  const did = useRef(false);
+  const framing = useStore((x) => x.framing);
 
   const run = async (busy: string, f: () => unknown) => {
     set({ busy, error: "" });
@@ -110,6 +113,8 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
   const homes = useStore((x) => !!x.machine?.homeOnConnect); // set from the laser's own $22 on connecting
   const noHome = mine && caps.grblCommands && machine?.motion === "gantry" && !homes;
   useEffect(() => { setJobsHere(noHome); return () => setJobsHere(false); }, [noHome]);
+
+  useEffect(() => { if (watching && (running || framing)) did.current = true; }, [watching, running, framing, s.at]);
 
   // ---- the test square, on a page of its own
   const page = useRef<{ test: string; back: string } | null>(null);
@@ -169,6 +174,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
 
   const begin = async (at: number) => {
     const st = steps[at];
+    did.current = false;
     const p: Partial<State> = { at, quiet: false, failing: false, stopping: false, comment: "", seen: [], page: "steps" };
     if (mine) {
       mark(`=== Step ${at + 1}: ${st.title} ===`);
@@ -209,6 +215,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
     const had = results[at];
     let bytes = 0;
     if (mine) {
+      if (a === "worked" && pressFor(steps[at].id) && !did.current && had?.answer !== "worked") return set({ quiet: true });
       mark(`answer for ${steps[at].title}: ${a}${comment ? ` (${comment})` : ""}`);
       // a frame still tracing (galvos go on until stopped) ends with its step; a skipped or failed run too
       // (not a laser that already stands still: on GRBL a Stop is a reset)
@@ -312,7 +319,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
   const button = caps.buttonStart && machine?.motion !== "galvo" && <p className="muted-text">{tr("This laser waits for you to press its own button.")}</p>;
   const st = steps[s.at];
 
-  const act = (label: string, f: () => unknown) => run(label, async () => { stopped.current = false; mark(`pressed ${label}`); await f(); });
+  const act = (label: string, f: () => unknown) => run(label, async () => { stopped.current = false; mark(`pressed ${label}`); did.current = true; set({ quiet: false }); await f(); });
   const startBtn = <button className="btn" disabled={!connected || !!s.busy || running} onClick={() => act("Start", startJob)}>{tr("Start")}</button>;
   const stopBtn = <button className="btn" disabled={!connected} onClick={() => { mark("pressed Stop"); stopped.current = true; void stopLaser(); }}>{tr("Stop")}</button>;
   const fresh = noHome ? tr("Move the scrap, or the head, so a fresh spot is under the head. Keep the same room around it. Press Start.") : tr("Move the scrap to a fresh spot and press Start.");
@@ -348,6 +355,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
         return (
           <>
             <p>{noHome ? tr("With scrap under the framed spot") : tr("With scrap in the middle of the bed")}{" "}{tr("and the laser in focus, press Start and let the square finish.")}</p>
+            {machine?.motion !== "galvo" && <p className="muted-text">{tr("The laser fills the square line by line and moves only a little each time, so it can look as if it stays on one line. It usually takes about a minute.")}</p>}
             <div className="lt-power"><Num label={tr("Power")} unit="%" value={s.power} min={1} max={50} step={1} onChange={setPower} hint={tr("Start low. Raise it if nothing marks")} /></div>
             {button}
             <div className="row">{startBtn}{stopBtn}{running && <span className="muted-text">{tr("Running…")}</span>}</div>
@@ -497,6 +505,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
           <div className="lt-box" role="alert"><p><b>{mine ? tr("Stop the test?") : tr("Stop recording?")}</b></p>
             <p>{mine ? tr("PiLight stops the laser if it's running.") : <><b>{tr("Wait until the laser is still.")}</b>{way === "bridge" && (" " + tr("Stopping also ends the connection between {app} and the laser.", { app: String(app) }))}</>}{s.leaving ? (" " + tr("What you have so far is thrown away.")) : (" " + tr("You can save or send what you have so far."))}</p></div>
         ) : s.failing ? <label className="field"><span className="field-label">{tr("What happened?")}</span><textarea rows={3} autoFocus value={s.comment} onChange={(e) => set({ comment: e.target.value })} /></label>
+          : s.quiet && mine ? <p className="err" role="alert">{pressFor(st.id) === "Frame" ? tr("This step hasn't been run yet. Press Frame first, or Skip.") : tr("This step hasn't been run yet. Press Start first, or Skip.")}</p>
           : s.quiet && <p className="err" role="alert">{s.rec?.bytes ? tr("{app} is connected, but hasn't done this step yet. Press Done after the laser has finished it.", { app: String(app) }) : <>{tr("Nothing was recorded in this step.")}{" "}{quietHint}</>}</p>}
       </>,
       s.stopping ? <><button className="btn" disabled={!!s.busy} onClick={() => set({ stopping: false, leaving: false })}>{tr("Keep going")}</button>{gap}<button className="btn primary" disabled={!!s.busy} onClick={endEarly}>{s.leaving ? tr("Close") : mine ? tr("Stop the test") : tr("Stop recording")}</button></>
@@ -506,7 +515,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
             <button className="btn" onClick={() => askStop()}>{mine ? tr("Stop the test") : tr("Stop recording")}</button>{gap}
             <button className="btn" disabled={!!s.busy} onClick={() => answer("skipped")}>{tr("Skip")}</button>
             <button className="btn" disabled={!!s.busy} onClick={() => set({ failing: true, quiet: false })}>{tr("It didn't work")}</button>
-            <button className="btn primary" disabled={!!s.busy || (mine && (!connected || (running && st.id !== "frame")))} onClick={() => answer("worked", s.quiet)}>{s.quiet ? tr("Go on anyway") : doneText}</button>
+            <button className="btn primary" disabled={!!s.busy || (mine && (!connected || (running && st.id !== "frame")))} onClick={() => answer("worked", s.quiet)}>{s.quiet && !mine ? tr("Go on anyway") : doneText}</button>
           </>],
     send: () => {
       const any = mine || !!s.job || s.results.some((r) => r && r.bytes > 0);

@@ -1,11 +1,12 @@
 {
   "pidev": 1,
   "id": "com.creality.falcon2-pro",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "manufacturer": "Creality",
   "model": "Falcon2 Pro",
   "author": "PiLight",
   "about": "GRBL laser. PiLight reads its work area from the laser when it connects.",
+  "verified": true,
   "laser": { "kind": "diode", "motion": "gantry", "watts": [22, 40], "workArea": { "x": 400, "y": 415 }, "features": { "camera": true } },
   "driver": { "id": "grbl" },
   "connect": { "start": "usb", "usb": {}, "wifi": {}, "ethernet": {} }
