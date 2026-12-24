@@ -275,7 +275,7 @@ export function importLightBurn(xml: string, machine: Machine | null): { entries
       const mode: LayerMode = type.includes("image") ? "image" : type === "cut" ? "line" : "fill";
       const ditherMap: Record<string, Dither> = {
         threshold: "threshold", ordered: "ordered", atkinson: "atkinson", dither: "floyd", floyd: "floyd",
-        stucki: "stucki", jarvis: "jarvis", grayscale: "grayscale", "3dslice": "slices", newsprint: "halftone", halftone: "halftone",
+        stucki: "stucki", jarvis: "jarvis", norton: "norton", "norton white tile": "norton", grayscale: "grayscale", "3dslice": "slices", newsprint: "halftone", halftone: "halftone",
       };
       const settings: CutSettings = {
         ...DEFAULT_SETTINGS,

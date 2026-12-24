@@ -228,6 +228,8 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .pos-xy { display: flex; gap: 6px; flex: 1; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
 .pos-xy span { flex: 1; background: var(--bg); border-radius: 6px; padding: 4px 6px; }
 .pos-xy em { font-style: normal; color: var(--accent-2); margin-right: 5px; }
+.pos-target { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 8px; margin: 0 0 12px; }
+.pos-target .field { min-width: 0; }
 .jog { display: flex; gap: 12px; align-items: center; }
 .jog-pad { display: grid; grid-template-columns: repeat(3, 34px); gap: 4px; }
 /* the head's keys and the rotary's each sit in an inset box, like the layer list */
@@ -235,7 +237,7 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .jog-pad button { height: 34px; border-radius: 7px; background: var(--panel-2); border: 1px solid var(--line); cursor: pointer; }
 /* arrows and the home glyph big enough to hit and read */
 .jog-pad button, .jog-rot button { font-size: 18px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0; color: var(--text); }
-.jog-pad button.jog-home { font-size: 11px; }
+.jog-pad button.jog-home svg { display: block; }
 .jog-pad button:disabled { opacity: 0.4; cursor: default; }
 /* as tall as the jog pad, so the two buttons sit either side of its home button's middle */
 .jog-rot { display: grid; grid-template-rows: 1fr 34px 34px 1fr; gap: 4px; justify-items: center; box-sizing: border-box; height: calc(3 * 34px + 2 * 4px + 2 * 6px + 2px); }
@@ -243,6 +245,7 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .jog-rot button { width: 34px; height: 34px; border-radius: 7px; background: var(--panel-2); border: 1px solid var(--line); cursor: pointer; }
 .jog-rot button:disabled { opacity: 0.4; cursor: default; }
 .jog-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; flex: 1; }
+@media (max-width: 440px) { .pos-target { grid-template-columns: 1fr 1fr; } .pos-target > button { grid-column: 1 / -1; } }
 .jog-steps button { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 0; cursor: pointer; font-size: 12px; color: var(--muted); }
 .jog-steps button.on { border-color: var(--accent); color: var(--text); }
 .job-buttons { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: 5px; }

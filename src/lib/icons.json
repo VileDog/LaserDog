@@ -1,4 +1,7 @@
 {
+ "laser.home": {
+  "d": "M3 10.5 12 3l9 7.5M5 9v12h14V9M9 21v-7h6v7"
+ },
  "file.new": {
   "d": "M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6"
  },

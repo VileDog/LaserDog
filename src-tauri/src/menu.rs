@@ -81,8 +81,46 @@ const LIGHTBURN_KEYS: &[(&str, Option<&str>)] = &[
 pub static STRINGS: std::sync::Mutex<Option<std::collections::HashMap<String, String>>> = std::sync::Mutex::new(None);
 
 /// A menu label in the interface language (`npm run i18n` collects every `tr("…")` for the language files).
-/// View ▸ Language: (id, label, ticked) per choice, sent by the interface (`set_language`); empty until then.
+/// Language menu: (id, label, ticked) per choice; `lang.current` carries the active language code for its flag.
 pub static LANG_MENU: std::sync::Mutex<Vec<(String, String, bool)>> = std::sync::Mutex::new(Vec::new());
+
+/// Render one supplied flag SVG as a small, rectangular native-menu image.
+fn language_flag(code: &str) -> Option<Image<'static>> {
+    let svg = match code {
+        "en" => include_str!("../assets/flags/flag-gb-svgrepo-com.svg"),
+        "de" => include_str!("../assets/flags/flag-de-svgrepo-com.svg"),
+        "es" => include_str!("../assets/flags/flag-es-svgrepo-com.svg"),
+        "fr" => include_str!("../assets/flags/flag-fr-svgrepo-com.svg"),
+        "it" => include_str!("../assets/flags/flag-it-svgrepo-com.svg"),
+        "uk" => include_str!("../assets/flags/flag-ua-svgrepo-com.svg"),
+        "zh-CN" => include_str!("../assets/flags/flag-cn.svg"),
+        _ => return None,
+    };
+    let tree = resvg::usvg::Tree::from_str(svg, &resvg::usvg::Options::default()).ok()?;
+    let (width, height) = (36u32, 24u32);
+    let size = tree.size();
+    let scale = (width as f32 / size.width()).min(height as f32 / size.height());
+    let transform = resvg::tiny_skia::Transform::from_row(
+        scale,
+        0.0,
+        0.0,
+        scale,
+        (width as f32 - size.width() * scale) / 2.0,
+        (height as f32 - size.height() * scale) / 2.0,
+    );
+    let mut pixmap = resvg::tiny_skia::Pixmap::new(width, height)?;
+    resvg::render(&tree, transform, &mut pixmap.as_mut());
+    let mut rgba = pixmap.take();
+    for pixel in rgba.chunks_mut(4) {
+        let alpha = pixel[3] as u32;
+        if alpha > 0 && alpha < 255 {
+            for channel in &mut pixel[..3] {
+                *channel = ((*channel as u32 * 255 + alpha / 2) / alpha).min(255) as u8;
+            }
+        }
+    }
+    Some(Image::new_owned(rgba, width, height))
+}
 
 /// File ▸ Open Recent: the projects' names, newest first, sent by the interface (`set_recent_files`).
 pub static RECENT: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
@@ -315,16 +353,26 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .fullscreen_with_text(tr("Toggle Full Screen"))
         .build()?;
 
-    // A menu of its own at the end of the menu bar, just the globe (the user, 2026-12-07): easy to find, even for
-    // someone who can't read the menus' language yet. The menu bar has no separators, so spaces set it apart.
+    // A plain, translated title is easier to recognize than a tiny flag in the menu bar.
     // Filled by the interface (`set_language`), so it's missing for a moment at start.
     let langs = LANG_MENU.lock().unwrap().clone();
     let language = if langs.is_empty() {
         None
     } else {
-        let mut sub = SubmenuBuilder::new(app, "\u{2003}🌐");
+        let current = langs.iter().find(|(id, _, _)| id == "lang.current").map(|(_, code, _)| code.as_str()).unwrap_or("en");
+        let mut sub = SubmenuBuilder::new(app, tr("Language"));
         for (id, label, on) in &langs {
-            sub = if id == "-" { sub.separator() } else { sub.item(&CheckMenuItemBuilder::with_id(id, label).checked(*on).build(app)?) };
+            if id == "-" {
+                sub = sub.separator();
+            } else if id != "lang.current" {
+                let code = if id == "lang.auto" { current } else { id.strip_prefix("lang.").unwrap_or("") };
+                if let Some(flag) = language_flag(code) {
+                    let label = if *on { format!("✓ {label}") } else { label.clone() };
+                    sub = sub.item(&IconMenuItemBuilder::with_id(id, label).icon(flag).build(app)?);
+                } else {
+                    sub = sub.item(&CheckMenuItemBuilder::with_id(id, label).checked(*on).build(app)?);
+                }
+            }
         }
         Some(sub.build()?)
     };

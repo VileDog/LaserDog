@@ -1,8 +1,18 @@
-# LaserDog
+<p align="center">
+  <img src="src/assets/laserdog-logo.png" alt="LaserDog logo" width="180">
+</p>
 
-![LaserDog logo](src/assets/laserdog-logo.png)
+<h1 align="center">LaserDog</h1>
 
-LaserDog is a desktop application for designing laser projects. It is developed by VileDog Labs and builds on [PiLight](https://github.com/stevemakeseverything/PiLight).
+<p align="center"><strong>Open-source desktop software for laser design and contour editing</strong></p>
+
+<p align="center">
+  <a href="https://github.com/VileDog/LaserDog/releases/tag/v0.6.0"><strong>Release 0.6.0</strong></a> ·
+  <a href="https://github.com/VileDog/LaserDog/releases/download/v0.6.0/LaserDog_0.6.0_x64-setup.exe"><strong>Download for Windows x64</strong></a> ·
+  <a href="#build-from-source">Build from source</a>
+</p>
+
+LaserDog is developed by VileDog Labs and builds on [PiLight](https://github.com/stevemakeseverything/PiLight).
 
 ## Features
 
@@ -11,10 +21,16 @@ LaserDog is a desktop application for designing laser projects. It is developed 
 - Import SVG, PDF, DXF and LightBurn projects, including multi-page projects.
 - Organize artwork into layers and configure a metric grid and display units.
 - Create material tests and work with supported laser devices.
+- Align printed work with a camera-assisted Print & Cut workflow, and prepare Norton White Tile image engravings.
+- Use the Ukrainian interface and the new galvo Red Dot control.
 
 ## How LaserDog differs from PiLight
 
 LaserDog is an independently maintained derivative of PiLight. Its development has focused on contour editing and immediate visual feedback:
+
+![Illustrations of open contour markers, selected node rounding, and shape optimization](docs/graphics/editor-features.svg)
+
+*Illustrations of the editing tools.*
 
 - Round only the nodes selected in Edit nodes, with a configurable radius.
 - Find open contours with visual markers on the workspace.
@@ -27,7 +43,7 @@ Some improvements also exist in newer PiLight versions. LaserDog selectively ada
 
 ## Windows installation
 
-Download the Windows NSIS installer from [GitHub Releases](https://github.com/VileDog/LaserDog/releases) when a release is available. The installer may be unsigned, so Windows may display a publisher warning.
+Download the [Windows x64 NSIS installer for 0.6.0](https://github.com/VileDog/LaserDog/releases/download/v0.6.0/LaserDog_0.6.0_x64-setup.exe) or visit [all releases](https://github.com/VileDog/LaserDog/releases). The installer may be unsigned, so Windows may display a publisher warning.
 
 Check your device configuration and use a small, supervised test before running a new project. Hardware support varies by device.
 
@@ -45,6 +61,7 @@ The installer is written to `target/release/bundle/nsis/`. For development, run 
 
 ## Project information
 
+- [Release notes for 0.6.0](docs/releases/0.6.0.md)
 - [Release notes for 0.5.0](docs/releases/0.5.0.md)
 - [Development and upstream notes](FORK.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)

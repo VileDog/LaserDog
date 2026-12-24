@@ -246,8 +246,9 @@ export async function requestRestart() {
     });
     if (!go) return;
   }
+  await invoke("prepare_language_reload");
   await sessionOnQuit();
-  await invoke("restart_app");
+  window.location.reload();
 }
 
 /** Use another interface language: remembered, ticked in the 🌐 menu, and shown after a restart. */
@@ -261,7 +262,7 @@ export async function chooseLanguage(code: string) {
     okLabel: t("Restart now"),
     cancelLabel: t("Later"),
   });
-  if (now) requestRestart();
+  if (now) await requestRestart();
 }
 
 /** On launch: bring back last time's laser tabs (their lasers and files), and offer back what wasn't saved. */

@@ -8,7 +8,7 @@ export type CurveNode = { x: number; y: number; in?: Pt; out?: Pt; smooth?: bool
 export type Path = { pts: Pt[]; closed: boolean; nodes?: CurveNode[] };
 
 export type LayerMode = "line" | "fill" | "image" | "tool";
-export type Dither = "threshold" | "floyd" | "atkinson" | "jarvis" | "stucki" | "ordered" | "grayscale" | "halftone" | "slices";
+export type Dither = "threshold" | "floyd" | "atkinson" | "jarvis" | "norton" | "stucki" | "ordered" | "grayscale" | "halftone" | "slices";
 
 export interface Layer {
   id: string;

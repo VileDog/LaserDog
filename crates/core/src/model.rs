@@ -120,6 +120,8 @@ pub enum Dither {
     Floyd,
     Atkinson,
     Jarvis,
+    /// Higher-contrast Jarvis dithering tuned for Norton White Tile.
+    Norton,
     Stucki,
     Ordered,
     Grayscale,

@@ -79,6 +79,20 @@ fn flat(shapes: Vec<Vec<Contour>>) -> Vec<Contour> {
     shapes.into_iter().flatten().collect()
 }
 
+/// Union closed paths and keep just their outer outlines, excluding holes and nested inner shapes.
+fn outer_edges(paths: &[Path]) -> Vec<Path> {
+    let mut cs = contours(paths);
+    for c in cs.iter_mut() {
+        let n = c.len();
+        let turn: f64 = (0..n).map(|i| c[i][0] * c[(i + 1) % n][1] - c[(i + 1) % n][0] * c[i][1]).sum();
+        if turn < 0.0 { c.reverse(); }
+    }
+    for _ in 0..2 {
+        cs = cs.simplify_shape(FillRule::NonZero).into_iter().filter_map(|s| s.into_iter().next()).collect();
+    }
+    to_paths(vec![cs])
+}
+
 /// Combine objects. `items[0]` is the subject; for `Subtract` every other
 /// object is cut out of it, otherwise the operation is applied left to right.
 /// Each object is read with the even-odd rule so holes in letters survive.

@@ -22,6 +22,7 @@ export const LANGUAGES: { code: string; name: string }[] = [
   { code: "es", name: "Español" },
   { code: "fr", name: "Français" },
   { code: "it", name: "Italiano" },
+  { code: "uk", name: "Українська" },
   { code: "zh-CN", name: "简体中文" },
 ];
 /** Shows every translated piece of text in look-alike accented letters, so text that isn't translated yet stands out. */
@@ -75,10 +76,14 @@ export const languageLabel = (code: string) => {
 /** The "Match the system" choice, naming what it picks. */
 export const autoLabel = () => t("Match the system ({language})", { language: nameOf(systemLanguage()) });
 
-/** The 🌐 menu (the end of the menu bar), the only place to choose: one item per language, the chosen one
+/** The flag menu (at the end of the menu bar), the only place to choose: one item per language, the chosen one
  *  ticked (ids "lang.<code>"), then Pseudo for translators. "-" is a separator line. */
 export function syncLanguageMenu(choice: string) {
+  const active = choice === "auto" || !choice ? systemLanguage() : choice === PSEUDO ? systemLanguage() : choice;
   const menu: [string, string, boolean][] = [
+    // The auto item always represents the system language, even while a manual
+    // language is selected in the UI.
+    ["lang.current", systemLanguage(), false],
     ["lang.auto", autoLabel(), choice === "auto" || !choice],
     ["-", "", false],
     ...LANGUAGES.map((l): [string, string, boolean] => [`lang.${l.code}`, languageLabel(l.code), choice === l.code]),
@@ -93,7 +98,7 @@ const ACCENT: Record<string, string> = { a: "å", e: "é", i: "ï", o: "ö", u: 
 export const pseudo = (s: string) => `⟦${s.replace(/\{\w+\}|./g, (m) => (m.length > 1 ? m : ACCENT[m] ?? m))}⟧`;
 
 /** Read the chosen language ("auto" = match the system). Call before the interface loads; `menus` also
- *  translates the native menus and fills the 🌐 menu. */
+ *  translates the native menus and fills the flag menu. */
 export async function loadLanguage(pref: string, menus = true) {
   const code = pref === "auto" || !pref ? systemLanguage() : pref;
   lang = "en";

@@ -561,12 +561,13 @@ export function LayersPanel() {
                 value={layer.dither}
                 onChange={(dither) => up({ dither })}
                 options={[
-                  ["jarvis", t("Jarvis (photos)")], ["stucki", t("Stucki")], ["floyd", t("Floyd–Steinberg")], ["atkinson", t("Atkinson (contrast)")],
+                  ["jarvis", t("Jarvis (photos)")], ["norton", t("Norton White Tile")], ["stucki", t("Stucki")], ["floyd", t("Floyd–Steinberg")], ["atkinson", t("Atkinson (contrast)")],
                   ["ordered", t("Ordered / Bayer")], ["halftone", t("Halftone")], ["threshold", t("Threshold (B&W)")], ["grayscale", t("Grayscale (variable power)")],
                   // 3D slices are a galvo technique (the user, 2026-12-10); a layer already set to it keeps it
                   ...(machine?.motion === "galvo" || layer.dither === "slices" ? [["slices", t("3D slices (relief)")] as [Dither, string]] : []),
                 ]}
               />
+              {layer.dither === "norton" && <div className="muted-text" style={{ gridColumn: "1 / -1" }}>{t("Higher-contrast Jarvis dithering tuned for Norton White Tile.")}</div>}
               {/* Scan angle here, beside Image mode; Dot width / Min power went up beside Overscan (the user, 2026-12-10) */}
               <Num
                 label={t("Scan angle")}

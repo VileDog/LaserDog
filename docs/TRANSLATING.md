@@ -9,9 +9,10 @@ other language is one file in `src/locales/`:
 | `es.json` | Español |
 | `fr.json` | Français |
 | `it.json` | Italiano |
+| `uk.json` | Українська |
 | `zh-CN.json` | 简体中文 (Simplified Chinese) |
 
-Pick a language in the **🌐** menu at the end of the menu bar (right of Help). Each one shows how much is translated (for example "Deutsch (40 %)"); text
+Pick a language from the flag menu at the end of the menu bar (right of Help). Each one shows how much is translated (for example "Deutsch (40 %)"); text
 that isn't translated yet shows in English. PiLight offers to restart, since the
 new language shows from the start.
 
@@ -20,11 +21,13 @@ if it's one of the languages above, and English otherwise.
 
 ## Translating
 
-All five languages have a complete first translation (Italian 2026-12-18; German, Spanish, French and Chinese
+German, Spanish, French, Italian and Chinese have a complete first translation (Italian 2026-12-18; German, Spanish, French and Chinese
 2026-12-19), written by an AI
 assistant from the English. They haven't been checked by a native speaker yet:
 corrections are the most useful help right now, especially laser terms (cut,
 engrave, score, kerf, lead-in, overcut, air assist, frame…).
+
+Ukrainian has a complete machine translation. It has not yet been reviewed by a native speaker; corrections to laser terminology and phrasing are welcome.
 
 Each file lists every piece of English text with a place for its translation:
 

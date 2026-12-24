@@ -369,15 +369,10 @@ fn set_language(app: tauri::AppHandle, strings: std::collections::HashMap<String
     }
 }
 
-/// Start PiLight again (after choosing another language).
+/// Stop connected laser sessions before the webview reloads for a language change.
 #[tauri::command]
-fn restart_app(app: tauri::AppHandle) {
-    // restarting from a command skips the exit event
-    end_all_sessions(&app.state::<AppState>());
-    // or the new PiLight would find this one still there and leave it to open the files
-    #[cfg(target_os = "windows")]
-    tauri_plugin_single_instance::destroy(&app);
-    app.restart();
+fn prepare_language_reload(state: State<AppState>) {
+    end_all_sessions(&state);
 }
 
 /// The menus' keyboard shortcuts, for the Keyboard Shortcuts window.
@@ -1854,7 +1849,7 @@ fn main() {
             set_custom_keys,
             set_shortcut_style,
             set_language,
-            restart_app,
+            prepare_language_reload,
             menu_hover::watch_menu_highlight,
             trace_centerline,
             system_fonts,

@@ -23,7 +23,7 @@ const HIST_PX = 400;
 const SETTLE_MS = 250;
 
 const MODES: [Dither, string][] = [
-  ["jarvis", tr("Jarvis dither (photos)")], ["stucki", tr("Stucki dither")], ["floyd", tr("Floyd–Steinberg")], ["atkinson", tr("Atkinson (high contrast)")],
+  ["jarvis", tr("Jarvis dither (photos)")], ["norton", tr("Norton White Tile")], ["stucki", tr("Stucki dither")], ["floyd", tr("Floyd–Steinberg")], ["atkinson", tr("Atkinson (high contrast)")],
   ["ordered", tr("Ordered / Bayer")], ["halftone", tr("Halftone (newsprint dots)")], ["threshold", tr("Threshold (black & white)")], ["grayscale", tr("Grayscale (variable power)")], ["slices", "3D slices (relief)"],
 ];
 
@@ -180,6 +180,7 @@ function Dialog({ original, originalLayer }: { original: ImageItem; originalLaye
             <div className="mini-title imgadj-layer-title">{tr("Engraving · layer “")}{ly.name}”</div>
             {others > 0 && <div className="muted-text">{tr("These also change the layer's")}{" "}{others} other {others === 1 ? "image" : tr("images")}.</div>}
             <Select<Dither> label={tr("Image mode")} value={ly.dither} options={MODES} onChange={(dither) => upL({ dither })} />
+            {ly.dither === "norton" && <div className="muted-text">{tr("Higher-contrast Jarvis dithering tuned for Norton White Tile.")}</div>}
             {/* one setting, two ways to say it: DPI = 25.4 ÷ line interval (mm) */}
             <Slider label={tr("Line interval")} unit="mm" value={ly.interval} min={0.02} max={1} step={0.001} digits={3} reset={originalLayer.interval}
               onChange={(interval) => upL({ interval })} hint={tr("Distance between engraved lines and dots. Bigger = fewer, coarser dots; the picture stays the same size")} />

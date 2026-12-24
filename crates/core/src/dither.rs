@@ -70,6 +70,15 @@ pub fn dither(gray: &[f32], w: usize, h: usize, mode: Dither) -> Vec<f32> {
         Dither::Floyd => diffuse(gray, w, h, FLOYD),
         Dither::Atkinson => diffuse(gray, w, h, ATKINSON),
         Dither::Jarvis => diffuse(gray, w, h, JARVIS),
+        // VileDog Labs' Norton White Tile recipe: stretch contrast by 12%, then
+        // use Jarvis–Judice–Ninke error diffusion. Keep this in the core so the
+        // preview and the generated laser moves use the same treatment.
+        Dither::Norton => {
+            let higher_contrast: Vec<f32> = gray.iter()
+                .map(|&v| ((v - 0.5) * 1.12 + 0.5).clamp(0.0, 1.0))
+                .collect();
+            diffuse(&higher_contrast, w, h, JARVIS)
+        }
         Dither::Stucki => diffuse(gray, w, h, STUCKI),
         // default screen when called without settings: 6-pixel cells at 45°
         Dither::Halftone => halftone(gray, w, h, 6.0, 45.0),

@@ -209,7 +209,7 @@ impl XtoolV2 {
             return;
         }
         if self.gs && self.option("jobFormat") == "gcode" && self.option("jobStart") != "upload" {
-            self.send_p3_frame(h, &shapes.concat(), machine, thickness);
+            self.send_p3_frame(h, path, machine, thickness);
             return;
         }
         if self.gs && (machine.motion == pilight_core::machine::Motion::Gantry || self.option("jobFormat") == "gcode") {

@@ -572,20 +572,24 @@ export const showRedDot = () => holdTab(async () => {
 async function frameJobNow(opts: { laserOff?: boolean }) {
   try { await stopManualFire(getState().session); } catch (e) { return toast(String(e), "error"); }
   if (nestShowing()) return;
-  const s = getState();
+  let s = getState();
   if (!s.connected) return toast(t("Press Connect in the Laser panel first. To try it without the laser, choose View ▸ Virtual Laser."), "error");
   // Frame has a key (⌘F) as well as its button: never over a running job, which it would end
   const busy = () => starting || !!getState().upload || !!getState().progress?.running;
   const BUSY = t("The laser is running a job. Frame when it's done, or stop it first.");
   if (busy()) return toast(BUSY, "info");
+  if (s.dotOn) {
+    const before = stops;
+    if (!(await endFrame(s.session))) return toast(t("The laser is still framing. Press Stop first."), "error");
+    if (stops !== before) return;
+    s = getState();
+  }
   if (s.framing && !s.dotOn) return; // already tracing
   if (s.machine && capsFor(s.machine).noFrame && !simulating(s)) return toast(t("PiLight can't frame on this laser yet. Take a photo to see where the job goes."), "error");
   if (rotaryRefused(s)) return toast(ROTARY_REFUSED, "error");
   if (jobsHere && !s.status?.hasPos) return toast(t("The laser hasn't reported where the head is yet. Try again in a moment."), "error");
   if (noneSelected()) return;
   const before = stops;
-  if (s.framing && !(await endFrame(s.session))) return toast(t("The laser is still framing. Press Stop first."), "error");
-  if (stops !== before) return;
   setState({ runFrom: s.status?.hasPos ? { x: s.status.x, y: s.status.y } : null });
   const out = await frameOutput();
   if (!out || !s.machine || stops !== before) return;
@@ -790,6 +794,23 @@ export function jog(dx: number, dy: number, step: number, feed: number) {
     if (getState().session !== session) return;
     return api.sendLine(session, `$J=G91 G21 X${(dx * step * xSign).toFixed(3)} Y${(dy * step * ySign).toFixed(3)} F${feed}`);
   }).catch((e) => toast(String(e), "error"));
+}
+
+/** Move the head to an absolute point in the Move pane's displayed work-area coordinates. */
+export function moveHeadToPosition(x: number, displayedY: number) {
+  const s = getState();
+  const m = s.machine;
+  if (!s.connected || !m) return toast(t("Connect to the laser first."), "error");
+  if (!capsFor(m).jog || m.rotary?.enabled) return;
+  if (!s.status?.hasPos) return toast(t("Load the head position from the device first."), "error");
+  if (s.status.state !== "Idle" || s.progress?.running || s.framing || s.upload || s.measuring) {
+    return toast(t("Wait until the laser is idle before moving it."), "error");
+  }
+  if (![x, displayedY].every(Number.isFinite) || x < 0 || displayedY < 0 || x > m.bedW || displayedY > m.bedH) {
+    return toast(t("That point is off the work area."), "error");
+  }
+  const designY = m.bedH - displayedY;
+  jog(x - s.status.x, designY - s.status.y, 1, Math.min(m.maxRate || 3000, 6000));
 }
 
 /** Move the laser head (beam off) over a point of the selection: (fx, fy) = 0 / 0.5 / 1 across and down its box.

@@ -49,8 +49,8 @@ jobs:
         run: |
           cd target/release/bundle
           tmp=$(mktemp -d)
-          dpkg-deb -x deb/PiLight_*.deb "$tmp/deb"
-          (cd "$tmp" && "$OLDPWD"/appimage/PiLight_*.AppImage --appimage-extract >/dev/null)
+          dpkg-deb -x deb/LaserDog_*.deb "$tmp/deb"
+          (cd "$tmp" && "$OLDPWD"/appimage/LaserDog_*.AppImage --appimage-extract >/dev/null)
           for d in deb squashfs-root; do
             need=$(find "$tmp/$d" -type f -exec sh -c 'head -c4 "$1" | grep -q ELF && objdump -T "$1" 2>/dev/null' _ {} \; | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
             echo "$d needs $need"
@@ -59,9 +59,9 @@ jobs:
           sha256sum deb/*.deb appimage/*.AppImage
       - uses: actions/upload-artifact@v4
         with:
-          name: PiLight-linux-${{ matrix.arch }}
+          name: LaserDog-linux-${{ matrix.arch }}
           path: |
-            target/release/bundle/deb/PiLight_*.deb
-            target/release/bundle/appimage/PiLight_*.AppImage
+            target/release/bundle/deb/LaserDog_*.deb
+            target/release/bundle/appimage/LaserDog_*.AppImage
           if-no-files-found: error
           retention-days: 30
