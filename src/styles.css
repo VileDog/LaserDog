@@ -250,6 +250,9 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .jog-steps button.on { border-color: var(--accent); color: var(--text); }
 .job-buttons { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: 5px; }
 .job-buttons .btn { padding: 7px 0; }
+.job-frame-controls { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.job-home-btn { flex: 0 0 32px; width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.job-frame-controls .frame-split { flex: 1; min-width: 0; }
 .progress .bar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
 .progress .bar div { height: 100%; background: linear-gradient(90deg, var(--laser), var(--accent-2)); transition: width 0.15s; }
 .progress-text { font-size: 11px; color: var(--muted); margin-top: 4px; }
@@ -765,6 +768,7 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 
 /* ---- Repeat runs */
 .repeat-box { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.job-buttons .frame-mode { flex: none; border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: 0; padding: 2px 9px; font-size: 20px; line-height: 1; }
 .series-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); font-size: 12px; }
 .series-banner span { flex: 1; min-width: 140px; }
 .series-banner.waiting { border-color: var(--accent-2); }
@@ -773,7 +777,7 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .frame-split { display: flex; min-width: 0; }
 .frame-split .btn:last-child { flex: 1; min-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 /* the outline / box choice sits left of Frame, its icon large enough to read */
-.job-buttons .frame-mode { flex: none; border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: 0; padding: 2px 9px; font-size: 20px; line-height: 1; }
+
 
 /* ---- Help windows */
 .shortcuts-editor { width: min(1100px, 94vw); height: min(70vh, 640px); display: flex; flex-direction: column; }

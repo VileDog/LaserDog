@@ -201,8 +201,8 @@ function DockGroup({ where, grow, minHeight, first }: { where: Where; grow: numb
   );
 }
 
-/** Panes whose content is a list that keeps growing: they scroll, and don't set the bottom half's size. */
-const GROWS = new Set<PaneId>(["console", "history", "layers"]);
+/** Panes that should scroll instead of making the bottom half taller than the available space. */
+const GROWS = new Set<PaneId>(["console", "history", "layers", "printcut"]);
 
 /** The right-hand side of the window. */
 export function DockSidebar() {

@@ -424,6 +424,7 @@ const OutlineIcon = () => (
 export function JobPane() {
   const machine = useStore((s) => s.machine);
   const connected = useStore((s) => s.connected);
+  const homeAvailable = useStore(canHome);
   const progress = useStore((s) => s.progress);
   const frameMode = useStore((s) => s.frameMode);
   const framing = useStore((s) => s.framing);
@@ -464,25 +465,30 @@ export function JobPane() {
           </div>
         )}
         {!toFile && <div className="job-buttons">
-          <span className="frame-split">
-            {/* outline / box choice on the left of Frame (the user, 2026-12-04) */}
-            <button
-              className="btn frame-mode"
-              title={frameMode === "outline" ? t("Framing the outline (the outer edge of each shape) — click for the box") : t("Framing the box — click for the outline (the outer edge of each shape)")}
-              onClick={() => setState({ frameMode: frameMode === "box" ? "outline" : "box" })}
-            >
-              {frameMode === "outline" ? <OutlineIcon /> : "▭"}
+          <div className="job-frame-controls">
+            <button className="btn job-home-btn" disabled={!homeAvailable} onClick={home} title={t("Home")} aria-label={t("Home")}>
+              <MenuIcon id="laser.home" size={18} />
             </button>
-            {/* a looping frame: the same button stops it (Stop works too) */}
-            <button
-              className={`btn${framing ? " on" : ""}`}
-              disabled={!connected || noFrame || (running && !framing)}
-              onClick={framing ? stopLaser : () => frameJob()}
-              title={noFrame ? t("PiLight can't frame on this laser yet. Take a photo to see where the job goes.") : framing ? t("Stop framing") : frameMode === "outline" ? t("Trace the outer edge of each shape that burns") : t("Trace the job's bounding box")}
-            >
-              {framing ? t("Framing…") : t("Frame")}
-            </button>
-          </span>
+            <span className="frame-split">
+              {/* outline / box choice on the left of Frame (the user, 2026-12-04) */}
+              <button
+                className="btn frame-mode"
+                title={frameMode === "outline" ? t("Framing the outline (the outer edge of each shape) — click for the box") : t("Framing the box — click for the outline (the outer edge of each shape)")}
+                onClick={() => setState({ frameMode: frameMode === "box" ? "outline" : "box" })}
+              >
+                {frameMode === "outline" ? <OutlineIcon /> : "▭"}
+              </button>
+              {/* a looping frame: the same button stops it (Stop works too) */}
+              <button
+                className={`btn${framing ? " on" : ""}`}
+                disabled={!connected || noFrame || (running && !framing)}
+                onClick={framing ? stopLaser : () => frameJob()}
+                title={noFrame ? t("PiLight can't frame on this laser yet. Take a photo to see where the job goes.") : framing ? t("Stop framing") : frameMode === "outline" ? t("Trace the outer edge of each shape that burns") : t("Trace the job's bounding box")}
+              >
+                {framing ? t("Framing…") : t("Frame")}
+              </button>
+            </span>
+          </div>
           {machine && holdsRedDot(machine) && (
             <button className={`btn${dotOn ? " on" : ""}`} disabled={!connected || focusing || (running && !framing)} aria-pressed={dotOn}
               onClick={() => (dotOn ? void stopLaser() : void showRedDot())}
