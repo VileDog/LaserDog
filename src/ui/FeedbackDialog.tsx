@@ -36,7 +36,7 @@ export function FeedbackDialog() {
           <button className="icon-btn" onClick={close}>✕</button>
         </header>
         <div className="gs-body">
-          <p>{t("What do you like, what's awkward, what would make PiLight better for you? For something that's broken, use")}{" "}<b>{t("Help ▸ Report a Problem…")}</b>{" "}{t("instead.")}</p>
+          <p>{t("What do you like, what's awkward, what would make LaserDog better for you? For something that's broken, use")}{" "}<b>{t("Help ▸ Report a Problem…")}</b>{" "}{t("instead.")}</p>
           <textarea autoFocus value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t("Your feedback")} />
           <input type="email" value={contact} onChange={(e) => setContact(e.target.value)} placeholder={t("Your email, if you'd like a reply (optional)")} />
           <div className="muted-text">{t("Sent privately to PiLight's developer, with the PiLight version, your system")}{laser ? (" " + t("and your laser ({laser})", { laser: String(laser) })) : ""}{t(". Nothing else.")}</div>

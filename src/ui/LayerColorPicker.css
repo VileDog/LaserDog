@@ -3,8 +3,12 @@
 .lcp-pop {
   position: fixed; z-index: 1000; width: 248px; padding: 10px; border-radius: 10px;
   background: var(--panel); border: 1px solid var(--line); box-shadow: 0 8px 24px var(--shadow); color: var(--text);
+  max-height: calc(100vh - 16px); overflow-y: auto;
 }
-.lcp-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.lcp-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; }
+/* each column a hue, light at the top */
+.lcp-columns { grid-template-rows: repeat(10, auto); grid-auto-flow: column; }
+.lcp-title { margin: 10px 0 5px; font-size: 11px; color: var(--muted); }
 .lcp-swatch { position: relative; width: 100%; aspect-ratio: 1; padding: 0; border-radius: 5px; border: 1px solid rgba(0, 0, 0, 0.25); cursor: pointer; }
 .lcp-swatch.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
 .lcp-swatch.taken { cursor: not-allowed; opacity: 0.35; }

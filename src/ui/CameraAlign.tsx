@@ -6,7 +6,8 @@ import { autoK1, calibrate, type CameraCalib } from "../lib/camera";
 import { findSquares, squareLayout } from "../lib/camSquares";
 import { startJob, stopLaser } from "../lib/actions";
 import { SQUARES_LAYER } from "../lib/alignSquares";
-import { CAMERA_SIZES, NET, PHOTO, XTOOL_CAM, cameraError, cameraSize, closeCamera, freshFrame, openDeviceId, setCameraSize, grabFrame, isNet, isStill, netUrl, snapNet, lastBlobs, listCameras, surveyXtool, loadPhoto, openCamera, refreshXtool, saveCalibs, snapXtool, sourceElement, updateOverlay } from "../lib/cameraRuntime";
+import { NET, PHOTO, XTOOL_CAM, cameraError, cameraSize, openCameraSizes, closeCamera, freshFrame, openDeviceId, setCameraSize, grabFrame, isNet, isStill, netUrl, snapNet, lastBlobs, listCameras, surveyXtool, loadPhoto, openCamera, refreshXtool, saveCalibs, snapXtool, sourceElement, updateOverlay } from "../lib/cameraRuntime";
+import { sizeLabel, sizesFor } from "../lib/cameraSizes";
 import { X1_SURVEY_V, x1CalibAt, x1ModelFromBlobs, x1Place, x1Predict } from "../lib/xcamAlign";
 import { capsFor } from "../lib/caps";
 import { Num, PopSelect } from "./fields";
@@ -38,6 +39,7 @@ export function CameraAlign() {
   const [net, setNet] = useState(false);
   const [url, setUrl] = useState("");
   const [size, setSize] = useState<string>(cameraSize());
+  const [, redraw] = useState(0);
   const [frame, setFrame] = useState<ImageData | null>(null);
   const [clicks, setClicks] = useState<Pt[]>([]);
   const [k1, setK1] = useState(0);
@@ -76,7 +78,7 @@ export function CameraAlign() {
     listCameras().then(setCams).catch(() => setCams([]));
     // the camera chosen before: its picture straight away
     const before = getState().cameraDevice;
-    if (before && !isStill(before)) openCamera(before).then(() => setState({}), (e) => setErr(cameraError(e))).finally(() => setSize(cameraSize()));
+    if (before && !isStill(before)) openCamera(before).then(() => setState({}), (e) => setErr(cameraError(e))).finally(() => { setSize(cameraSize()); redraw((n) => n + 1); });
   }, [openState]);
 
   // live preview element
@@ -110,6 +112,7 @@ export function CameraAlign() {
   }, [frame, clicks]);
 
   if (!openState || !machine) return null;
+  const camSizes = openCameraSizes();
   const close = () => {
     if (getState().progress?.running) return toast(t("A job is running. Stop it first, then close."), "info");
     setState({ cameraAlignOpen: false });
@@ -253,7 +256,7 @@ export function CameraAlign() {
       setStage(t("Taking a photo of the bed — the head homes and the lights come on…"));
       const img = await snapXtool();
       const W = img.naturalWidth, H = img.naturalHeight;
-      if (!profile) return setErr(t("PiLight doesn't know this model's bed targets yet, so it can't line the camera up by itself."));
+      if (!profile) return setErr(t("LaserDog doesn't know this model's bed targets yet, so it can't line the camera up by itself."));
       const targets = profile.targets;
       const model = x1ModelFromBlobs(lastBlobs, W, H, targets, undefined, profile.priorImg, profile.lens);
       if ("error" in model) return setErr(model.error);
@@ -362,11 +365,18 @@ export function CameraAlign() {
                 <div className="row">
                   <span>{t("Picture size")}</span>
                   <PopSelect
+                    className="auto"
                     value={size}
-                    onChange={(v) => { setCameraSize(v); setSize(v); if (device) void useCamera(device); }}
-                    options={CAMERA_SIZES.map((v) => ({ value: v, label: v.replace("x", " × ") }))}
+                    onChange={(v) => { setCameraSize(v); setSize(v); if (device) void useCamera(device).then(() => redraw((n) => n + 1)); }}
+                    options={sizesFor(camSizes.max, size).map((v) => ({ value: v, label: sizeLabel(v) }))}
                   />
                   <span className="muted-text">{t("Smaller if the camera stops or isn't found. Align again after changing it.")}</span>
+                </div>
+              )}
+              {!xtoolCam && !net && device !== PHOTO && (
+                <div className="muted-text">
+                  {t("If the picture misses part of the bed, try a 4:3 size: many cameras see more with it.")}
+                  {camSizes.now && ` ${t("The camera's picture is now {w} × {h}.", { w: String(camSizes.now.w), h: String(camSizes.now.h) })}`}
                 </div>
               )}
               {!xtoolCam && net && (
@@ -375,7 +385,7 @@ export function CameraAlign() {
                     <input className="grow" autoFocus value={url} placeholder="http://192.168.1.50/photo.jpg" onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === "Enter" && url.trim() && !snapping && void useCamera(NET + netUrl(url))} />
                     <button className="btn small" disabled={!url.trim() || snapping} onClick={() => useCamera(NET + netUrl(url))}>{snapping ? <span className="spinner" /> : t("Take a picture")}</button>
                   </div>
-                  <div className="muted-text">{t("The web address of the camera's picture. Some lasers share their built-in camera this way over Wi-Fi: the laser's description in Add Laser gives the address if PiLight knows it.")}</div>
+                  <div className="muted-text">{t("The web address of the camera's picture. Some lasers share their built-in camera this way over Wi-Fi: the laser's description in Add Laser gives the address if LaserDog knows it.")}</div>
                   {movedCalib && <button className="btn small" onClick={keepAlignment}>{t("Same camera, new address: keep the alignment")}</button>}
                 </>
               )}
@@ -388,10 +398,10 @@ export function CameraAlign() {
                   {learning
                     ? t("Calibrating takes about 2 minutes (lining up from the targets, about 15 seconds). Keep the lid closed.")
                     : hasMarkers
-                      ? t("PiLight knows this X1's bed targets: Align from targets takes a photo and lines it up. Calibrate again if the result looks off.")
+                      ? t("LaserDog knows this X1's bed targets: Align from targets takes a photo and lines it up. Calibrate again if the result looks off.")
                       : profile
-                        ? t("Nothing to engrave: PiLight photographs the X1's own bed targets and places them with its red dot (bare bed, no honeycomb or grid, lid closed). After that, every photo lines itself up.")
-                        : t("PiLight doesn't know this model's bed targets yet, so it can't line its camera up by itself.")}
+                        ? t("Nothing to engrave: LaserDog photographs the X1's own bed targets and places them with its red dot (bare bed, no honeycomb or grid, lid closed). After that, every photo lines itself up.")
+                        : t("LaserDog doesn't know this model's bed targets yet, so it can't line its camera up by itself.")}
                 </div>
               )}
               <div className="live" ref={live}>{!sourceElement() && !snapping && !xtoolCam && <div className="muted-text">{t("Pick the camera mounted over your laser — or a photo taken from directly above the bed (a phone photo works).")}</div>}</div>
@@ -414,7 +424,7 @@ export function CameraAlign() {
                   : <button className="btn go" disabled={!connected || !squares} onClick={() => startJob()}>{t("Run")}</button>}
                 {!connected && <span className="muted-text">{t("Connect to the laser first, then calibrate it.")}</span>}
               </div>
-              <p className="muted-text">{t("Already engraved the squares? Skip straight to the next step. PiLight finds them in the picture by itself.")}</p>
+              <p className="muted-text">{t("Already engraved the squares? Skip straight to the next step. LaserDog finds them in the picture by itself.")}</p>
               <svg viewBox={`0 0 ${machine.bedW} ${machine.bedH}`} className="bed-mini">
                 <rect width={machine.bedW} height={machine.bedH} style={{ fill: "var(--bed)", stroke: "var(--grid-major)" }} />
                 {layout && <rect x={layout.sheet.x} y={layout.sheet.y} width={layout.sheet.w} height={layout.sheet.h} style={{ fill: "#222", stroke: "var(--grid-major)" }} />}

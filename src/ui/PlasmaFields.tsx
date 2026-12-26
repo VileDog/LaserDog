@@ -61,7 +61,7 @@ export function PlasmaMachineFields({ m, up }: { m: Machine; up: (p: Partial<Mac
       </div>
       {!p.torchOn.trim() !== !p.torchOff.trim() && <div className="warning">{t("Fill in both torch commands, or leave both empty for M3 and M5.")}</div>}
       {p.torchOn.trim() && p.torchOff.trim() && <div className="muted-text">{t("Before you cut, check with the torch disconnected that the relay also opens when you press the machine's stop or reset.")}</div>}
-      <div className="muted-text">{t("PiLight saves the job as a G-code file. Always try a new file with the torch disconnected first.")}</div>
+      <div className="muted-text">{t("LaserDog saves the job as a G-code file. Always try a new file with the torch disconnected first.")}</div>
     </section>
   );
 }

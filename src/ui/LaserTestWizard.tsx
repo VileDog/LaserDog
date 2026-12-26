@@ -307,7 +307,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
   const port = listen && listen !== 23 && target?.kind !== "ruida" ? listen : null;
   const there = <><code>127.0.0.1</code>{port && <>{tr(", port")}{" "}<code>{port}</code></>}</>;
   const quietHint = way === "bridge" && target?.kind === "serial"
-    ? <>{tr("In")}{" "}{app}{tr(", check that you picked the new laser at")}{" "}{there}{tr(". Your usual one goes straight to the USB cable, where PiLight can't see it.")}</>
+    ? <>{tr("In")}{" "}{app}{tr(", check that you picked the new laser at")}{" "}{there}{tr(". Your usual one goes straight to the USB cable, where LaserDog can't see it.")}</>
     : way === "bridge"
     ? <>{tr("Check that the laser's address in")}{" "}{app}{" "}{tr("is")}{" "}{there}.</>
     : <>{tr("Quit")}{" "}{app}{" "}{tr("completely and open it again, then connect.")}</>;
@@ -342,7 +342,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
           </>
         );
       case "frame":
-        if (caps.noFrame) return <p>{tr("PiLight can't frame on this laser yet. Press")}{" "}<b>{tr("Skip")}</b>.</p>;
+        if (caps.noFrame) return <p>{tr("LaserDog can't frame on this laser yet. Press")}{" "}<b>{tr("Skip")}</b>.</p>;
         return (
           <>
             {noHome ? <p>{tr("This laser doesn't home, so the square goes where the head is. Put the head over the scrap, with")}{" "}<b>{tr("at least 30 mm free behind it and to its right")}</b>{tr(", and 5 mm to its left. That's the square's front-left corner. Frame traces round it without burning.")}</p>
@@ -384,9 +384,9 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
     const again = x ? <>{tr("Move to a fresh spot and send the square again.")}</> : <>{tr("Move to a fresh spot and press")}{" "}<b>{tr("Start")}</b>{" "}{tr("again.")}</>;
     switch (st.id) {
       case "connect":
-        return way !== "bridge" ? <><p>{tr("PiLight only listens here:")}{" "}{app}{" "}{tr("connects to the laser.")}</p><ol className="lt-list"><li>{tr("Open")}{" "}{app}.</li><li>{tr("In")}{" "}{app}{tr(", connect to your laser as you always do. Wait until it's ready.")}</li></ol></>
+        return way !== "bridge" ? <><p>{tr("LaserDog only listens here:")}{" "}{app}{" "}{tr("connects to the laser.")}</p><ol className="lt-list"><li>{tr("Open")}{" "}{app}.</li><li>{tr("In")}{" "}{app}{tr(", connect to your laser as you always do. Wait until it's ready.")}</li></ol></>
           : target?.kind === "serial" ? (
-            <><p>{tr("Your laser stays on its USB cable.")}{" "}{app}{" "}{tr("reaches it through PiLight, so add it as a")}{" "}<b>{tr("new")}</b>{" "}{tr("network laser. Don't change or delete your usual one.")}</p>
+            <><p>{tr("Your laser stays on its USB cable.")}{" "}{app}{" "}{tr("reaches it through LaserDog, so add it as a")}{" "}<b>{tr("new")}</b>{" "}{tr("network laser. Don't change or delete your usual one.")}</p>
             <ol className="lt-list"><li>{tr("Open")}{" "}{app}.</li>
               {app === "LightBurn"
                 ? <><li>{tr("Choose")}{" "}<b>{tr("Devices")}</b> ▸ <b>{tr("Create Manually")}</b> ▸ <b>GRBL</b> ▸ <b>{tr("Ethernet/TCP")}</b>.</li><li>{tr("Address:")}{" "}{there}{tr(". Give it the same work area and origin as your usual laser.")}</li></>
@@ -416,10 +416,10 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
         <p className="wiz-lead">{tr("What should run the laser?")}</p>
         <div className="wiz-paths">
           <button className="wiz-path" disabled={!machine} onClick={() => choose("pilight")}>
-            <b>PiLight</b><span>{machine ? tr("Try {name} with PiLight, step by step.", { name: String(machine.name) }) : tr("Add your laser to PiLight first to try this.")}</span>
+            <b>LaserDog</b><span>{machine ? tr("Try {name} with LaserDog, step by step.", { name: String(machine.name) }) : tr("Add your laser to LaserDog first to try this.")}</span>
           </button>
           <button className="wiz-path" onClick={() => choose("app")}>
-            <b>{tr("Another app")}</b><span>{tr("If PiLight doesn't work right with a laser, use the app that does: LightBurn, xTool Studio or another. You pick the laser next. PiLight records what it says to the laser and learns from it.")}</span>
+            <b>{tr("Another app")}</b><span>{tr("If LaserDog doesn't work right with a laser, use the app that does: LightBurn, xTool Studio or another. You pick the laser next. LaserDog records what it says to the laser and learns from it.")}</span>
           </button>
         </div>
         {knownNo && machine && <div className="lt-box"><p><b>{tr("Another app can't be recorded with")}{" "}{machine.name}</b></p><p>{knownNo[1]}</p></div>}
@@ -456,7 +456,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
         {target && no && <div className="lt-box"><p><b>{no[0]}</b></p><p>{no[1]}</p></div>}
         {target && no && caps.lastJob && s.target === known && (
           <>
-            <p>{tr("It can still learn something: this laser keeps the last job it ran, and PiLight can ask for a copy.")}</p>
+            <p>{tr("It can still learn something: this laser keeps the last job it ran, and LaserDog can ask for a copy.")}</p>
             <ol className="lt-list"><li>{tr("In")}{" "}{app}{tr(", run a small square at low power on scrap. Wait until it has finished.")}</li><li>{tr("Quit")}{" "}{app}{tr(", then press")}{" "}<b>{tr("Fetch the job")}</b>.</li></ol>
             <div className="row"><button className="btn" disabled={!!s.busy} onClick={fetchJob}>{s.busy || tr("Fetch the job")}</button></div>
           </>
@@ -476,15 +476,15 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
         <p className="wiz-lead">{tr("Get ready")}</p>
         <div className="lt-box"><ol className="lt-list">
           <li>{tr("Put")}{" "}<b>{tr("scrap material")}</b>{" "}{tr("on the bed, and wear your laser glasses.")}</li>
-          {mine ? <li>{tr("PiLight puts a 20 mm square on a page of its own. It's removed when you finish.")}</li>
+          {mine ? <li>{tr("LaserDog puts a 20 mm square on a page of its own. It's removed when you finish.")}</li>
             : <li>{tr("In")}{" "}{app}{tr(", draw a")}{" "}<b>{tr("20 mm square")}</b>{tr(". Set it to")}{" "}<b>{tr("Fill")}</b>{" "}{tr("at low power, so it takes at least 20 seconds: long enough to pause.")}</li>}
           <li>{tr("Stay with the laser the whole time. Nothing moves or fires until you press a button")}{mine ? "" : (" " + tr("in {app}", { app: String(app) }))}.</li>
         </ol></div>
         {!mine && target && (
           <>
-            {target.kind === "serial" ? <p>{tr("Next, you'll add your laser to")}{" "}{app}{" "}{tr("once more, at an address PiLight gives you. Your usual one stays as it is. If")}{" "}{app}{" "}{tr("is connected to the laser now,")}{" "}<b>{tr("quit")}{" "}{app}</b>{" "}{tr("first: only one app can use the USB port.")}</p>
+            {target.kind === "serial" ? <p>{tr("Next, you'll add your laser to")}{" "}{app}{" "}{tr("once more, at an address LaserDog gives you. Your usual one stays as it is. If")}{" "}{app}{" "}{tr("is connected to the laser now,")}{" "}<b>{tr("quit")}{" "}{app}</b>{" "}{tr("first: only one app can use the USB port.")}</p>
               : way === "bridge" ? <p>{tr("Next, you'll change the laser's address in")}{" "}{app}{" "}{tr("for a few minutes. At the end you change it back to")}{" "}<code>{target.address}</code>.</p>
-              : <p>{tr("You use")}{" "}{app}{" "}{tr("as you always do.")}{" "}<b>{tr("Quit")}{" "}{app}</b>{" "}{tr("now if it's open. Your Mac asks for your password when you press Start, so PiLight can")}{" "}{way === "redirect" ? tr("pass the connection through") : tr("listen to your laser's address")}{tr(". That ends when you finish.")}</p>}
+              : <p>{tr("You use")}{" "}{app}{" "}{tr("as you always do.")}{" "}<b>{tr("Quit")}{" "}{app}</b>{" "}{tr("now if it's open. Your Mac asks for your password when you press Start, so LaserDog can")}{" "}{way === "redirect" ? tr("pass the connection through") : tr("listen to your laser's address")}{tr(". That ends when you finish.")}</p>}
             {OS === "mac" && (target.kind === "grbl" || target.kind === "ruida") && <button className="link-btn lt-left" onClick={() => set({ listen: !s.listen })}>{s.listen ? tr("Use the way that needs no password") : tr("I can't change the address in {app}", { app: String(app) })}</button>}
           </>
         )}
@@ -503,7 +503,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
         </div>
         {s.stopping ? (
           <div className="lt-box" role="alert"><p><b>{mine ? tr("Stop the test?") : tr("Stop recording?")}</b></p>
-            <p>{mine ? tr("PiLight stops the laser if it's running.") : <><b>{tr("Wait until the laser is still.")}</b>{way === "bridge" && (" " + tr("Stopping also ends the connection between {app} and the laser.", { app: String(app) }))}</>}{s.leaving ? (" " + tr("What you have so far is thrown away.")) : (" " + tr("You can save or send what you have so far."))}</p></div>
+            <p>{mine ? tr("LaserDog stops the laser if it's running.") : <><b>{tr("Wait until the laser is still.")}</b>{way === "bridge" && (" " + tr("Stopping also ends the connection between {app} and the laser.", { app: String(app) }))}</>}{s.leaving ? (" " + tr("What you have so far is thrown away.")) : (" " + tr("You can save or send what you have so far."))}</p></div>
         ) : s.failing ? <label className="field"><span className="field-label">{tr("What happened?")}</span><textarea rows={3} autoFocus value={s.comment} onChange={(e) => set({ comment: e.target.value })} /></label>
           : s.quiet && mine ? <p className="err" role="alert">{pressFor(st.id) === "Frame" ? tr("This step hasn't been run yet. Press Frame first, or Skip.") : tr("This step hasn't been run yet. Press Start first, or Skip.")}</p>
           : s.quiet && <p className="err" role="alert">{s.rec?.bytes ? tr("{app} is connected, but hasn't done this step yet. Press Done after the laser has finished it.", { app: String(app) }) : <>{tr("Nothing was recorded in this step.")}{" "}{quietHint}</>}</p>}
@@ -527,13 +527,13 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
           <p>{tr("We'll answer on its page:")}</p>
           <button className="link-btn lt-left" onClick={() => api.openUrl(s.issue)}>{s.issue}</button>
           {putBack}
-          {mine && failed && <p>{tr("One more thing helps a lot: let PiLight record")}{" "}{app}{" "}{tr("doing the same steps, so it can learn what works.")}</p>}
+          {mine && failed && <p>{tr("One more thing helps a lot: let LaserDog record")}{" "}{app}{" "}{tr("doing the same steps, so it can learn what works.")}</p>}
         </>,
         <>{gap}{mine && failed && <button className="btn primary" onClick={() => { again(); choose("app"); }}>{tr("Record")}{" "}{app}</button>}<button className={`btn${mine && failed ? "" : " primary"}`} onClick={close}>{tr("Close")}</button></>];
       return [
         <>
-          <p className="wiz-lead">{!any ? tr("Nothing was recorded") : mine ? (failed ? tr("Test finished") : tr("Your laser works with PiLight")) : s.job ? tr("Got the job") : tr("Recording finished")}</p>
-          {!any ? <p className="err">{tr("PiLight never saw")}{" "}{app}{" "}{tr("talk to the laser.")}{" "}{quietHint}</p>
+          <p className="wiz-lead">{!any ? tr("Nothing was recorded") : mine ? (failed ? tr("Test finished") : tr("Your laser works with LaserDog")) : s.job ? tr("Got the job") : tr("Recording finished")}</p>
+          {!any ? <p className="err">{tr("LaserDog never saw")}{" "}{app}{" "}{tr("talk to the laser.")}{" "}{quietHint}</p>
             : mine ? <p>{s.results.filter((r) => r?.answer === "worked").length}{" "}{tr("of")}{" "}{steps.length}{" "}{tr("steps worked. Sending the result helps other people with the same laser.")}</p>
             : !s.job && <p>{s.results.filter((r) => r && r.bytes > 0).length}{" "}{tr("of")}{" "}{steps.length}{" "}{tr("steps have data.")}</p>}
           {putBack}
@@ -542,7 +542,7 @@ function Wizard({ machine, runBy }: { machine: Machine | null; runBy?: "pilight"
               <label className="field"><span className="field-label">{tr("Anything else we should know? (optional, public)")}</span><textarea rows={3} value={s.note} onChange={(e) => set({ note: e.target.value })} /></label>
               <label className="field"><span className="field-label">{tr("Your email (optional, private)")}</span><input className="wide" type="email" value={s.contact} onChange={(e) => set({ contact: e.target.value })} /></label>
               <p className="muted-text">{tr("Sending opens a public page on GitHub with your laser's name, your answers and your notes. The")}{" "}{mine ? tr("connection log") : tr("recording")}{" "}{tr("and your email go only to PiLight's developer. Passwords, serial numbers and Wi-Fi details PiLight recognizes are blanked out first.")}</p>
-              {s.posting && <div className="lt-box" role="alert"><p><b>{tr("Post this on PiLight's public page?")}</b></p><p>{tr("Anyone can read your laser's name, your answers and your notes there.")}</p></div>}
+              {s.posting && <div className="lt-box" role="alert"><p><b>{tr("Post this on LaserDog's public page?")}</b></p><p>{tr("Anyone can read your laser's name, your answers and your notes there.")}</p></div>}
               {s.text && <details><summary>{tr("See what was recorded")}</summary><pre className="lt-text">{s.text.slice(0, 60000)}</pre></details>}
             </>
           )}

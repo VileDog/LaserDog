@@ -70,10 +70,14 @@ export function align(how: string) {
   const m = getState().machine;
   if (!items.length) return;
   const all = unionBox(items)!;
-  const target = how === "centerBed" && m ? { minX: 0, minY: 0, maxX: workArea(m).w, maxY: workArea(m).h } : all;
+  const objects = objectsOf(items);
+  // centers line up on the first object selected, which stays where it is (PiLight#183); edges on the whole selection's
+  const first = objects.find((o) => o.some((it) => it.id === getState().selection[0])) ?? objects[0];
+  const target = how === "centerBed" && m ? { minX: 0, minY: 0, maxX: workArea(m).w, maxY: workArea(m).h }
+    : how === "alignCenter" || how === "alignHCenter" || how === "alignVCenter" ? unionBox(first)! : all;
   // a group moves as one object, by its own outline: nothing inside it is aligned on its own
   const delta = new Map<string, [number, number]>();
-  for (const obj of objectsOf(items)) {
+  for (const obj of objects) {
     const b = how === "centerBed" ? all : unionBox(obj)!;
     let dx = 0, dy = 0;
     if (how === "alignLeft") dx = target.minX - b.minX;
@@ -108,7 +112,7 @@ export function moveSelectionToLaser() {
   const s = getState();
   const b = unionBox(selectedItems());
   if (!b) return;
-  if (!s.connected || !s.status?.hasPos) return toast(tr("Connect to the laser first, so PiLight knows where the head is."), "error");
+  if (!s.connected || !s.status?.hasPos) return toast(tr("Connect to the laser first, so LaserDog knows where the head is."), "error");
   const dx = s.status.x - (b.minX + b.maxX) / 2, dy = s.status.y - (b.minY + b.maxY) / 2;
   updateItems(s.selection, (it) => translate(it, dx, dy));
 }

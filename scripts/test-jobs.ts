@@ -70,6 +70,73 @@ const order = () => calls.map((x) => x[0]).filter((x) => /^(start_job|stop_job|f
   };
   const series = (delayS: number) => ({ seriesCfg: { count: 3, waitForUser: false, delayS } });
 
+  // Real Move actions, mocked transport. An opt-in move may inherit Fire,
+  // but must never light a beam that was off, or apply to a different session.
+  {
+    const { manualFireActive, setManualFire, stopManualFire } = await import("../src/lib/manualFire");
+    const at = (x: number) => ({ state: "Idle", hasPos: true, x, y: 30 });
+    reset({ connKind: "serial", status: at(10) });
+    const commands = () => sent("send_line").map(([, args]) => args.line as string);
+    await setManualFire(session, 10);
+    calls.length = 0;
+    L.jog(1, 0, 5, 600, true);
+    await sleep(0);
+    check(manualFireActive(session) && commands().length === 1 && commands()[0].startsWith("$J="), "opt-in arrow keeps Fire without rearming");
+    calls.length = 0;
+    L.moveHeadToPosition(20, 370, true);
+    await sleep(0);
+    check(manualFireActive(session) && commands().length === 1 && commands()[0].includes("X10.000"), "position keeps the active beam");
+    calls.length = 0;
+    L.startHoldJog(1, 0, 600, true);
+    await sleep(5);
+    L.stopHoldJog();
+    check(manualFireActive(session) && commands().length > 0 && commands().every((line) => line.startsWith("$J=")), "held arrow preserves active Fire through release");
+    const released = commands().length;
+    await sleep(85);
+    check(commands().length === released, "a released arrow queues no further motion");
+    calls.length = 0;
+    L.jog(1, 0, 5, 600);
+    await sleep(0);
+    check(!manualFireActive(session) && commands().join().startsWith("S0,G0,M5,$J="), "normal motion turns Fire off first");
+    calls.length = 0;
+    L.moveHeadToPosition(500, 370, true);
+    await sleep(0);
+    check(!commands().length, "keep laser on respects work area");
+    setState({ status: at(399.6) as never });
+    L.startHoldJog(1, 0, 3000, true);
+    await sleep(10);
+    L.stopHoldJog();
+    check(commands().length === 1 && commands()[0].includes("X0.400") && !manualFireActive(session), "a hold stops at the near edge and never turns Fire on");
+    check(sent("realtime").at(-1)?.[1].byte === 0x85, "release cancels a held jog");
+    calls.length = 0;
+    setState({ status: at(10) as never });
+    L.startHoldJog(1, 0, 3000);
+    L.stopHoldJog();
+    await sleep(0);
+    check(!commands().length, "released before ready: no deferred jog");
+    // Delayed startup and a tab switch must not leak jogs to another laser.
+    L.startHoldJog(1, 0, 3000);
+    setState({ session: ++session });
+    await sleep(5);
+    check(!commands().length, "a held jog belongs to its session");
+    reset({ connKind: "serial", status: { ...at(10), overrides: [100, 100] } });
+    L.overrideJob("power", "up");
+    check(!sent("realtime").length, "no power override outside a job");
+    setState({ progress: { running: true } as never });
+    L.overrideJob("speed", "down");
+    L.overrideJob("power", "up");
+    L.overrideJob("power", "reset");
+    check(sent("realtime").map(([, args]) => args.byte).join() === [0x92, 0x9a, 0x99].join(), "running job uses GRBL override bytes");
+    setState({ framing: true });
+    L.overrideJob("power", "up");
+    L.startHoldJog(0, 1, 3000);
+    await sleep(5);
+    L.stopHoldJog();
+    check(!commands().length && sent("realtime").length === 3, "no override or jog while framing");
+    await stopManualFire(session);
+    reset();
+  }
+
   // the head drawn over the design with Start From Current position / User origin (PiLight#86)
   {
     const { headOnDesign } = await import("../src/lib/frame");

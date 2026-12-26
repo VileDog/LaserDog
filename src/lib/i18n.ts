@@ -19,9 +19,11 @@ import progress from "../locales/progress.json";
 export const LANGUAGES: { code: string; name: string }[] = [
   { code: "en", name: "English" },
   { code: "de", name: "Deutsch" },
+  { code: "cs", name: "Čeština" },
   { code: "es", name: "Español" },
   { code: "fr", name: "Français" },
   { code: "it", name: "Italiano" },
+  { code: "pl", name: "Polski" },
   { code: "uk", name: "Українська" },
   { code: "zh-CN", name: "简体中文" },
 ];

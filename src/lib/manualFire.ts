@@ -8,6 +8,7 @@ const pending = new Map<number, Promise<void>>();
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach(f => f());
 export const manualFireActive = (session: number) => active.has(session);
+export const waitForManualFire = (session: number) => pending.get(session) ?? Promise.resolve();
 
 export function useManualFire(session: number) {
   return useSyncExternalStore(

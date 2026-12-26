@@ -21,6 +21,7 @@ import { freeLayerColor } from "../lib/layerColors";
 import { LayerColorPicker } from "./LayerColorPicker";
 import { useKeyTip } from "./keyTip";
 import { t } from "../lib/i18n";
+import { showLayerMenu } from "./contextMenu";
 
 /** Overscan as a % of the speed, as LightBurn (run-out mm = speed × % / 100): of the speed the laser runs the
  * layer at (an X1 fill set faster than it scans runs at 600 mm/s). Some lasers' drivers set a shortest run-up for a
@@ -214,6 +215,12 @@ export function LayersPanel() {
   const chosen = new Set(sel);
   const picked = items.filter((it) => chosen.has(it.id));
   const selLayers = new Set(picked.map((it) => it.layerId));
+  const selectLayer = (l: Layer) => {
+    if (l.hidden || l.locked) return toast(t("“{name}” is hidden or locked, so nothing on it can be selected.", { name: l.name }));
+    const ids = items.filter((it) => it.layerId === l.id).map((it) => it.id);
+    if (!ids.length) return toast(t("There's nothing on “{name}”.", { name: l.name }));
+    setState({ selection: ids, tool: "select", nodeSel: [], inGroup: null, activeLayerId: l.id });
+  };
   // selecting something brings up its layer's settings (however it was selected)
   const selKey = sel.join(",");
   useEffect(() => {
@@ -264,6 +271,7 @@ export function LayersPanel() {
         className={`layer-row sub ${sl.runLast ? "last" : ""} ${drop} ${key === layer?.id ? "active" : ""} ${out ? "" : "off"}`}
         title={sl.runLast ? t("Sub-layer of “{name}”, set to run last: burns after every layer. Click to show its settings", { name: l.name }) : t("Sub-layer of “{name}”: runs over its objects after it, in this order. Click to show its settings; drag to change the order", { name: l.name })}
         onClick={() => { if (!swallowClick.current) setState({ activeLayerId: key }); }}
+        onContextMenu={(e) => { e.preventDefault(); showLayerMenu(key).catch(() => {}); }}
       >
         {/* its own remove button, where a tree's branch would be: plain to see which sub-layer goes */}
         <button
@@ -353,14 +361,16 @@ export function LayersPanel() {
           <div
             data-key={l.id}
             onPointerDown={(e) => rowDown(e, l.id)}
+            onContextMenu={(e) => { e.preventDefault(); showLayerMenu(l.id, () => selectLayer(l)).catch(() => {}); }}
             className={`layer-row ${dropAt === i ? "drop-above" : ""} ${dropAt === layers.length && i === layers.length - 1 ? "drop-below" : ""} ${l.id === layer?.id ? "active" : ""} ${l.enabled ? "" : "off"} ${selLayers.has(l.id) ? "has-sel" : ""} ${pickedShapes.length && !pickedShapes.some((it) => fits(it, l)) ? "no-fit" : ""}`}
             title={
               pickedShapes.length && !pickedShapes.some((it) => fits(it, l)) ? t("Only pictures can go on an Image layer")
               : pickedShapes.some((it) => fits(it, l)) ? t("Move the selected objects to “{name}”", { name: l.name })
-              : t("Show “{name}” settings", { name: l.name })
+              : t("Show “{name}” settings", { name: l.name }) + "\n" + t("Shift-click: select everything on it")
             }
-            onClick={() => {
+            onClick={(e) => {
               if (swallowClick.current) return;
+              if (e.shiftKey) return selectLayer(l);
               if (pickedShapes.length) {
                 if (!pickedShapes.some((it) => fits(it, l))) return;
                 assign(l);
@@ -685,7 +695,7 @@ export function LayersPanel() {
                 min={0}
                 step={0.05}
                 onChange={(zStep) => up({ zStep })}
-                hint={t("Lower the focus this much each time, to keep it on the bottom of the relief as it gets deeper. If the laser can't raise its head by itself, PiLight says so when the job ends")}
+                hint={t("Lower the focus this much each time, to keep it on the bottom of the relief as it gets deeper. If the laser can't raise its head by itself, LaserDog says so when the job ends")}
               />
               <Num
                 spin
@@ -704,7 +714,7 @@ export function LayersPanel() {
             <div className="muted-text layer-tool-note">
               {capsFor(machine).jobZ
                 ? t("To step the focus down as the relief gets deeper, turn on Motorized Z in Device Settings.")
-                : t("PiLight can't step this laser's focus down during a job yet. For a deep relief, lower it by hand between runs.")}
+                : t("LaserDog can't step this laser's focus down during a job yet. For a deep relief, lower it by hand between runs.")}
             </div>
           )}
           {/* two columns, so Outline after fill lines up under Ramp */}

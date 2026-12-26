@@ -91,16 +91,16 @@ export async function importLaserDevice(given?: string): Promise<void> {
   }
   const c = checkDevice(dev);
   if (c.errors.length) {
-    await message(tr("PiLight can't use this laser device:\n\n• {v}{v2}", { v: String(c.errors.slice(0, 12).join("\n• ")), v2: String(c.errors.length > 12 ? tr("…and {v} more", { v: String(c.errors.length - 12) }) : "") }), { title: `${file}`, kind: "error" });
+    await message(tr("LaserDog can't use this laser device:\n\n• {v}{v2}", { v: String(c.errors.slice(0, 12).join("\n• ")), v2: String(c.errors.length > 12 ? tr("…and {v} more", { v: String(c.errors.length - 12) }) : "") }), { title: `${file}`, kind: "error" });
     return;
   }
   const have = LASER_CATALOG.flatMap((m) => m.models).find((m) => m.device?.id === dev.json.id)?.device;
   if (have && newer(have.version, dev.json.version) > 0) {
-    await message(tr("PiLight already has version {version} of the {manufacturer} {model}, which is newer than this file's {version2}.", { version: String(have.version), manufacturer: String(dev.json.manufacturer), model: String(dev.json.model), version2: String(dev.json.version) }), { title: file, kind: "info" });
+    await message(tr("LaserDog already has version {version} of the {manufacturer} {model}, which is newer than this file's {version2}.", { version: String(have.version), manufacturer: String(dev.json.manufacturer), model: String(dev.json.model), version2: String(dev.json.version) }), { title: file, kind: "info" });
     return;
   }
   const notes = c.warnings.length ? `\n\nIgnored:\n• ${c.warnings.join("\n• ")}` : "";
-  const go = await ask(tr("{v}{notes}\n\nAdd it to PiLight's lasers?", { v: String(summary(dev)), notes: String(notes) }), { title: tr("Import laser device"), kind: "info", okLabel: tr("Add It"), cancelLabel: tr("Cancel") });
+  const go = await ask(tr("{v}{notes}\n\nAdd it to LaserDog's lasers?", { v: String(summary(dev)), notes: String(notes) }), { title: tr("Import laser device"), kind: "info", okLabel: tr("Add It"), cancelLabel: tr("Cancel") });
   if (!go) return;
   addDevice(dev);
   stored = [...stored.filter((s) => s.file !== file && !sameId(s, dev.json.id)), { file, b64 }];

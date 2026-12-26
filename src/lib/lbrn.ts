@@ -224,6 +224,8 @@ export const LB_COLORS = [
 const TOOL_FIRST = 30;
 const TOOL_COLORS = ["#f36926", "#0c96d9"];
 export const isToolCut = (index: number) => index >= TOOL_FIRST && index < TOOL_FIRST + TOOL_COLORS.length;
+/** All of LightBurn's layer numbers: C00…C29, T1, T2 */
+export const LB_LAYERS = Array.from({ length: TOOL_FIRST + TOOL_COLORS.length }, (_, i) => i);
 /** LightBurn's name and color for a layer number (C00…, T1, T2). */
 export const lbName = (index: number) => (isToolCut(index) ? `T${index - TOOL_FIRST + 1}` : `C${String(index).padStart(2, "0")}`);
 export const lbColor = (index: number) => (isToolCut(index) ? TOOL_COLORS[index - TOOL_FIRST] : LB_COLORS[index % LB_COLORS.length]);
@@ -241,7 +243,8 @@ function readCut(e: XEl): LbLayer {
   const index = num(val(e, "index"), num(e.attrs.index, 0));
   const type = (e.attrs.type ?? "Cut").toLowerCase();
   const image = e.name === "CutSetting_Img" || type === "image";
-  const scan = type.includes("scan") || type.includes("fill");
+  // "Scan", "Scan+Cut" and "Offset" (its Offset Fill) all fill (PiLight#194)
+  const scan = type.includes("scan") || type.includes("fill") || type.includes("offset");
   // a tool layer must never come in as one the laser runs (issue 67)
   const tool = e.name !== "SubLayer" && (type === "tool" || isToolCut(index));
   const mode: Layer["mode"] = tool ? "tool" : image ? "image" : scan ? "fill" : "line";
@@ -431,7 +434,7 @@ export function parseLbrn(text: string): LbProject {
         const z = num(e.attrs.BarCodeType, -1);
         let barKind = ZINT_KINDS[z];
         const data = e.attrs.Content ?? "";
-        if (!barKind) return skip("barcode{s} of a kind PiLight doesn't make");
+        if (!barKind) return skip("barcode{s} of a kind LaserDog doesn't make");
         if (!data) return skip("empty barcode");
         // Zint's EAN takes EAN-8 and EAN-13 by length
         if (barKind === "ean13" && data.replace(/\D/g, "").length <= 8) barKind = "ean8";

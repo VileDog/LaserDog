@@ -63,10 +63,10 @@ pub fn connector(id: &str) -> Option<&'static dyn Connect> {
 pub fn route(kind: &str, m: &Machine) -> Result<&'static dyn Connect, String> {
     // jog, frame and fire are all written for a beam, which a torch isn't
     if pilight_core::plasma::is_plasma(m) {
-        return Err("PiLight doesn't run plasma cutters yet. Save the G-code file and run it with your usual program.".into());
+        return Err("LaserDog doesn't run plasma cutters yet. Save the G-code file and run it with your usual program.".into());
     }
     if pilight_core::blade::is_blade(m) {
-        return Err("PiLight doesn't run blade cutters yet. Save the cut file and send it with your usual program.".into());
+        return Err("LaserDog doesn't run blade cutters yet. Save the cut file and send it with your usual program.".into());
     }
     let plugin = pilight_core::plugin::plugin_for(m);
     match connector(plugin.id()).map(|c| c.opens(kind, m).map(|ok| ok.then_some(c))) {
@@ -159,7 +159,7 @@ mod tests {
             (_, "serial" | "tcp") => match plugin.id() {
                 "grbl" | "xtool-s1" => Ok(plugin.id()),
                 "xtool-d" if m.family == "xtool-d" => Ok("xtool-d"),
-                "xtool-d" | "xtool-v2" => Err("This xTool model uses xTool's newer encrypted protocol, which PiLight can't drive yet. Use the virtual laser to test jobs.".into()),
+                "xtool-d" | "xtool-v2" => Err("This xTool model uses xTool's newer encrypted protocol, which LaserDog can't drive yet. Use the virtual laser to test jobs.".into()),
                 _ => Err(format!("{} machines need their own driver, which is not written yet. Use the virtual laser to test jobs.", plugin.name())),
             },
             (_, other) => Err(format!("unknown connection type {other}")),

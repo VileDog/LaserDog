@@ -862,6 +862,24 @@ fn serial_port_hint() -> Option<String> {
     laserlink::serialports::linux_hint()
 }
 
+/// The theme's text and interface size, in %: kept for the windows opened later.
+static UI_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(100);
+
+fn ui_scale() -> f64 {
+    UI_SCALE.load(Ordering::Relaxed) as f64 / 100.0
+}
+
+/// Show every window's page at this size (1 = as made): src/lib/uiScale.ts. On Windows the panels' own window is the web
+/// view's, not one of PiLight's (`create_main_window`), so it stays at 1.
+#[tauri::command]
+fn set_ui_scale(app: AppHandle, scale: f64) {
+    let scale = if scale.is_finite() { scale.clamp(0.5, 3.0) } else { 1.0 };
+    UI_SCALE.store((scale * 100.0).round() as u32, Ordering::Relaxed);
+    for w in app.webview_windows().values() {
+        let _ = w.set_zoom(scale);
+    }
+}
+
 /// The Virtual Laser in a window of its own: opened, or brought to the front.
 /// It runs the same app page, which sees the window's label and shows only the virtual laser;
 /// the main window feeds it the laser and the job.
@@ -886,11 +904,10 @@ async fn open_sim_window(app: AppHandle) -> R<()> {
         None => b,
     };
     let w = b.build().map_err(|e| e.to_string())?;
+    let _ = w.set_zoom(ui_scale());
     // Windows / Linux put the app menu on every window: the virtual laser window doesn't need one
     #[cfg(not(target_os = "macos"))]
     let _ = w.remove_menu();
-    #[cfg(target_os = "macos")]
-    let _ = w;
     Ok(())
 }
 
@@ -937,6 +954,7 @@ fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
             };
             match b.build() {
                 Ok(window) => {
+                    let _ = window.set_zoom(ui_scale());
                     #[cfg(not(target_os = "macos"))]
                     let _ = window.remove_menu();
                     // (the place the page asks for isn't right with several screens)
@@ -963,10 +981,11 @@ fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// The panels' window is never narrower than its tabs need (Dock.tsx measures them).
+/// The panels' window is never narrower than its tabs need (Dock.tsx measures them, in the page's pixels).
 #[tauri::command]
 fn set_panels_min_width(app: AppHandle, width: f64) {
     let Some(w) = app.get_webview_window("panels") else { return };
+    let width = width * ui_scale();
     let _ = w.set_min_size(Some(tauri::LogicalSize::new(width, 360.0)));
     // a new minimum doesn't widen a window that's already narrower
     if let (Ok(s), Ok(k)) = (w.inner_size(), w.scale_factor()) {
@@ -1261,10 +1280,10 @@ fn usb_galvo_status(controller: &str) -> R<String> {
     let what = if controller == "bsl" { "BSL galvo card" } else { "EZCAD galvo card" };
     match usbscan::find_for(controller) {
         Some(u) => Err(format!(
-            "Found the {what} on USB ✓ ({}). PiLight can't run jobs on it yet: its driver is still being built. You can design and preview, and save the project for later.",
+            "Found the {what} on USB ✓ ({}). LaserDog can't run jobs on it yet: its driver is still being built. You can design and preview, and save the project for later.",
             [u.maker.as_str(), u.product.as_str()].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" ")
         )),
-        None => Err(format!("PiLight can't see the {what} on USB. Is the laser switched on and plugged in to this computer?")),
+        None => Err(format!("LaserDog can't see the {what} on USB. Is the laser switched on and plugged in to this computer?")),
     }
 }
 
@@ -1282,7 +1301,7 @@ async fn find_lasers(state: State<'_, AppState>) -> R<Vec<probe::Found>> {
 async fn test_link(app: AppHandle, state: State<'_, AppState>, kind: String, address: String, machine: Machine) -> R<String> {
     // a network test of another laser is harmless while one is connected; a USB port (or USB xTool) is in use
     if !state.sessions.lock().unwrap().is_empty() && (kind == "serial" || linktest::is_usb(&address)) {
-        return Err("PiLight is connected to a laser over USB: disconnect it first, then test.".into());
+        return Err("LaserDog is connected to a laser over USB: disconnect it first, then test.".into());
     }
     if kind == "usb-galvo" {
         // found on USB or not (the card is opened only when connecting)
@@ -1814,6 +1833,7 @@ fn main() {
             set_panels_min_width,
             place_panels_window,
             reset_main_window,
+            set_ui_scale,
             min_overscan,
             find_usb_lasers,
             jcz_load_settings,
@@ -1928,7 +1948,7 @@ fn main() {
             open_files::take_open_files,
         ])
         .build(tauri::generate_context!())
-        .expect("error while running PiLight")
+        .expect("error while running LaserDog")
         .run(|app, e| {
             // project files double-clicked or dropped on the icon
             #[cfg(target_os = "macos")]

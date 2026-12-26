@@ -96,7 +96,7 @@ impl BslLink {
         let info = nusb::list_devices()
             .map_err(|e| format!("Couldn't list USB devices: {e}"))?
             .find(|d| crate::usbscan::identify(d.vendor_id(), d.product_id(), d.product_string().unwrap_or("")).map(|c| c.0) == Some("bsl"))
-            .ok_or("PiLight can't see the BSL galvo card on USB. Is the laser switched on and plugged in to this computer?")?;
+            .ok_or("LaserDog can't see the BSL galvo card on USB. Is the laser switched on and plugged in to this computer?")?;
         #[cfg(target_os = "windows")]
         let driver = info.driver();
         #[cfg(not(target_os = "windows"))]
@@ -177,7 +177,7 @@ fn claim_failed(e: &str, what: &str) -> String {
     if e.contains("not WinUSB") {
         let driver = e.split('"').nth(1).unwrap_or("another");
         return format!(
-            "This laser's USB card uses the {driver} driver. On Windows PiLight can reach a BSL card through the WinUSB driver or Cypress's CyUSB3 driver (the one the manufacturer's software and LightBurn install), but not through this one, so it can't connect to this laser here yet."
+            "This laser's USB card uses the {driver} driver. On Windows LaserDog can reach a BSL card through the WinUSB driver or Cypress's CyUSB3 driver (the one the manufacturer's software and LightBurn install), but not through this one, so it can't connect to this laser here yet."
         );
     }
     format!("{what} the laser's USB card: {e}. Close the manufacturer's software or LightBurn and try again.")

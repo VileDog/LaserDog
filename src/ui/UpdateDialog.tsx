@@ -21,8 +21,8 @@ export function checkAtStart() {
     if (mnt == null) return;
     void message(
       mnt
-        ? t("PiLight couldn't replace itself in Applications: macOS didn't allow it. The new version is open in a Finder window: drag PiLight onto the Applications folder there, choose Replace, then open PiLight again.")
-        : t("PiLight couldn't replace itself in Applications: macOS didn't allow it. Download the new version from the release page and drag PiLight onto Applications, choosing Replace."),
+        ? t("LaserDog couldn't replace itself in Applications: macOS didn't allow it. The new version is open in a Finder window: drag LaserDog onto the Applications folder there, choose Replace, then open LaserDog again.")
+        : t("LaserDog couldn't replace itself in Applications: macOS didn't allow it. Download the new version from the release page and drag LaserDog onto Applications, choosing Replace."),
       { title: t("Update not finished"), kind: "warning" },
     );
   }).catch(() => {});
@@ -97,7 +97,7 @@ function ReleaseUpdateDialog() {
 
   const install = async () => {
     if (!info?.assetId || !info.assetName) return;
-    if (getState().dirty && !(await ask(t("PiLight restarts to update. Unsaved changes will be lost unless autosave has kept them. Update anyway?"), { title: t("Update PiLight"), kind: "warning" }))) return;
+    if (getState().dirty && !(await ask(t("LaserDog restarts to update. Unsaved changes will be lost unless autosave has kept them. Update anyway?"), { title: t("Update LaserDog"), kind: "warning" }))) return;
     setErr("");
     setBusy("downloading");
     try {
@@ -114,15 +114,15 @@ function ReleaseUpdateDialog() {
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
       <div className="modal update-dialog" role="dialog" aria-label={t("Check for Updates")}>
         <header>
-          <h2>{t("PiLight Updates")}</h2>
+          <h2>{t("LaserDog Updates")}</h2>
           <button className="icon-btn" onClick={close} disabled={busy === "downloading"}>✕</button>
         </header>
         <div className="update-body">
-          {busy === "checking" && <p>{t("Looking for a newer PiLight…")}</p>}
-          {info && !busy && !info.newer && <p>{t("You have the newest PiLight, version")}{" "}{info.current}.</p>}
+          {busy === "checking" && <p>{t("Looking for a newer LaserDog…")}</p>}
+          {info && !busy && !info.newer && <p>{t("You have the newest LaserDog, version")}{" "}{info.current}.</p>}
           {info?.newer && (
             <>
-              <p><b>PiLight {info.latest}</b>{" "}{t("is out. You have")}{" "}{info.current}.</p>
+              <p><b>LaserDog {info.latest}</b>{" "}{t("is out. You have")}{" "}{info.current}.</p>
               {info.notes && <Markdown className="update-notes" text={info.notes} />}
               {linux && <p className="muted-text">{t("Download the new Linux package from the release page.")}</p>}
             </>
@@ -131,7 +131,7 @@ function ReleaseUpdateDialog() {
             <div className="update-progress">
               <progress value={prog?.done ?? 0} max={prog?.total || info?.assetSize || 1} />
               <span className="muted-text">
-                {prog ? t("{v} of {v2}", { v: String(mb(prog.done)), v2: String(mb(prog.total || info?.assetSize || 0)) }) : t("Starting the download…")}{" "}{t("· PiLight restarts when it's in place")}</span>
+                {prog ? t("{v} of {v2}", { v: String(mb(prog.done)), v2: String(mb(prog.total || info?.assetSize || 0)) }) : t("Starting the download…")}{" "}{t("· LaserDog restarts when it's in place")}</span>
             </div>
           )}
           {err && <p className="update-error">{err}</p>}

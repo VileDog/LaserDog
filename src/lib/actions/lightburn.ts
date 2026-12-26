@@ -61,7 +61,7 @@ async function itemsOf(p: LbProject, layers: Map<number, Layer>, at: Pt): Promis
     if (it.kind === "barcode") {
       const b = await barcodeOf(it, at);
       if (b) items.push({ ...b, layerId, ...gid(it.group) });
-      else p.warnings.push(t("{v} “{v2}” skipped: PiLight can't make it from that content", { v: String(BAR_NAMES[it.barKind]), v2: String(it.data.slice(0, 20)) }));
+      else p.warnings.push(t("{v} “{v2}” skipped: LaserDog can't make it from that content", { v: String(BAR_NAMES[it.barKind]), v2: String(it.data.slice(0, 20)) }));
       continue;
     }
     const info = await api.importImage(it.data);
@@ -170,7 +170,7 @@ export async function importLightBurn(path: string) {
     const at = placing(p);
     const items = await itemsOf(onPage(p, 0), layers, at);
     const more = await pagesFrom(p, 1, at);
-    if (!items.length && !more.items.length) return toast(t("{name} has nothing PiLight can place. {v}", { name: String(name), v: String(p.warnings.join(" · ")) }), "error");
+    if (!items.length && !more.items.length) return toast(t("{name} has nothing LaserDog can place. {v}", { name: String(name), v: String(p.warnings.join(" · ")) }), "error");
     // only the layers something is on
     const used = new Set(items.map((i) => i.layerId));
     const added = [...layers.values()].filter((l) => used.has(l.id));

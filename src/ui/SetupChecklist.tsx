@@ -74,7 +74,7 @@ export function checklistSteps(m: Machine): Step[] {
   const s: Step[] = [
     {
       id: "test", title: t("Connect and a first burn"), button: t("Test My Laser…"),
-      how: t("PiLight walks you through connecting, then framing, running, pausing and stopping a 20 mm square."),
+      how: t("LaserDog walks you through connecting, then framing, running, pausing and stopping a 20 mm square."),
       look: t("The frame and the burn sit where they are on the screen."),
     },
     {

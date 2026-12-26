@@ -41,8 +41,8 @@ const ico = (d: string) => (
   <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
 );
 const PATHS: [Path, string, string, ReactNode][] = [
-  ["model", tr("By manufacturer and model"), tr("Pick it from the list of lasers PiLight knows, such as xTool or ComMarker. Most lasers are here."), ico("M4 5h16M4 12h16M4 19h10M18 17l2 2 3-4")],
-  ["find", tr("Find my Laser"), tr("Not listed? Switch it on, plugged in by USB or on your network. PiLight finds it and reads its settings."), ico("M10.5 10.5m-6.5 0a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M15.5 15.5L21 21M8 10.5h5M10.5 8v5")],
+  ["model", tr("By manufacturer and model"), tr("Pick it from the list of lasers LaserDog knows, such as xTool or ComMarker. Most lasers are here."), ico("M4 5h16M4 12h16M4 19h10M18 17l2 2 3-4")],
+  ["find", tr("Find my Laser"), tr("Not listed? Switch it on, plugged in by USB or on your network. LaserDog finds it and reads its settings."), ico("M10.5 10.5m-6.5 0a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M15.5 15.5L21 21M8 10.5h5M10.5 8v5")],
   ["custom", tr("Set it up myself"), tr("Still not known? Describe it once, from scratch or a LightBurn file. It becomes a laser device file you can share."), ico("M4 20h4L19 9l-4-4L4 16zM13 7l4 4")],
 ];
 
@@ -171,17 +171,17 @@ export function AddLaserWizard() {
                 <button className="wiz-path" onClick={() => { setTrial(true); setPath("model"); go("model"); }} title={tr("Nothing is burned. Handy before your laser arrives, or to try things out")}>
                   {VIRTUAL_ICON}
                   <b>{tr("I don't have a laser yet")}</b>
-                  <span>{tr("Pick one you'd like to try. PiLight simulates it, with your jobs burning in a 3D window.")}</span>
+                  <span>{tr("Pick one you'd like to try. LaserDog simulates it, with your jobs burning in a 3D window.")}</span>
                 </button>
                 <button className="wiz-path" onClick={() => { setTrial(false); ready(newPlasmaCutter(base("diode-10w")), true); }}>
                   {PLASMA_ICON}
                   <b>{tr("Plasma cutter")}</b>
-                  <span>{tr("A torch on a GRBL board. PiLight saves the G-code file, and you run it with your usual program.")}</span>
+                  <span>{tr("A torch on a GRBL board. LaserDog saves the G-code file, and you run it with your usual program.")}</span>
                 </button>
                 <button className="wiz-path" onClick={() => { setTrial(false); ready(newBladeCutter(base("diode-10w")), true); }}>
                   {BLADE_ICON}
                   <b>{tr("Blade cutter")}</b>
-                  <span>{tr("A vinyl cutter or drag knife. PiLight saves an HPGL or G-code file, and you send it with your usual program.")}</span>
+                  <span>{tr("A vinyl cutter or drag knife. LaserDog saves an HPGL or G-code file, and you send it with your usual program.")}</span>
                 </button>
                 <button className="wiz-path stop" onClick={() => {
                   setTrial(false);
@@ -189,7 +189,7 @@ export function AddLaserWizard() {
                 }}>
                   {STOP_ICON}
                   <b>{tr("My laser won't connect")}</b>
-                  <span>{tr("Test it step by step, or let PiLight record the app that works and learn from it.")}</span>
+                  <span>{tr("Test it step by step, or let LaserDog record the app that works and learn from it.")}</span>
                 </button>
               </div>
               <p className="muted-text wiz-restore">{tr("Have a backup from Device Settings?")}{" "}<button className="link-btn" onClick={() => void openLaserBackup()}>{tr("Restore a laser from a backup…")}</button>
@@ -204,7 +204,7 @@ export function AddLaserWizard() {
                   <button key={x.id} className="btn" onClick={() => { setState({ addLaserOpen: false }); openLaserTest(x); }}>{x.name}</button>
                 ))}
                 <button className="btn" onClick={() => { setTestAfter(true); setPath("model"); go("model"); }}>{tr("It isn't added yet: add it first")}</button>
-                <button className="btn" onClick={() => { setState({ addLaserOpen: false, laserTest: { machine: null } }); }}>{tr("It isn't in PiLight's list: record the app that works")}</button>
+                <button className="btn" onClick={() => { setState({ addLaserOpen: false, laserTest: { machine: null } }); }}>{tr("It isn't in LaserDog's list: record the app that works")}</button>
               </div>
             </div>
           )}
@@ -453,7 +453,7 @@ function FindStep({ onPick: done, onCustom, base }: { onPick: (m: Machine) => vo
         where={`the ${c.name}`}
         makers={catalogOn(catalog(), c.controller)}
         seen={{ usb: { vid: c.vid, pid: c.pid } }}
-        lead={`The card says who made it (${[c.maker, c.product].filter(Boolean).join(" ")}), not which laser it's in. Pick it once and PiLight remembers.`}
+        lead={`The card says who made it (${[c.maker, c.product].filter(Boolean).join(" ")}), not which laser it's in. Pick it once and LaserDog remembers.`}
         onPick={(pick) => pick
           ? useGalvo(c, pick)
           : onCustom({ controller: c.controller, motion: "galvo", origin: "center", connKind: "usb-galvo", link: "usb", address: USB_ADDRESS })}
@@ -465,7 +465,7 @@ function FindStep({ onPick: done, onCustom, base }: { onPick: (m: Machine) => vo
     return (
       <div className="wiz-form">
         <p className="wiz-lead">{tr("Asking the xTool")}{" "}{asking.usb ? tr("on the USB cable") : tr("at {address}", { address: String(asking.address) })}{" "}{tr("which model it is…")}</p>
-        <div className="muted-text">{tr("If the laser asks whether to allow PiLight, press its button or accept it on its screen. That's only needed once: connecting to it later won't ask again.")}</div>
+        <div className="muted-text">{tr("If the laser asks whether to allow LaserDog, press its button or accept it on its screen. That's only needed once: connecting to it later won't ask again.")}</div>
         <div className="row"><button className="btn" onClick={stopAsking}>{tr("Pick it myself")}</button></div>
       </div>
     );
@@ -478,8 +478,8 @@ function FindStep({ onPick: done, onCustom, base }: { onPick: (m: Machine) => vo
         <p className="wiz-lead">{tr("Which xTool is at")}{" "}{which.usb ? tr("the USB cable") : which.address}?</p>
         <div className="muted-text">
           {says
-            ? tr("It says it's a {says}, which PiLight doesn't know by that name yet. Pick it once and PiLight remembers.", { says: String(says) })
-            : tr("It answered, but didn't say which model it is. Pick it once and PiLight remembers.")}
+            ? tr("It says it's a {says}, which LaserDog doesn't know by that name yet. Pick it once and LaserDog remembers.", { says: String(says) })
+            : tr("It answered, but didn't say which model it is. Pick it once and LaserDog remembers.")}
         </div>
         <div className="wiz-trouble">
           {models.map((x) => <button key={x.model} className="btn" onClick={() => useNet(which, x)}>{x.model}</button>)}
@@ -491,7 +491,7 @@ function FindStep({ onPick: done, onCustom, base }: { onPick: (m: Machine) => vo
   const none = found && net && galvos && !found.length && !net.length && !galvos.length;
   return (
     <div className="wiz-form">
-      <p className="wiz-lead">{tr("Switch the laser on. PiLight looks on the USB ports and on this computer's network.")}</p>
+      <p className="wiz-lead">{tr("Switch the laser on. LaserDog looks on the USB ports and on this computer's network.")}</p>
       <LbdevButton dev={dev} set={setDev} />
       <div className="row">
         <button className="btn primary" disabled={busy} onClick={scan}>{busy ? tr("Looking…") : tr("Look again")}</button>
@@ -575,12 +575,12 @@ function GrblWhich({ said, where, onPick, onBack, makers: every = grblCatalog(ca
   return (
     <div className="wiz-form">
       <p className="wiz-lead">{tr("Which laser is on")}{" "}{where}?</p>
-      <div className="muted-text">{lead ?? tr("It's a GRBL laser, but GRBL doesn't say which model it is. Pick it once and PiLight remembers. The work area the laser reports is used either way.")}</div>
+      <div className="muted-text">{lead ?? tr("It's a GRBL laser, but GRBL doesn't say which model it is. Pick it once and LaserDog remembers. The work area the laser reports is used either way.")}</div>
       {matches.length > 0 && (
         <div className="wiz-summary">
           <div>{matches.length === 1
             ? <>{tr("It looks like the")}{" "}<b>{matches[0].maker} {matches[0].model.group ?? matches[0].model.model}</b>{tr(", going by")}{" "}{matches[0].why}.</>
-            : <>{matches.length}{" "}{tr("lasers PiLight knows fit, going by")}{" "}{matches[0].why}{tr(". Pick yours.")}</>}</div>
+            : <>{matches.length}{" "}{tr("lasers LaserDog knows fit, going by")}{" "}{matches[0].why}{tr(". Pick yours.")}</>}</div>
           <div className="row"><button className="link-btn" onClick={() => showAll(!all)}>{all ? tr("Show only the matching lasers") : tr("Show every laser")}</button></div>
         </div>
       )}
@@ -650,7 +650,7 @@ function LbdevButton({ dev, set, onVendor }: { dev: LbDevice | null; set: (d: Lb
     </div>
   ) : onVendor ? (
     // By manufacturer: the list already has the laser's settings, so this is a quiet extra
-    <div className="muted-text">{tr("Not needed for lasers in the list: PiLight already has their settings.")}{" "}
+    <div className="muted-text">{tr("Not needed for lasers in the list: LaserDog already has their settings.")}{" "}
       <button className="link-btn" onClick={load}>{tr("Use a LightBurn file from the manufacturer…")}</button>{" "}{tr("(.lbdev, .lbvendor or .lbzip), e.g. to add a manufacturer that isn't listed.")}</div>
   ) : (
     <div className="row">
@@ -701,7 +701,7 @@ function ModelStep({ onPick: done }: { onPick: (m: Machine) => void }) {
   /** take an installed device file off the list (the old File ▸ Laser Devices… window's Remove…; the user, 2026-12-07) */
   const removeOwn = async (d: Installed) => {
     const keeps = d.lasers.length ? tr("{v} keep{s} its settings.", { v: String(d.lasers.join(", ")), s: String(d.lasers.length === 1 ? "s" : "") }) : "";
-    const back = d.shipped ? ("\n\n" + tr("PiLight's own version of it comes back in this list.")) : "";
+    const back = d.shipped ? ("\n\n" + tr("LaserDog's own version of it comes back in this list.")) : "";
     if (!(await ask(tr("Remove your device file for the {manufacturer} {model} (version {version}) from this list?{back}{keeps}", { manufacturer: String(d.manufacturer), model: String(d.model), version: String(d.version), back: String(back), keeps: String(keeps) }), { title: tr("Remove laser device"), kind: "warning", okLabel: tr("Remove"), cancelLabel: tr("Cancel") }))) return;
     await (await import("../lib/pidev/installed")).removeInstalledDevice(d.file);
     toast(tr("Removed the {manufacturer} {model} device file.", { manufacturer: String(d.manufacturer), model: String(d.model) }));
@@ -833,8 +833,8 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
       <div className="wiz-form">
         {m.connKind === "file"
           ? ownJobFile(m)
-            ? <p className="wiz-lead">{tr("PiLight can't connect to this laser. It saves each job as the laser's own file, for you to carry to the laser on a USB stick.")}</p>
-            : <p className="wiz-lead">{tr("PiLight saves each job as a G-code file, with the laser's own start and end code, for you to send with")}{" "}{m.maker ? tr("{maker}'s", { maker: m.maker }) : tr("the manufacturer's")}{" "}{tr("app or copy to the laser.")}</p>
+            ? <p className="wiz-lead">{tr("LaserDog can't connect to this laser. It saves each job as the laser's own file, for you to carry to the laser on a USB stick.")}</p>
+            : <p className="wiz-lead">{tr("LaserDog saves each job as a G-code file, with the laser's own start and end code, for you to send with")}{" "}{m.maker ? tr("{maker}'s", { maker: m.maker }) : tr("the manufacturer's")}{" "}{tr("app or copy to the laser.")}</p>
           : <p className="wiz-lead">{tr("This laser shows its jobs burning in the Virtual Laser window.")}</p>}
         <Summary m={m} />
       </div>
@@ -864,12 +864,12 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
         if (b && b !== m.baud) { mm = { ...m, baud: b }; up({ baud: b }); }
       }
       const text = await api.testLink(mm.connKind!, mm.address ?? "", mm);
-      setTest({ ok: true, text: mm.baud !== m.baud ? tr("{text} PiLight will use {v} baud.", { text: String(text), v: String(mm.baud.toLocaleString()) }) : text });
+      setTest({ ok: true, text: mm.baud !== m.baud ? tr("{text} LaserDog will use {v} baud.", { text: String(text), v: String(mm.baud.toLocaleString()) }) : text });
     } catch (e) {
       const err = String(e);
       if (link === "usb" || /disconnect it first/i.test(err)) return setTest({ ok: false, text: err });
       // on the network: look for the connections PiLight knows at that address
-      setTest({ busy: true, text: tr("That didn't answer. PiLight is looking for the laser another way…") });
+      setTest({ busy: true, text: tr("That didn't answer. LaserDog is looking for the laser another way…") });
       try {
         const f = await api.findLink(m.address ?? "", m.connKind ?? "");
         const kind = f.connKind as ConnKind | undefined;
@@ -877,7 +877,7 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
         if (kind && family) {
           // e.g. an xTool on the other xTool connection: switch to it (the user can't be expected to know which it is)
           up({ family, connKind: kind, address: (m.address ?? "").split(":")[0] });
-          setTest({ ok: true, text: tr("Found it, and PiLight will use that. {text}", { text: String(f.text) }) });
+          setTest({ ok: true, text: tr("Found it, and LaserDog will use that. {text}", { text: String(f.text) }) });
         } else if (kind) {
           setTest({ ok: false, text: f.text, fix: kind });
         } else {
@@ -928,7 +928,7 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
         <p className="wiz-lead">{link ? tr("This laser connects by {v}.", { v: String(LINK_LABEL[link]) }) : tr("Connecting…")}</p>
       )}
       {usbNet && (
-        <div className="muted-text">{tr("Plug the laser into this computer with its USB cable and switch it on. PiLight finds it by itself")}{m.connKind === "usb-galvo" ? tr(": there's no port to pick.") : (" " + tr("when connecting."))}</div>
+        <div className="muted-text">{tr("Plug the laser into this computer with its USB cable and switch it on. LaserDog finds it by itself")}{m.connKind === "usb-galvo" ? tr(": there's no port to pick.") : (" " + tr("when connecting."))}</div>
       )}
       {usbPort && (
         <>
@@ -979,7 +979,7 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
           {ipBad
             ? <div className="err muted-text">{tr("That isn't an IP address: four numbers 0–255 with dots, like 192.168.1.50.")}</div>
             : <div className="muted-text">
-                {brand ? tr("Don't know it? Let PiLight look, or find it in {brand}'s app (device info).", { brand: String(brand) }) : tr("Don't know it? Let PiLight look, or find it on the laser's screen or your router's list of devices.")}
+                {brand ? tr("Don't know it? Let LaserDog look, or find it in {brand}'s app (device info).", { brand: String(brand) }) : tr("Don't know it? Let LaserDog look, or find it on the laser's screen or your router's list of devices.")}
                 {link === "ethernet" ? (" " + tr("Plug the laser into your router or network switch.")) : (" " + tr("The laser has to be on the same Wi-Fi network as this computer."))}
               </div>}
           <div className="row">
@@ -997,7 +997,7 @@ export function ConnectStep({ m, up, onTested, auto = true }: { m: Machine; up: 
       )}
       {link && (
         <div className="row link-test">
-          <button className="btn" disabled={!canTest || test?.busy} onClick={runTest} title={tr("Check PiLight can reach the laser. Nothing moves or fires")}>
+          <button className="btn" disabled={!canTest || test?.busy} onClick={runTest} title={tr("Check LaserDog can reach the laser. Nothing moves or fires")}>
             {test?.busy ? tr("Testing…") : tr("Test link")}
           </button>
           {test && <span className={test.busy ? "muted-text" : test.ok ? "ok" : "err"}>{test.text}</span>}

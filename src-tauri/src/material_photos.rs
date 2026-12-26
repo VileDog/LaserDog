@@ -18,7 +18,7 @@ fn save_in(dir: &Path, id: &str, b64: &str) -> R<()> {
     let p = file_in(dir, id)?;
     let bytes = STANDARD.decode(b64).map_err(|e| e.to_string())?;
     if !bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
-        return Err("That isn't a photo PiLight can keep".into());
+        return Err("That isn't a photo LaserDog can keep".into());
     }
     let tmp = p.with_extension("tmp");
     std::fs::create_dir_all(dir).and_then(|_| std::fs::write(&tmp, bytes)).and_then(|_| std::fs::rename(&tmp, &p)).map_err(|e| format!("Could not save the photo: {e}"))

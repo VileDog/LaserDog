@@ -1,7 +1,7 @@
 # Builds LaserDog's Windows installer on GitHub's own Windows machine, free for public repositories (the user,
 # 2026-12-20). Needed for free code signing (SignPath signs only what GitHub Actions built). It publishes nothing:
 # the installer and its ZIP are left on the run's page as an artifact.
-# Start it from the Actions tab (Build for Windows ▸ Run workflow), or: gh workflow run build-windows.yml -f ref=v0.6.0
+# Start it from the Actions tab (Build for Windows ▸ Run workflow), or: gh workflow run build-windows.yml -f ref=LaserDog-v0.7.0
 name: Build for Windows
 on:
   workflow_dispatch:

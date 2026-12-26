@@ -42,7 +42,13 @@ function noteRecent(f: string) {
   }
 }
 
-export function FontPicker({ value, onChange, disabled }: { value: string; onChange: (font: string) => void; disabled?: boolean }) {
+export function FontPicker({ value, onChange, onTry, disabled }: {
+  value: string;
+  onChange: (font: string) => void;
+  /** show the text in this font while choosing (the arrow keys, or pointing at one); null: as it was (PiLight#175) */
+  onTry?: (font: string | null) => void;
+  disabled?: boolean;
+}) {
   // the full list if it's already been read, else common fonts until it arrives
   const [fonts, setFonts] = useState<string[]>(() => loaded ?? FALLBACK);
   const [ready, setReady] = useState(!!loaded);
@@ -91,7 +97,25 @@ export function FontPicker({ value, onChange, disabled }: { value: string; onCha
     [open, inView.join("\n")],
   );
 
+  // closed without picking one: the text goes back to its own font
+  const tryRef = useRef(onTry);
+  tryRef.current = onTry;
+  const timer = useRef(0);
+  useEffect(() => {
+    if (!open) return;
+    return () => { clearTimeout(timer.current); tryRef.current?.(null); };
+  }, [open]);
+  /** Row `n` marked, and the text shown in its font a moment later (not for each one run past). */
+  const mark = (n: number) => {
+    setHi(n);
+    clearTimeout(timer.current);
+    const f = shown.all[n];
+    if (f) timer.current = window.setTimeout(() => tryRef.current?.(f), 120);
+  };
+
   const pick = (f: string) => {
+    clearTimeout(timer.current);
+    onTry?.(null);
     noteRecent(f);
     onChange(f);
     setOpen(false);
@@ -122,7 +146,7 @@ export function FontPicker({ value, onChange, disabled }: { value: string; onCha
               if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                 e.preventDefault();
                 const n = Math.max(0, Math.min(shown.all.length - 1, hi + (e.key === "ArrowDown" ? 1 : -1)));
-                setHi(n);
+                mark(n);
                 const el = list.current;
                 if (el) { el.scrollTop = scrollToRow(n, el.scrollTop, el.clientHeight); setView({ top: el.scrollTop, height: el.clientHeight }); }
               }
@@ -134,7 +158,7 @@ export function FontPicker({ value, onChange, disabled }: { value: string; onCha
             {shown.all.length > 0 && (
               <div style={{ height: shown.all.length * FONT_ROW, position: "relative" }}>
                 {inView.map((f, k) => (
-                  <FontRow key={f} i={from + k} f={f} face={faces.has(f)} on={f === value} hi={from + k === hi} sep={shown.recent.length > 0 && from + k === shown.recent.length} onPick={pick} />
+                  <FontRow key={f} i={from + k} f={f} face={faces.has(f)} on={f === value} hi={from + k === hi} sep={shown.recent.length > 0 && from + k === shown.recent.length} onPick={pick} onPoint={() => { if (onTry && from + k !== hi) mark(from + k); }} />
                 ))}
               </div>
             )}
@@ -157,11 +181,11 @@ function loadFace(f: string) {
   pen.measureText(f);
 }
 
-function FontRow({ i, f, face, on, hi, sep, onPick }: { i: number; f: string; face: boolean; on: boolean; hi: boolean; sep: boolean; onPick: (f: string) => void }) {
+function FontRow({ i, f, face, on, hi, sep, onPick, onPoint }: { i: number; f: string; face: boolean; on: boolean; hi: boolean; sep: boolean; onPick: (f: string) => void; onPoint: () => void }) {
   return (
     <>
       {sep && <div className="font-sep" style={{ top: i * FONT_ROW }} />}
-      <div className={`font-row${on ? " on" : ""}${hi ? " hi" : ""}`} style={{ top: i * FONT_ROW, height: FONT_ROW, lineHeight: `${FONT_ROW}px`, ...(face ? { fontFamily: `"${f}", sans-serif` } : {}) }} onMouseDown={(e) => { e.preventDefault(); onPick(f); }} title={f}>
+      <div onMouseMove={onPoint} className={`font-row${on ? " on" : ""}${hi ? " hi" : ""}`} style={{ top: i * FONT_ROW, height: FONT_ROW, lineHeight: `${FONT_ROW}px`, ...(face ? { fontFamily: `"${f}", sans-serif` } : {}) }} onMouseDown={(e) => { e.preventDefault(); onPick(f); }} title={f}>
         {f}
       </div>
     </>

@@ -26,12 +26,25 @@ function tokenize(d: string): (string | number)[] {
   const out: (string | number)[] = [];
   const re = /([MmLlHhVvCcSsQqTtAaZz])|(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(d))) out.push(m[1] ?? parseFloat(m[2]));
+  let arc = -1; // in an arc: how many of its numbers have been read
+  while ((m = re.exec(d))) {
+    if (m[1]) arc = m[1] === "A" || m[1] === "a" ? 0 : -1;
+    else if (arc >= 0 && (arc % 7 === 3 || arc % 7 === 4) && /^[01]/.test(m[2])) {
+      // an arc's two flags are one digit each, and small files run them into the next number ("0 015 5" is 0, 0, 1, 5, 5)
+      m[2] = m[2][0];
+      re.lastIndex = m.index + 1;
+    }
+    if (!m[1] && arc >= 0) arc++;
+    out.push(m[1] ?? parseFloat(m[2]));
+  }
   return out;
 }
 
+/** How many numbers each command takes */
+const TAKES: Record<string, number> = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
+
 /** Parse SVG path data into Bézier node paths (curves kept, not flattened). */
-function parsePathNodes(d: string): Path[] {
+export function parsePathNodes(d: string): Path[] {
   const t = tokenize(d);
   const paths: Path[] = [];
   let cur: CurveNode[] = [];
@@ -64,6 +77,9 @@ function parsePathNodes(d: string): Path[] {
   while (i < t.length) {
     if (typeof t[i] === "string") cmd = t[i++] as string;
     else if (!cmd) { i++; continue; }
+    // where a number is missing the path ends, drawn up to there (as SVG has it)
+    const n = TAKES[cmd.toUpperCase()];
+    if (i + n > t.length || t.slice(i, i + n).some((v) => !Number.isFinite(v))) break;
     const rel = cmd === cmd.toLowerCase();
     const ox = rel ? x : 0, oy = rel ? y : 0;
     let curve = false;
@@ -109,6 +125,7 @@ function parsePathNodes(d: string): Path[] {
       case "Z": {
         flush(true);
         x = sx; y = sy;
+        cmd = ""; // numbers after a Z belong to nothing: skipped, or this would never end
         break;
       }
       default: i++;

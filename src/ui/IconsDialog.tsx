@@ -23,7 +23,7 @@ const GROUPS: [string, string][] = [
   ["page", t("Pages")],
   ["layer", t("Layers")],
   ["laser", t("Laser")],
-  ["app", t("PiLight")],
+  ["app", t("LaserDog")],
 ];
 
 /** A set name not taken yet: "My icons", "My icons 2"… */
@@ -75,7 +75,7 @@ export function IconsDialog() {
     }
   };
   const copy = async () => {
-    const name = unused(t("{name} (my copy)", { name: set || "PiLight" }));
+    const name = unused(t("{name} (my copy)", { name: set || "LaserDog" }));
     try {
       for (const id of ids) {
         const svg = currentSvgFile(id);
@@ -98,8 +98,8 @@ export function IconsDialog() {
         </header>
         <div className="icons-intro muted-text">
           {set
-            ? t("Icon set: {name}. Click an icon to replace it with an SVG file; icons the set leaves out are PiLight's own.", { name: set })
-            : t("PiLight's own icons. Click one to replace it with an SVG file: it's kept in a new icon set, “My icons”.")}{" "}
+            ? t("Icon set: {name}. Click an icon to replace it with an SVG file; icons the set leaves out are LaserDog's own.", { name: set })
+            : t("LaserDog's own icons. Click one to replace it with an SVG file: it's kept in a new icon set, “My icons”.")}{" "}
           {t("Use currentColor in the file to follow the theme's text color.")}
         </div>
         <div className="icons-body">
@@ -114,7 +114,7 @@ export function IconsDialog() {
                       <span>{id}</span>
                     </button>
                     {own(id) && (
-                      <button className="icons-back" title={t("Put PiLight's icon back")} aria-label={t("Put PiLight's icon back")} onClick={() => putBack(id)}>↺</button>
+                      <button className="icons-back" title={t("Put LaserDog's icon back")} aria-label={t("Put LaserDog's icon back")} onClick={() => putBack(id)}>↺</button>
                     )}
                   </div>
                 ))}

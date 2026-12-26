@@ -252,7 +252,7 @@ export default function App() {
           if (p) {
             const changed = JSON.stringify(p.options) !== JSON.stringify(m!.options ?? {});
             patchMachine(p);
-            if (changed) log({ dir: "info", text: t("This laser says it's a {laserModel}: PiLight now uses that model's settings. Reconnect for its camera and Measure.", { laserModel: String(laserModel) }) });
+            if (changed) log({ dir: "info", text: t("This laser says it's a {laserModel}: LaserDog now uses that model's settings. Reconnect for its camera and Measure.", { laserModel: String(laserModel) }) });
           }
         }),
       ),
@@ -409,7 +409,7 @@ export default function App() {
   }, []);
 
   if (!inTauri) {
-    return <div className="no-tauri">{t("PiLight runs as a desktop app. Start it with")}{" "}<code>npm run app</code>.</div>;
+    return <div className="no-tauri">{t("LaserDog runs as a desktop app. Start it with")}{" "}<code>npm run app</code>.</div>;
   }
 
   return (

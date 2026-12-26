@@ -242,8 +242,8 @@ export function findSquares(img: Img, L: SquareLayout, prior?: (bed: Pt) => Pt):
   }
   return {
     error: counted
-      ? tr("PiLight couldn't find all nine burned squares and the small one beside the top-left square. Make sure the whole sheet is in the picture, evenly lit, then take it again. If the squares are faint, burn them again with a little more power.")
-      : tr("PiLight couldn't see any burned squares in the picture. Check that the squares burned, then take it again."),
+      ? tr("LaserDog couldn't find all nine burned squares and the small one beside the top-left square. Make sure the whole sheet is in the picture, evenly lit, then take it again. If the squares are faint, burn them again with a little more power.")
+      : tr("LaserDog couldn't see any burned squares in the picture. Check that the squares burned, then take it again."),
   };
 }
 

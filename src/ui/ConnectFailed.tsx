@@ -25,7 +25,7 @@ export function ConnectFailed() {
         <h2>{t("Couldn't connect to {laser}", { laser: failed.laser })}</h2>
         <p>{failed.why}</p>
         {maybeNoLocalNetwork(failed.why) && (
-          <p>{t("If the laser is on and its address is right, macOS may be keeping PiLight off your network. Open System Settings ▸ Privacy & Security ▸ Local Network and turn PiLight on. If it's already on, select it and remove it with – (macOS 27.2 and later), then quit and reopen PiLight and allow it when asked.")}</p>
+          <p>{t("If the laser is on and its address is right, macOS may be keeping LaserDog off your network. Open System Settings ▸ Privacy & Security ▸ Local Network and turn LaserDog on. If it's already on, select it and remove it with – (macOS 27.2 and later), then quit and reopen LaserDog and allow it when asked.")}</p>
         )}
         <p className="muted-text">{t("You can simulate it instead: jobs run in the Virtual Laser window and nothing burns.")}</p>
         <div className="row">

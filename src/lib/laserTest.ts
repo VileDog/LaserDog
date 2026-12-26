@@ -84,10 +84,10 @@ export function cantRecord(t: Target, os: Os): [string, string] | null {
   // Windows' own USB trace has no data bytes (tried 2026-12-17); seeing them takes an extra driver (USBPcap)
   if (t.kind === "usb")
     return [tr("This laser can't be recorded"), os === "linux"
-      ? tr("PiLight can't yet see what another app sends over USB to a galvo laser like this one. You can still test the laser with PiLight itself.")
-      : tr("PiLight can't see what another app sends over USB to a galvo laser like this one: {os} doesn't allow it without an extra driver. You can still test the laser with PiLight itself.", { os: os === "windows" ? "Windows" : "macOS" })];
+      ? tr("LaserDog can't yet see what another app sends over USB to a galvo laser like this one. You can still test the laser with LaserDog itself.")
+      : tr("LaserDog can't see what another app sends over USB to a galvo laser like this one: {os} doesn't allow it without an extra driver. You can still test the laser with LaserDog itself.", { os: os === "windows" ? "Windows" : "macOS" })];
   if (os !== "mac" && (t.kind === "xtool" || t.kind === "network"))
-    return [tr("This laser needs a Mac to record"), t.kind === "xtool" ? tr("PiLight can record xTool lasers only on a Mac so far.") : tr("PiLight can record this kind of laser only on a Mac so far.")];
+    return [tr("This laser needs a Mac to record"), t.kind === "xtool" ? tr("LaserDog can record xTool lasers only on a Mac so far.") : tr("LaserDog can record this kind of laser only on a Mac so far.")];
   return null;
 }
 

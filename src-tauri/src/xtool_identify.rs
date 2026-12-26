@@ -33,7 +33,7 @@ pub fn identify(app: &AppHandle, address: &str) -> Result<Identified, String> {
     let saved = crate::session::load_pairing(app, &host, &host);
     let token = c
         .pair(&saved, Duration::from_secs(120), |_| {}, || CANCEL.load(Ordering::SeqCst))
-        .map_err(|e| if CANCEL.load(Ordering::SeqCst) { "canceled".to_string() } else { format!("The laser didn't let PiLight in: {e}") })?;
+        .map_err(|e| if CANCEL.load(Ordering::SeqCst) { "canceled".to_string() } else { format!("The laser didn't let LaserDog in: {e}") })?;
     if !token.is_empty() {
         crate::session::save_pairing(app, &host, &token);
     }

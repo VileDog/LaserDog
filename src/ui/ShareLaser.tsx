@@ -47,7 +47,7 @@ export function ShareLaserDialog({ m, close }: { m: Machine; close: () => void }
       const p = pkg();
       const { saveDeviceFile } = await import("../lib/pidev/installed");
       if (await saveDeviceFile(p.json, p.files)) {
-        toast(t("Saved. Anyone with PiLight can import it (drop it on the PiLight window)."));
+        toast(t("Saved. Anyone with LaserDog can import it (drop it on the LaserDog window)."));
         close();
       }
     } catch (e) {
@@ -93,7 +93,7 @@ export function ShareLaserDialog({ m, close }: { m: Machine; close: () => void }
             </label>
             <label className="field">
               <span className="field-label">{t("Your email (optional, kept private)")}</span>
-              <input type="email" value={email} placeholder={t("Only if PiLight may ask you about it")} onChange={(e) => setEmail(e.target.value)} />
+              <input type="email" value={email} placeholder={t("Only if LaserDog may ask you about it")} onChange={(e) => setEmail(e.target.value)} />
             </label>
             {materials.length > 0 && (
               <Toggle

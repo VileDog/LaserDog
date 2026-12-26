@@ -374,12 +374,12 @@ impl<R: Runtime> Session<R> for Session_ {
 
     fn realtime(&mut self, h: &Host<R>, b: u8) {
         if matches!(b, b'!' | b'~') {
-            h.console("error", "PiLight can't pause this laser: press the button on the laser to pause or carry on.".into());
+            h.console("error", "LaserDog can't pause this laser: press the button on the laser to pause or carry on.".into());
         }
     }
 
     fn stop(&mut self, h: &Host<R>) {
-        h.console("error", "PiLight can't stop this laser: press the button on the laser to pause the job (turning the laser off and on drops it).".into());
+        h.console("error", "LaserDog can't stop this laser: press the button on the laser to pause the job (turning the laser off and on drops it).".into());
     }
 
     fn poll(&mut self, h: &Host<R>) -> Next {

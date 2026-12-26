@@ -159,7 +159,7 @@ function FindMarks() {
       )}
       {camera && (
         <>
-          <div className="muted-text">{t("Put the print flat on the bed and let PiLight find both marks in a photo. Don't move the print after that.")}</div>
+          <div className="muted-text">{t("Put the print flat on the bed and let LaserDog find both marks in a photo. Don't move the print after that.")}</div>
           <div className="row">
             <button className={`btn small${run.m1 && run.m2 ? "" : " primary"}`} disabled={looking || measuring} onClick={() => void look(() => findMarksInPhoto())}>{looking ? <><span className="spinner" />{t("Looking…")}</> : photo ? t("Find in Photo") : t("Take Photo and Find Marks")}</button>
             {photo && ready && <button className="btn small" disabled={looking || measuring} onClick={() => void look(() => findMarksInPhoto(true))} title={t("The print has been moved since: take a new photo and look for the marks in it")}>{t("New Photo")}</button>}
@@ -168,16 +168,16 @@ function FindMarks() {
         </>
       )}
       {byHead && <div className="muted-text">{camera ? t("Or by the head: move it until the laser points at the middle of mark 1 and press Record, then do the same on mark 2.") : t("Put the print flat on the bed. Move the head until the laser points at the middle of mark 1 and press Record, then do the same on mark 2. Don't move the print after that.")}</div>}
-      {byHead && dot && <div className="muted-text">{t("Use the red dot: PiLight allows for its distance from the beam.")}</div>}
+      {byHead && dot && <div className="muted-text">{t("Use the red dot: LaserDog allows for its distance from the beam.")}</div>}
       {last && !run.m1 && (
         <div className="pc-step">
           <span className="muted-text">{t("Is the print where the last one was, for example in a jig?")}</span>
           <button className="btn small" onClick={useLastSpots} title={t("Mark 1 at X {x1}, Y {y1} and mark 2 at X {x2}, Y {y2}, as last recorded on this laser. The laser's zero has to be where it was then: home it first if it can", { x1: fmtLen(last.m1.x, units), y1: fmtLen(last.m1.y, units), x2: fmtLen(last.m2.x, units), y2: fmtLen(last.m2.y, units) })}>{t("Use Last Positions")}</button>
         </div>
       )}
-      {connected && !byHead && !camera && <div className="warning">{t("PiLight can't move this laser's head, so it needs a photo of the bed to find the marks. Line the camera up first with Tools ▸ Calibrate Laser….")}</div>}
+      {connected && !byHead && !camera && <div className="warning">{t("LaserDog can't move this laser's head, so it needs a photo of the bed to find the marks. Line the camera up first with Tools ▸ Calibrate Laser….")}</div>}
       {!connected && !camera ? (
-        <div className="row"><button className="btn small primary" onClick={() => void connectOrSimulate()} title={t("The marks are found by where the laser's head is, so it has to be connected. If it can't be reached, PiLight uses the virtual laser.")}>{t("Connect to the Laser")}</button></div>
+        <div className="row"><button className="btn small primary" onClick={() => void connectOrSimulate()} title={t("The marks are found by where the laser's head is, so it has to be connected. If it can't be reached, LaserDog uses the virtual laser.")}>{t("Connect to the Laser")}</button></div>
       ) : (
         <>
           {moves && !hasPos && <div className="warning">{t("The laser hasn't reported where the head is yet.")}</div>}
@@ -198,7 +198,7 @@ function Align() {
   const err = lengthError(marks.p1, marks.p2, run.m1, run.m2), off = Math.abs(err), len = fmtLen(off, units);
   return (
     <>
-      <div className="muted-text">{t("PiLight moves and turns the design on screen until its marks lie where you found them.")}</div>
+      <div className="muted-text">{t("LaserDog moves and turns the design on screen until its marks lie where you found them.")}</div>
       <div className={off > 1 ? "warning" : "muted-text"}>
         {err >= 0
           ? off > 1 ? t("Marks measured {len} further apart than designed — check you're on the right marks.", { len }) : t("Marks measured {len} further apart than designed.", { len })
@@ -284,7 +284,7 @@ function Cut() {
         ? t("Finished: the cut line is gone and your other layers are on again.")
         : run.cutDone && jig ? t("The cut is done. Put the next print in the same place and press Start, or press Finished to take the cut line off and turn your other layers on again.")
         : run.cutDone ? t("The cut is done. Press Next Print for another copy, or Finished to take the cut line off and turn your other layers on again.")
-        : t("Frame and Start here use only the cut line: PiLight turns every other layer off until you press Finished.")}</div>
+        : t("Frame and Start here use only the cut line: LaserDog turns every other layer off until you press Finished.")}</div>
       {!run.finished && elsewhere && machine && (
         <div className="pc-step">
           <span className="warning">{t("Print & Cut needs Start from set to Absolute, or the cut won't land on the print.")}</span>

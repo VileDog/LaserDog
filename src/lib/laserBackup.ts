@@ -39,14 +39,14 @@ export const backupName = (m: Machine, day: string) => `${m.name.trim()} ${day}`
 export function readBackup(raw: string): LaserBackup {
   let v: LaserBackup;
   try { v = JSON.parse(raw); } catch { throw new Error(t("That backup can't be read. The file may be damaged or incomplete.")); }
-  if (!v || typeof v !== "object" || typeof v.pilightLaserBackup !== "number") throw new Error(t("That isn't a PiLight laser backup."));
-  if (v.pilightLaserBackup > VERSION) throw new Error(t("That backup was made by a newer PiLight. Update PiLight, then try again."));
+  if (!v || typeof v !== "object" || typeof v.pilightLaserBackup !== "number") throw new Error(t("That isn't a LaserDog laser backup."));
+  if (v.pilightLaserBackup > VERSION) throw new Error(t("That backup was made by a newer LaserDog. Update LaserDog, then try again."));
   const m = v.machine;
   const size = (n: unknown) => typeof n === "number" && isFinite(n) && n > 0;
   const str = (s: unknown) => typeof s === "string" && s.trim() !== "";
   if (!m || typeof m !== "object" || !str(m.id) || !str(m.name) || !str(m.controller) || !(m.motion === "gantry" || m.motion === "galvo")
     || !size(m.bedW) || !size(m.bedH) || !m.rotary || typeof m.rotary !== "object" || (m.motion === "galvo" && m.galvo !== undefined && typeof m.galvo !== "object"))
-    throw new Error(t("That backup is missing some of the laser's settings, so PiLight can't use it."));
+    throw new Error(t("That backup is missing some of the laser's settings, so LaserDog can't use it."));
   return {
     ...v,
     saved: typeof v.saved === "string" ? v.saved : "",

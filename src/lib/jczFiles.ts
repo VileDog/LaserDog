@@ -24,7 +24,7 @@ export async function chooseCor(g: GalvoSettings, suggest?: { name: string | nul
     const [cor, warn] = await api.jczLoadCor(f, g.fieldSize ?? 0);
     // as LightBurn: the lens field comes from the corrections file itself (65536 ÷ its units per mm)
     const fieldSize = Math.round((65536 / cor.unitsPerMm) * 100) / 100;
-    toast(warn ? t("{v}. PiLight uses the file's {fieldSize} mm.", { v: String(warn.split(".")[0]), fieldSize: String(fieldSize) }) : t("Lens corrections loaded ({v}, {fieldSize} mm field).", { v: String(f.split(/[\\/]/).pop()), fieldSize: String(fieldSize) }), warn ? "error" : "info");
+    toast(warn ? t("{v}. LaserDog uses the file's {fieldSize} mm.", { v: String(warn.split(".")[0]), fieldSize: String(fieldSize) }) : t("Lens corrections loaded ({v}, {fieldSize} mm field).", { v: String(f.split(/[\\/]/).pop()), fieldSize: String(fieldSize) }), warn ? "error" : "info");
     return { ...g, cor, fieldSize };
   } catch (e) {
     toast(String(e), "error");

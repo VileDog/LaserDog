@@ -59,7 +59,7 @@ export function BladeMachineFields({ m, up }: { m: Machine; up: (p: Partial<Mach
           {!p.downCmd.trim() !== !p.upCmd.trim() && <div className="warning">{t("Fill in both blade commands, or leave both empty to use Z.")}</div>}
         </>
       )}
-      <div className="muted-text">{t("PiLight saves the job as a file. Try a new setting on a scrap of vinyl first.")}</div>
+      <div className="muted-text">{t("LaserDog saves the job as a file. Try a new setting on a scrap of vinyl first.")}</div>
     </section>
   );
 }

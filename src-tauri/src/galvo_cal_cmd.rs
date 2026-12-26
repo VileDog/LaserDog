@@ -38,7 +38,7 @@ pub fn galvo_cal_card(machine: Machine, paper: String, interval: Option<f64>) ->
 #[tauri::command]
 pub fn galvo_cal_sheet(paper: String) -> R<String> {
     let sheet = Sheet::for_paper(&paper);
-    let path = std::env::temp_dir().join(format!("PiLight calibration sheet ({}).pdf", paper.to_uppercase()));
+    let path = std::env::temp_dir().join(format!("LaserDog calibration sheet ({}).pdf", paper.to_uppercase()));
     std::fs::write(&path, galvo_cal::sheet_pdf(&sheet, &paper)).map_err(|e| format!("Can't write the sheet: {e}"))?;
     let p = path.to_string_lossy().to_string();
     let opened = if cfg!(target_os = "macos") {

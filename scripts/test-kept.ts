@@ -144,7 +144,7 @@ const check = (ok: unknown, what: string) => { checks++; if (!ok) { failed++; co
   const A = await import("../src/lib/actions/backup");
   const entry = (id: string, more: any = {}): any => ({ id, material: "Slate", thickness: null, name: "", machineId: "", machineName: "", settings: { mode: "fill", speed: 100, power: 20, passes: 1 }, notes: "", tested: true, source: "user", created: "", updated: "", ...more });
   const calib: any = { machineId: "cox", source: "xtool-field", h: [1, 0, 0, 0, 1, 0, 0, 0, 1] };
-  const cox = { ...old, id: "cox", name: "My COX", address: "here", offsetX: 0, testPresets: [{ name: "p" }] };
+  const cox = { ...old, id: "cox", name: "My COX", address: "here", offsetX: 0, testPresets: [{ name: "p" }], testDefaults: { cut: { speed: 4 } } };
   const lib = [
     entry("mine", { machineId: "cox", favoriteFor: ["cox", "p3"] }),
     entry("model", { maker: cox.maker, model: cox.model }),
@@ -188,7 +188,7 @@ const check = (ok: unknown, what: string) => { checks++; if (!ok) { failed++; co
   setState({ machine: s.machines.find((x) => x.id === "cox")!, connected: true });
   check(!A.restoreLaser(b, false) && /Disconnect/.test(getState().toast?.text ?? JSON.stringify(getState().toast)), "not while that laser is connected");
 
-  for (const [bad, why] of [["{oops", "damaged"], ["{}", "isn't a PiLight"], [JSON.stringify({ ...b, pilightLaserBackup: 2 }), "newer"], [JSON.stringify({ ...b, machine: { ...cox, bedW: null } }), "missing"], ["null", "isn't a PiLight"]]) {
+  for (const [bad, why] of [["{oops", "damaged"], ["{}", "isn't a LaserDog"], [JSON.stringify({ ...b, pilightLaserBackup: 2 }), "newer"], [JSON.stringify({ ...b, machine: { ...cox, bedW: null } }), "missing"], ["null", "isn't a LaserDog"]]) {
     let msg = "";
     try { B.readBackup(bad); } catch (e) { msg = (e as Error).message; }
     check(msg.includes(why), `refused, saying why: ${why} (${msg})`);

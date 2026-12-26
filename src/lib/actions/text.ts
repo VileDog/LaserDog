@@ -6,7 +6,7 @@ import { defaultText, textStylePrefs } from "../textDefaults";
 import { api } from "../api";
 import { itemBox, turnPaths, unionBox, uprightText } from "../geom";
 import { mapNode } from "../bezier";
-import { addItems, commit, getState, layerFor, newId, selectedItems, setState, subscribeStore, toast, updateItems } from "../store";
+import { addItems, commit, preview, getState, layerFor, newId, selectedItems, setState, subscribeStore, toast, updateItems } from "../store";
 import { followPaths, guideOf, isPathText, keptShape, pathItem, type PathText } from "../pathText";
 import { layoutOnPath, layoutText, type Glyph } from "../textPath";
 import { advance, defaultVars, expand } from "../variableText";
@@ -301,6 +301,33 @@ async function renderText(id: string, spec: TextSpec) {
   if (!it || it.kind !== "vector") return;
   const now = await rendered(it, spec);
   updateItems([id], (o) => ({ ...(o as VectorItem), ...now }));
+}
+
+/** The text shown in a font that isn't picked yet: the text as it was, and as it's shown */
+let trying: { id: string; was: VectorItem; shown: Item } | null = null;
+let tryNo = 0;
+/** Show a text in `font` while the font list is open, without changing it for good (no undo step); null puts it back.
+ *  Nothing is put back over a change made meanwhile. */
+export async function tryFont(id: string, font: string | null) {
+  const no = ++tryNo;
+  const swap = (from: Item, to: Item) => {
+    const doc = getState().doc;
+    if (!doc.items.includes(from)) return false;
+    preview({ ...doc, items: doc.items.map((i) => (i === from ? to : i)) });
+    return true;
+  };
+  if (trying && (font === null || trying.id !== id)) {
+    swap(trying.shown, trying.was);
+    trying = null;
+  }
+  if (font === null) return;
+  const it = trying?.was ?? getState().doc.items.find((i) => i.id === id);
+  if (it?.kind !== "vector" || !it.text) return;
+  const now = await rendered(it, { ...it.text, font }).catch(() => null);
+  // another font, or the list closed, meanwhile
+  if (!now || no !== tryNo) return;
+  const shown = { ...it, ...now };
+  trying = swap(trying?.shown ?? it, shown) ? { id, was: it, shown } : null;
 }
 
 /** A text's outlines, settings and name with other settings */

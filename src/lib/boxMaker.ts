@@ -250,7 +250,14 @@ export interface BoxResult {
   ys: number[];
 }
 
-export function makeBox(p: BoxParams): BoxResult {
+// Horizontal parts sit at z. Upright parts start at (x,y) and run along
+// angle in the floor plane, with their drawing's Y axis pointing down.
+type Placement = { z: number; x?: number; lid?: boolean } | { x: number; y: number; angle: number };
+export interface RectBoxResult extends BoxResult {
+  panels: (Panel & { placement: Placement })[];
+}
+
+export function makeBox(p: BoxParams): RectBoxResult {
   const t = p.thickness;
   const warnings: string[] = [];
   const W = p.inside ? p.width + 2 * t : p.width;
@@ -277,9 +284,12 @@ export function makeBox(p: BoxParams): BoxResult {
 
   const lidEdge: EdgeType = fitted ? "f" : "E";
   const hf = H - lidZone; // sliding: the front wall stops below the groove so the lid passes over it
-  const panels: Panel[] = [];
-  const add = (name: string, w: number, h: number, outline: Pt[], holes: Path[] = []) =>
-    panels.push({ name, w, h, paths: [{ closed: true, pts: outline }, ...holes] });
+  const panels: RectBoxResult["panels"] = [];
+  const add = (placement: Placement, name: string, w: number, h: number, outline: Pt[], holes: Path[] = []) =>
+    panels.push({ placement, name, w, h, paths: [{ closed: true, pts: outline }, ...holes] });
+  const front = { x: 0, y: 0, angle: 0 };
+  const leftFace = { x: 0, y: D, angle: -Math.PI / 2 };
+  const rightFace = { x: W, y: 0, angle: Math.PI / 2 };
 
   const lidW = W - 2 * clear, lidL = D - 2 * t - clear; // sliding lid's size
   // central hole in the lid (fitted or sliding)
@@ -327,37 +337,37 @@ export function makeBox(p: BoxParams): BoxResult {
   const cW = { w: p.fingerCountW, h: p.fingerCountD }; // panels whose sides are W x D
   const cWH = { w: p.fingerCountW, h: p.fingerCountH }; // panels whose sides are W x H
   const cDH = { w: p.fingerCountD, h: p.fingerCountH }; // panels whose sides are D x H
-  add(tr("Bottom||box panel"), W, D, fingerPanel(W, D, ["F", "F", "F", "F"], t, p.finger, cW), floorSlots());
-  if (fitted) add(tr("Lid"), W, D, fingerPanel(W, D, ["F", "F", "F", "F"], t, p.finger, cW), [...floorSlots(), ...lidHoles]);
+  add({ z: 0 }, tr("Bottom||box panel"), W, D, fingerPanel(W, D, ["F", "F", "F", "F"], t, p.finger, cW), floorSlots());
+  if (fitted) add({ z: H - t, lid: true }, tr("Lid"), W, D, fingerPanel(W, D, ["F", "F", "F", "F"], t, p.finger, cW), [...floorSlots(), ...lidHoles]);
   if (sliding) {
     if (hf < 3 * t) warnings.push(tr("The box is too shallow for a sliding lid at this thickness."));
-    add(tr("Front||box panel"), W, hf, fingerPanel(W, hf, ["E", "F", "f", "F"], t, p.finger, cWH), slotRow(xs, hf));
-  } else add(tr("Front||box panel"), W, H, fingerPanel(W, H, [lidEdge, "F", "f", "F"], t, p.finger, cWH), slotRow(xs));
+    add(front, tr("Front||box panel"), W, hf, fingerPanel(W, hf, ["E", "F", "f", "F"], t, p.finger, cWH), slotRow(xs, hf));
+  } else add(front, tr("Front||box panel"), W, H, fingerPanel(W, H, [lidEdge, "F", "f", "F"], t, p.finger, cWH), slotRow(xs));
   // Walls are drawn as seen from outside the box, so every part is cut with
   // its outside face up: the back and left side see the slots mirrored.
-  add(tr("Back||box panel"), W, H, fingerPanel(W, H, [lidEdge, "F", "f", "F"], t, p.finger, cWH), slotRow(xs.map((x) => W - x)));
+  add({ x: W, y: D, angle: Math.PI }, tr("Back||box panel"), W, H, fingerPanel(W, H, [lidEdge, "F", "f", "F"], t, p.finger, cWH), slotRow(xs.map((x) => W - x)));
   if (sliding) {
     // right side has the front at x = 0; the left side is its mirror image
     const right = slidingSideWall(D, H, hf, rail, slotH, t, p.finger, cDH);
     const left = right.map((q) => ({ x: D - q.x, y: q.y })).reverse();
-    add(tr("Left side"), D, H, left, slotRow(ys.map((y) => D - y)));
-    add(tr("Right side"), D, H, right, slotRow(ys));
-    add(tr("Sliding lid"), lidW, lidL, slidingLid(lidW, lidL), lidHoles);
+    add(leftFace, tr("Left side"), D, H, left, slotRow(ys.map((y) => D - y)));
+    add(rightFace, tr("Right side"), D, H, right, slotRow(ys));
+    add({ x: (W - lidW) / 2, z: hf, lid: true }, tr("Sliding lid"), lidW, lidL, slidingLid(lidW, lidL), lidHoles);
   } else {
-    add(tr("Left side"), D, H, fingerPanel(D, H, [lidEdge, "f", "f", "f"], t, p.finger, cDH), slotRow(ys.map((y) => D - y)));
-    add(tr("Right side"), D, H, fingerPanel(D, H, [lidEdge, "f", "f", "f"], t, p.finger, cDH), slotRow(ys));
+    add(leftFace, tr("Left side"), D, H, fingerPanel(D, H, [lidEdge, "f", "f", "f"], t, p.finger, cDH), slotRow(ys.map((y) => D - y)));
+    add(rightFace, tr("Right side"), D, H, fingerPanel(D, H, [lidEdge, "f", "f", "f"], t, p.finger, cDH), slotRow(ys));
   }
   const shift = (pts: Pt[]) => pts.map((q) => ({ x: q.x + t, y: q.y + (fitted ? t : 0) }));
   const divH = Hd + t + (fitted ? t : 0);
   for (let i = 0; i < nX; i++) {
     // notched from the top where the left→right dividers cross
     const outline = dividerPanel(lenX, Hd, t, cx.centers, tabWX, endTabH, fitted, ys.map((y) => y - t), true);
-    add(`Divider F→B ${i + 1}`, lenX + 2 * t, divH, shift(outline));
+    add({ x: xs[i] + t / 2, y: 0, angle: Math.PI / 2 }, `Divider F→B ${i + 1}`, lenX + 2 * t, divH, shift(outline));
   }
   for (let j = 0; j < nY; j++) {
     // notched from the bottom, so it drops over the front→back dividers
     const outline = dividerPanel(lenY, Hd, t, cy.centers, tabWY, endTabH, fitted, xs.map((x) => x - t), false);
-    add(`Divider L→R ${j + 1}`, lenY + 2 * t, divH, shift(outline));
+    add({ x: 0, y: ys[j] - t / 2, angle: 0 }, `Divider L→R ${j + 1}`, lenY + 2 * t, divH, shift(outline));
   }
   return { panels, outer: { w: W, d: D, h: H }, warnings, cols: colC.sizes, rows: rowC.sizes, xs, ys };
 }

@@ -399,7 +399,7 @@ impl Aliencell {
         self.req.send_request(&encode(name, &fields)).map_err(|e| format!("{name}: {e}"))?;
         let frames = self.req.read_message().map_err(|e| format!("{name}: no answer ({e})"))?;
         let body = frames.iter().rev().find(|f| !f.is_empty()).ok_or_else(|| format!("{name}: an empty answer"))?;
-        let (_, f) = decode(body).ok_or_else(|| format!("{name}: an answer PiLight can't read"))?;
+        let (_, f) = decode(body).ok_or_else(|| format!("{name}: an answer LaserDog can't read"))?;
         (self.stale, self.unanswered) = (false, false);
         if std::env::var_os("PILIGHT_ALIENCELL_DEBUG").is_some() {
             eprintln!("{name} → {}", show(&f));

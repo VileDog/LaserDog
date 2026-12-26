@@ -258,8 +258,8 @@ function MachinePage({ m, up }: DeviceTabProps) {
               <Toggle label={t("Frame with the red dot")} value={m.redDot.frame} onChange={(frame) => up({ redDot: { ...m.redDot!, frame } })} hint={t("Frame moves the head so the dot traces the job, rather than where the beam would be. Leave the pointer on while framing")} />
             </>
           )}
-          <Toggle label={t("Home when connected")} value={!!m.homeOnConnect} onChange={(homeOnConnect) => up({ homeOnConnect, homeChosen: true })} hint={t("PiLight homes the head as soon as it connects (needs limit switches)")} />
-          <Toggle label={t("Device automatically connects")} value={prefs.autoConnect} onChange={(autoConnect) => setPrefs({ ...getPrefs(), autoConnect })} hint={t("When PiLight opens and when you switch to another device. One setting for all your devices")} />
+          <Toggle label={t("Home when connected")} value={!!m.homeOnConnect} onChange={(homeOnConnect) => up({ homeOnConnect, homeChosen: true })} hint={t("LaserDog homes the head as soon as it connects (needs limit switches)")} />
+          <Toggle label={t("Device automatically connects")} value={prefs.autoConnect} onChange={(autoConnect) => setPrefs({ ...getPrefs(), autoConnect })} hint={t("When LaserDog opens and when you switch to another device. One setting for all your devices")} />
           {m.maker && !m.device && <div className="muted-text">{m.maker} {m.model}</div>}
         </section>
       </div>
@@ -325,11 +325,11 @@ function MotionPage({ m, up }: DeviceTabProps) {
           <div className="row">
             {capsFor(m).jobZ
               ? <Toggle label={t("Motorized Z (head or bed)")} value={m.zAxis} onChange={(zAxis) => up({ zAxis })} hint={t("Lets layers set a focus offset and step down each pass. Moves are relative to {v}", { v: String(m.options?.jobZ === "focus" ? t("where the laser focused when you last pressed Measure") : t("wherever focus is when the job starts")) })} />
-              : <div className="muted-text">{t("PiLight can't move this device's Z during a job yet.")}</div>}
+              : <div className="muted-text">{t("LaserDog can't move this device's Z during a job yet.")}</div>}
             {m.zAxis && capsFor(m).jobZ && !capsFor(m).galvoCard && m.options?.jobZ !== "focus" && <Toggle label={t("Reverse Z")} value={m.zReverse} onChange={(zReverse) => up({ zReverse })} hint={t("Turn on if going deeper into the material is +Z on this machine (the bed moves up), rather than −Z (the head moves down)")} />}
           </div>
           {m.zAxis && m.galvo && capsFor(m).jobZ && capsFor(m).galvoCard && (
-            <Num label={t("Z steps per mm")} value={m.galvo.zStepsPerMm ?? 0} min={0} step={10} onChange={(zStepsPerMm) => up({ galvo: { ...m.galvo!, zStepsPerMm } })} hint={t("How many motor steps move the head 1 mm. 0 = not known: PiLight then won't run a job that steps Z. A wrong value moves the head the wrong distance, so try it with a small step, high above the material")} />
+            <Num label={t("Z steps per mm")} value={m.galvo.zStepsPerMm ?? 0} min={0} step={10} onChange={(zStepsPerMm) => up({ galvo: { ...m.galvo!, zStepsPerMm } })} hint={t("How many motor steps move the head 1 mm. 0 = not known: LaserDog then won't run a job that steps Z. A wrong value moves the head the wrong distance, so try it with a small step, high above the material")} />
           )}
           <Num label={t("Max height (optional)")} unit="mm" value={m.maxHeight ?? 0} min={0} step={5} onChange={(maxHeight) => up({ maxHeight })} hint={t("Tallest object that fits under the head; 0 if it doesn't matter")} />
         </section>}
@@ -581,10 +581,10 @@ function GcodeTab({ m, up }: DeviceTabProps) {
       <div className="prefs-col">
         <section>
           <h3>{t("Start and end of each job")}</h3>
-          <div className="muted-text">{t("Goes into every job as written: the manufacturer's setup, or your own G-code. Leave empty for PiLight's usual output.")}</div>
+          <div className="muted-text">{t("Goes into every job as written: the manufacturer's setup, or your own G-code. Leave empty for LaserDog's usual output.")}</div>
           {area(t("File header"), "header", t("Written at the very top of the file (some firmware reads its comments)"), 2)}
           {area(t("Start of job"), "start", t("Machine setup, written before the job"), 6)}
-          {area(t("End of job"), "end", t("Written after the job, in place of PiLight's park and M2"), 6)}
+          {area(t("End of job"), "end", t("Written after the job, in place of LaserDog's park and M2"), 6)}
           {!isCutter(m) && area(t("After each rapid move"), "afterRapid", t("Written after every rapid (G0) move, as some manufacturers' files do (WeCreat: M16)"), 2)}
         </section>
       </div>

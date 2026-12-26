@@ -272,7 +272,7 @@ impl Session for Jcz {
         match byte {
             0x18 => self.stop(h),
             // no pause was ever recorded on this card
-            0x21 => h.console("error", "PiLight can't pause this laser; use Stop.".into()),
+            0x21 => h.console("error", "LaserDog can't pause this laser; use Stop.".into()),
             _ => {}
         }
     }
@@ -521,7 +521,7 @@ fn turn(link: &mut JczLink, at: &mut i64, read: &mut bool, steps: i64, per_rotat
             break;
         }
         if Instant::now() > end {
-            return Err("The rotary didn't finish turning in time, so PiLight stopped the job.".into());
+            return Err("The rotary didn't finish turning in time, so LaserDog stopped the job.".into());
         }
         std::thread::sleep(Duration::from_millis(10));
     }

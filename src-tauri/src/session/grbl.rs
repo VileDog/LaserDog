@@ -41,6 +41,8 @@ pub fn run_grbl<R: Runtime>(app: AppHandle<R>, link: Box<dyn Link>, machine: Mac
         told_unanswered: false,
         welcomed: false,
         manual_used: false,
+        overrides: None,
+        last_jog: None,
     };
     super::run(&app, &rx, &mut s);
 }
@@ -71,11 +73,14 @@ struct Grbl {
     welcomed: bool,
     /// A typed command may have left the spindle output on.
     manual_used: bool,
+    overrides: Option<[u32; 2]>,
+    last_jog: Option<(String, Instant)>,
 }
 
 /// No status report this long after connecting: an empty line shows what it is. GRBL just says `ok`; Marlin only reads whole
 /// lines, so it answers all the `?` it was sent with "Unknown command".
 const SILENT: Duration = Duration::from_secs(4);
+const PLAIN_SPEED_AND_POWER: [u8; 2] = [0x90, 0x99];
 
 /// Still locked this long after the unlock that follows Stop: the laser wasn't listening yet, so it's sent again. An Ortur
 /// Aufero 2 S2 says it's ready a moment too early and drops it, and then refused the next job (2026-12-23).
@@ -96,6 +101,10 @@ impl Grbl {
             h.console("error", "The laser is still busy; stop it or wait for it to finish.".into());
             return;
         }
+        // what was changed during the last job isn't for this one
+        if self.overrides.is_some_and(|o| o != [100, 100]) {
+            let _ = self.link.write_all(&PLAIN_SPEED_AND_POWER);
+        }
         self.job = lines.into_iter().map(|l| strip(&l)).filter(|l| !l.is_empty()).collect();
         self.job_idx = 0;
         self.prog = Progress { running: true, total: self.job.len(), ..Default::default() };
@@ -113,6 +122,10 @@ impl<R: Runtime> Session<R> for Grbl {
     }
 
     fn realtime(&mut self, _h: &Host<R>, byte: u8) {
+        if byte == 0x85 {
+            // Cancel queued jogs too. Keep manual spindle-off commands.
+            self.manual.retain(|line| !line.starts_with("$J="));
+        }
         let _ = self.link.write_all(&[byte]);
     }
 
@@ -170,7 +183,11 @@ impl<R: Runtime> Session<R> for Grbl {
                 h.console("error", format!("Connection lost: {e}"));
                 return Next::Quit;
             }
-            h.console("tx", l.clone());
+            let repeated = self.last_jog.as_ref().is_some_and(|(prev, at)| *prev == l && at.elapsed() < Duration::from_millis(400));
+            if !repeated {
+                h.console("tx", l.clone());
+            }
+            self.last_jog = l.starts_with("$J=").then(|| (l.clone(), Instant::now()));
             self.inflight.push_back((l.len() + 1, None, Instant::now()));
         }
         while self.prog.running && self.job_idx < self.job.len() {
@@ -235,11 +252,13 @@ impl<R: Runtime> Session<R> for Grbl {
                     let refused = of_job.filter(|_| prog.running).and_then(|i| Some((i, self.job.get(i)?.clone())));
                     if let Some((i, code)) = refused.filter(|(_, code)| burns_wrong_without(code)) {
                         self.stop(h);
-                        h.alert(format!("The laser refused line {} of the job ({code}), so PiLight stopped it: {line}, {}.", i + 1, grbl_error(&line)));
+                        h.alert(format!("The laser refused line {} of the job ({code}), so LaserDog stopped it: {line}, {}.", i + 1, grbl_error(&line)));
                     }
                 }
             } else if line.starts_with('<') {
-                if let Some(st) = parse_status(&line, &self.machine) {
+                if let Some(mut st) = parse_status(&line, &self.machine) {
+                    self.overrides = st.overrides.or(self.overrides);
+                    st.overrides = self.overrides;
                     if let Some((sent, tries)) = self.unlocking {
                         if !st.state.starts_with("Alarm") || prog.running || tries >= UNLOCK_TRIES {
                             self.unlocking = None;
@@ -323,7 +342,7 @@ impl<R: Runtime> Session<R> for Grbl {
             let n = self.inflight.len();
             let of_job = self.prog.running && self.inflight.iter().any(|l| l.1.is_some());
             self.inflight.clear();
-            h.console("error", format!("The laser is idle but never answered {n} line{}; PiLight carries on without.", if n == 1 { "" } else { "s" }));
+            h.console("error", format!("The laser is idle but never answered {n} line{}; LaserDog carries on without.", if n == 1 { "" } else { "s" }));
             // a line the laser never got is a side missing from a shape (a square came out as a triangle, 2026-12-19)
             if of_job && !self.told_unanswered {
                 self.told_unanswered = true;
@@ -385,6 +404,12 @@ pub(crate) fn parse_status(line: &str, m: &Machine) -> Option<Status> {
             let n: Vec<f64> = v.split(',').filter_map(|x| x.parse().ok()).collect();
             st.feed = *n.first().unwrap_or(&0.0);
             st.s = *n.get(1).unwrap_or(&0.0);
+        } else if let Some(v) = p.strip_prefix("Ov:") {
+            // speed, rapid moves, power
+            let n: Vec<u32> = v.split(',').filter_map(|x| x.parse().ok()).collect();
+            if n.len() == 3 {
+                st.overrides = Some([n[0], n[2]]);
+            }
         }
     }
     let (x, y) = m.to_design(st.mx, st.my);

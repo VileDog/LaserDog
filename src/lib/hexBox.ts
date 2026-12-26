@@ -43,13 +43,18 @@ export interface HexResult {
 
 const SQRT3 = Math.sqrt(3);
 
-/** Regular flat-top hexagon of side `side` with matching fingers on all six edges (F edges). */
-function hexagonPanel(side: number, t: number, finger: number, wanted?: number | null): Pt[] {
+export function hexVertices(side: number): Pt[] {
   const a = (side * SQRT3) / 2; // apothem; the panel is 2*side wide and 2*a tall
-  const verts: Pt[] = [
+  return [
     { x: -side / 2, y: -a }, { x: side / 2, y: -a }, { x: side, y: 0 },
     { x: side / 2, y: a }, { x: -side / 2, y: a }, { x: -side, y: 0 },
   ];
+}
+
+/** Regular flat-top hexagon with matching fingers on all six edges. */
+function hexagonPanel(side: number, t: number, finger: number, wanted?: number | null): Pt[] {
+  const verts = hexVertices(side);
+  const a = side * SQRT3 / 2;
   const n = fingerCount(side, finger, t, wanted);
   const off = Array.from({ length: n }, (_, k) => (k % 2 === 0 ? 0 : t)); // F edge: tab, gap, tab, ...
   const pts: Pt[] = [];

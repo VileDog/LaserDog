@@ -143,3 +143,25 @@ fn a_job_started_elsewhere_is_cut_where_it_was_drawn() {
     let o = job(&m, &layer(LayerMode::Line), vec![rect(m.bed_w - 10.0, 50.0, 40.0, 20.0)]);
     assert!((o.stats.cut_mm - 40.0).abs() < 1e-6, "{}", o.stats.cut_mm);
 }
+
+/// PiLight#179: a design inside the work area, on a 500 × 300 Ruida, that the preview showed outside it.
+#[test]
+fn only_start_from_moves_the_job_off_the_drawing() {
+    use pilight_core::machine::{Origin, StartFrom};
+    for origin in [Origin::RearRight, Origin::RearLeft, Origin::FrontLeft] {
+        let mut m = Machine { bed_w: 500.0, bed_h: 300.0, origin, ..preset("co2-ruida") };
+        let run = |m: &Machine| job(m, &layer(LayerMode::Line), vec![rect(100.0, 50.0, 200.0, 150.0)]);
+        let o = run(&m);
+        let b = &o.stats.bbox;
+        assert_eq!((b.min_x, b.min_y, b.max_x, b.max_y), (100.0, 50.0, 300.0, 200.0), "{origin:?}");
+        assert!(o.off_bed.is_none());
+        // the head parked in the rear right corner: the job's lower-left corner goes there
+        m.start_from = StartFrom { mode: StartMode::Current, head_x: 500.0, head_y: 0.0, head_known: true, ..Default::default() };
+        let o = run(&m);
+        assert_eq!((o.stats.bbox.min_x, o.stats.bbox.max_y), (500.0, 0.0), "{origin:?}");
+        // and it says why, rather than to move a design that's well inside
+        for w in [o.off_bed.unwrap(), o.warnings[0].clone()] {
+            assert!(w.contains("Current position") && !w.contains("Move the design"), "{w}");
+        }
+    }
+}

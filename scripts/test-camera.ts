@@ -2,6 +2,7 @@
 // photo with the burn a little off (offset, scale, turn), a USB camera at an angle and a quarter turn, dark marks on
 // light and light on black scratch paper, a honeycomb bed around the sheet, a galvo field.
 // Run with `npm run test-camera` (bundled by esbuild, run by node).
+import { CAMERA_SIZES, DEFAULT_SIZE, sizeLabel, sizeOf, sizesFor, sizesToTry } from "../src/lib/cameraSizes";
 import { applyH, invert3, sameShape, type Mat3 } from "../src/lib/camera";
 import { describeFit, findSquares, fitAffine, fitError, laserCorrection, originOnDesign, squareLayout, squarePaths, type SquareLayout } from "../src/lib/camSquares";
 import { brightness, findMarkNear, findMarks } from "../src/lib/findMarks";
@@ -162,6 +163,17 @@ const rot = (deg: number, about: Pt, sx = 1, sy = 1, dx = 0, dy = 0): Mat3 => {
   const blank = photo(400, 300, [1, 0, 0, 0, 1, 0, 0, 0, 1], { ...L, centres: [], marker: { x: -99, y: -99 } } as SquareLayout, [1, 0, 0, 0, 1, 0, 0, 0, 1], true);
   const f = findSquares(blank, L);
   check("error" in f, "a picture without squares: an error, not a guess");
+}
+
+// ---- the picture sizes a USB camera is asked for (issue 185)
+{
+  check(CAMERA_SIZES.includes("2592x1944") && sizeLabel("2592x1944") === "2592 × 1944 (4:3)" && sizeLabel(DEFAULT_SIZE) === "1920 × 1080 (16:9)", "camera sizes: 4:3 ones too");
+  check(CAMERA_SIZES.every((s) => { const { w, h } = sizeOf(s); return sizeLabel(s).endsWith(Math.abs(w / h - 4 / 3) < 0.01 ? "(4:3)" : "(16:9)") && (w / h < 1.4 || Math.abs(w / h - 16 / 9) < 0.01); }), "camera sizes: each is named by its shape");
+  const five = sizesFor({ w: 2592, h: 1944 }, DEFAULT_SIZE);
+  check(five.includes("2592x1944") && five.includes("2560x1440") && !five.includes("3840x2160") && !five.includes("3264x2448"), "camera sizes: none larger than the camera has");
+  check(sizesFor({ w: 640, h: 480 }, DEFAULT_SIZE).join() === "1920x1080,640x480" && sizesFor(null, DEFAULT_SIZE).length === CAMERA_SIZES.length, "camera sizes: the chosen one stays; all when the camera doesn't say");
+  check(sizesToTry(DEFAULT_SIZE).join() === "1920x1080,1280x720,640x480", "camera sizes: 1920 × 1080 falls back as before");
+  check(sizesToTry("2592x1944").join() === "2592x1944,2048x1536,1600x1200,640x480" && sizesToTry("640x480").join() === "640x480", "camera sizes: falls back to its own shape first");
 }
 
 // ---- a USB camera opened at another picture size: the alignment holds for the same shape only

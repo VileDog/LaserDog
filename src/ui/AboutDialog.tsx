@@ -1,9 +1,13 @@
-// About PiLight: opened from the menu or by clicking the logo in the toolbar.
+// About LaserDog: opened from the menu or by clicking the logo in the toolbar.
 import { t } from "../lib/i18n";
 import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { setState, useStore } from "../lib/store";
+import { api } from "../lib/api";
 import laserDogLogo from "../assets/laserdog-logo.png";
+
+const LASERDOG_REPO = "https://github.com/VileDog/LaserDog";
+const PILIGHT_REPO = "https://github.com/stevemakeseverything/PiLight";
 
 export function AboutDialog() {
   const open = useStore((s) => s.aboutOpen);
@@ -23,7 +27,11 @@ export function AboutDialog() {
             {t("Copyright © 2026 PiLight Developers")}<br />
             {t("LaserDog by VileDog Labs")}<br />
             {t("Licensed under MIT or Apache-2.0.")}
-            </div>
+          </div>
+          <div className="about-links">
+            <button className="link-btn" onClick={() => void api.openUrl(LASERDOG_REPO)}>{t("LaserDog on GitHub")}</button>
+            <button className="link-btn" onClick={() => void api.openUrl(PILIGHT_REPO)}>{t("Original PiLight project")}</button>
+          </div>
         </div>
       </div>
     </div>

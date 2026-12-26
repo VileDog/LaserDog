@@ -315,6 +315,11 @@ function check(ok: unknown, what: string) {
   check((["mm", "in"] as const).every((u) => [su(u, "s", "mm"), su(u, "min", "mm"), su(u, "s", "in"), su(u, "min", "in")].join() === "mm/s,mm/min,in/s,in/min"), "a picked speed stays with either length unit");
   const { sanitizePrefs } = await import("../src/lib/prefs");
   check([sanitizePrefs({ speedMm: true }), sanitizePrefs({ speedMm: false }), sanitizePrefs({ speedLen: "in", speedMm: true }), sanitizePrefs({ speedLen: "ft" })].map((x) => x.speedLen).join() === "mm,auto,in,auto", "speeds kept in mm by 0.29 stay so");
+  const { parseThemeFile, themeFileJson } = await import("../src/lib/themes");
+  const sized = (size: unknown) => { const x = parseThemeFile("a.json", JSON.stringify({ base: "moss", size })); return typeof x === "string" ? "refused" : x.size ?? 100; };
+  check([undefined, 100, 150, 0, 1e9, "150"].map(sized).join() === "100,100,150,refused,refused,refused", "a theme's size is one of the choices, 100% when it doesn't say");
+  const big = parseThemeFile("a.json", JSON.stringify({ base: "moss", size: 150 }));
+  check(typeof big !== "string" && sized(JSON.parse(themeFileJson(big)).size) === 150, "a copy of a theme keeps its size");
   const { placeBox } = await import("../src/lib/parkParts");
   const off = placeBox({ minX: 0, minY: 0, maxX: 100, maxY: 50 }, { minX: 380, minY: -40, maxX: 500, maxY: 0 }, { w: 400, h: 300 });
   check(off.dx === 300 && off.dy === 0, `parts lying off the work area are packed at its edge (${JSON.stringify(off)})`);
@@ -445,7 +450,7 @@ function check(ok: unknown, what: string) {
     const bars = p.items.filter((i) => i.kind === "barcode") as Extract<(typeof p.items)[number], { kind: "barcode" }>[];
     check(bars.map((b) => b.barKind).join() === "qr,ean8,datamatrix", "LightBurn QR, EAN (8 digits) and Data Matrix read as barcodes");
     check(bars[0].ec === "H" && Math.abs(bars[0].w - 9) < 1e-9 && bars[0].cx === 60, "QR error correction, size and place from the file");
-    check(p.warnings.some((w) => w.includes("barcode of a kind PiLight doesn't make")), "an Aztec code is skipped with a note");
+    check(p.warnings.some((w) => w.includes("barcode of a kind LaserDog doesn't make")), "an Aztec code is skipped with a note");
   }
 
   // the open laser tab and the ruler numbers can be read on every theme's surround
@@ -841,6 +846,8 @@ function check(ok: unknown, what: string) {
   {
     const { placeSvg, placeVector } = await import("../src/lib/actions/importing");
     const { cssHex, shapeColor, MAX_LAYERS } = await import("../src/lib/importColors");
+    const { eyeColor, freeLayerColor, LAYER_COLORS, PICKER_COLUMNS } = await import("../src/lib/layerColors");
+    const { contrast } = await import("../src/lib/themes");
     const el = (color: string | undefined, at: number) => ({ name: "", paths: sq("", at).paths, color });
     const its = () => getState().doc.items;
     const colors = () => its().map((i) => getState().doc.layers.find((l) => l.id === i.layerId)!.color).join();
@@ -892,6 +899,19 @@ function check(ok: unknown, what: string) {
     start([line("a", "#123456")]);
     placeVector("d.ai", [{ label: "", r: { groups: [["Page 1", sq("", 0).paths, "#00ffff"], ["Page 1", sq("", 20).paths, "#000000"]], widthMm: 30, heightMm: 10, warnings: [] } as any }]);
     check(colors() === "#00ffff,#000000" && new Set(its().map((i) => i.groupId)).size === 1 && !!its()[0].groupId && its()[0].name === "d.ai", `colors: a PDF's too, in one group (${colors()})`);
+    // a hundred layers that can be told apart (the user, 2026-12-24)
+    {
+      const eye = LAYER_COLORS.map(eyeColor);
+      const least = (n: number) => Math.min(...eye.slice(0, n).flatMap((a, i) => eye.slice(0, i).map((b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]))));
+      check(LAYER_COLORS.length === 100 && least(10) > 0.2 && least(40) > 0.1 && least(100) > 0.07, `layer colors: far apart (${[10, 40, 100].map((n) => least(n).toFixed(3)).join()})`);
+      check(LAYER_COLORS.every((c) => contrast(c, "#ffffff")! >= 1.6 && contrast(c, "#141516")! >= 1.8), "layer colors: each shows on a white and on a dark work area");
+      check(new Set(PICKER_COLUMNS.flat()).size === 100 && PICKER_COLUMNS.every((c) => c.length === 10), "layer colors: the picker has them all");
+      const ls = [S.makeLayer(0)];
+      while (ls.length < 130) ls.push(S.makeLayer(ls.length, { color: freeLayerColor(ls) }));
+      check(ls.slice(0, 100).map((l) => l.color).join() === LAYER_COLORS.join() && new Set(ls.map((l) => l.color)).size === 130, "layer colors: new layers take them in order, then made-up ones");
+      const lb = [S.makeLayer(0, { color: "#ff0000" })];
+      check(!["#ff3d1a", "#dd2200", "#cc0044"].includes(freeLayerColor(lb)) && freeLayerColor(lb, "#00e000") === "#00e000", "layer colors: a new one stands out from those in use; a wanted one is kept when free");
+    }
     check(cssHex("rgb(255, 0, 16)") === "#ff0010" && cssHex("rgba(1, 2, 3, 0)") === null && cssHex("none") === null && cssHex("color(srgb 1 0.5 0)") === "#ff8000", "colors: read as the browser writes them");
     check(shapeColor("#000000", "#00ff00") === "#00ff00" && shapeColor("#ff0000", null) === "#ff0000" && shapeColor("#000000", "#ffffff") === "#000000" && shapeColor(null, "#ffffff") === "#ffffff" && shapeColor(null, null) === undefined, "colors: the fill's, else the outline's");
     reset([]); setState({ doc: { ...getState().doc, layers: was }, activeLayerId: wasActive });
@@ -1244,6 +1264,129 @@ function check(ok: unknown, what: string) {
     check(M.marksOf({ layers: [], items: [], regMarks: { p1: { x: 1, y: 2 }, p2: { x: 3, y: 4 } } } as any)?.p2.y === 4, "print and cut: marks from an older project");
   }
 
+  // LightBurn's Offset Fill is a fill, with its line interval (PiLight#194)
+  {
+    const { parseLbrn } = await import("../src/lib/lbrn");
+    const l = parseLbrn(`<LightBurnProject><CutSetting type="Offset"><index Value="1"/><speed Value="100"/><interval Value="0.0423"/></CutSetting><CutSetting type="Scan"><index Value="2"/></CutSetting><CutSetting type="Cut"><index Value="3"/></CutSetting></LightBurnProject>`).layers.map((x) => x.settings);
+    check(l[0].mode === "fill" && l[0].offsetFill === true && l[0].interval === 0.0423 && !l[0].outline, "a LightBurn Offset Fill layer stays one, with its line interval");
+    check(l[1].mode === "fill" && !l[1].offsetFill && l[2].mode === "line", "its Fill and Line layers are as before");
+  }
+
+  // a letter's hole that is an object of its own is filled with the letter, so it stays empty (the user, 2026-12-24)
+  {
+    const { fillsTogether } = await import("../src/lib/drawPath"), { itemBox } = await import("../src/lib/geom");
+    const sq = (id: string, layerId: string, x: number, y: number, w: number, h = w, closed = true) => ({ kind: "vector", id, layerId, name: id, paths: [{ closed, pts: [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }] }] }) as any;
+    const of = (...items: any[]) => { const g = fillsTogether(items, itemBox); return items.map((i) => `${i.id}:${(g.get(i.id) ?? []).map((x: any) => x.id).join("")}`).join(" "); };
+    check(of(sq("a", "l", 0, 0, 10), sq("b", "l", 2, 2, 4), sq("c", "l", 50, 0, 5)) === "a:ab b:ab c:", "a hole goes with its letter, a shape by itself doesn't");
+    check(of(sq("a", "l", 0, 0, 10), sq("b", "m", 2, 2, 4)) === "a: b:", "not with another layer's");
+    check(of(sq("a", "l", 0, 0, 10), sq("b", "l", 2, 2, 4, 4, false)) === "a: b:", "an open line isn't filled");
+    check(of(sq("a", "l", 0, 0, 10, 2), sq("b", "l", 1, 8, 10, 2), sq("c", "l", 5, 0, 2, 10)) === "a:abc b:abc c:abc", "a shape joins two that didn't meet");
+    check(of(sq("a", "l", 0, 0, 30, 2), sq("b", "l", 1, 20, 30, 2), sq("c", "l", 2, 10, 30, 11), sq("d", "l", 3, 1, 5, 10)) === "a:abcd b:abcd c:abcd d:abcd", "…and what the joined ones meet");
+  }
+
+  // centers line up on the first object selected, which stays put (PiLight#183); edges on the whole selection's
+  {
+    const S = await import("../src/lib/store");
+    const A = await import("../src/lib/actions/arrange");
+    const G = await import("../src/lib/geom");
+    const box = (id: string, x: number, y: number, w: number, group?: string) => ({ kind: "vector", id, layerId: "a", name: id, ...(group ? { groupId: group } : {}), paths: [{ closed: true, pts: [{ x, y }, { x: x + w, y }, { x: x + w, y: y + w }, { x, y: y + w }] }] });
+    const layer = { ...S.getState().doc.layers[0], id: "a" };
+    const run = (how: string, selection: string[]) => {
+      S.setState({ doc: { layers: [layer], items: [box("small", 0, 0, 10), box("big", 100, 50, 40)] } as any, selection, inGroup: null } as never);
+      A.align(how);
+      return S.getState().doc.items.map((i) => { const b = G.itemBox(i); return `${(b.minX + b.maxX) / 2},${(b.minY + b.maxY) / 2}`; }).join(" ");
+    };
+    check(run("alignCenter", ["big", "small"]) === "120,70 120,70", `centered on the first one selected (${run("alignCenter", ["big", "small"])})`);
+    check(run("alignCenter", ["small", "big"]) === "5,5 5,5", "…whichever that is");
+    check(run("alignHCenter", ["big", "small"]) === "120,5 120,70", "across only");
+    check(run("alignLeft", ["big", "small"]) === "5,5 20,70", "edges still line up on the outermost");
+  }
+
+  // a held arrow: short jogs, never far ahead of the clock (PiLight#178), and where Go to Origin goes
+  {
+    const { nextChunks, chunkMm, AHEAD_MS } = await import("../src/lib/holdJog");
+    check(chunkMm(3000) === 5, "50 mm/s is 5 mm a time");
+    let plan = { until: 0, gone: 0 }, sent = 0, far = 0;
+    for (let now = 1000; now <= 2000; now += 40) { const r = nextChunks(plan, now, 3000, 400); plan = r.plan; sent += r.n; far = Math.max(far, plan.until - now); }
+    check(sent * 5 >= 50 && sent * 5 <= 65, `a second's hold is about 50 mm (${sent * 5})`);
+    check(far >= AHEAD_MS && far < AHEAD_MS + 100, `never more than that ahead (${far} ms)`);
+    check(nextChunks(plan, 60_000, 3000, 400).n === 3, "after a stall it doesn't catch up");
+    check(nextChunks({ until: 0, gone: 398 }, 0, 3000, 400).n === 0, "no further than the bed is long");
+  }
+
+  // where a click will put a point (PiLight#204)
+  {
+    const { snapPoint, nearestLine, closesAt } = await import("../src/lib/snap");
+    const lines = { x: [{ at: 0, what: "area" }, { at: 50, what: "edge" }, { at: 53, what: "guide" }], y: [{ at: 20, what: "center" }] } as any;
+    const whole = (v: number) => Math.round(v);
+    const s = snapPoint({ x: 52, y: 90.4 }, lines, 3, whole);
+    check(s.at.x === 53 && s.x?.what === "guide" && s.at.y === 90 && !s.y && s.grid, "the nearest line one way, the grid the other");
+    const c = snapPoint({ x: 49, y: 21 }, lines, 3, whole);
+    check(c.at.x === 50 && c.at.y === 20 && c.x?.what === "edge" && c.y?.what === "center" && !c.grid, "lined up both ways: not the grid's");
+    const f = snapPoint({ x: 30.3, y: 90.4 }, lines, 3, null);
+    check(f.at.x === 30.3 && f.at.y === 90.4 && !f.grid, "nothing near and no grid: where the mouse is");
+    check(nearestLine([10, 49], lines.x, 2)?.d === 1 && nearestLine([10], lines.x, 2) === null, "any of a box's lines");
+    // an outline's own points: ends, corners and middles
+    const { spotsOf, nearestSpot } = await import("../src/lib/snap");
+    const { ellipseNodes, withNodes } = await import("../src/lib/bezier");
+    const said = (paths: any[]) => spotsOf(paths).map((q) => `${q.what} ${+q.x.toFixed(2)},${+q.y.toFixed(2)}`).join(" | ");
+    const open = [{ closed: false, pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 20 }] }];
+    check(said(open) === "end 0,0 | mid 5,0 | end 10,0 | mid 10,10 | end 10,20", `an open line's ends, corner and middles (${said(open)})`);
+    const box4 = [{ closed: true, pts: [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 8 }, { x: 0, y: 8 }, { x: 0, y: 0 }] }];
+    check(spotsOf(box4).length === 8 && spotsOf(box4) === spotsOf(box4), "a box that repeats its first point: four corners, four middles, worked out once");
+    const round = [{ closed: true, pts: Array.from({ length: 90 }, (_, i) => ({ x: Math.cos((i * Math.PI) / 45), y: Math.sin((i * Math.PI) / 45) })) }];
+    check(spotsOf(round).length === 0, "a curve made of short lines has none of its own");
+    const circle = [withNodes(ellipseNodes(0, 0, 10, 10), true)];
+    check(spotsOf(circle).filter((q) => q.what === "end").length === 4 && spotsOf(circle).every((q) => Math.abs(Math.hypot(q.x, q.y) - 10) < 0.01), "a circle's quarters and their middles, on the circle");
+    const near = nearestSpot({ x: 9.2, y: 0.5 }, [spotsOf(open)], 2);
+    check(near?.what === "end" && near.x === 10 && nearestSpot({ x: 5, y: 0.5 }, [spotsOf(open)], 2)?.what === "mid" && !nearestSpot({ x: 5, y: 0.5 }, [spotsOf(open)], 4), "the nearest one; not the middle of a short line");
+    const on = snapPoint({ x: 9.2, y: 0.5 }, lines, 3, whole, near);
+    check(on.at.x === 10 && on.at.y === 0 && on.x?.what === "end" && !on.grid, "before the lines and the grid");
+    const tri = [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 9, y: 9 }];
+    check(closesAt(tri, { x: 1, y: 1 }, 2) === tri[0] && !closesAt(tri, { x: 3, y: 1 }, 2) && !closesAt(tri.slice(0, 2), { x: 0, y: 0 }, 2), "closes near the first point, once there are three");
+  }
+
+  // guidelines, and a layer's settings copied to another (PiLight#186)
+  {
+    const S = await import("../src/lib/store");
+    const G = await import("../src/lib/guides");
+    const L = await import("../src/lib/layerSettings");
+    let d: any = { layers: [], items: [] };
+    d = G.placeGuide(d, "x", null, 50);
+    check(G.placeGuide(d, "x", null, 50) === d && G.placeGuide(d, "y", null, null) === d, "no second one in the same place, none let go outside");
+    d = G.placeGuide(d, "y", null, 20);
+    check(JSON.stringify(d.guides) === '[{"axis":"x","at":50},{"axis":"y","at":20}]', "one each way");
+    check(G.guideNear(d, { x: 50.5, y: 90 }, 1) === 0 && G.guideNear(d, { x: 52, y: 20.2 }, 3) === 1 && G.guideNear(d, { x: 60, y: 60 }, 1) === null, "the nearest one is grabbed");
+    check(G.placeGuide(d, "x", 0, 50) === d && G.placeGuide(d, "x", 0, 70).guides![0].at === 70, "moved, or left as it was");
+    const one = G.placeGuide(d, "x", 0, null);
+    check(one.guides!.length === 1 && G.placeGuide(one, "y", 0, null).guides === undefined, "dragged off the work area it's gone");
+    const a = { x: 100, y: 50 }, z = { x: 500, y: 350 };
+    check(G.rulerAt({ x: 80, y: 200 }, a, z) === "x" && G.rulerAt({ x: 300, y: 360 }, a, z) === "y" && !G.rulerAt({ x: 80, y: 360 }, a, z) && !G.rulerAt({ x: 300, y: 200 }, a, z), "the rulers are beside the work area, not its corner");
+
+    const cut = { ...S.makeLayer(0, { id: "a", name: "Cut", color: "#111111", speed: 7, powerMax: 90, passes: 3, mode: "line", cut: true, subs: [{ ...S.makeLayer(1, { id: "s", name: "Sub", mode: "fill", speed: 99 }), runLast: true }] as any }) };
+    const fill = S.makeLayer(1, { id: "b", name: "Fill", color: "#222222", mode: "fill", enabled: false, locked: true, laserSource: "diode" });
+    const pic = S.makeLayer(2, { id: "c", name: "Photo", mode: "image" });
+    const doc: any = { layers: [cut, fill, pic], items: [{ id: "p", kind: "image", layerId: "c" }, { id: "v", kind: "vector", layerId: "b" }] };
+    check(!L.canPaste(doc, "b") && L.pasteSettings(doc, "b") === doc, "nothing copied yet");
+    L.copySettings(doc.layers, "a");
+    const b = L.pasteSettings(doc, "b").layers[1];
+    check(b.speed === 7 && b.powerMax === 90 && b.passes === 3 && b.mode === "line" && b.cut && b.laserSource === undefined, "every setting comes along, and what the copied layer doesn't have goes");
+    check(b.id === "b" && b.name === "Fill" && b.color === "#222222" && b.enabled === false && b.locked && !b.subs, "it stays its own layer");
+    check(!L.canPaste(doc, "c") && L.canPaste({ ...doc, items: [] }, "c"), "pictures keep an Image layer");
+    const s = L.pasteSettings(doc, "a~s").layers[0].subs![0] as any;
+    check(s.speed === 7 && s.id === "s" && s.runLast && !("color" in s && s.color === "#111111"), "onto a sub-layer, which still runs last");
+    L.copySettings(doc.layers, "a~s");
+    check(L.pasteSettings(doc, "b").layers[1].speed === 99 && !("runLast" in L.pasteSettings(doc, "b").layers[1]), "and from one");
+    L.copySettings(doc.layers, "c");
+    check(!L.canPaste(doc, "b") && L.canPaste(doc, "a"), "an Image layer's settings don't go on shapes");
+  }
+
+  {
+    const { parsePathNodes } = await import("../src/lib/svg");
+    check(parsePathNodes("M0 0 L8 0 L8 8 Z 4 5").length === 1, "stray numbers after close do not loop");
+    check(parsePathNodes("M0 0 L8 0 L8").length === 1, "an incomplete segment keeps the valid prefix");
+    check(JSON.stringify(parsePathNodes("M0 0 A5 5 0 015 5")) === JSON.stringify(parsePathNodes("M0 0 A5 5 0 0 1 5 5")), "compact arc flags");
+  }
   console.log(failed ? `${failed} of ${checks} edit checks failed.` : `All ${checks} edit checks passed.`);
   process.exit(failed ? 1 : 0);
 })();

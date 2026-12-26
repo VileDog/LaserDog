@@ -16,7 +16,7 @@ type Flat = Record<string, unknown>;
  *  presets, the choices on the manufacturer's Device Settings pages, what's been reported. */
 const SKIP = new Set([
   "id", "name", "watts", "maker", "model", "device", "deviceBase", "connKind", "address", "link", "startFrom", "finishAt", "rotary",
-  "homeChosen", "jobDone", "worksSent", "virtualLaser", "testPresets", "makerSettings", "printCut",
+  "homeChosen", "jobDone", "worksSent", "virtualLaser", "testPresets", "testDefaults", "testOutline", "makerSettings", "printCut",
 ]);
 /** Settings blocks compared value by value (a changed frame speed doesn't make the whole galvo block the user's). */
 const DEEP = new Set(["galvo", "gcode", "options"]);

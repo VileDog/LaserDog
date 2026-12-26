@@ -25,7 +25,7 @@ export async function backUpLaser(m: Machine) {
     const app = await import("@tauri-apps/api/app").then((a) => a.getVersion()).catch(() => "");
     const b = makeBackup(m, getState().cameraCalibs[m.id], libraryEntries(), app, now.toISOString());
     await api.writeText(path, JSON.stringify({ ...b, materials: await packPhotos(b.materials) }, null, 1));
-    toast(t("Backed up “{name}”. To put it back, drop the file on the PiLight window.", { name: String(m.name) }));
+    toast(t("Backed up “{name}”. To put it back, drop the file on the LaserDog window.", { name: String(m.name) }));
   } catch (e) {
     toast(String(e), "error");
   }

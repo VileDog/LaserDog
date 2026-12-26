@@ -18,7 +18,7 @@ use super::*;
 
 /// Why an xTool on the newer protocol can't use a plain G-code connection.
 pub(crate) const NEEDS_V2: &str =
-    "This xTool model uses xTool's newer encrypted protocol, which PiLight can't drive yet. Use the virtual laser to test jobs.";
+    "This xTool model uses xTool's newer encrypted protocol, which LaserDog can't drive yet. Use the virtual laser to test jobs.";
 
 /// The xTool V2 plug-in's connect side: its own network connection (or USB, found as a network device), paired on
 /// connect.
@@ -73,7 +73,7 @@ pub(crate) fn v2_bed_focus(client: &mut xtool::v2::XtoolV2, console: &impl Fn(&'
 pub(super) fn keep_file_socket(client: &mut xtool::v2::XtoolV2, options: &std::collections::BTreeMap<String, String>, console: &impl Fn(&'static str, String)) {
     if options.get("fileSocket").map(String::as_str) == Some("kept") {
         if let Err(e) = client.keep_file_socket() {
-            console("info", format!("The file connection didn't open yet ({e}); PiLight tries again when it sends a file."));
+            console("info", format!("The file connection didn't open yet ({e}); LaserDog tries again when it sends a file."));
         }
     }
 }
@@ -271,7 +271,7 @@ impl Session for XtoolV2 {
     fn measure(&mut self, h: &Host, x: f64, y: f64, bed_w: f64, bed_h: f64, how: MeasureHow) {
         if self.option("focus") == "none" {
             // no measure recorded for this laser yet (the P2 / P2S: xTool Studio's moves no bed, the P3's would)
-            h.console("error", "PiLight can't measure on this laser yet. Type the material height instead.".into());
+            h.console("error", "LaserDog can't measure on this laser yet. Type the material height instead.".into());
             crate::session::emit(&h.app, "xtool-height", HeightMsg { height: None, ok: false });
             return;
         }

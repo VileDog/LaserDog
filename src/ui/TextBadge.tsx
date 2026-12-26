@@ -5,7 +5,7 @@
 import { MenuIcon } from "./MenuIcon";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { editTextPath, patchText, takeTextOffPath } from "../lib/actions";
+import { editTextPath, patchText, takeTextOffPath, tryFont } from "../lib/actions";
 import { itemBox } from "../lib/geom";
 import { isPathText, type PathText } from "../lib/pathText";
 import { isNodeTool, setState, useStore } from "../lib/store";
@@ -50,7 +50,8 @@ export function TextBadge({ view }: { view: View }) {
 
 const ALIGN_ICON = { left: "text.alignLeft", center: "text.alignCenter", right: "text.alignRight" } as const;
 
-/** A pop-up floating by its badge: below it when there's room, else above; a click elsewhere or Esc closes it.
+/** A pop-up floating by its badge: below it when there's room, else above, else beside it, always all in the window
+ *  (PiLight#198); a click elsewhere or Esc closes it.
  *  The text's settings use it, and so do a shape's (ShapeBadge.tsx). */
 export function FloatPanel({ anchor, onClose, clearOf, className, children, onMouseDown }: {
   anchor: React.RefObject<HTMLButtonElement | null>;
@@ -66,20 +67,31 @@ export function FloatPanel({ anchor, onClose, clearOf, className, children, onMo
   const [pos, setPos] = useState<React.CSSProperties>({ visibility: "hidden" });
 
   useLayoutEffect(() => {
+    const edge = 8;
+    let at: { left: number; top: number } | null = null;
     const place = () => {
       const r = anchor.current?.getBoundingClientRect();
       const el = pop.current;
       if (!r || !el) return;
-      const gap = 6, edge = 8;
+      const gap = 6;
       const h = el.offsetHeight, w = el.offsetWidth;
       const below = window.innerHeight - r.bottom - gap - edge;
-      const goDown = h <= below || below >= r.top - gap - edge;
-      const x = Math.max(edge, Math.min(Math.max(r.left, clearOf ?? 0), window.innerWidth - w - edge));
-      setPos(goDown ? { left: x, top: r.bottom + gap } : { left: x, bottom: window.innerHeight - r.top + gap });
+      const goDown = h <= below, goUp = !goDown && h <= r.top - gap - edge;
+      const x = Math.max(goDown || goUp ? r.left : r.right + gap, clearOf ?? 0);
+      at = { left: Math.max(edge, Math.min(x, window.innerWidth - w - edge)), top: goDown ? r.bottom + gap : goUp ? r.top - gap - h : Math.max(edge, window.innerHeight - edge - h) };
+      setPos(at);
+    };
+    // a part of it opened, so it's taller: it stays where it is, only as far up as it takes to show it all
+    const grown = () => {
+      if (!at || !pop.current) return;
+      const top = Math.max(edge, Math.min(at.top, window.innerHeight - edge - pop.current.offsetHeight));
+      if (top !== at.top) setPos((at = { ...at, top }));
     };
     place();
+    const size = new ResizeObserver(grown);
+    if (pop.current) size.observe(pop.current);
     window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
+    return () => { size.disconnect(); window.removeEventListener("resize", place); };
   }, [anchor]);
 
   useEffect(() => {
@@ -170,7 +182,7 @@ function TextOptions({ it, anchor, onClose }: { it: VectorItem; anchor: React.Re
     <FloatPanel anchor={anchor} onClose={onClose} className="text-options" onMouseDown={(e) => { if ((e.target as HTMLElement).closest("button")) e.preventDefault(); }}>
       <div className="field">
         <span className="field-label">{t("Font")}</span>
-        <FontPicker value={s.font} onChange={(font) => apply({ font })} />
+        <FontPicker value={s.font} onChange={(font) => apply({ font })} onTry={(font) => void tryFont(it.id, font)} />
       </div>
       {!s.onPath && (
         <div className="field">

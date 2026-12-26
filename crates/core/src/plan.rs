@@ -173,15 +173,15 @@ pub const MAX_PAGED_MOVES: usize = 1_000_000_000;
 const HELD_MOVES: usize = 2_000_000;
 
 pub fn plan(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<Job, String> {
-    plan_noted(doc, machine, images).map(|(job, _)| job)
+    plan_noted(doc, machine, images).map(|(job, _, _)| job)
 }
 
 /// The job, and what the user should know about it (cuts the kerf couldn't be made up for).
-pub fn plan_noted(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<(Job, Vec<String>), String> {
+pub fn plan_noted(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<(Job, Vec<String>, [f64; 2]), String> {
     plan_holding(doc, machine, images, HELD_MOVES)
 }
 
-fn plan_holding(doc: &Doc, machine: &Machine, images: &ImageStore, hold: usize) -> Result<(Job, Vec<String>), String> {
+fn plan_holding(doc: &Doc, machine: &Machine, images: &ImageStore, hold: usize) -> Result<(Job, Vec<String>, [f64; 2]), String> {
     // part of a design goes where the whole design would put it
     let whole = if doc.left_out.is_empty() || machine.start_from.target().is_none() {
         None
@@ -191,9 +191,9 @@ fn plan_holding(doc: &Doc, machine: &Machine, images: &ImageStore, hold: usize) 
         burned_box(&unplaced(&all, machine, images, hold)?.0)
     };
     let (mut job, notes) = unplaced(doc, machine, images, hold)?;
-    place(&mut job, machine, whole);
+    let moved = place(&mut job, machine, whole);
     keep_on_bed(&mut job, machine);
-    Ok((job, notes))
+    Ok((job, notes, moved))
 }
 
 /// The job where it's drawn on the design, before "Start From" moves it.
@@ -695,9 +695,9 @@ fn burned_box(job: &Job) -> Option<BBox> {
 
 /// Apply "Start From": shift every move so the chosen anchor of the burned
 /// area (`whole`: of the whole design, when the job is only part of it) lands on the head position or the user origin.
-fn place(job: &mut Job, machine: &Machine, whole: Option<BBox>) {
-    let Some((tx, ty)) = machine.start_from.target() else { return };
-    let Some(bb) = whole.or_else(|| burned_box(job)) else { return };
+fn place(job: &mut Job, machine: &Machine, whole: Option<BBox>) -> [f64; 2] {
+    let Some((tx, ty)) = machine.start_from.target() else { return [0.0; 2] };
+    let Some(bb) = whole.or_else(|| burned_box(job)) else { return [0.0; 2] };
     let mut from = machine.start_from;
     if turns_for_rotary(machine) {
         // the job was turned a quarter turn anticlockwise (`turned_for_rotary`), so the corner picked on the design is
@@ -714,6 +714,7 @@ fn place(job: &mut Job, machine: &Machine, whole: Option<BBox>) {
     for sec in &mut job.sections {
         sec.moves.shift(dx, dy);
     }
+    [dx, dy]
 }
 
 // ---------------------------------------------------------------- line mode

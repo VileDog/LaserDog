@@ -27,13 +27,13 @@ type R<T> = Result<T, String>;
 pub const PORT: u16 = 47820;
 const TOOLS: &str = include_str!("../../src/lib/mcpTools.json");
 const PROTOCOLS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
-const INSTRUCTIONS: &str = "PiLight is a laser cutter and engraver app. These tools work on the design open in PiLight; \
+const INSTRUCTIONS: &str = "LaserDog is a laser cutter and engraver app. These tools work on the design open in LaserDog; \
 the user sees every change on the canvas and can undo it. Units are mm. Design coordinates: (0, 0) is the top-left of \
 the work area, x goes right, y goes down (towards the front of the machine). Each layer has a color and its own laser \
 settings and a type (cut = along the outlines, through the material, line = right along the outlines, for marking or scoring, engrave = fill areas, image = pictures); objects belong to one layer. A layer can have sub-layers: more passes over its objects with their own type and \
 settings, run right after it (add_sub_layer; e.g. engrave, then cut round it). \
 Start with get_overview, and check your work with render_design. You can prepare the job and, if the user allows it, \
-move the laser head, but you can never start the laser: when the job is ready, tell the user to check it and press Start in PiLight.";
+move the laser head, but you can never start the laser: when the job is ready, tell the user to check it and press Start in LaserDog.";
 
 /// Assistant tool calls running now (laser commands are checked while it's above 0).
 static BUSY: AtomicUsize = AtomicUsize::new(0);
@@ -50,9 +50,9 @@ fn pending() -> &'static Mutex<HashMap<u64, Sender<R<Value>>>> {
 
 // ------------------------------------------------------------------ the guard
 
-const NO_FIRE: &str = "Starting the laser is blocked while an AI assistant is working in PiLight: only you can start a job. \
+const NO_FIRE: &str = "Starting the laser is blocked while an AI assistant is working in LaserDog: only you can start a job. \
 If you pressed Start yourself, press it again in a moment.";
-const NO_MOTION: &str = "Moving the laser is switched off for assistants (PiLight ▸ Preferences ▸ Assistant).";
+const NO_MOTION: &str = "Moving the laser is switched off for assistants (LaserDog ▸ Preferences ▸ Assistant).";
 
 /// Every laser command passes here (main.rs `send`). While an assistant's tool is running,
 /// nothing that could fire the beam gets through, and movement only if the user allows it.
@@ -146,7 +146,7 @@ fn data_dir() -> Option<PathBuf> {
 }
 
 fn token_path() -> R<PathBuf> {
-    Ok(data_dir().ok_or("Can't find PiLight's settings folder")?.join("mcp-token"))
+    Ok(data_dir().ok_or("Can't find LaserDog's settings folder")?.join("mcp-token"))
 }
 
 /// The secret every request must carry: made once, kept in the app data folder (owner-only).
@@ -198,7 +198,7 @@ pub fn mcp_config(app: AppHandle, enabled: bool, allow_motion: bool) -> McpInfo 
     } else if server.is_none() {
         match load_or_make_token().and_then(|t| {
             *TOKEN.lock().unwrap() = t;
-            TcpListener::bind(("127.0.0.1", PORT)).map_err(|e| format!("Port {PORT} is in use ({e}). Is another PiLight open?"))
+            TcpListener::bind(("127.0.0.1", PORT)).map_err(|e| format!("Port {PORT} is in use ({e}). Is another LaserDog open?"))
         }) {
             Ok(listener) => {
                 let stop = Arc::new(AtomicBool::new(false));
@@ -335,7 +335,7 @@ fn initialize_result(params: &Value) -> Value {
     json!({
         "protocolVersion": version,
         "capabilities": { "tools": { "listChanged": false } },
-        "serverInfo": { "name": "PiLight", "title": "PiLight laser app", "version": env!("CARGO_PKG_VERSION") },
+        "serverInfo": { "name": "LaserDog", "title": "LaserDog laser app", "version": env!("CARGO_PKG_VERSION") },
         "instructions": INSTRUCTIONS,
     })
 }
@@ -358,7 +358,7 @@ fn handle_message(m: Value) -> Option<Value> {
         "tools/call" => Ok(call_tool(params)),
         "resources/list" => Ok(json!({ "resources": [] })),
         "prompts/list" => Ok(json!({ "prompts": [] })),
-        _ => Err((-32601, format!("PiLight doesn't know {method}"))),
+        _ => Err((-32601, format!("LaserDog doesn't know {method}"))),
     };
     Some(match result {
         Ok(r) => json!({"jsonrpc": "2.0", "id": id, "result": r}),
@@ -377,19 +377,19 @@ fn call_tool(params: Value) -> Value {
 }
 
 fn ask_window(params: Value) -> R<Value> {
-    let app = APP.get().ok_or("PiLight isn't ready yet")?;
+    let app = APP.get().ok_or("LaserDog isn't ready yet")?;
     let id = NEXT.fetch_add(1, Ordering::SeqCst);
     let (tx, rx) = channel();
     pending().lock().unwrap().insert(id, tx);
     if let Err(e) = app.emit_to("main", "mcp-call", json!({ "id": id, "params": params })) {
         pending().lock().unwrap().remove(&id);
-        return Err(format!("PiLight's window didn't take the request: {e}"));
+        return Err(format!("LaserDog's window didn't take the request: {e}"));
     }
     match rx.recv_timeout(Duration::from_secs(180)) {
         Ok(r) => r,
         Err(_) => {
             pending().lock().unwrap().remove(&id);
-            Err("PiLight didn't answer in time (is a dialog open in it?).".to_string())
+            Err("LaserDog didn't answer in time (is a dialog open in it?).".to_string())
         }
     }
 }
@@ -438,7 +438,7 @@ pub fn stdio_bridge() -> i32 {
             Err(_) => None,
         };
         let answer = answer.unwrap_or_else(|| {
-            let text = "PiLight isn't open, or assistants are switched off in it (PiLight ▸ Preferences ▸ Assistant). Ask the user to open PiLight and switch them on, then try again.";
+            let text = "LaserDog isn't open, or assistants are switched off in it (LaserDog ▸ Preferences ▸ Assistant). Ask the user to open LaserDog and switch them on, then try again.";
             if method == "tools/call" {
                 json!({"jsonrpc": "2.0", "id": id, "result": {"content": [{"type": "text", "text": text}], "isError": true}})
             } else {

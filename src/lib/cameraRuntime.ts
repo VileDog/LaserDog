@@ -6,6 +6,7 @@ import { api, events, type XtoolPhoto } from "./api";
 import { applyH, bedToImage, distort, invert3, sameShape, undistort, warpToBed, type CameraCalib } from "./camera";
 import { brightness, type BedPicture } from "./findMarks";
 import { X1_TARGET_COUNT, x1CalibAt, x1ModelFromBlobs, type Blob, type DotSeen } from "./xcamAlign";
+import { CAMERA_SIZES, DEFAULT_SIZE, sizeOf, sizesToTry } from "./cameraSizes";
 import type { Pt } from "./types";
 import { getState, inTab, setState, tabLocal, toast } from "./store";
 import { fmtLen } from "./units";
@@ -38,13 +39,12 @@ export async function listCameras(): Promise<{ id: string; label: string }[]> {
   return all.filter((d) => d.kind === "videoinput").map((d, i) => ({ id: d.deviceId, label: d.label || tr("Camera {v}", { v: String(i + 1) }) }));
 }
 
-/** The picture sizes a USB camera can be asked for; smaller ones need less of the USB port. */
-export const CAMERA_SIZES = ["1920x1080", "1280x720", "640x480"] as const;
-let wanted: string = CAMERA_SIZES[0];
+/** the picture size a USB camera is asked for; smaller ones need less of the USB port */
+let wanted = DEFAULT_SIZE;
 export const cameraSize = () => wanted;
 /** Ask for another size from the next opening on (saved with the calibrations). */
 export function setCameraSize(size: string) {
-  if (!(CAMERA_SIZES as readonly string[]).includes(size)) return;
+  if (!CAMERA_SIZES.includes(size)) return;
   wanted = size;
   saveCalibs();
 }
@@ -91,10 +91,9 @@ async function openNow(deviceId: string): Promise<HTMLVideoElement> {
 
 /** The camera's stream: tried again while the camera is still being let go, then at smaller sizes. */
 async function getStream(deviceId: string): Promise<MediaStream> {
-  const sizes = CAMERA_SIZES.slice(Math.max(0, (CAMERA_SIZES as readonly string[]).indexOf(wanted)));
   let last: unknown;
-  for (const size of sizes) {
-    const [w, h] = size.split("x").map(Number);
+  for (const size of sizesToTry(wanted)) {
+    const { w, h } = sizeOf(size);
     for (let attempt = 0; attempt < 4; attempt++) {
       try {
         return await navigator.mediaDevices.getUserMedia({
@@ -115,10 +114,17 @@ async function getStream(deviceId: string): Promise<MediaStream> {
 /** The id of the camera that's open, as the system knows it ("" before the camera has been allowed). */
 export const openDeviceId = () => stream?.getVideoTracks()[0]?.getSettings().deviceId ?? "";
 
+/** The largest picture the open camera can give, and the one it gives now (null: none open, or it doesn't say). */
+export function openCameraSizes(): { max: { w: number; h: number } | null; now: { w: number; h: number } | null } {
+  const caps = stream?.getVideoTracks()[0]?.getCapabilities?.();
+  const w = caps?.width?.max, h = caps?.height?.max;
+  return { max: w && h ? { w, h } : null, now: video?.videoWidth ? { w: video.videoWidth, h: video.videoHeight } : null };
+}
+
 /** What went wrong with opening a camera, in words. */
 export function cameraError(e: unknown): string {
   const name = (e as DOMException)?.name;
-  if (name === "NotAllowedError") return tr("Camera access was refused. Allow PiLight in System Settings → Privacy & Security → Camera, then try again.");
+  if (name === "NotAllowedError") return tr("Camera access was refused. Allow LaserDog in System Settings → Privacy & Security → Camera, then try again.");
   if (name === "NotReadableError" || name === "AbortError") return tr("The camera is there, but it didn't start. Close other programs that use it, plug it straight into the computer (not the laser's USB hub), or choose a smaller picture size.");
   if (name === "NotFoundError" || name === "OverconstrainedError") return tr("The camera isn't available — is it plugged in?");
   return tr("Could not open the camera: {e}", { e: String(e) });
@@ -331,7 +337,7 @@ function alignAndDraw(img: HTMLImageElement): string {
     const hidden = "error" in m ? 0 : X1_TARGET_COUNT - (m.targetsFound ?? 0);
     if ("error" in m) note = `Photo updated, but not re-aligned: ${m.error}`;
     else if (hidden > 0) {
-      note = `Photo updated. ${hidden} of the ${X1_TARGET_COUNT} bed targets ${hidden === 1 ? "is" : "are"} covered, so PiLight kept the saved camera alignment.`;
+      note = `Photo updated. ${hidden} of the ${X1_TARGET_COUNT} bed targets ${hidden === 1 ? "is" : "are"} covered, so LaserDog kept the saved camera alignment.`;
     } else {
       const next = { ...calib, x1: { ...calib.x1, model: m }, rmsMm: m.rmsMm, maxMm: m.maxMm };
       setState((s) => ({ cameraCalibs: { ...s.cameraCalibs, [calib.machineId]: next } }));
@@ -369,7 +375,7 @@ export async function loadCalibs() {
     const raw = await invoke<string>("appdata_load", { name: "camera.json" });
     if (raw.trim()) {
       const v = JSON.parse(raw);
-      if ((CAMERA_SIZES as readonly string[]).includes(v.size)) wanted = v.size;
+      if (CAMERA_SIZES.includes(v.size)) wanted = v.size;
       setState({ cameraCalibs: v.calibs ?? {}, cameraDevice: v.device ?? "" });
     }
   } catch (e) {

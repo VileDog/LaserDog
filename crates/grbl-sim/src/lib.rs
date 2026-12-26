@@ -101,6 +101,8 @@ pub struct Emulator {
     cur_feed: f64,
     cur_power: f64,
     laser_on: bool,
+    /// speed and power in % of the program's (GRBL's overrides)
+    over: [i32; 2],
 }
 
 impl Emulator {
@@ -138,6 +140,7 @@ impl Emulator {
             cur_feed: 0.0,
             cur_power: 0.0,
             laser_on: false,
+            over: [100, 100],
         };
         e.welcome();
         e
@@ -202,6 +205,8 @@ impl Emulator {
                         self.state = State::Idle;
                     }
                 }
+                0x90..=0x94 => self.override_by(0, b - 0x90),
+                0x99..=0x9d => self.override_by(1, b - 0x99),
                 0x80..=0xff => {} // other realtime overrides: accepted, ignored
                 b'\n' => {
                     let line = String::from_utf8_lossy(&self.rx).trim().to_string();
@@ -215,7 +220,16 @@ impl Emulator {
         self.pump_lines();
     }
 
+    /// GRBL's five steps: back to 100%, +10, -10, +1, -1; from 10 to 200%.
+    fn override_by(&mut self, which: usize, step: u8) {
+        self.over[which] = match step {
+            0 => 100,
+            s => (self.over[which] + [10, -10, 1, -1][s as usize - 1]).clamp(10, 200),
+        };
+    }
+
     fn soft_reset(&mut self) {
+        self.over = [100, 100];
         let moving = !self.blocks.is_empty() && self.state != State::Idle;
         self.blocks.clear();
         self.lines.clear();
@@ -243,12 +257,13 @@ impl Emulator {
         let free = PLANNER_BLOCKS.saturating_sub(self.blocks.len());
         let rx_free = RX_BUFFER.saturating_sub(self.rx.len() + self.lines.iter().map(|l| l.len() + 1).sum::<usize>());
         let s = format!(
-            "<{}|MPos:{:.3},{:.3},{:.3}|Bf:{},{}|FS:{:.0},{:.0}|WCO:{:.3},{:.3},{:.3}>\r\n",
+            "<{}|MPos:{:.3},{:.3},{:.3}|Bf:{},{}|FS:{:.0},{:.0}|WCO:{:.3},{:.3},{:.3}|Ov:{},100,{}>\r\n",
             self.state.label(),
             self.pos[0], self.pos[1], self.pos[2],
             free, rx_free,
             self.cur_feed, self.cur_power * self.set(30),
             self.wco[0], self.wco[1], self.wco[2],
+            self.over[0], self.over[1],
         );
         self.out.push_str(&s);
     }
@@ -556,7 +571,9 @@ impl Emulator {
                         self.progress = 0.0;
                     }
                 }
-                Block::Line { to, feed, power, laser, .. } => {
+                Block::Line { to, feed, power, laser, jog } => {
+                    let feed = if jog { feed } else { (feed * self.over[0] as f64 / 100.0).min(self.set(110)) };
+                    let power = (power * self.over[1] as f64 / 100.0).min(1.0);
                     if self.progress == 0.0 {
                         self.seg_start = self.pos;
                     }
@@ -734,6 +751,58 @@ mod tests {
         }
         // M205 / M110 parameters must not have moved the head
         assert!(run(&mut e, "?").contains("MPos:0.000,0.000,0.000"));
+    }
+
+    /// a held arrow: short jogs one after the other, ended by a jog cancel (PiLight#178)
+    #[test]
+    fn manual_fire_jogs_inherit_power_until_switched_off() {
+        let mut e = Emulator::new(100.0, 100.0, 6000.0);
+        e.take_output();
+        let step = "$J=G91 G21 X2.000 Y0.000 F600\n";
+        run(&mut e, "M3 S0\nG1 F100 S10\n");
+        run(&mut e, step);
+        e.tick(0.5);
+        let burns = e.take_burns();
+        assert!(!burns.is_empty());
+        assert!(burns.iter().all(|b| (b.power - 0.01).abs() < 1e-6));
+        run(&mut e, "S0\nG0\nM5\n");
+        run(&mut e, step);
+        e.tick(0.5);
+        assert!(e.take_burns().is_empty());
+    }
+
+    #[test]
+    fn a_held_jog_stops_at_the_cancel() {
+        let mut e = Emulator::new(100.0, 100.0, 6000.0);
+        e.take_output();
+        run(&mut e, "$J=G91 G21 X5.000 Y0.000 F3000\n$J=G91 G21 X5.000 Y0.000 F3000\n$J=G91 G21 X5.000 Y0.000 F3000\n");
+        e.tick(0.15); // 7.5 mm at 50 mm/s
+        e.feed(&[0x85]);
+        e.tick(1.0);
+        assert!(run(&mut e, "?").contains("<Idle|MPos:7.500,"), "it stops there");
+        assert_eq!(run(&mut e, "$J=G91 G21 X-5.000 Y0.000 F3000\n"), "ok\r\n", "and moves again");
+    }
+
+    /// speed and power changed while a job runs (PiLight#163)
+    #[test]
+    fn overrides_change_the_running_job() {
+        let mut e = Emulator::new(100.0, 100.0, 6000.0);
+        e.take_output();
+        run(&mut e, "M3 S500\nG1 X100 F600\n");
+        e.tick(1.0);
+        assert!(run(&mut e, "?").contains("Ov:100,100,100"));
+        e.feed(&[0x91, 0x91, 0x9b]);
+        assert!(run(&mut e, "?").contains("Ov:120,100,90"));
+        e.tick(1.0); // 10 mm, then 12
+        assert!(run(&mut e, "?").contains("MPos:22.000,"));
+        let b = e.take_burns();
+        assert!((b[0].power - 0.5).abs() < 1e-6 && (b.last().unwrap().power - 0.45).abs() < 1e-6);
+        // never below 10%, nor above 200% or the laser's full power
+        e.feed(&[0x92; 30]);
+        e.feed(&[0x9a; 30]);
+        assert!(run(&mut e, "?").contains("Ov:10,100,200"));
+        e.feed(&[0x90, 0x99]);
+        assert!(run(&mut e, "?").contains("Ov:100,100,100"));
     }
 
     #[test]

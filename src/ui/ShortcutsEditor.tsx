@@ -90,7 +90,7 @@ export function ShortcutsEditor() {
     setNote(null);
   };
   const exportKeys = async () => {
-    const path = await saveFile({ defaultPath: "PiLight shortcuts.json", filters: [{ name: t("Keyboard shortcuts"), extensions: ["json"] }] });
+    const path = await saveFile({ defaultPath: "LaserDog shortcuts.json", filters: [{ name: t("Keyboard shortcuts"), extensions: ["json"] }] });
     if (!path) return;
     await api.writeText(path, JSON.stringify({ pilightShortcuts: 1, style: lightburnKeys ? "lightburn" : "pilight", keys: tidy(draft, defaults) }, null, 2))
       .then(() => toast(t("Shortcuts saved.")))
@@ -101,7 +101,7 @@ export function ShortcutsEditor() {
     if (typeof path !== "string") return;
     try {
       const f = JSON.parse(await api.readText(path));
-      if (!f || typeof f.keys !== "object" || Array.isArray(f.keys)) throw new Error(t("That isn't a PiLight shortcuts file."));
+      if (!f || typeof f.keys !== "object" || Array.isArray(f.keys)) throw new Error(t("That isn't a LaserDog shortcuts file."));
       setDraft(Object.fromEntries(Object.entries(f.keys as Record<string, unknown>).filter(([, v]) => typeof v === "string")) as Record<string, string>);
       toast(t("Shortcuts loaded. Press OK to keep them."));
     } catch (e) {
@@ -153,7 +153,7 @@ export function ShortcutsEditor() {
           {mac
             ? t("Keys with ⌘, ⌃ or ⌥ work everywhere. A single key or ⇧ + key works on the design only, so it never gets in the way of typing.")
             : t("Keys with Ctrl or Alt work everywhere. A single key or Shift + key works on the design only, so it never gets in the way of typing.")}
-          {" "}{lightburnKeys ? t("Starting from LightBurn's keys (Preferences ▸ General).") : t("Starting from PiLight's keys (Preferences ▸ General).")}
+          {" "}{lightburnKeys ? t("Starting from LightBurn's keys (Preferences ▸ General).") : t("Starting from LaserDog's keys (Preferences ▸ General).")}
         </div>
         <div className="row sc-foot">
           <button className="btn" onClick={() => { setDraft({}); setNote(null); }}>{t("Reset All")}</button>

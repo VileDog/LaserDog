@@ -1,4 +1,4 @@
-// The Discord button at the right end of the top toolbar row: opens PiLight's community server in the browser.
+// The Discord button at the right end of the top toolbar row: opens LaserDog's welcome and rules channel.
 import { t } from "../lib/i18n";
 import { openDiscord } from "../lib/actions/help";
 
@@ -8,7 +8,7 @@ const MARK =
 
 export function DiscordButton() {
   return (
-    <button className="discord-btn" title={t("Questions, tips and things people made, on PiLight's Discord")} onClick={() => void openDiscord()}>
+    <button className="discord-btn" title={t("Open the LaserDog Discord welcome and rules channel")} onClick={() => void openDiscord()}>
       <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d={MARK} /></svg>{t("Discord")}</button>
   );
 }

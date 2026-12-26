@@ -50,7 +50,7 @@ export async function unzip(bytes: Uint8Array): Promise<Map<string, Uint8Array>>
     const data = bytes.subarray(start, start + size);
     if (method === 0) files.set(name, data);
     else if (method === 8) files.set(name, await inflate(data));
-    else throw new Error(t("“{name}” uses a compression PiLight can't read", { name: String(name) }));
+    else throw new Error(t("“{name}” uses a compression LaserDog can't read", { name: String(name) }));
   }
   return files;
 }

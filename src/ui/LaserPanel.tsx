@@ -30,7 +30,8 @@ import { capsFor, linkCaps, rotaryRefused, holdsRedDot } from "../lib/caps";
 import { ownDriver } from "../lib/pidev/drivers";
 import { cancelSeries, hasVariableText } from "../lib/actions";
 import { MaterialHeightBox } from "./HeightBox";
-import { JogSteps } from "./JogPad";
+import { Arrow, JogSteps } from "./JogPad";
+import { overrideJob, stopHoldJog } from "../lib/actions";
 import { describe } from "../lib/series";
 import { useKeyTip } from "./keyTip";
 import { t } from "../lib/i18n";
@@ -251,7 +252,7 @@ export function LaserPane() {
               onClick={async () => {
                 if (!machine) return;
                 const sure = await ask(
-                  t("Are you sure you want to remove “{name}” from your lasers?\n\nYou can add it again with the + button. PiLight then offers its calibration, rotary settings and macros back. Its material library settings are kept.", { name: machine.name }),
+                  t("Are you sure you want to remove “{name}” from your lasers?\n\nYou can add it again with the + button. LaserDog then offers its calibration, rotary settings and macros back. Its material library settings are kept.", { name: machine.name }),
                   { title: t("Remove laser"), kind: "warning", okLabel: t("Remove"), cancelLabel: t("Cancel") },
                 );
                 if (sure) {
@@ -283,11 +284,11 @@ export function LaserPane() {
           <>
             <div className="muted-text">
               {ownJobFile(machine)
-                ? t("PiLight saves each job as the device's own file. Copy it to a USB stick and start it at the device's panel.")
+                ? t("LaserDog saves each job as the device's own file. Copy it to a USB stick and start it at the device's panel.")
                 : isBlade(machine) && machine?.blade?.format !== "gcode"
-                ? t("PiLight saves each job as an HPGL file (.plt). Send it with the cutter's own program, or copy it to the cutter.")
+                ? t("LaserDog saves each job as an HPGL file (.plt). Send it with the cutter's own program, or copy it to the cutter.")
                 : isCutter(machine)
-                ? t("PiLight saves each job as a G-code file. Run it with the program you use for this device.")
+                ? t("LaserDog saves each job as a G-code file. Run it with the program you use for this device.")
                 : machine?.maker
                 ? t("This device takes jobs as a G-code file (send it with {maker}'s app, or copy it to the device's card or USB stick). The manufacturer's start and end code are added for you.", { maker: machine.maker })
                 : t("This device takes jobs as a G-code file (send it with the manufacturer's app, or copy it to the device's card). The manufacturer's start and end code are added for you.")}
@@ -319,6 +320,8 @@ export function MovePane() {
   const fireAvailable = useStore(canFire);
   const session = useStore(s => s.session);
   const firing = useManualFire(session);
+  const [keepFire, setKeepFire] = useState(false);
+  useEffect(() => { setKeepFire(false); }, [session]);
   useEffect(() => () => { void stopManualFire(session).catch(e => toast(String(e), "error")); }, [session]);
   const units = useStore((s) => s.units);
   const status = useStore((s) => s.status);
@@ -370,8 +373,8 @@ export function MovePane() {
             <Num label="Y" unit="mm" pick="move.position" value={targetY} min={0} max={machine.bedH} step={1} spin={false} onChange={setTargetY} />
             <button
               className="btn small"
-              disabled={!connected || !hasPos || positionBusy || status?.state !== "Idle" || firing || targetX < 0 || targetY < 0 || targetX > machine.bedW || targetY > machine.bedH}
-              onClick={() => moveHeadToPosition(targetX, targetY)}
+              disabled={!connected || !hasPos || positionBusy || status?.state !== "Idle" || targetX < 0 || targetY < 0 || targetX > machine.bedW || targetY > machine.bedH}
+              onClick={() => moveHeadToPosition(targetX, targetY, keepFire)}
             >
               {t("Go to position")}
             </button>
@@ -380,13 +383,13 @@ export function MovePane() {
         <div className="jog">
           <div className="jog-pad">
             <span />
-            <button disabled={!connected} onClick={() => jog(0, -1, step, jogFeed)}>▲</button>
+            <Arrow dx={0} dy={-1} step={step} feed={jogFeed} disabled={!connected || positionBusy} keepFire={keepFire && !rotary}>▲</Arrow>
             <span />
-            <button disabled={!connected} onClick={() => jog(-1, 0, step, jogFeed)}>◀</button>
+            <Arrow dx={-1} dy={0} step={step} feed={jogFeed} disabled={!connected || positionBusy} keepFire={keepFire && !rotary}>◀</Arrow>
             <button className="jog-home" disabled={!homeAvailable} onClick={home} title={t("Home")} aria-label={t("Home")}><MenuIcon id="laser.home" size={18} /></button>
-            <button disabled={!connected} onClick={() => jog(1, 0, step, jogFeed)}>▶</button>
+            <Arrow dx={1} dy={0} step={step} feed={jogFeed} disabled={!connected || positionBusy} keepFire={keepFire && !rotary}>▶</Arrow>
             <span />
-            <button disabled={!connected} onClick={() => jog(0, 1, step, jogFeed)}>▼</button>
+            <Arrow dx={0} dy={1} step={step} feed={jogFeed} disabled={!connected || positionBusy} keepFire={keepFire && !rotary}>▼</Arrow>
             <span />
           </div>
           {rotary && (
@@ -400,12 +403,29 @@ export function MovePane() {
         </div>
       </Section>
       {machine && isGrbl(machine) && !galvo && (
-        <Section>
-          <Num label={t("Fire power")} unit="%" value={firePower(machine)} min={0.1} max={FIRE_POWER_MAX} step={0.1} disabled={firing}
-            onChange={(firePower) => patchMachine({ firePower })} />
-          <button className={`btn wide${firing ? " on" : ""}`} disabled={!firing && !fireAvailable} aria-pressed={firing}
-            onClick={() => void toggleFire()}>{t("Fire")}</button>
-          <div className="muted-text">{t("Fire keeps the beam on at the current position. It can burn the material.")}</div>
+        <Section className="fire-controls">
+          <div className="fire-row">
+            <Num label={t("Fire power")} unit="%" value={firePower(machine)} min={0.1} max={FIRE_POWER_MAX} step={0.1} disabled={firing}
+              onChange={(firePower) => patchMachine({ firePower })} />
+            <button className={`btn small${firing ? " on" : ""}`} disabled={!firing && !fireAvailable} aria-pressed={firing}
+              title={t("Fire keeps the beam on at the current position. It can burn the material.")}
+              onClick={() => { if (firing) setKeepFire(false); void toggleFire(); }}>{t("Fire")}</button>
+            {!rotary && <label className="toggle" title={t("Keep laser on")}>
+              <input type="checkbox" checked={keepFire} onChange={(e) => {
+                setKeepFire(e.target.checked);
+                if (!e.target.checked && firing) {
+                  stopHoldJog();
+                  void stopManualFire(session).catch((e) => toast(String(e), "error"));
+                }
+              }} />
+              <span>{t("Keep laser on")}</span>
+            </label>}
+          </div>
+          <div className="warning" role="status">
+            {keepFire && !rotary
+              ? t("With Fire active, XY arrows and Go to position can burn a line.")
+              : t("Fire keeps the beam on at the current position. It can burn the material.")}
+          </div>
         </Section>
       )}
       </fieldset>
@@ -420,6 +440,26 @@ const OutlineIcon = () => (
     <path d="M8 3h4l5.5 14h-4l-1.2-3.2H7.7L6.5 17h-4z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
   </svg>
 );
+
+function WhileRunning() {
+  const show = useStore((s) => s.connected && !!s.progress?.running && !s.framing);
+  const over = useStore((s) => s.status?.overrides);
+  if (!show || !over) return null;
+  const row = (what: "speed" | "power", name: string, pct: number) => (
+    <div className="override">
+      <span className="field-label">{name}</span>
+      <button className="btn small" disabled={pct <= 10} onClick={() => overrideJob(what, "down")} aria-label={t("{name}: 10% less", { name })}>−</button>
+      <button className="btn small pct" disabled={pct === 100} onClick={() => overrideJob(what, "reset")} title={t("Back to 100%")}>{pct}%</button>
+      <button className="btn small" disabled={pct >= 200} onClick={() => overrideJob(what, "up")} aria-label={t("{name}: 10% more", { name })}>+</button>
+    </div>
+  );
+  return (
+    <div className="overrides" title={t("Changes the job that's running, in % of each layer's own setting. The layers keep their settings, and the next job starts at 100%.")}>
+      {row("speed", t("Speed"), over[0])}
+      {row("power", t("Power"), over[1])}
+    </div>
+  );
+}
 
 export function JobPane() {
   const machine = useStore((s) => s.machine);
@@ -466,9 +506,6 @@ export function JobPane() {
         )}
         {!toFile && <div className="job-buttons">
           <div className="job-frame-controls">
-            <button className="btn job-home-btn" disabled={!homeAvailable} onClick={home} title={t("Home")} aria-label={t("Home")}>
-              <MenuIcon id="laser.home" size={18} />
-            </button>
             <span className="frame-split">
               {/* outline / box choice on the left of Frame (the user, 2026-12-04) */}
               <button
@@ -483,7 +520,7 @@ export function JobPane() {
                 className={`btn${framing ? " on" : ""}`}
                 disabled={!connected || noFrame || (running && !framing)}
                 onClick={framing ? stopLaser : () => frameJob()}
-                title={noFrame ? t("PiLight can't frame on this laser yet. Take a photo to see where the job goes.") : framing ? t("Stop framing") : frameMode === "outline" ? t("Trace the outer edge of each shape that burns") : t("Trace the job's bounding box")}
+                title={noFrame ? t("LaserDog can't frame on this laser yet. Take a photo to see where the job goes.") : framing ? t("Stop framing") : frameMode === "outline" ? t("Trace the outer edge of each shape that burns") : t("Trace the job's bounding box")}
               >
                 {framing ? t("Framing…") : t("Frame")}
               </button>
@@ -504,13 +541,17 @@ export function JobPane() {
           ) : buttonResumes ? (
             <button className="btn" disabled={!running || held} onClick={() => void api.realtime(getState().session, 0x21)} title={held ? t("Press the button on the laser to carry on (lid closed)") : t("Pause the job; carry on with the laser's button")}>{held ? t("Paused") : t("Pause")}</button>
           ) : noPause ? (
-            <button className="btn" disabled title={t("PiLight can't pause this laser. Use Stop.")}>{t("Pause")}</button>
+            <button className="btn" disabled title={t("LaserDog can't pause this laser. Use Stop.")}>{t("Pause")}</button>
           ) : (
             <button className="btn" disabled={!running} onClick={pauseResume}>{paused ? t("Resume") : t("Pause")}</button>
           )}
           {!onLaser && <button className="btn danger" disabled={!connected} onClick={stopLaser}>{t("Stop")}</button>}
         </div>}
-        {!toFile && onLaser && <div className="muted-text">{t("This laser pauses and carries on with its own button. PiLight can't stop or pause it.")}</div>}
+        {!toFile && <WhileRunning />}
+        {!toFile && <button className="btn job-home-btn job-home-row" disabled={!homeAvailable} onClick={home} title={t("Home")} aria-label={t("Home")}>
+          <MenuIcon id="laser.home" size={18} />
+        </button>}
+        {!toFile && onLaser && <div className="muted-text">{t("This laser pauses and carries on with its own button. LaserDog can't stop or pause it.")}</div>}
         {/* the row under Start: Focus (auto focus lasers) and the camera; the four-column row above stays Frame, Start,
             Pause, Stop (the user, 2026-12-08: Focus wedged in there looked messy) */}
         {!toFile && (
@@ -544,7 +585,7 @@ export function RotaryPane() {
   if (machine && ((machine.motion === "gantry" && caps.noRotary) || refused))
     return (
       <div className="muted-text pane-note">
-        {caps.noRotary ? t("PiLight can't turn a rotary on this laser yet.") : t("PiLight can't turn a rotary over this connection yet. Connect with USB to use it.")}
+        {caps.noRotary ? t("LaserDog can't turn a rotary on this laser yet.") : t("LaserDog can't turn a rotary over this connection yet. Connect with USB to use it.")}
         {machine.rotary?.enabled && (
           <p><button className="btn small" onClick={() => patchMachine({ rotary: { ...machine.rotary, enabled: false } })}>{t("Turn Rotary off")}</button></p>
         )}

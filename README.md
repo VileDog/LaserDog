@@ -7,8 +7,8 @@
 <p align="center"><strong>Open-source desktop software for laser design and contour editing</strong></p>
 
 <p align="center">
-  <a href="https://github.com/VileDog/LaserDog/releases/tag/LaserDog-v0.6.0"><strong>Release 0.6.0</strong></a> ·
-  <a href="https://github.com/VileDog/LaserDog/releases/download/LaserDog-v0.6.0/LaserDog_0.6.0_x64-setup.exe"><strong>Download for Windows x64</strong></a> ·
+  <a href="https://github.com/VileDog/LaserDog/releases/tag/LaserDog-v0.7.0"><strong>Release 0.7.0</strong></a> ·
+  <a href="https://github.com/VileDog/LaserDog/releases/download/LaserDog-v0.7.0/LaserDog_0.7.0_x64-setup.exe"><strong>Download for Windows x64</strong></a> ·
   <a href="#build-from-source">Build from source</a>
 </p>
 
@@ -21,8 +21,10 @@ LaserDog is developed by VileDog Labs and builds on [PiLight](https://github.com
 - Import SVG, PDF, DXF and LightBurn projects, including multi-page projects.
 - Organize artwork into layers and configure a metric grid and display units.
 - Create material tests and work with supported laser devices.
+- Generate rectangular, hexagonal and kerf-bent curved boxes in Box Maker.
 - Align printed work with a camera-assisted Print & Cut workflow, and prepare Norton White Tile image engravings.
-- Use the Ukrainian interface and the new galvo Red Dot control.
+- Use Ukrainian, Czech and Polish interface languages, with flag icons in the language menu. Czech and Polish translations are in progress; untranslated text remains in English.
+- Open LaserDog's Discord welcome channel, Buy Me a Coffee page and GitHub repository from the app.
 
 ## How LaserDog differs from PiLight
 
@@ -43,7 +45,7 @@ Some improvements also exist in newer PiLight versions. LaserDog selectively ada
 
 ## Windows installation
 
-Download the [Windows x64 NSIS installer for 0.6.0](https://github.com/VileDog/LaserDog/releases/download/LaserDog-v0.6.0/LaserDog_0.6.0_x64-setup.exe) or visit [all releases](https://github.com/VileDog/LaserDog/releases). The installer may be unsigned, so Windows may display a publisher warning.
+Download the [Windows x64 installer for 0.7.0](https://github.com/VileDog/LaserDog/releases/download/LaserDog-v0.7.0/LaserDog_0.7.0_x64-setup.exe) or visit [all releases](https://github.com/VileDog/LaserDog/releases). Run `LaserDog_0.7.0_x64-setup.exe` to install LaserDog. Windows may display a publisher warning for unsigned builds.
 
 Check your device configuration and use a small, supervised test before running a new project. Hardware support varies by device.
 
@@ -61,6 +63,8 @@ The installer is written to `target/release/bundle/nsis/`. For development, run 
 
 ## Project information
 
+- [Release notes for 0.7.0](docs/releases/0.7.0.md)
+- [Release notes for 0.6.1](docs/releases/0.6.1.md)
 - [Release notes for 0.6.0](docs/releases/0.6.0.md)
 - [Release notes for 0.5.0](docs/releases/0.5.0.md)
 - [Development and upstream notes](FORK.md)

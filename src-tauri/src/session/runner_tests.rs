@@ -87,6 +87,39 @@ fn the_virtual_laser_homes() {
     t.join().unwrap();
 }
 
+/// Speed and power changed during a job are told to the app, and the next job starts at 100% again (PiLight#163). A held
+/// arrow's jogs show in the Console once (PiLight#178).
+#[test]
+fn overrides_last_one_job_and_held_jogs_show_once() {
+    let app = tauri::test::mock_app();
+    let h = app.handle().clone();
+    let log = record(&h, &["laser-console", "laser-status", "laser-progress"]);
+    let machine: Machine = serde_json::from_str(r#"{"bedW":100,"bedH":100,"maxRate":6000}"#).unwrap();
+    let speed = Arc::new(AtomicU64::new(1.0f64.to_bits()));
+    let link: Box<dyn Link> = Box::new(crate::link::VirtualLink::new(100.0, 100.0, 6000.0, speed, Box::new(|_| {})));
+    let (tx, rx) = channel();
+    let h2 = h.clone();
+    let t = std::thread::spawn(move || run_grbl(h2, link, machine, rx, Flow::grbl()));
+    for _ in 0..4 {
+        tx.send(Cmd::Line("$J=G91 G21 X2.000 Y0.000 F1200".into())).unwrap();
+    }
+    assert!(wait_for(&log, |ev| ev.iter().any(|(n, p)| n == "laser-status" && p.contains("\"Jog\""))));
+    assert!(wait_for(&log, |ev| ev.last().is_some_and(|(n, p)| n == "laser-status" && p.contains("\"Idle\"") && p.contains("\"mx\":8"))), "all four ran");
+    assert_eq!(log.lock().unwrap().iter().filter(|(n, p)| n == "laser-console" && p.contains("$J=")).count(), 1);
+    let last = |ev: &[(String, String)], o: &str| ev.iter().rev().find(|(n, _)| n == "laser-status").is_some_and(|(_, p)| p.contains(o));
+    tx.send(Cmd::Job(vec!["G90".into(), "M3 S50".into(), "G1 X20 F1200".into()])).unwrap();
+    assert!(wait_for(&log, |ev| last(ev, "\"Run\"")));
+    tx.send(Cmd::Realtime(0x91)).unwrap();
+    tx.send(Cmd::Realtime(0x9b)).unwrap();
+    assert!(wait_for(&log, |ev| last(ev, "\"overrides\":[110,90]")));
+    assert!(wait_for(&log, |ev| console_has(ev, "Job complete")));
+    assert!(last(&log.lock().unwrap(), "\"overrides\":[110,90]"), "the laser keeps them until then");
+    tx.send(Cmd::Job(vec!["G1 X40 F1200".into()])).unwrap();
+    assert!(wait_for(&log, |ev| last(ev, "\"overrides\":[100,100]") && last(ev, "\"Run\"")));
+    tx.send(Cmd::Disconnect).unwrap();
+    t.join().unwrap();
+}
+
 #[test]
 fn stop_on_the_virtual_laser_ends_the_job() {
     let app = tauri::test::mock_app();
@@ -345,6 +378,8 @@ impl Link for Scripted {
         let n = s.len().min(buf.len());
         buf[..n].copy_from_slice(&s[..n]);
         s.drain(..n);
+        // let go first: sleeping with it, an idle Linux machine kept the test from ever saying anything
+        drop(s);
         if n == 0 {
             std::thread::sleep(Duration::from_millis(2));
         }

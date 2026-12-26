@@ -2,6 +2,7 @@
 // variables below. Built-in themes live here; your own are JSON files in the
 // app's "themes" folder (see docs/THEMES.md). Missing colors fall back to the
 // theme named in "base".
+import { applyUiScale, isUiScale, keepUiScale, lastUiScale, UI_SCALES } from "./uiScale";
 import { useSyncExternalStore } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
@@ -37,8 +38,8 @@ export const THEME_VARS: [string, string][] = [
   ["shadow", "Drop shadows under pop-ups and dialogs; use rgba()"],
   ["scrim", "Dimming behind a dialog; use rgba()"],
   ["console-text", "Replies from the machine in the console"],
-  ["brand-pi", "The “Pi” of the PiLight word mark"],
-  ["brand-light", "The “Light” of the PiLight word mark"],
+  ["brand-pi", "The “Laser” of the LaserDog word mark"],
+  ["brand-light", "The “Dog” of the LaserDog word mark"],
   ["brand-outline", "Outline round “Light”: a width and color such as 0.7px #000, or 0 transparent"],
 ];
 
@@ -52,6 +53,8 @@ export interface Theme {
   source?: string;
   /** an icon set to switch to with this theme (a folder in the icons folder), if it names one */
   icons?: string;
+  /** size of the text and everything else PiLight draws, in % (uiScale.ts); 100 when it doesn't say */
+  size?: number;
 }
 
 /** The "Pi" of the PiLight word mark: the app icon's blue (its tile, app-icon.svg), the same in every built-in
@@ -88,6 +91,34 @@ export const BUILTIN_THEMES: Theme[] = [
       "canvas-bg": "#080808", bed: "#141516", grid: "#1c1e1f", "grid-major": "#2e3335", "canvas-ink": "#ffffff",
       overlay: "rgba(13, 13, 13, 0.88)", shadow: "rgba(0, 0, 0, 0.55)", scrim: "rgba(0, 0, 0, 0.6)",
       "console-text": "#c9cfd2", "brand-pi": ICON_BLUE_ON_DARK, "brand-light": "#ffd97d", "brand-outline": "0 transparent",
+    },
+  },
+  {
+    id: "laserdog",
+    name: "LiserDog light",
+    dark: false,
+    colors: {
+      bg: "#f5f6f8", panel: "#ffffff", "panel-2": "#edf0f3", line: "#cfd5dc", inset: "#f1f3f5", well: "#e6e9ed",
+      text: "#20242b", muted: "#586270", accent: "#b41f32", "accent-2": "#ab5a08", laser: "#e54417",
+      go: "#16734e", "go-bg": "#14734d", danger: "#c5202c", "danger-bg": "#ba202d", "on-strong": "#ffffff", star: "#ce8409", air: "#1671b4",
+      sel: "#b42032", "sel-line": "#94182b", "sel-text": "#ffffff",
+      "canvas-bg": "#dfe3e8", bed: "#ffffff", grid: "#edf0f3", "grid-major": "#cbd2da", "canvas-ink": "#171b22",
+      overlay: "rgba(255, 255, 255, 0.94)", shadow: "rgba(25, 30, 40, 0.18)", scrim: "rgba(22, 27, 35, 0.38)",
+      "console-text": "#303c4c", "brand-pi": "#cc252c", "brand-light": "#20242b", "brand-outline": "0 transparent",
+    },
+  },
+  {
+    id: "laserdog-dark",
+    name: "LiserDog dark",
+    dark: true,
+    colors: {
+      bg: "#181b21", panel: "#22262e", "panel-2": "#2d333d", line: "#414954", inset: "#191c22", well: "#15181d",
+      text: "#f1f3f6", muted: "#adb7c5", accent: "#ff8085", "accent-2": "#ffc367", laser: "#ff743e",
+      go: "#50d49f", "go-bg": "#146847", danger: "#ff8486", "danger-bg": "#aa2636", "on-strong": "#ffffff", star: "#ffbe50", air: "#70c6ff",
+      sel: "#ad2639", "sel-line": "#ff8085", "sel-text": "#ffffff",
+      "canvas-bg": "#101217", bed: "#1d2128", grid: "#292e37", "grid-major": "#424a56", "canvas-ink": "#ffffff",
+      overlay: "rgba(29, 33, 40, 0.94)", shadow: "rgba(0, 0, 0, 0.45)", scrim: "rgba(0, 0, 0, 0.60)",
+      "console-text": "#c7d6e5", "brand-pi": "#ff656b", "brand-light": "#f1f3f6", "brand-outline": "0 transparent",
     },
   },
   {
@@ -188,7 +219,7 @@ const PALETTES: Palette[] = [
 ];
 BUILTIN_THEMES.push(...PALETTES.flatMap(familyThemes));
 
-export const DEFAULT_THEME = "drafting-paper"; // the user, 2026-12-15 (was Anodized Blue, before that PiLight)
+export const DEFAULT_THEME = "laserdog";
 /** Pseudo-theme: Slate in light mode, Slate Dark in dark mode. "system:<light>|<dark>" does the same for any two. */
 export const SYSTEM_THEME = "system";
 const SYS = "system:";
@@ -208,6 +239,7 @@ export const prefTheme = (p: { theme: string; themeSystem: boolean }) => {
 // ---------------------------------------------------------------- custom themes
 
 let custom: Theme[] = [];
+let customRead = false;
 let problems: string[] = [];
 const subs = new Set<() => void>();
 let seq = 0;
@@ -241,6 +273,7 @@ export function parseThemeFile(file: string, json: string): Theme | string {
     else if (typeof v !== "string" || !COLOR_OK(v)) bad.push(`"${k0}": ${JSON.stringify(v)} isn't a color`);
     else colors[k] = v;
   }
+  if (raw.size !== undefined && !isUiScale(raw.size)) bad.push(`"size": ${JSON.stringify(raw.size)} isn't one of ${UI_SCALES.join(", ")}`);
   if (bad.length) return `${file}: ${bad.join("; ")}`;
   return {
     id: `custom:${file}`,
@@ -249,6 +282,7 @@ export function parseThemeFile(file: string, json: string): Theme | string {
     colors,
     source: file,
     icons: typeof raw.icons === "string" && raw.icons.trim() ? raw.icons.trim() : undefined,
+    size: isUiScale(raw.size) && raw.size !== 100 ? raw.size : undefined,
   };
 }
 
@@ -262,6 +296,7 @@ export async function loadCustomThemes() {
   } catch {
     custom = [];
   }
+  customRead = true;
   emit();
 }
 
@@ -294,7 +329,9 @@ export function applyTheme(id: string, bed: BedShade = shade) {
   current = id;
   shade = bed;
   const th = resolveTheme(id);
-  paint(shade === "theme" ? th : { ...th, colors: { ...th.colors, ...BED_SHADES[shade] } });
+  const size = id.startsWith("custom:") && !customRead ? lastUiScale() : th.size ?? 100;
+  keepUiScale(size);
+  paint(shade === "theme" ? th : { ...th, colors: { ...th.colors, ...BED_SHADES[shade] } }, size);
 }
 
 /** Show a theme that isn't saved yet (the theme editor's live preview). */
@@ -343,7 +380,8 @@ export function onCanvas(colors: Record<string, string>): Record<"on-canvas" | "
   };
 }
 
-function paint(t: Theme) {
+function paint(t: Theme, size = t.size ?? 100) {
+  applyUiScale(size);
   const root = document.documentElement.style;
   for (const [k] of THEME_VARS) root.setProperty(`--${k}`, t.colors[k] ?? PILIGHT.colors[k]);
   for (const [k, v] of Object.entries(onCanvas(t.colors))) root.setProperty(`--${k}`, v);
@@ -360,7 +398,7 @@ if (typeof window !== "undefined")
 
 /** A theme as a file people can start from (every color written out). */
 export function themeFileJson(t: Theme, name = `${t.name} (my copy)`): string {
-  return JSON.stringify({ name, base: BUILTIN_THEMES.some((b) => b.id === t.id) ? t.id : undefined, dark: t.dark, icons: t.icons, colors: t.colors }, null, 2) + "\n";
+  return JSON.stringify({ name, base: BUILTIN_THEMES.some((b) => b.id === t.id) ? t.id : undefined, dark: t.dark, icons: t.icons, size: t.size, colors: t.colors }, null, 2) + "\n";
 }
 
 /** Read a CSS color variable (for canvases). */

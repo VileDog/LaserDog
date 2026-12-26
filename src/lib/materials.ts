@@ -30,7 +30,3 @@ export const MATERIALS: MaterialPreset[] = [
   // uv
   { name: "Plastic / glass — UV mark", kinds: ["uv"], settings: { mode: "fill", speed: 1000, powerMax: 60, interval: 0.02, frequencyKhz: 40 } },
 ];
-
-export const LAYER_COLORS = [
-  "#ff3d1a", "#2f80ff", "#22c55e", "#e5b225", "#d946ef", "#06b6d4", "#f97316", "#a3e635", "#ec4899", "#8b5cf6",
-];

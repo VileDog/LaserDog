@@ -82,7 +82,7 @@ export function PreferencesDialog() {
     if (next.mcpEnabled !== old.mcpEnabled || next.mcpAllowMotion !== old.mcpAllowMotion) {
       applyMcpPrefs().then((info) => {
         if (info?.error && next.mcpEnabled) toast(t("Assistant connection: {error}", { error: String(info.error) }), "error");
-        else if (next.mcpEnabled !== old.mcpEnabled) toast(next.mcpEnabled ? t("Assistants can now work in PiLight.") : t("Assistants are switched off."));
+        else if (next.mcpEnabled !== old.mcpEnabled) toast(next.mcpEnabled ? t("Assistants can now work in LaserDog.") : t("Assistants are switched off."));
       });
     }
   };
@@ -96,7 +96,7 @@ export function PreferencesDialog() {
     resetToolbars();
     resetLayout();
     invoke("reset_main_window").catch(() => {});
-    toast(t("Everything is back to how PiLight came."));
+    toast(t("Everything is back to how LaserDog came."));
   };
   return (
     // no dimming behind Preferences: the theme being tried shows its true colors, as it will after OK (#13)
@@ -141,9 +141,9 @@ export function PreferencesDialog() {
                     <Segmented<"pilight" | "lightburn">
                       value={p.lightburnKeys ? "lightburn" : "pilight"}
                       onChange={(v) => up({ lightburnKeys: v === "lightburn" })}
-                      options={[["pilight", "PiLight", t("V N B R E… pick the tools")], ["lightburn", "LightBurn", t("L R T B C E align; ⌘ / Ctrl + L R E T draw")]]}
+                      options={[["pilight", "LaserDog", t("V N B R E… pick the tools")], ["lightburn", "LightBurn", t("L R T B C E align; ⌘ / Ctrl + L R E T draw")]]}
                     />
-                    <div className="muted-text">{t("LightBurn's keys for the commands PiLight has; the laser keys stay the same. Your own keys: Tools ▸ Keyboard Shortcuts….")}</div>
+                    <div className="muted-text">{t("LightBurn's keys for the commands LaserDog has; the laser keys stay the same. Your own keys: Tools ▸ Keyboard Shortcuts….")}</div>
                   </section>
                   <section>
                     <h3>{t("Mouse wheel")}</h3>
@@ -159,11 +159,11 @@ export function PreferencesDialog() {
                 <div className="prefs-col">
                   <section>
                     <h3>{t("Saving")}</h3>
-                    <Num label={t("Autosave every")} unit="min" value={p.autosaveMinutes} min={0} max={60} step={0.5} onChange={(autosaveMinutes) => up({ autosaveMinutes })} hint={t("Unsaved work is kept safe this often, and offered back if PiLight closes unexpectedly. 0 turns it off.")} />
+                    <Num label={t("Autosave every")} unit="min" value={p.autosaveMinutes} min={0} max={60} step={0.5} onChange={(autosaveMinutes) => up({ autosaveMinutes })} hint={t("Unsaved work is kept safe this often, and offered back if LaserDog closes unexpectedly. 0 turns it off.")} />
                   </section>
                   <section>
-                    <h3>{t("When PiLight opens")}</h3>
-                    <Toggle label={t("Check for updates")} value={p.checkUpdatesOnStart} onChange={(checkUpdatesOnStart) => up({ checkUpdatesOnStart })} hint={t("If a newer PiLight is out, it says so and asks before installing. Help ▸ Check for Updates any time.")} />
+                    <h3>{t("When LaserDog opens")}</h3>
+                    <Toggle label={t("Check for updates")} value={p.checkUpdatesOnStart} onChange={(checkUpdatesOnStart) => up({ checkUpdatesOnStart })} hint={t("If a newer LaserDog is out, it says so and asks before installing. Help ▸ Check for Updates any time.")} />
                     <Toggle label={t("Show Getting Started")} value={p.welcomeEveryLaunch} onChange={(welcomeEveryLaunch) => up({ welcomeEveryLaunch })} hint={t("It's always in Help ▸ Getting Started")} />
                   </section>
                   <AssistantSection p={p} up={up} />
@@ -187,7 +187,7 @@ export function PreferencesDialog() {
                     {p.gridCustomColor && <GridColorField color={p.gridColor} change={(gridColor) => { up({ gridColor }); previewGridColor(gridColor); }} />}
                     <Toggle label={t("Snap to the grid")} value={p.snapGridDefault} onChange={(snapGridDefault) => up({ snapGridDefault })} />
                     <Num label={t("Grid snap step (0 = automatic)")} unit="mm" value={p.snapStep} min={0} max={100} step={0.5} onChange={(snapStep) => up({ snapStep })} hint={t("Automatic: 1 mm, or 1/16 in when working in inches")} />
-                    <Toggle label={t("Snap to objects (edges and centers)")} value={p.snapObjectsDefault} onChange={(snapObjectsDefault) => up({ snapObjectsDefault })} />
+                    <Toggle label={t("Snap to objects (edges, centers, end points and midpoints)")} value={p.snapObjectsDefault} onChange={(snapObjectsDefault) => up({ snapObjectsDefault })} />
                     <div className="muted-text">{t("Hold Alt while dragging to skip snapping for that move.")}</div>
                   </section>
                 </div>
@@ -236,7 +236,7 @@ export function PreferencesDialog() {
           </div>
         </div>
         <footer>
-          <button className="btn" onClick={resetAll} title={t("Every preference, the toolbars, the panels and the window size back to how PiLight came, straight away")}>{t("Reset to Defaults")}</button>
+          <button className="btn" onClick={resetAll} title={t("Every preference, the toolbars, the panels and the window size back to how LaserDog came, straight away")}>{t("Reset to Defaults")}</button>
           <span className="spacer" />
           <button className="btn" onClick={close}>{t("Cancel")}</button>
           <button className="btn primary" onClick={ok}>{t("OK")}</button>
@@ -305,7 +305,7 @@ function ThemeSection({ p, onChange, onEdit }: { p: Prefs; onChange: (patch: Par
       />
       <div className="row theme-actions">
         <button className="btn small" onClick={copy} title={t("Write the theme in use to a file in your themes folder, ready to edit")}>{t("Make editable copy")}</button>
-        <button className="btn small primary" onClick={onEdit} title={t("Change the colors of the theme in use with color pickers (built-in themes are saved as your own copy). Saves your preferences first.")}>{t("Edit colors…")}</button>
+        <button className="btn small primary" onClick={onEdit} title={t("Change the colors and the text size of the theme in use (built-in themes are saved as your own copy). Saves your preferences first.")}>{t("Edit theme…")}</button>
         <button className="btn small" onClick={() => invoke("themes_reveal").catch((e) => toast(String(e), "error"))} title={t("Your theme files live here. They can be shared and edited by hand: see docs/THEMES.md.")}>{t("Themes folder")}</button>
         <button className="btn small" onClick={() => loadCustomThemes().then(() => applyTheme(value))} title={t("Read the theme files again after editing them")}>{t("Reload")}</button>
       </div>
@@ -319,7 +319,7 @@ function IconsSection({ p, onChange, onCustomize }: { p: Prefs; onChange: (patch
   const st = useIconState(); // the list changes when the folder is read again
   const sets = iconSetNames();
   const options = [
-    { value: "", label: t("PiLight") },
+    { value: "", label: t("LaserDog") },
     ...sets.map((n) => ({ value: n, label: n })),
     ...(p.iconSet && !sets.includes(p.iconSet) ? [{ value: p.iconSet, label: t("{name} (missing)", { name: p.iconSet }), disabled: true }] : []),
   ];
@@ -328,7 +328,7 @@ function IconsSection({ p, onChange, onCustomize }: { p: Prefs; onChange: (patch
     <section>
       <h3>{t("Icons")}</h3>
       <PopSelect label={t("Icon set")} value={p.iconSet} onChange={(iconSet) => onChange({ iconSet })} options={options}
-        hint={t("A folder of SVG files in your icons folder. Icons a set leaves out are PiLight's own.")} />
+        hint={t("A folder of SVG files in your icons folder. Icons a set leaves out are LaserDog's own.")} />
       <div className="field">
         <span className="field-label">{t("Line weight")}</span>
         <Segmented<Prefs["iconWeight"]>
@@ -387,8 +387,8 @@ function SoundsSection({ p, up }: { p: Prefs; up: (patch: Partial<Prefs>) => voi
               <Toggle label={label[e]} value={p.soundEvents[e] !== false} onChange={(on) => up({ soundEvents: { ...p.soundEvents, [e]: on } })} />
               <div className="row">
                 <button className="btn small" disabled={!p.soundsOn} title={t("Play it now")} onClick={() => playSound(p, e, { test: true, readFile: api.readB64 })}>▶</button>
-                <button className="btn small" disabled={!p.soundsOn} onClick={() => pick(e)} title={t("Use a sound file of your own (WAV, MP3, OGG…)")}>{p.soundFiles[e] ? fileName(p.soundFiles[e]) : t("PiLight's sound")}</button>
-                {p.soundFiles[e] && <button className="btn small" disabled={!p.soundsOn} onClick={() => own(e)} title={t("Go back to PiLight's own sound")}>✕</button>}
+                <button className="btn small" disabled={!p.soundsOn} onClick={() => pick(e)} title={t("Use a sound file of your own (WAV, MP3, OGG…)")}>{p.soundFiles[e] ? fileName(p.soundFiles[e]) : t("LaserDog's sound")}</button>
+                {p.soundFiles[e] && <button className="btn small" disabled={!p.soundsOn} onClick={() => own(e)} title={t("Go back to LaserDog's own sound")}>✕</button>}
               </div>
             </div>
           ))}
@@ -411,7 +411,7 @@ function AssistantSection({ p, up }: { p: Prefs; up: (patch: Partial<Prefs>) => 
     <section>
       <h3>{t("AI Assistant")}</h3>
       <Toggle
-        label={t("Let AI assistants work in PiLight")}
+        label={t("Let AI assistants work in LaserDog")}
         value={p.mcpEnabled}
         onChange={(mcpEnabled) => up({ mcpEnabled })}
         hint={t("Claude and other assistants that speak MCP can read and edit the open design, set layers and prepare the job. They can never start the laser: only you can, with Start.")}

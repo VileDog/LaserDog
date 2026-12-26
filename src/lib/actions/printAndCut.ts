@@ -148,7 +148,7 @@ export async function findMarksInPhoto(anew = false) {
     setState({ markPicking: 1, heightPicking: false });
     toast(why === "several"
       ? tr("More than one pair in the photo could be the marks. Click the middle of mark 1 in the photo, then mark 2.")
-      : tr("PiLight couldn't find the marks in the photo by itself. Click the middle of mark 1 in the photo, then mark 2."), "info", 9000);
+      : tr("LaserDog couldn't find the marks in the photo by itself. Click the middle of mark 1 in the photo, then mark 2."), "info", 9000);
   } catch (e) {
     failed(e);
   }
@@ -174,7 +174,7 @@ export function markClicked(at: Pt) {
   if (pic) for (const look of markLooks(doc, which)) exact ??= findMarkNear(pic, look, at);
   setRun({ ...(which === 1 ? { m1: exact ?? at } : { m2: exact ?? at }), printed: true, aligned: null });
   if (which === 1 && !runFor(doc, getState().printCut).m2) setState({ markPicking: 2 });
-  if (!exact) toast(tr("PiLight used the exact spot you clicked. For a better cut, zoom in and pick the mark again."), "info", 6000);
+  if (!exact) toast(tr("LaserDog used the exact spot you clicked. For a better cut, zoom in and pick the mark again."), "info", 6000);
 }
 
 /** From mark 1, move the head (beam off) about to where mark 2 should be; how far the print is turned isn't known yet. */

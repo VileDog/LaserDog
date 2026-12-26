@@ -112,7 +112,7 @@ fn aliencell_name(host: &str) -> Option<String> {
 }
 
 /// What a newer xTool does the first time PiLight connects over the network (on USB it doesn't ask).
-pub const ALLOW: &str = "The first time you connect, the laser asks you to allow PiLight: press its button or accept it on its screen.";
+pub const ALLOW: &str = "The first time you connect, the laser asks you to allow LaserDog: press its button or accept it on its screen.";
 
 /// The address "usb": an xTool network model on its USB cable (it shows up as a network adapter).
 pub fn is_usb(address: &str) -> bool {

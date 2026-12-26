@@ -194,7 +194,7 @@ pub trait Session<R: Runtime = Wry> {
     fn prompt_ok(&mut self, _h: &Host<R>) {}
     /// turn the rotary by motor steps (galvo cards; gantry rotaries turn with G-code)
     fn rotary_turn(&mut self, h: &Host<R>, _steps: i64, _per_rotation: f64) {
-        h.console("error", "PiLight can't turn this laser's rotary by itself.".into());
+        h.console("error", "LaserDog can't turn this laser's rotary by itself.".into());
     }
     fn stop(&mut self, _h: &Host<R>) {}
     /// between commands: send ahead, listen to the laser, keep the link alive. `Quit` when the connection is
@@ -281,6 +281,9 @@ pub struct Status {
     pub s: f64,
     /// false when the controller doesn't report a head position (xTool Wi-Fi)
     pub has_pos: bool,
+    /// speed and power while a job runs, in % of the job's own (GRBL's overrides): only lasers that report them
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub overrides: Option<[u32; 2]>,
 }
 
 #[derive(Clone, Serialize, Default)]

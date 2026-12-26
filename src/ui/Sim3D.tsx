@@ -1,3 +1,4 @@
+import { pixelRatio } from "../lib/uiScale";
 import { t as tr } from "../lib/i18n";
 import { findLayer } from "../lib/subLayers";
 import { useEffect, useRef, useState } from "react";
@@ -9,7 +10,6 @@ import { angleFor, aroundFraction, circumference, rotaryOn, surfaceFrom } from "
 import { themeColor, useThemeSeq } from "../lib/themes";
 import type { Machine } from "../lib/types";
 import appIcon from "../assets/app-icon.svg";
-import { ICON_BLUE } from "../lib/themes";
 
 interface Mat {
   name: string;
@@ -118,7 +118,7 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
   const W = m.bedW, H = m.bedH, big = Math.max(W, H);
   const galvo = m.motion === "galvo";
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setPixelRatio(pixelRatio());
   renderer.setSize(el.clientWidth, el.clientHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   el.appendChild(renderer.domElement);
@@ -278,7 +278,7 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
   const wx = (x: number) => x - W / 2;
   const wz = (y: number) => y - H / 2;
 
-  // ---- PiLight badge (the app icon and the name on white), lying flat on a top surface.
+  // ---- LaserDog badge (the app icon and the name on white), lying flat on a top surface.
   function addLogo(width: number, y: number, z: number) {
     const ASPECT = 7.4;
     const h = width / ASPECT;
@@ -696,6 +696,7 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
   tick();
 
   const ro = new ResizeObserver(() => {
+    renderer.setPixelRatio(pixelRatio());
     renderer.setSize(el.clientWidth, el.clientHeight);
     camera.aspect = el.clientWidth / Math.max(1, el.clientHeight);
     camera.updateProjectionMatrix();
@@ -720,8 +721,7 @@ function build(el: HTMLDivElement, src: SimSource, mat: Mat) {
   };
 }
 
-/** PiLight badge: the app icon, then "PiLight" ("Pi" in the icon's blue, "Light" yellow outlined dark, as the
- *  toolbar's word mark in the light theme), on a white plate. */
+/** LaserDog badge on the virtual machine. */
 async function drawLogo(g: CanvasRenderingContext2D, w: number, h: number) {
   g.fillStyle = "#ffffff";
   g.beginPath();
@@ -730,19 +730,18 @@ async function drawLogo(g: CanvasRenderingContext2D, w: number, h: number) {
   const icon = new Image();
   icon.src = appIcon;
   await icon.decode().catch(() => {});
-  const side = h * 0.82, size = h * 0.62, gap = h * 0.16;
-  g.font = `800 ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif`;
-  const pw = g.measureText("Pi").width, lw = g.measureText("Light").width;
-  let x = (w - (side + gap + pw + lw)) / 2;
+  const side = h * 0.82, gap = h * 0.16;
+  const font = (size: number) => `800 ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif`;
+  g.font = font(h * 0.62);
+  const size = h * 0.62 * Math.min(1, (w - side - 2 * gap) / g.measureText("LaserDog").width);
+  g.font = font(size);
+  const width = g.measureText("LaserDog").width;
+  const x = (w - width - side - gap) / 2;
   if (icon.naturalWidth) g.drawImage(icon, x, (h - side) / 2, side, side);
-  x += side + gap;
   const base = h / 2 + size * 0.36;
-  g.fillStyle = ICON_BLUE;
-  g.fillText("Pi", x, base);
-  g.lineJoin = "round";
-  g.lineWidth = size * 0.045;
-  g.strokeStyle = "#1c2226";
-  g.strokeText("Light", x + pw, base);
-  g.fillStyle = "#ffd97d";
-  g.fillText("Light", x + pw, base);
+  const left = x + side + gap;
+  g.fillStyle = "#d32b28";
+  g.fillText("Laser", left, base);
+  g.fillStyle = "#1c2226";
+  g.fillText("Dog", left + g.measureText("Laser").width, base);
 }

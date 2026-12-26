@@ -88,6 +88,8 @@ pub static LANG_MENU: std::sync::Mutex<Vec<(String, String, bool)>> = std::sync:
 fn language_flag(code: &str) -> Option<Image<'static>> {
     let svg = match code {
         "en" => include_str!("../assets/flags/flag-gb-svgrepo-com.svg"),
+        "cs" => include_str!("../assets/flags/flag-cz-svgrepo-com.svg"),
+        "pl" => include_str!("../assets/flags/flag-pl-svgrepo-com.svg"),
         "de" => include_str!("../assets/flags/flag-de-svgrepo-com.svg"),
         "es" => include_str!("../assets/flags/flag-es-svgrepo-com.svg"),
         "fr" => include_str!("../assets/flags/flag-fr-svgrepo-com.svg"),

@@ -103,7 +103,7 @@ export function MaterialLibrary() {
   const doExport = async () => {
     const out = list;
     if (!out.length) return toast(tr("Nothing to export in this view."));
-    const path = await save({ filters: [{ name: "PiLight materials", extensions: ["json"] }], defaultPath: "PiLight materials.json" });
+    const path = await save({ filters: [{ name: "LaserDog materials", extensions: ["json"] }], defaultPath: "LaserDog materials.json" });
     if (!path) return;
     await api.writeText(path, exportJson(await packPhotos(out)));
     toast(tr("Exported {length} setting(s).", { length: String(out.length) }));
@@ -152,7 +152,7 @@ export function MaterialLibrary() {
           {maker && (
             <button className="btn small" onClick={addMaker} title={tr("{source}, {watts} W: {length} settings for “{name}”. Any it already has are skipped.", { source: String(maker.source), watts: String(machine!.watts), length: String(maker.list.length), name: String(machine!.name) })}>{tr("Manufacturer's Settings")}</button>
           )}
-          <button className="btn small" onClick={doImport} title={tr("PiLight JSON or LightBurn .clb")}>{tr("Import…")}</button>
+          <button className="btn small" onClick={doImport} title={tr("LaserDog JSON or LightBurn .clb")}>{tr("Import…")}</button>
           <button className="btn small" onClick={doExport}>{tr("Export…")}</button>
           <button className="icon-btn" onClick={close}>✕</button>
         </header>

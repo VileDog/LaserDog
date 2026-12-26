@@ -232,10 +232,10 @@ function checkVersion(j: Json, label: string, read: ReadJson, c: Check) {
   const at = label ? ` (${label})` : "";
   const d = driverById(j.driver?.id);
   if (!d) {
-    c.errors.push(`This PiLight has no "${j.driver?.id}" driver`);
+    c.errors.push(`This LaserDog has no "${j.driver?.id}" driver`);
     return;
   }
-  if ((j.driver.minDriverVersion ?? 1) > d.version) c.errors.push(`It needs a newer PiLight (its ${d.name} driver version ${j.driver.minDriverVersion})`);
+  if ((j.driver.minDriverVersion ?? 1) > d.version) c.errors.push(`It needs a newer LaserDog (its ${d.name} driver version ${j.driver.minDriverVersion})`);
   if (!d.kinds.includes(j.laser.kind)) c.errors.push(`The ${d.name} driver doesn't drive ${j.laser.kind} lasers${at}`);
   if (!d.motion.includes(j.laser.motion)) c.errors.push(`The ${d.name} driver doesn't drive ${j.laser.motion} lasers${at}`);
   const s: Record<string, unknown> = j.driver.settings ?? {};

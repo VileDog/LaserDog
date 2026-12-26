@@ -170,7 +170,7 @@ export function LaserDeviceEditor({ start, preset, onAdd, onClose, stepBack }: {
     if (x.notes.length) toast(x.notes.join(" "));
   };
   const fromPidev = async () => {
-    const p = await openFile({ filters: [{ name: "PiLight laser device", extensions: ["pidev"] }] });
+    const p = await openFile({ filters: [{ name: "LaserDog laser device", extensions: ["pidev"] }] });
     if (!p || Array.isArray(p)) return;
     try {
       const dev = await readPidev(Uint8Array.from(atob(await api.readB64(p)), (c) => c.charCodeAt(0)), p);
@@ -327,7 +327,7 @@ export function LaserDeviceEditor({ start, preset, onAdd, onClose, stepBack }: {
 
         {j && d && step === "connect" && (
           <div className="wiz-form">
-            <p className="wiz-lead">{tr("How does it connect? Tick every way it can; PiLight starts on the one you pick.")}</p>
+            <p className="wiz-lead">{tr("How does it connect? Tick every way it can; LaserDog starts on the one you pick.")}</p>
             <div className="wiz-toggles">
               {LINKS.filter(([l]) => d.links.includes(l as never)).map(([l, label]) => (
                 <Toggle key={l} label={label} value={j.connect?.[l] !== undefined} onChange={(v) => {
@@ -599,7 +599,7 @@ function MoreStep({ j, d, set, files, setPkg }: { j: Json; d: DriverDescriptor; 
       <VariantsEdit j={j} d={d} files={files} setPkg={setPkg} />
       <MaterialsEdit j={j} files={files} setPkg={setPkg} />
       <PagesEdit j={j} set={set} />
-      <Toggle label={tr("It has run jobs with PiLight (verified)")} value={!!j.verified} onChange={(v) => set("verified", v || undefined)} />
+      <Toggle label={tr("It has run jobs with LaserDog (verified)")} value={!!j.verified} onChange={(v) => set("verified", v || undefined)} />
     </div>
   );
 }
@@ -638,7 +638,7 @@ function UsbIds({ ids, galvo, onChange }: { ids: { vid: string; pid: string }[];
           {found.map((f, i) => <button key={i} className="btn small" onClick={() => take(f)}>{f.label} · {f.vid}:{f.pid}</button>)}
         </div>
       ) : <div className="muted-text">{tr("No USB")}{" "}{galvo ? tr("galvo card") : tr("serial device")}{" "}{tr("found. Is the laser plugged in and switched on?")}</div>)}
-      <div className="muted-text">{tr("So PiLight can tell it's this laser. Many lasers share a USB chip (CH340 is 0x1a86:0x7523), so the ids alone may not name it.")}</div>
+      <div className="muted-text">{tr("So LaserDog can tell it's this laser. Many lasers share a USB chip (CH340 is 0x1a86:0x7523), so the ids alone may not name it.")}</div>
     </div>
   );
 }
@@ -660,7 +660,7 @@ function PagesEdit({ j, set }: { j: Json; set: (path: string, v: unknown) => voi
   return (
     <div className="field">
       <span className="field-label">{tr("Device Settings pages of its own")}</span>
-      <div className="muted-text">{tr("Tabs in Device Settings with the manufacturer's own settings. People see and change them there; PiLight keeps the values with the laser. On GRBL and other plain G-code lasers a field can also send G-code at the start or end of each job:")}{" "}<code>{tr("{value}")}</code>{" "}{tr("is the field's value, and the page's other number, on / off and choice fields go by their keys.")}</div>
+      <div className="muted-text">{tr("Tabs in Device Settings with the manufacturer's own settings. People see and change them there; LaserDog keeps the values with the laser. On GRBL and other plain G-code lasers a field can also send G-code at the start or end of each job:")}{" "}<code>{tr("{value}")}</code>{" "}{tr("is the field's value, and the page's other number, on / off and choice fields go by their keys.")}</div>
       {pages.map((pg, pi) => (
         <div key={pi} className="device-custom">
           <div className="grid2">
@@ -987,7 +987,7 @@ export async function editDeviceOf(m: Machine): Promise<void> {
     ? { ...dev.json, version: nextVersion(dev.json.version) }
     : { ...dev.json, id: suggestId(dev.json.manufacturer, `${dev.json.model} mine`), version: "1.0.0", model: `${dev.json.model} (mine)`, verified: undefined };
   setState({ deviceEditor: { start: { json, files } } });
-  if (!own) toast(tr("PiLight's own device can't be changed here: this is a new device based on it."));
+  if (!own) toast(tr("LaserDog's own device can't be changed here: this is a new device based on it."));
 }
 
 
@@ -1046,7 +1046,7 @@ export function LaserDevicesWindow() {
   const remove = async (d: Installed) => {
     const { ask } = await import("@tauri-apps/plugin-dialog");
     const keeps = d.lasers.length ? tr("{v} keep{s} its settings.", { v: String(d.lasers.join(", ")), s: String(d.lasers.length === 1 ? "s" : "") }) : "";
-    const back = d.shipped ? ("\n\n" + tr("PiLight's own version of it comes back in Add Laser's list.")) : "";
+    const back = d.shipped ? ("\n\n" + tr("LaserDog's own version of it comes back in Add Laser's list.")) : "";
     if (!(await ask(tr("Remove the {manufacturer} {model} (version {version}) from Add Laser's list?{back}{keeps}\n\nSave it as a file first if you may want it again.", { manufacturer: String(d.manufacturer), model: String(d.model), version: String(d.version), back: String(back), keeps: String(keeps) }), { title: tr("Remove laser device"), kind: "warning", okLabel: tr("Remove"), cancelLabel: tr("Cancel") }))) return;
     await (await lib()).removeInstalledDevice(d.file);
     toast(tr("Removed the {manufacturer} {model}.", { manufacturer: String(d.manufacturer), model: String(d.model) }));
@@ -1071,7 +1071,7 @@ export function LaserDevicesWindow() {
           <button className="icon-btn" onClick={close}>✕</button>
         </header>
         <div className="device-list-body">
-          <div className="muted-text">{tr("Devices you imported or made. PiLight's own are always in Add Laser's list.")}</div>
+          <div className="muted-text">{tr("Devices you imported or made. LaserDog's own are always in Add Laser's list.")}</div>
           {list === null ? <div className="muted-text">{tr("Loading…")}</div> : !list.length ? <div className="muted-text">{tr("None yet. Import… below, or dropping a .pidev file on the window, adds one; New… or Add Laser ▸ Set it up myself makes one.")}</div> : (
             <table className="device-list-table">
               <tbody>
@@ -1145,7 +1145,7 @@ export function DeviceOnlineWindow() {
         </header>
         <div className="device-list-body">
           <div className="muted-text">{tr("Lasers PiLight lists online, newer than this PiLight or not in it yet. PiLight checks the list was signed by PiLight and each file is the one it lists.")}</div>
-          {err ? <div className="warning">{err}</div> : list === null ? <div className="muted-text">{tr("Reading PiLight's list…")}</div> : (
+          {err ? <div className="warning">{err}</div> : list === null ? <div className="muted-text">{tr("Reading LaserDog's list…")}</div> : (
             <>
               <input className="device-online-find" value={find} placeholder={tr("Find a manufacturer or model")} onChange={(e) => setFind(e.target.value)} />
               {!shown.length ? <div className="muted-text">{list.length ? tr("Nothing matches.") : tr("The list is empty for now.")}</div> : (

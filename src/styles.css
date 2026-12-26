@@ -115,7 +115,11 @@ textarea { width: 100%; resize: vertical; }
   --muted: var(--on-canvas-muted); --accent: var(--on-canvas-accent);
 }
 /* the file name keeps its room (up to 200 px); the laser name is cut short first (the user, 2026-12-08) */
-.laser-tab .tab-file { flex: none; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+.laser-tab { min-width: 126px; }
+.laser-tab.on { flex: none; }
+.laser-tab .tab-file { flex: 0 1 auto; min-width: 0; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+.laser-tab .tab-laser { flex-shrink: 4; }
+.laser-tab .tab-pct, .laser-tab .tab-dirty { flex: none; }
 .laser-tab .tab-laser { overflow: hidden; text-overflow: ellipsis; font-weight: 400; opacity: 0.8; }
 .laser-tab .tab-laser::before { content: "· "; }
 /* a laser being simulated: in its tab and the Laser pane */
@@ -165,6 +169,19 @@ textarea { width: 100%; resize: vertical; }
 .field select { width: 100%; }
 .toggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text); font-size: 12px; }
 .toggle input { accent-color: var(--accent); }
+.panel-section.fire-controls { padding-block: 7px; gap: 5px; container-type: inline-size; }
+.fire-row, .fire-row .field { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+.fire-row .field, .fire-row .toggle { min-width: 0; }
+.fire-row .field-input { flex: 0 0 68px; }
+.fire-row .field-input input { min-width: 0; padding-inline: 4px; }
+.fire-row .field-input em { padding-right: 3px; }
+.fire-row .btn { flex: none; white-space: nowrap; }
+.fire-row .toggle { gap: 4px; }
+.fire-row .toggle input { flex: none; margin: 0; }
+.fire-row .field-label, .fire-row .toggle span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: 360px) {
+  .fire-row .field-label { position: absolute; clip-path: inset(50%); }
+}
 .toggles { display: flex; gap: 14px; flex-wrap: wrap; }
 input.tiny { width: 54px; }
 .segmented { display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
@@ -228,8 +245,12 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .pos-xy { display: flex; gap: 6px; flex: 1; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
 .pos-xy span { flex: 1; background: var(--bg); border-radius: 6px; padding: 4px 6px; }
 .pos-xy em { font-style: normal; color: var(--accent-2); margin-right: 5px; }
-.pos-target { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 8px; margin: 0 0 12px; }
-.pos-target .field { min-width: 0; }
+.pos-target { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.pos-target .field { flex: 1 1 104px; min-width: 76px; max-width: 134px; flex-direction: row; align-items: center; gap: 4px; }
+.pos-target .field-input { flex: 1; min-width: 0; }
+.pos-target .field-input input { min-width: 0; padding-inline: 4px; }
+.pos-target .pop-select.unit { padding-inline: 2px 4px; }
+.pos-target > button { min-width: 0; padding-inline: 7px; white-space: normal; line-height: 1.2; }
 .jog { display: flex; gap: 12px; align-items: center; }
 .jog-pad { display: grid; grid-template-columns: repeat(3, 34px); gap: 4px; }
 /* the head's keys and the rotary's each sit in an inset box, like the layer list */
@@ -238,6 +259,11 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 /* arrows and the home glyph big enough to hit and read */
 .jog-pad button, .jog-rot button { font-size: 18px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; padding: 0; color: var(--text); }
 .jog-pad button.jog-home svg { display: block; }
+.overrides { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.override { display: flex; align-items: center; gap: 4px; }
+.override .field-label { margin: 0 4px 0 0; }
+.override .pct { min-width: 52px; }
+.jog-pad button { touch-action: none; user-select: none; }
 .jog-pad button:disabled { opacity: 0.4; cursor: default; }
 /* as tall as the jog pad, so the two buttons sit either side of its home button's middle */
 .jog-rot { display: grid; grid-template-rows: 1fr 34px 34px 1fr; gap: 4px; justify-items: center; box-sizing: border-box; height: calc(3 * 34px + 2 * 4px + 2 * 6px + 2px); }
@@ -245,7 +271,6 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .jog-rot button { width: 34px; height: 34px; border-radius: 7px; background: var(--panel-2); border: 1px solid var(--line); cursor: pointer; }
 .jog-rot button:disabled { opacity: 0.4; cursor: default; }
 .jog-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; flex: 1; }
-@media (max-width: 440px) { .pos-target { grid-template-columns: 1fr 1fr; } .pos-target > button { grid-column: 1 / -1; } }
 .jog-steps button { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 0; cursor: pointer; font-size: 12px; color: var(--muted); }
 .jog-steps button.on { border-color: var(--accent); color: var(--text); }
 .job-buttons { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: 5px; }
@@ -253,6 +278,8 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .job-frame-controls { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .job-home-btn { flex: 0 0 32px; width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .job-frame-controls .frame-split { flex: 1; min-width: 0; }
+.job-home-row { margin-top: 5px; }
+.job-buttons .job-home-btn { width: 32px; height: 32px; padding: 0; justify-self: center; display: inline-flex; align-items: center; justify-content: center; }
 .progress .bar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
 .progress .bar div { height: 100%; background: linear-gradient(90deg, var(--laser), var(--accent-2)); transition: width 0.15s; }
 .progress-text { font-size: 11px; color: var(--muted); margin-top: 4px; }
@@ -407,6 +434,10 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .box-body { display: flex; gap: 16px; padding: 16px; overflow: auto; }
 .box-form { width: 400px; display: flex; flex-direction: column; gap: 10px; }
 .box-preview { background: var(--well); border: 1px solid var(--line); border-radius: 8px; padding: 6px; align-self: flex-start; }
+.box-layout { display: block; cursor: grab; touch-action: none; user-select: none; overflow: hidden; }
+.box-layout:active { cursor: grabbing; }
+.curved-box-3d { width: 460px; height: 300px; overflow: hidden; }
+.curved-box-3d canvas { display: block; width: 100%; height: 100%; }
 .box-facts { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
 .box-facts em { font-style: normal; color: var(--muted); display: inline-block; width: 60px; }
 .cells-fact { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
@@ -500,8 +531,10 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .modal.camera-align .steps { display: flex; gap: 10px; font-size: 12px; color: var(--muted); }
 .modal.camera-align .steps .on { color: var(--text); font-weight: 700; }
 .align-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
-.align-body .live { min-height: 200px; background: var(--well); border-radius: 8px; display: flex; align-items: center; justify-content: center; padding: 6px; }
+.align-body .live { flex: none; min-height: 200px; background: var(--well); border-radius: 8px; display: flex; align-items: center; justify-content: center; padding: 6px; }
 .align-body .live img { max-width: 100%; border-radius: 8px; }
+/* a 4:3 picture is tall: all of it in view, with the notes above and below it */
+.align-body .live video, .align-body .live img { max-height: 55vh; object-fit: contain; }
 .marks-help p { margin: 4px 0; }
 .bed-mini { width: 220px; height: auto; margin-top: 6px; }
 .click-guide { display: flex; gap: 12px; align-items: center; font-size: 13px; }
@@ -561,6 +594,8 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 /* ---- Job preview timeline */
 .gcode-preview canvas { position: static; }
 .job-preview { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.job-preview-moved { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; font-size: 12px; border-bottom: 1px solid var(--line); }
+.job-preview-moved .btn { flex: none; }
 .job-preview-canvas { flex: 1; min-height: 0; position: relative; overflow: hidden; background: var(--canvas-bg); }
 .job-preview-canvas canvas { position: absolute; inset: 0; }
 .job-preview-canvas { cursor: grab; }
@@ -696,8 +731,13 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .test-axis { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; background: var(--inset); border: 1px solid var(--line); border-radius: 8px; box-sizing: border-box; }
 .test-body > .test-name-row { margin-bottom: 10px; }
 .test-axis { min-width: 0; }
+/* the squares, the labels and the outline: a switch, a settings button and what's set, in columns */
+.test-axis.test-parts { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 6px 12px; padding: 10px; }
+.test-parts .muted-text { line-height: 1.35; }
+.test-settings { width: 420px; }
 /* From and To hold up to 24000 mm/min; Count two digits */
 .test-axis .grid3 { grid-template-columns: 1.25fr 1.25fr 0.75fr; }
+.test-axis .grid3.even { grid-template-columns: repeat(3, 1fr); }
 .test-values { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .test-name-row { display: flex; gap: 8px; align-items: flex-end; }
 .test-name-row .test-name { flex: 1.2; min-width: 0; }
@@ -768,7 +808,6 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 
 /* ---- Repeat runs */
 .repeat-box { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
-.job-buttons .frame-mode { flex: none; border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: 0; padding: 2px 9px; font-size: 20px; line-height: 1; }
 .series-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); font-size: 12px; }
 .series-banner span { flex: 1; min-width: 140px; }
 .series-banner.waiting { border-color: var(--accent-2); }
@@ -777,7 +816,7 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .frame-split { display: flex; min-width: 0; }
 .frame-split .btn:last-child { flex: 1; min-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 /* the outline / box choice sits left of Frame, its icon large enough to read */
-
+.job-buttons .frame-mode { flex: none; border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: 0; padding: 2px 9px; font-size: 20px; line-height: 1; }
 
 /* ---- Help windows */
 .shortcuts-editor { width: min(1100px, 94vw); height: min(70vh, 640px); display: flex; flex-direction: column; }
@@ -1084,7 +1123,7 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 /* word mark in the logo artwork colors */
 .brand .brand-pi { color: var(--brand-pi); }
 .brand .brand-light { color: var(--brand-light); -webkit-text-stroke: var(--brand-outline); paint-order: stroke fill; }
-.brand .brand-laser { color: #d32b28; }
+.brand .brand-laser { color: var(--brand-pi); }
 .brand .brand-dog { color: var(--text); }
 .brand-icon { width: 25px; height: 25px; margin-right: 5px; border-radius: 4px; }
 .theme-actions { flex-wrap: wrap; gap: 6px; }

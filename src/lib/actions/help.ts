@@ -10,14 +10,14 @@ import { disconnectLaser } from "./laser";
 
 // ---------------------------------------------------------------- bug reports
 
-/** Public repository where people report problems and suggest features. */
-export const ISSUES_REPO = "https://github.com/stevemakeseverything/PiLight";
+/** LaserDog repository where people report problems and suggest features. */
+export const ISSUES_REPO = "https://github.com/VileDog/LaserDog";
 const CONNECTION: Record<string, string> = {
   serial: "USB", tcp: "Wi-Fi / network", "xtool-wifi": "Wi-Fi / network", "xtool-v2": "Wi-Fi / network",
   file: "Not connected / saving files", virtual: "Simulated",
 };
 
-/** Open a new report in the browser with PiLight's version, the computer and the laser filled in. */
+/** Open a new LaserDog report in the browser with the app version, computer and laser filled in. */
 /** Help ▸ Setup Checklist… (`SetupChecklist.tsx`): for the laser picked in the Laser panel. Galvo-card lasers keep
  *  theirs in Device Settings ▸ Advanced, so that opens there. */
 export function openSetupChecklist() {
@@ -63,10 +63,10 @@ export async function reportIssue(kind: "bug" | "feature") {
 /** Help ▸ PiLight Help: the help pages on the website, in the browser. */
 export const openHelp = () => browse("https://pilight.app/help/");
 
-/** PiLight's Discord server, in the browser (or the Discord app, if it handles the link). */
-export const DISCORD_URL = "https://discord.gg/HMcHHAUmRg";
+/** PiLight development Discord channel, in the browser (or Discord app, if it handles the link). */
+export const DISCORD_URL = "https://discord.com/channels/1585676082130985093/1585676083406180544";
 export const openDiscord = () => browse(DISCORD_URL);
-export const COFFEE_URL = "https://buymeacoffee.com/kudoyawo";
+export const COFFEE_URL = "https://buymeacoffee.com/VileDog";
 export const openCoffee = () => browse(COFFEE_URL);
 
 async function browse(url: string) {

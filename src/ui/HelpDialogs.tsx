@@ -52,7 +52,7 @@ export function GettingStarted() {
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="modal gs-dialog">
         <header>
-          <h2>{t("Welcome to PiLight")}</h2>
+          <h2>{t("Welcome to LaserDog")}</h2>
           <span className="muted-text">{t("Five steps to a first burn")}</span>
           <button className="icon-btn" onClick={close}>✕</button>
         </header>
@@ -69,7 +69,7 @@ export function GettingStarted() {
             <div className="row">
               <button className={`btn small ${units === "mm" ? "primary" : ""}`} onClick={() => setUnits("mm")}>{t("Millimeters")}</button>
               <button className={`btn small ${units === "in" ? "primary" : ""}`} onClick={() => setUnits("in")}>{t("Inches")}</button>
-              <span className="muted-text">{t("Change any time:")}{" "}{onMac ? "PiLight" : t("File")}{" "}{t("▸ Preferences…")}</span>
+              <span className="muted-text">{t("Change any time:")}{" "}{onMac ? "LaserDog" : t("File")}{" "}{t("▸ Preferences…")}</span>
             </div>
           ))}
           {step(3, t("Connect"), (

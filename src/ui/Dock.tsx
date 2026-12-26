@@ -10,6 +10,9 @@ import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { Menu } from "@tauri-apps/api/menu";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { ask } from "@tauri-apps/plugin-dialog";
+import { useThemeSeq } from "../lib/themes";
+import { uiScale } from "../lib/uiScale";
 import {
   ALWAYS, PANES, PANE_IDS, paneTitle, activate, closePane, dockPane, dockWidth, setTabsWidth, floatPane, getLayout, moveFloat, openPanes, placeOf, raiseFloat, resetLayout, saveLayout,
   setDetached, setDrag, setSplit, setWidth, useDock, useDrag, type Drag, type Float, type PaneId, type Where,
@@ -32,6 +35,11 @@ const CONTENT: Record<PaneId, () => ReactNode> = {
   printcut: () => <PrintCutPane />,
   rotary: () => <RotaryPane />,
 };
+
+/** The × on a panel: it asks first, as it's easily hit when going to a tab (PiLight#177). */
+async function closeAsking(id: PaneId, title: string) {
+  if (await ask(t("Close the {title} panel? You can bring it back with the + beside the tabs.", { title }), { title: t("Close panel"), okLabel: t("Close"), cancelLabel: t("Keep") })) closePane(id);
+}
 
 /** Which dock half (and tab slot) is under the pointer, ignoring floating panes and the drag ghost. */
 function dropTarget(ev: MouseEvent): { over: Where | null; index: number | null } {
@@ -162,7 +170,7 @@ function DockGroup({ where, grow, minHeight, first }: { where: Where; grow: numb
             >
               <span>{paneTitle(id, kind)}</span>
               {!ALWAYS.includes(id) && (
-                <button className="dock-x" title={t("Close {title} (bring it back with +)", { title: paneTitle(id, kind) })} onMouseDown={(e) => e.stopPropagation()} onClick={() => closePane(id)}>
+                <button className="dock-x" title={t("Close {title} (bring it back with +)", { title: paneTitle(id, kind) })} onMouseDown={(e) => e.stopPropagation()} onClick={() => void closeAsking(id, paneTitle(id, kind))}>
                   ×
                 </button>
               )}
@@ -244,6 +252,8 @@ export function DockSidebar() {
   }, [d, topN, botN, win]);
   // wide enough that no tab (or the buttons after them) is cut off: the empty part between them is all that gives
   const [tabsMin, setTabsMin] = useState(0);
+  useThemeSeq();
+  const scale = uiScale(); // the theme's size: the window needs its width in screen units: told again when the size changes
   useLayoutEffect(() => {
     const strips = [...(ref.current?.querySelectorAll<HTMLElement>(".dock-tabs") ?? [])];
     const measure = () => {
@@ -261,7 +271,7 @@ export function DockSidebar() {
   }, [d, win]);
   useEffect(() => {
     if (win !== window && tabsMin) void invoke("set_panels_min_width", { width: tabsMin }).catch(() => {});
-  }, [tabsMin, win]);
+  }, [tabsMin, win, scale]);
   // an empty half shrinks to its tab strip; the other takes the room
   const [gt, gb] = topN && botN ? [d.split, 1 - d.split] : topN ? [1, 0] : botN ? [0, 1] : [0.5, 0.5];
   const splitDown = (e: React.MouseEvent) => {
@@ -319,7 +329,7 @@ function FloatingPane({ f, z }: { f: Float; z: number }) {
         <span className="spacer" />
         <button className="dock-btn" title={t("Dock at the top")} onMouseDown={(e) => e.stopPropagation()} onClick={() => dockPane(f.id, "top")}>⬒</button>
         <button className="dock-btn" title={t("Dock at the bottom")} onMouseDown={(e) => e.stopPropagation()} onClick={() => dockPane(f.id, "bottom")}>⬓</button>
-        {!ALWAYS.includes(f.id) && <button className="dock-btn" title={t("Close (bring it back with + in the panel)")} onMouseDown={(e) => e.stopPropagation()} onClick={() => closePane(f.id)}>×</button>}
+        {!ALWAYS.includes(f.id) && <button className="dock-btn" title={t("Close (bring it back with + in the panel)")} onMouseDown={(e) => e.stopPropagation()} onClick={() => void closeAsking(f.id, paneTitle(f.id))}>×</button>}
       </header>
       <div className="dock-body">{CONTENT[f.id]()}</div>
       <div className="float-size" onMouseDown={sizeDown} />
@@ -368,7 +378,7 @@ export function PanelsWindow() {
   useEffect(() => {
     if (!detached) return;
     const h = document.querySelector(".tab-body")?.clientHeight ?? window.innerHeight;
-    const close = openPanels({ w: dockWidth(getLayout()), h }, t("PiLight Panels"), (root, win) => setPage(root && win ? { root, win } : null), () => {
+    const close = openPanels({ w: dockWidth(getLayout()), h }, t("LaserDog Panels"), (root, win) => setPage(root && win ? { root, win } : null), () => {
       setDetached(false);
       toast("The panels couldn't be moved to their own window.", "error");
     }, () => setDetached(false));

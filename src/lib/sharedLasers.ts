@@ -71,7 +71,7 @@ export function sharedModel(s: SharedLaser): CatalogModel {
     powers: s.powers,
     patch: s.machine,
     ...(s.materials?.length ? { materials: s.materials } : {}),
-    note: t("Shared by a PiLight user.{v}{v2}", { v: String(s.machine.galvo?.cor ? (" " + t("Comes with its lens corrections")) + (s.machine.galvo?.correction ? (" " + t("and a calibration from the sender's laser")) : "") + t(": run Field calibration in Device Settings ▸ Advanced to make it exact for yours.") : ""), v2: String(s.materials?.length ? (" " + t("Comes with {length} material setting{s} from the sender.", { length: String(s.materials.length), s: String(s.materials.length === 1 ? "" : "s") })) : "") }),
+    note: t("Shared by a LaserDog user.{v}{v2}", { v: String(s.machine.galvo?.cor ? (" " + t("Comes with its lens corrections")) + (s.machine.galvo?.correction ? (" " + t("and a calibration from the sender's laser")) : "") + t(": run Field calibration in Device Settings ▸ Advanced to make it exact for yours.") : ""), v2: String(s.materials?.length ? (" " + t("Comes with {length} material setting{s} from the sender.", { length: String(s.materials.length), s: String(s.materials.length === 1 ? "" : "s") })) : "") }),
   };
 }
 

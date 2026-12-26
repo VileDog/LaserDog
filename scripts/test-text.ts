@@ -98,6 +98,26 @@ const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
     check(item(id).text.orientation === undefined, "an unknown orientation is left out");
   }
 
+  // choosing a font: the text shows in it, and nothing changes until it's picked (PiLight#175)
+  {
+    const A = await import("../src/lib/actions/text");
+    const { id } = await add({ text: "Hi", font: "Arial" });
+    const was = item(id);
+    await A.tryFont(id, "Georgia");
+    check(item(id).text.font === "Georgia", "trying a font shows the text in it");
+    await Promise.all([A.tryFont(id, "Verdana"), A.tryFont(id, "Courier New")]);
+    check(item(id).text.font === "Courier New", "running past fonts ends on the last one");
+    await Promise.all([A.tryFont(id, "Verdana"), A.tryFont(id, null)]);
+    check(item(id) === was, "closing the list puts the text back, also with one on its way");
+    await A.tryFont(id, "Georgia");
+    void A.tryFont(id, null);
+    await A.patchText(id, { font: "Georgia" });
+    check(item(id).text.font === "Georgia", "picking it changes the text");
+    S.undo();
+    check(item(id).text.font === "Arial", "…as one undo step");
+    S.redo();
+  }
+
   // edit_text switches it either way
   {
     const { id } = await add({ text: "AB" });

@@ -37,7 +37,7 @@ impl XtoolV2 {
         }
         let cur = self.client.gs_cur_mode();
         match away(cur.as_ref().map(|(m, s, _)| (m.as_str(), s.as_str()))) {
-            Away::Ended => self.ended_away(h, "The laser is idle: what it was doing ended while PiLight wasn't connected."),
+            Away::Ended => self.ended_away(h, "The laser is idle: what it was doing ended while LaserDog wasn't connected."),
             Away::Running => {
                 let raw = serde_json::json!({"url": "/work/mode", "data": {"info": {"mode": "P_WORKING"}}});
                 for v in gs_translate(&raw, &mut self.gs_prev, &mut self.gs_stop_sent) {
@@ -116,7 +116,7 @@ impl XtoolV2 {
         if self.unsure && self.paused_at.is_none() {
             let ran = self.run_start.map(|t| t.elapsed().saturating_sub(self.paused_for)).unwrap_or_default();
             if ran.as_secs_f64() > self.est_s * 1.5 + 60.0 {
-                self.ended_away(h, "The laser hasn't said anything about the job since PiLight reconnected, and its time is long up, so PiLight takes it as ended. Check the laser.");
+                self.ended_away(h, "The laser hasn't said anything about the job since LaserDog reconnected, and its time is long up, so LaserDog takes it as ended. Check the laser.");
             }
         }
         Next::Go
@@ -139,7 +139,7 @@ impl XtoolV2 {
                     Err(TryRecvError::Empty) => break,
                     Ok(Cmd::Stop) => {
                         if !stop {
-                            h.alert("PiLight isn't connected to the laser right now. Stop goes to it as soon as it's back; to stop it now, press Stop on the laser or open its lid.".into());
+                            h.alert("LaserDog isn't connected to the laser right now. Stop goes to it as soon as it's back; to stop it now, press Stop on the laser or open its lid.".into());
                         }
                         stop = true;
                     }
@@ -177,7 +177,7 @@ impl XtoolV2 {
             "Couldn't reconnect to the xTool. Check that it's on and its cable or Wi-Fi, then Connect again. If xTool Studio is open, close it: the laser may talk to one program at a time.".into(),
         );
         if stop {
-            h.alert("Stop never reached the laser: PiLight couldn't reconnect. Stop it at the laser.".into());
+            h.alert("Stop never reached the laser: LaserDog couldn't reconnect. Stop it at the laser.".into());
         }
         Next::Quit
     }

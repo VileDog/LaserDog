@@ -42,7 +42,7 @@ fn claim_failed(e: &str) -> String {
     if e.contains("not WinUSB") {
         let driver = e.split('"').nth(1).unwrap_or("another one");
         return format!(
-            "This laser's USB card uses the {driver} driver, the one EZCAD and LightBurn install. On Windows PiLight can only reach the card through the WinUSB driver, so it can't connect to this laser here yet."
+            "This laser's USB card uses the {driver} driver, the one EZCAD and LightBurn install. On Windows LaserDog can only reach the card through the WinUSB driver, so it can't connect to this laser here yet."
         );
     }
     format!("Couldn't use the laser's USB card: {e}. Close EZCAD or LightBurn and try again.")
@@ -54,7 +54,7 @@ impl JczLink {
         let info = nusb::list_devices()
             .map_err(|e| format!("Couldn't list USB devices: {e}"))?
             .find(|d| crate::usbscan::identify(d.vendor_id(), d.product_id(), d.product_string().unwrap_or("")).map(|c| c.0) == Some("bjjcz"))
-            .ok_or("PiLight can't see the laser's JCZ galvo card on USB. Is the laser switched on and plugged in to this computer?")?;
+            .ok_or("LaserDog can't see the laser's JCZ galvo card on USB. Is the laser switched on and plugged in to this computer?")?;
         let dev = info.open().map_err(|e| format!("Couldn't open the laser's USB card: {e}. Is EZCAD or LightBurn still connected to it?"))?;
         let iface = dev
             .detach_and_claim_interface(0)

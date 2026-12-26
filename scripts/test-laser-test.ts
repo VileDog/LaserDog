@@ -28,7 +28,7 @@ for (const os of ["mac", "windows", "linux"] as const) {
 // a USB galvo can't be recorded on any system, and the reason doesn't promise what isn't coming (the user, 2026-12-17)
 for (const os of ["mac", "windows", "linux"] as const) {
   const why = cantRecord(t("usb", ""), os)!;
-  is(`${os}: a USB galvo, and what's left`, [why[0], /planned/.test(why[1]), /with PiLight itself/.test(why[1])], ["This laser can't be recorded", false, true]);
+  is(`${os}: a USB galvo, and what's left`, [why[0], /planned/.test(why[1]), /with LaserDog itself/.test(why[1])], ["This laser can't be recorded", false, true]);
 }
 is("USB start", startArgs({ ...t("serial", "COM3"), baud: 230400 }, false), { host: "COM3", ports: [], way: "serial", baud: 230400 });
 is("network start", startArgs(t("grbl"), false), { host: "10.0.0.2", ports: [23], way: "point", baud: 115200 });

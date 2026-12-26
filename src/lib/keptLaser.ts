@@ -65,6 +65,8 @@ export function giveBack(fresh: Machine, old: Machine): Machine {
     rotary: old.rotary ? { ...fresh.rotary, ...old.rotary, enabled: false } : fresh.rotary,
     macros: old.macros ?? fresh.macros,
     testPresets: old.testPresets ?? fresh.testPresets,
+    testDefaults: old.testDefaults ?? fresh.testDefaults,
+    testOutline: old.testOutline ?? fresh.testOutline,
     jobDone: old.jobDone, worksSent: old.worksSent, printCut: old.printCut,
   };
   if (fresh.motion === "galvo" && old.galvo) {

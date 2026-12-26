@@ -1,6 +1,7 @@
 // Adjust Image: edit a picture's tones with a live preview of the dots the laser will burn.
 // The preview comes from the same code that makes the job (Rust imgpreview.rs), at the layer's
 // real line interval, so what's shown is what engraves. Changes apply on OK as one undo step.
+import { pixelRatio } from "../lib/uiScale";
 import { t as tr } from "../lib/i18n";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { api } from "../lib/api";
@@ -302,7 +303,7 @@ function Viewer({ prev, orig, mode, material, aspect }: { prev: Preview | null; 
   // fit: picture px per picture-width fraction
   const fitScale = Math.min(pw, ph * aspect) * 0.96;
   const scale = fitScale * view.zoom; // screen px for the picture's full width
-  const actual = pics ? pics.cols / (fitScale * window.devicePixelRatio) : 1; // zoom where one dot = one screen pixel
+  const actual = pics ? pics.cols / (fitScale * pixelRatio()) : 1; // zoom where one dot = one screen pixel
 
   const zoomAt = (f: number, px?: number, py?: number) => setView((v) => {
     const zoom = Math.min(64, Math.max(1, v.zoom * f));
@@ -378,7 +379,7 @@ function PaneCanvas(p: {
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = pixelRatio();
     c.width = Math.max(1, Math.round(p.w * dpr));
     c.height = Math.max(1, Math.round(p.h * dpr));
     const ctx = c.getContext("2d")!;
@@ -432,7 +433,7 @@ function Histogram({ prev, black, white, onChange }: { prev: Preview | null; bla
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = pixelRatio();
     c.width = W * dpr;
     c.height = H * dpr;
     const ctx = c.getContext("2d")!;

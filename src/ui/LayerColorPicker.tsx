@@ -7,7 +7,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Layer } from "../lib/types";
 import { toast } from "../lib/store";
-import { layerWithColor, normColor, PICKER_COLORS } from "../lib/layerColors";
+import { layerWithColor, normColor, PICKER_COLUMNS } from "../lib/layerColors";
+import { LB_LAYERS, lbColor, lbName } from "../lib/lbrn";
 import "./LayerColorPicker.css";
 
 export function LayerColorPicker({ layer, layers, onPick }: { layer: Layer; layers: Layer[]; onPick: (color: string) => void }) {
@@ -24,6 +25,14 @@ export function LayerColorPicker({ layer, layers, onPick }: { layer: Layer; laye
     const w = 248;
     setAt({ left: Math.max(8, Math.min(r.left, win.innerWidth - w - 8)), top: r.bottom + 4 });
   }, [open]);
+  // it's tall: moved up when it would run off the window
+  useLayoutEffect(() => {
+    const h = pop.current?.offsetHeight;
+    if (at && h && at.top + h > win.innerHeight - 8) {
+      const top = Math.max(8, win.innerHeight - h - 8);
+      if (top !== at.top) setAt({ ...at, top });
+    }
+  }, [at]);
   useEffect(() => {
     if (!open) return;
     const down = (e: PointerEvent) => {
@@ -44,27 +53,29 @@ export function LayerColorPicker({ layer, layers, onPick }: { layer: Layer; laye
     if (close) setOpen(false);
   };
 
+  const swatch = (c: string, name: string) => {
+    const other = layerWithColor(layers, c, layer.id);
+    return (
+      <button
+        key={name}
+        className={`lcp-swatch ${c === mine ? "on" : ""} ${other ? "taken" : ""}`}
+        style={{ background: c }}
+        disabled={!!other}
+        aria-disabled={!!other}
+        title={other ? tr("Used by “{name}”", { name: String(other.name) }) : c === mine ? tr("This layer's color") : name}
+        onClick={() => pick(c, true)}
+      />
+    );
+  };
+
   return (
     <>
       <button ref={btn} className="lcp-button" style={{ background: layer.color }} title={tr("Layer color")} onClick={() => setOpen((o) => !o)} />
       {open && at && createPortal(
         <div ref={pop} className="lcp-pop" style={{ left: at.left, top: at.top }}>
-          <div className="lcp-grid">
-            {PICKER_COLORS.map((c) => {
-              const other = layerWithColor(layers, c, layer.id);
-              return (
-                <button
-                  key={c}
-                  className={`lcp-swatch ${c === mine ? "on" : ""} ${other ? "taken" : ""}`}
-                  style={{ background: c }}
-                  disabled={!!other}
-                  aria-disabled={!!other}
-                  title={other ? tr("Used by “{name}”", { name: String(other.name) }) : c === mine ? tr("This layer's color") : c}
-                  onClick={() => pick(c, true)}
-                />
-              );
-            })}
-          </div>
+          <div className="lcp-grid lcp-columns">{PICKER_COLUMNS.flat().map((c) => swatch(c, c))}</div>
+          <div className="lcp-title">{tr("LightBurn's colors")}</div>
+          <div className="lcp-grid">{LB_LAYERS.map((i) => swatch(lbColor(i), `${lbName(i)} · ${lbColor(i)}`))}</div>
           <label className="lcp-custom" title={tr("Any other color (one no other layer uses)")}>
             <input type="color" value={layer.color} onChange={(e) => pick(e.target.value, false)} />
             <span>{tr("Custom color…")}</span>

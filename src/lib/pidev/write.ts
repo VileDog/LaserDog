@@ -65,7 +65,7 @@ export function deviceFromMachine(profiles: Machine[], m: Machine, meta: Meta, e
   const problems: string[] = [];
   const files: Files = {};
   const d = driverOf(m) ?? DRIVERS[0];
-  if (!driverOf(m)) problems.push(`PiLight has no driver for a ${m.controller} controller yet; it's set up as GRBL.`);
+  if (!driverOf(m)) problems.push(`LaserDog has no driver for a ${m.controller} controller yet; it's set up as GRBL.`);
   const profile = extra.profile && d.profiles?.[extra.profile] ? extra.profile : m.profile && d.profiles?.[m.profile] ? m.profile : profileFor(d, m, profiles);
   const B = startingProfile(d, m.kind, profile, profiles) ?? profiles[0];
 

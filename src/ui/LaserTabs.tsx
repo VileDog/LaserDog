@@ -2,7 +2,7 @@
 // above the work area and the right-hand panels; the toolbars and the tool rail stay outside and act on the tab in
 // front. Each tab says its file, its laser, how it is (a dot: not connected, ready, running with %, alarm) and
 // whether it has unsaved changes. Drag a tab left or right to put it elsewhere in the bar.
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { t } from "../lib/i18n";
 import { getState, moveTab, useStore } from "../lib/store";
 import { closeTabAsking, goToTab, newLaserTab, tabLabels, type TabLabel } from "../lib/tabs";
@@ -24,6 +24,23 @@ export function LaserTabs() {
   const many = labels.length > 1;
   const bar = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    const strip = bar.current;
+    if (!strip || dragging) return;
+    const reveal = () => {
+      const active = strip.querySelector<HTMLElement>(".laser-tab.on");
+      if (!active) return;
+      const tab = active.getBoundingClientRect(), bounds = strip.getBoundingClientRect();
+      if (tab.right > bounds.right) strip.scrollLeft += tab.right - bounds.right;
+      else if (tab.left < bounds.left) strip.scrollLeft -= bounds.left - tab.left;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(strip);
+    const active = strip.querySelector(".laser-tab.on");
+    if (active) observer.observe(active);
+    return () => observer.disconnect();
+  }, [front, labels.length, dragging]);
   /** Pressing a tab brings it to the front; moving the mouse past 4 px drags it: it takes the place of each tab whose
    *  middle the pointer crosses. */
   const press = (e: React.MouseEvent, id: string) => {
@@ -56,7 +73,8 @@ export function LaserTabs() {
     window.addEventListener("mouseup", up);
   };
   return (
-    <div className={`laser-tabs${dragging ? " dragging" : ""}`} role="tablist" ref={bar}>
+    <div className={`laser-tabs${dragging ? " dragging" : ""}`} role="tablist" ref={bar}
+      onWheel={(e) => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY; }}>
       {labels.map((l) => {
         const dot = dotOf(l);
         const name = l.laser ? `${l.file} — ${l.laser}` : l.file;

@@ -140,7 +140,7 @@ function TakePhoto({ entry, close }: { entry: MaterialEntry; close: () => void }
         if (on) setCams(list);
       } catch (e) {
         const name = (e as Error)?.name;
-        if (on) setErr(name === "NotFoundError" ? t("No camera found on this computer.") : name === "NotAllowedError" ? t("PiLight isn't allowed to use the camera. You can allow it in your system's privacy settings.") : t("Could not open the camera: {e}", { e: String((e as Error)?.message ?? e) }));
+        if (on) setErr(name === "NotFoundError" ? t("No camera found on this computer.") : name === "NotAllowedError" ? t("LaserDog isn't allowed to use the camera. You can allow it in your system's privacy settings.") : t("Could not open the camera: {e}", { e: String((e as Error)?.message ?? e) }));
       }
     })();
     return () => { on = false; stream?.getTracks().forEach((t) => t.stop()); };

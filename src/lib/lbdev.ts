@@ -60,7 +60,7 @@ function readDevice(d: Record<string, unknown>): LbDevice {
   if (patch.motion !== "galvo") {
     const right = d.MirrorX === true, rear = d.MirrorY === true;
     patch.origin = rear ? (right ? "rearRight" : "rearLeft") : "frontLeft";
-    if (right && !rear) notes.push("Its origin is at the front right; PiLight places it at the front left. Check the origin in Device Settings.");
+    if (right && !rear) notes.push("Its origin is at the front right; LaserDog places it at the front left. Check the origin in Device Settings.");
     found.push(`origin ${{ rearRight: "rear right", rearLeft: "rear left", frontLeft: "front left", center: "center" }[patch.origin]}`);
   }
 
@@ -131,7 +131,7 @@ function readDevice(d: Record<string, unknown>): LbDevice {
   // laser connects and reports its own ($110 / $120, `syncFromController` in actions/laser.ts)
   const speed = num(s.Sim_MaxSpeedX) ?? num(s.Sim_RapidSpeed);
   const acc = num(s.Sim_MaxAccelX);
-  if (speed) patch.maxRate = Math.round(speed * 60); // LightBurn: mm/s; PiLight: mm/min
+  if (speed) patch.maxRate = Math.round(speed * 60); // LightBurn: mm/s; LaserDog: mm/min
   if (acc) patch.accel = acc;
   if (speed || acc) notes.push(t("Speed and acceleration ({v}) are LightBurn's time-estimate settings, used until the laser reports its own when it connects.", { v: String([speed && `${speed} mm/s`, acc && `${acc} mm/s²`].filter(Boolean).join(", ")) }));
   if (s.EnableZ === true) {

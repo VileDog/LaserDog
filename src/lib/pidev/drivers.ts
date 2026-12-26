@@ -373,7 +373,7 @@ export const DRIVERS: DriverDescriptor[] = [
       },
       magic: {
         values: ["auto", "88", "10", "11", "13", "16", "1a", "33", "34", "38", "60", "75", "76", "77", "83", "99", "a1"], default: "auto",
-        hint: t("How the controller scrambles what it's sent, by model. PiLight works it out when it connects on the network; over USB, and in .rd files saved for a USB stick, it uses 88 unless another is chosen"),
+        hint: t("How the controller scrambles what it's sent, by model. LaserDog works it out when it connects on the network; over USB, and in .rd files saved for a USB stick, it uses 88 unless another is chosen"),
         user: { label: t("Controller key"), values: { auto: t("Found when connecting (88 on USB)"), "88": t("88 (most controllers)") } },
       },
     },

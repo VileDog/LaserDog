@@ -1,18 +1,17 @@
-// Tools ▸ Material Test…: choose what changes down the rows and across the columns, the ranges, and the cell
+// Tools ▸ Material Test…: choose what changes up the rows and across the columns, the ranges, and the cell
 // layout; labels are engraved with the grid. A picture on the left shows roughly how it will come out. The test is
 // on a page of its own while the window is open, so Frame and Start burn it and closing leaves nothing in the
 // design (lib/actions/materialTest.ts); Add to Project keeps a copy, one layer per square.
 import { t } from "../lib/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getState, setState, switchPage, toast, useStore } from "../lib/store";
 import { patchMachine } from "../lib/machineSettings";
 import { addTestToProject, closeTestPage, frameJob, openTestPage, showTest, startJob, stopLaser, type TestPageRef, type TestPlace } from "../lib/actions";
-import { defaultAxis, fixedBase, freshCut, fromPreset, labelWidth, PARAM_INFO, planTest, testName, testShades, axesFor, withAxis, withPreset, type Axis, type TestCut, type TestParam, type TestSpec } from "../lib/materialTest";
+import { defaultAxis, defaultsKey, FIELD, leftParams, settingTexts, testParams, freshBase, freshCut, fromPreset, labelBase, labelWidth, PARAM_INFO, planTest, testName, testShades, axesFor, withAxis, withPreset, type Axis, type TestBase, type TestCut, type TestParam, type TestSpec } from "../lib/materialTest";
 import { fmtTime } from "./LaserPanel";
 import type { Layer, LayerMode } from "../lib/types";
-import { entryLabel, libraryType, settingsToApply, suitsLaser } from "../lib/library";
 import { Num, PopSelect, Segmented, Select, Toggle, useLengthUnit, useSpeedUnit } from "./fields";
-import { fmtLenU, fmtSizeU } from "../lib/units";
+import { fmtLen, fmtLenU, fmtSizeU, fmtSpeed } from "../lib/units";
 import { workArea } from "../lib/workArea";
 import { layerFieldsFor } from "../lib/pidev/layerFields";
 
@@ -20,6 +19,8 @@ import { layerFieldsFor } from "../lib/pidev/layerFields";
 let rememberedPlace: TestPlace = { at: "center" };
 // the last test set up, one for galvo lasers and one for the rest (their speeds, sizes and labels differ)
 const remembered: { galvo?: TestSpec; gantry?: TestSpec } = {};
+// …and the laser it was on: another one starts from its own Cut and Engrave settings
+const rememberedOn: { galvo?: string; gantry?: string } = {};
 
 /** A new test's starting values for this kind of laser. */
 function freshSpec(galvo: boolean, hasPower: boolean): TestSpec {
@@ -28,7 +29,7 @@ function freshSpec(galvo: boolean, hasPower: boolean): TestSpec {
     rows: defaultAxis("speed", galvo),
     cols: defaultAxis(hasPower ? "power" : "frequency", galvo),
     mode: "fill",
-    base: { speed: galvo ? 1000 : 100, power: 50, frequency: 30, ...fixedBase(galvo) },
+    base: freshBase("fill", galvo),
     cell: galvo ? 8 : 10,
     gap: galvo ? 3 : 4,
     x: 30,
@@ -37,9 +38,6 @@ function freshSpec(galvo: boolean, hasPower: boolean): TestSpec {
     labelSize: galvo ? 2 : 3,
   };
 }
-
-/** the settings a test can vary on this laser (no Power on a fixed-power laser, Frequency only where it has one) */
-const FIELD: Record<TestParam, string> = { speed: "speed", power: "power", interval: "interval", passes: "passes", frequency: "frequency", pulse: "qPulse" };
 
 function AxisFields({ title, axis, onChange, params, fresh, takes }: { title: string; axis: Axis; onChange: (a: Axis) => void; params: TestParam[]; fresh: (p: TestParam) => Axis; takes: (p: TestParam) => { min?: number; max?: number } }) {
   const info = PARAM_INFO[axis.param];
@@ -69,9 +67,10 @@ function TestPreview({ spec, plan }: { spec: TestSpec; plan: ReturnType<typeof p
   // The frame comes from the grid alone (counts, square, gap, label height) with fixed room for the labels, never
   // from the labels' text: each value's label is a little wider or narrower, and holding a spinner made the picture
   // grow and shrink with it (the user, 2026-12-15). Labels longer than the room left for them just run into the margin.
+  // (Down, the settings under the grid count: another line of them needs the room.)
   const lab = plan.labels.length > 0;
-  const x0 = spec.x - (lab ? labelWidth("000.00", h) + h : 0), y0 = spec.y - (lab ? h * 3.8 : 0);
-  const x1 = spec.x + plan.width + (lab ? Math.max(0, labelWidth("0000", h) - spec.cell) : 0), y1 = spec.y + plan.height;
+  const x0 = spec.x - (lab ? labelWidth("000.00", h) + h : 0), y0 = spec.y - (lab ? h * 1.8 : 0);
+  const x1 = spec.x + plan.width + (lab ? Math.max(0, labelWidth("0000", h) - spec.cell) : 0), y1 = Math.max(spec.y + plan.height, ...plan.labels.map((l) => l.y + h));
   const cut = spec.cut?.on ? spec.cut.margin : null;
   const pad = Math.max(spec.gap, spec.cell * 0.4, 2) + (cut ?? 0);
   const grey = (d: number) => { const v = Math.round(246 - d * 222); return `rgb(${v},${v - 1},${v - 3})`; };
@@ -93,44 +92,77 @@ function TestPreview({ spec, plan }: { spec: TestSpec; plan: ReturnType<typeof p
   );
 }
 
-/** The cut round the test: its margin and layer settings, by hand or from a Cut in the material library. */
-function CutOut({ cut, source, sources, onChange }: { cut: TestCut; source: string; sources: [string, string][] | null; onChange: (c: TestCut) => void }) {
+/** A popup over the dialog, for the settings of one part of the test. */
+function SettingsPopup({ title, note, onReset, onClose, children }: { title: string; note: string; onReset: () => void; onClose: () => void; children: ReactNode }) {
+  // closes on a click, not on the press: a number being typed is taken when its field loses the focus, in between
+  return (
+    <div className="modal-back" style={{ zIndex: 60 }} onClick={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }}>
+      <div className="modal test-settings" role="dialog" aria-label={title}>
+        <header>
+          <h2>{title}</h2>
+          <button className="icon-btn" onClick={onClose} aria-label={t("Close")}>✕</button>
+        </header>
+        <div className="test-body">
+          <div className="muted-text">{note}</div>
+          {children}
+        </div>
+        <footer>
+          <button className="btn" onClick={onReset}>{t("Reset to Defaults")}</button>
+          <span className="spacer" />
+          <button className="btn primary" onClick={onClose}>{t("Done")}</button>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+/** The outline round the test: its margin and layer settings. */
+function OutlineFields({ cut, source, sources, onChange }: { cut: TestCut; source: string; sources: [string, string][] | null; onChange: (c: TestCut) => void }) {
   const machine = useStore((s) => s.machine);
-  const units = useStore((s) => s.units);
-  const entries = useStore((s) => s.library.entries);
   const { has, range } = layerFieldsFor(machine);
   const speed = range("speed"), power = range("power"), freq = range("frequency");
-  const cuts = entries.filter((e) => libraryType(e) === "cut" && suitsLaser(e, machine));
   const v = cut.set;
-  // changed by hand, they're no longer the library's
+  // changed by hand, they're no longer the library's (a preset from when it could be picked here)
   const up = (p: Partial<Layer>) => onChange({ ...cut, set: { ...v, ...p, material: undefined } });
   return (
     <>
-      {cuts.length > 0 && (
-        <PopSelect
-          label={t("Material")}
-          value={cuts.some((e) => e.id === v.material?.entryId) ? v.material!.entryId : ""}
-          placeholder={t("Choose from the Material Library…")}
-          options={cuts.map((e) => ({ value: e.id, label: entryLabel(e, units) }))}
-          onChange={(id) => {
-            const e = cuts.find((x) => x.id === id);
-            if (e) onChange({ ...cut, set: { ...settingsToApply(e.settings), kerfOffset: e.settings.kerfOffset ?? 0, material: { entryId: e.id, label: entryLabel(e) } } });
-          }}
-        />
-      )}
       {sources && (
         <div className="grid-row">
-          <Select<string> label={t("Laser source")} value={sources.some(([k]) => k === v.laserSource) ? v.laserSource! : source} options={sources} onChange={(laserSource) => up({ laserSource })} hint={t("Which of the laser's two sources cuts the test out")} />
+          <Select<string> label={t("Laser source")} value={sources.some(([k]) => k === v.laserSource) ? v.laserSource! : source} options={sources} onChange={(laserSource) => up({ laserSource })} hint={t("Which of the laser's two sources makes the outline")} />
         </div>
       )}
-      <div className="grid3">
-        <Num label={t("Margin")} unit="mm" pick="test.size" value={cut.margin} min={0.5} step={1} onChange={(margin) => onChange({ ...cut, margin })} hint={t("Space between the test and the cut")} />
+      <div className="grid2">
+        <Num label={t("Margin")} unit="mm" pick="test.size" value={cut.margin} min={0.5} step={1} onChange={(margin) => onChange({ ...cut, margin })} hint={t("Space between the test and its outline")} />
         <Num label={t("Speed")} unit="mm/s" pick="layer.speed" value={v.speed ?? 10} min={Math.max(0.1, speed.min ?? 0)} max={speed.max} step={speed.step ?? 1} onChange={(x) => up({ speed: x })} />
         {has("power") && <Num label={t("Power")} unit="%" value={v.powerMax ?? 80} min={power.min ?? 0} max={power.max ?? 100} step={power.step ?? 1} onChange={(powerMax) => up({ powerMax })} />}
         <Num label={t("Passes")} value={v.passes ?? 1} min={1} max={100} step={1} onChange={(x) => up({ passes: Math.round(x) })} />
         {has("frequency") && <Num label={t("Frequency")} unit="kHz" value={v.frequencyKhz ?? 30} min={freq.min ?? 1} max={freq.max} step={freq.step ?? 5} onChange={(frequencyKhz) => up({ frequencyKhz })} />}
       </div>
-      <Toggle label={t("Air assist")} value={v.airAssist !== false} onChange={(airAssist) => up({ airAssist })} hint={t("Air for the cut, whatever the test itself uses")} />
+      <Toggle label={t("Air assist")} value={v.airAssist !== false} onChange={(airAssist) => up({ airAssist })} />
+    </>
+  );
+}
+
+/** The settings of the squares or of the labels (the user, 2026-12-24). They're this laser's defaults from then on.
+ *  `varied`: what the rows and columns set instead, which can be set here too, for tests that don't vary it. */
+function BaseFields({ base, params, varied = [], onChange }: { base: TestBase; params: TestParam[]; varied?: TestParam[]; onChange: (p: Partial<TestBase>) => void }) {
+  const machine = useStore((s) => s.machine);
+  const { range } = layerFieldsFor(machine);
+  const has = (p: TestParam) => params.includes(p);
+  const speed = range("speed"), power = range("power"), khz = range("frequency"), ns = range("qPulse");
+  const shown = varied.filter(has).map((p) => PARAM_INFO[p].label);
+  return (
+    <>
+      <div className="grid2">
+        <Num label={t("Speed")} unit="mm/s" pick="layer.speed" value={base.speed} min={Math.max(0.1, speed.min ?? 0)} max={speed.max} step={speed.step} onChange={(x) => onChange({ speed: x })} />
+        {has("power") && <Num label={t("Power")} unit="%" value={base.power} min={power.min ?? 0} max={power.max ?? 100} onChange={(x) => onChange({ power: x })} />}
+        <Num label={t("Passes")} value={base.passes} min={1} max={100} step={1} onChange={(x) => onChange({ passes: Math.round(x) })} />
+        {has("interval") && <Num label={t("Line interval")} unit="mm" pick="layer.interval" value={base.interval} min={0.001} step={0.01} onChange={(x) => onChange({ interval: x })} />}
+        {has("frequency") && <Num label={t("Frequency")} unit="kHz" value={base.frequency} min={khz.min ?? 1} max={khz.max} onChange={(x) => onChange({ frequency: x })} />}
+        {has("pulse") && <Num label={t("Q-Pulse")} unit="ns" value={base.pulse ?? Math.min(200, ns.max ?? 200)} min={ns.min ?? 1} max={ns.max} onChange={(x) => onChange({ pulse: x })} />}
+      </div>
+      <Toggle label={t("Air assist")} value={base.air !== false} onChange={(air) => onChange({ air })} />
+      {shown.length > 0 && <div className="muted-text">{t("In this test the rows and columns set these instead: {list}.", { list: shown.join(", ") })}</div>}
     </>
   );
 }
@@ -148,27 +180,33 @@ export function MaterialTestDialog() {
   const sources: [string, string][] | null = !fields.has("laserSource") ? null
     : machine?.controller === "bsl" ? [["blue", t("Blue")], ["ir", t("Infrared")]] : [["mopa", t("MOPA (fiber)")], ["diode", t("Diode (blue)")]];
   const takes = (p: TestParam) => fields.range(FIELD[p]);
-  /** what the rows and columns can vary; an F2 Ultra's diode has no frequency or pulse width, as in the layer pane */
-  const paramsFor = (source?: string) => (Object.keys(PARAM_INFO) as TestParam[]).filter((p) => fields.has(FIELD[p]) && !(sources && source === "diode" && (p === "frequency" || p === "pulse")));
-  /** the last test on this kind of laser, without the settings this one doesn't have */
+  const paramsFor = (source?: string) => testParams(fields, source);
+  const khz = fields.range("frequency");
+  const keyFor = (mode: LayerMode | "labels", source?: string) => defaultsKey(mode, sources && source !== sources[0][0] ? source : "");
+  /** what this laser's squares get: PiLight's own settings, then what the user set for it */
+  const baseFor = (mode: LayerMode, source?: string): TestBase => ({ ...freshBase(mode, galvo, !!sources && source === "ir", khz), ...machine?.testDefaults?.[keyFor(mode, source)] });
+  const labelsFor = (source?: string): Partial<TestBase> | undefined => machine?.testDefaults?.[keyFor("labels", source)];
+  const outline = (on: boolean): TestCut => ({ ...(machine?.testOutline ?? freshCut(galvo)), on });
   const last = (): TestSpec => {
     const r = remembered[kind];
-    return r ? { ...r, ...axesFor(r, paramsFor(r.source), (p) => defaultAxis(p, galvo, r.source === "ir", takes(p))) } : freshSpec(galvo, hasPower);
+    if (!r) return { ...freshSpec(galvo, hasPower), base: baseFor("fill"), label: labelsFor(), cut: outline(false) };
+    return { ...r, ...(rememberedOn[kind] !== machine?.id ? { base: baseFor(r.mode, r.source), label: labelsFor(r.source), cut: outline(!!r.cut?.on) } : {}), ...axesFor(r, paramsFor(r.source), (p) => defaultAxis(p, galvo, r.source === "ir", takes(p))) };
   };
   const [spec, setSpec] = useState<TestSpec>(last);
   // the dialog stays mounted: start from the laser chosen when it opens (at launch no laser has loaded yet)
   useEffect(() => { if (open) setSpec(last()); }, [open, kind, hasPower, machine?.id]);
   // the infrared source of a blue / infrared laser needs its own starting speeds; frequencies stay within the laser's
   const ir = !!sources && spec.source === "ir";
-  const khz = fields.range("frequency");
   /** Changing the source: speed, power and frequency start again from what suits it (the rest of the test stays). */
   const forSource = (source: string): Partial<TestSpec> => {
-    const toIr = source === "ir", fresh = freshSpec(galvo, hasPower).base;
+    const toIr = source === "ir";
     const again = (a: Axis) => (a.param === "speed" || a.param === "frequency" ? { ...defaultAxis(a.param, galvo, toIr, khz), count: a.count } : a);
-    return { source, rows: again(spec.rows), cols: again(spec.cols), base: { ...spec.base, speed: toIr ? 50 : fresh.speed, power: toIr ? 100 : fresh.power } };
+    return { source, rows: again(spec.rows), cols: again(spec.cols), base: baseFor(spec.mode, source), label: labelsFor(source) };
   };
   const presets = machine?.testPresets ?? [];
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // the settings popup that's open, with what has been changed in it
+  const [editing, setEditing] = useState<{ of: "test" | "labels" | "outline"; changed: Partial<TestBase> } | null>(null);
   const [place, setPlaceState] = useState<TestPlace>(rememberedPlace);
   const setPlace = (p: TestPlace) => setPlaceState((rememberedPlace = p));
   const page = useRef<TestPageRef | null>(null);
@@ -194,7 +232,28 @@ export function MaterialTestDialog() {
     return () => clearTimeout(tm);
   }, [open, spec, place, su, lu]);
   if (!open) return null;
-  const set = (p: Partial<TestSpec>) => setSpec((o) => (remembered[kind] = { ...o, ...p }));
+  const set = (p: Partial<TestSpec>) => { rememberedOn[kind] = machine?.id; setSpec((o) => (remembered[kind] = { ...o, ...p })); };
+  /** Done with a settings popup: this laser keeps the ones that were changed (not a loaded preset's others) */
+  const keepSettings = () => {
+    if (editing?.of === "outline") {
+      if (spec.cut && machine) patchMachine({ testOutline: { ...spec.cut, on: false } });
+    } else if (editing && Object.keys(editing.changed).length) {
+      const key = keyFor(editing.of === "labels" ? "labels" : spec.mode, spec.source);
+      patchMachine({ testDefaults: { ...machine?.testDefaults, [key]: { ...machine?.testDefaults?.[key], ...editing.changed } } });
+    }
+    setEditing(null);
+  };
+  /** the labels follow the test again */
+  const resetLabels = () => {
+    const { [keyFor("labels", spec.source)]: _, ...rest } = machine?.testDefaults ?? {};
+    if (machine) patchMachine({ testDefaults: rest });
+    setEditing({ of: "labels", changed: {} });
+    set({ label: undefined });
+  };
+  const edited = (p: Partial<TestBase>) => {
+    setEditing((e) => e && { ...e, changed: { ...e.changed, ...p } });
+    set(editing?.of === "labels" ? { label: { ...spec.label, ...p } } : { base: { ...spec.base, ...p } });
+  };
   const close = () => {
     if (getState().progress?.running && !getState().framing) return toast(t("The test is burning. Stop it first, then close."), "info");
     if (getState().framing) stopLaser().catch(() => {});
@@ -208,10 +267,10 @@ export function MaterialTestDialog() {
     setState({ materialTestOpen: false });
     await addTestToProject(ref, spec, place);
   };
-  const plan = planTest(spec, su, lu);
   const varied = new Set([spec.rows.param, spec.cols.param]);
   const params = paramsFor(spec.source), fresh = (p: TestParam) => defaultAxis(p, galvo, ir, takes(p));
-  const left = (p: TestParam) => params.includes(p) && !varied.has(p);
+  const left = leftParams(spec, params);
+  const plan = planTest(spec, su, lu, settingTexts(spec.base, left, fields, su, lu));
   // what burns, labels included, has to fit (the squares alone can fit while the labels run off)
   const area = workArea(machine);
   const fitsArea = !machine || (plan.fullWidth <= area.w && plan.fullHeight <= area.h);
@@ -220,6 +279,9 @@ export function MaterialTestDialog() {
   const fits = fitsArea && !runsOff;
   const pos = place.at === "position" ? place : { x: Math.max(0, (area.w - plan.fullWidth) / 2), y: Math.max(0, (area.h - plan.fullHeight) / 2) };
   const b = spec.base;
+  const lab = labelBase(spec, galvo), cut = spec.cut ?? outline(false);
+  const summary = (x: TestBase, list: TestParam[]) => settingTexts(x, list, fields, su, lu).join(" · ");
+  const edit = (of: "test" | "labels" | "outline") => setEditing({ of, changed: {} });
   const name = testName(spec);
   const current = presets.find((p) => testName(p).toLowerCase() === name.toLowerCase());
   const savePreset = () => {
@@ -279,7 +341,7 @@ export function MaterialTestDialog() {
                   onChange={(v) => {
                     const p = presets.find((x) => testName(x) === v);
                     setConfirmDelete(false);
-                    if (p) set(fromPreset(p, spec, galvo));
+                    if (p) set({ ...fromPreset(p, spec, galvo), label: p.label ?? labelsFor(p.source), cut: p.cut ?? outline(false) });
                   }}
                 />
               </div>
@@ -293,44 +355,48 @@ export function MaterialTestDialog() {
               </button>
             )}
           </div>
-          <div className="grid2">
-            <AxisFields title={t("Vertical/Rows")} axis={spec.rows} params={params} fresh={fresh} takes={takes} onChange={(a) => set(withAxis(spec, "rows", a, params, fresh))} />
-            <AxisFields title={t("Horizontal/Columns")} axis={spec.cols} params={params} fresh={fresh} takes={takes} onChange={(a) => set(withAxis(spec, "cols", a, params, fresh))} />
-          </div>
+          {/* right below the name (the user, 2026-12-24) */}
           <div className="mini-title">{t("Test type")}</div>
-          <Segmented<LayerMode> value={spec.mode} onChange={(mode) => set({ mode })} options={[["line", t("Cut||layer type"), t("Each square is an outline, cut with its own settings")], ["fill", t("Engrave||test type"), t("Each square is filled in, engraved with its own settings")]]} />
+          <Segmented<LayerMode> value={spec.mode} onChange={(mode) => mode !== spec.mode && set({ mode, base: baseFor(mode, spec.source) })} options={[["line", t("Cut||layer type"), t("Each square is an outline, cut with its own settings")], ["fill", t("Engrave||test type"), t("Each square is filled in, engraved with its own settings")]]} />
           {sources && (
             <div className="grid-row">
               <Select<string>
                 label={t("Laser source")}
                 value={spec.source && sources.some(([k]) => k === spec.source) ? spec.source : sources[0][0]}
                 options={sources}
-                onChange={(source) => set(source === "ir" || ir ? forSource(source) : { source, ...axesFor(spec, paramsFor(source), fresh) })}
+                onChange={(source) => set(source === "ir" || ir ? forSource(source) : { source, base: baseFor(spec.mode, source), label: labelsFor(source), ...axesFor(spec, paramsFor(source), fresh) })}
                 hint={t("Which of the laser's two sources burns the test, labels included")}
               />
             </div>
           )}
-          {/* what the rows and columns leave over; nothing for speed by power on most lasers */}
-          {(!varied.has("speed") || !varied.has("power") || left("frequency") || left("pulse")) && <div className="grid3">
-            {!varied.has("speed") && <Num label={t("Speed")} unit="mm/s" pick="layer.speed" value={b.speed} min={0.1} onChange={(speed) => set({ base: { ...b, speed } })} />}
-            {!varied.has("power") && <Num label={t("Power")} unit="%" value={b.power} min={0} max={100} onChange={(power) => set({ base: { ...b, power } })} />}
-            {left("frequency") && <Num label={t("Frequency")} unit="kHz" value={b.frequency} min={khz.min ?? 1} max={khz.max} onChange={(frequency) => set({ base: { ...b, frequency } })} />}
-            {left("pulse") && <Num label={t("Q-Pulse")} unit="ns" value={b.pulse ?? Math.min(200, takes("pulse").max ?? 200)} min={takes("pulse").min ?? 1} max={takes("pulse").max} onChange={(pulse) => set({ base: { ...b, pulse } })} />}
-          </div>}
-          <Toggle label={t("Air assist")} value={spec.air !== false} onChange={(air) => set({ air })} hint={t("Air for the whole test, labels included")} />
+          <div className="grid2">
+            <AxisFields title={t("Vertical/Rows")} axis={spec.rows} params={params} fresh={fresh} takes={takes} onChange={(a) => set(withAxis(spec, "rows", a, params, fresh))} />
+            <AxisFields title={t("Horizontal/Columns")} axis={spec.cols} params={params} fresh={fresh} takes={takes} onChange={(a) => set(withAxis(spec, "cols", a, params, fresh))} />
+          </div>
+          <div className="test-axis">
           <div className="mini-title">{t("Layout")}</div>
-          <div className="grid3">
+          <div className="grid3 even">
             <Num label={t("Square")} unit="mm" pick="test.size" value={spec.cell} min={1} step={1} onChange={(cell) => set({ cell })} />
             <Num label={t("Gap")} unit="mm" pick="test.size" value={spec.gap} min={0} step={1} onChange={(gap) => set({ gap })} />
             <Num label={t("Label height")} unit="mm" pick="test.size" value={spec.labelSize} min={1} step={0.5} onChange={(labelSize) => set({ labelSize })} />
           </div>
-          <Toggle label={t("Engrave labels")} value={spec.labels} onChange={(labels) => set({ labels })} hint={t("The row and column values, burned with the test")} />
-          <Toggle label={t("Cut it out")} value={!!spec.cut?.on} onChange={(on) => set({ cut: { ...(spec.cut ?? freshCut(galvo)), on } })} hint={t("Cut round the whole test when it's done, labels included, so you can keep it as a card")} />
-          {spec.cut?.on && <CutOut cut={spec.cut} source={spec.source ?? sources?.[0][0] ?? ""} sources={sources} onChange={(cut) => set({ cut })} />}
+          </div>
+          {/* the settings of the squares, the labels and the outline, each in a popup (the user, 2026-12-24) */}
+          <div className="test-axis test-parts">
+            <span />
+            <button className="btn" onClick={() => edit("test")} title={t("What every square gets, except what the rows and columns set")}>{t("Test Settings…")}</button>
+            <span className="muted-text">{summary(b, left)}</span>
+            <Toggle label={t("Show labels")} value={spec.labels} onChange={(labels) => set({ labels })} hint={t("The row and column values, burned with the test")} />
+            <button className="btn" disabled={!spec.labels} onClick={() => edit("labels")}>{t("Label Settings…")}</button>
+            <span className="muted-text">{spec.labels && summary(lab, params)}</span>
+            <Toggle label={t("Show outline")} value={cut.on} onChange={(on) => set({ cut: { ...cut, on } })} hint={t("Cut round the whole test when it's done, labels included, so you can keep it as a card")} />
+            <button className="btn" disabled={!cut.on} onClick={() => edit("outline")}>{t("Outline Settings…")}</button>
+            <span className="muted-text">{cut.on && [`${t("Margin")} ${fmtLen(cut.margin, units)}`, summary({ ...b, speed: cut.set.speed ?? 10, power: cut.set.powerMax ?? 80, passes: cut.set.passes ?? 1, frequency: cut.set.frequencyKhz ?? 30, air: cut.set.airAssist }, params.filter((p) => p !== "interval" && p !== "pulse"))].join(" · ")}</span>
+          </div>
           {/* the same box either way, two lines tall, so the dialog (centered) doesn't move when the warning comes and goes */}
           <div className={`test-size ${fits ? "muted-text" : "warning"}`}>
             {spec.cut?.on
-              ? <>{t("Test")}{" "}{fmtSizeU(plan.fullWidth, plan.fullHeight, units, units === "in" ? 2 : 0)}{" "}{t("cut out (squares")}{" "}{fmtSizeU(plan.width, plan.height, units, units === "in" ? 2 : 0)})</>
+              ? <>{t("Test")}{" "}{fmtSizeU(plan.fullWidth, plan.fullHeight, units, units === "in" ? 2 : 0)}{" "}{t("with outline (squares")}{" "}{fmtSizeU(plan.width, plan.height, units, units === "in" ? 2 : 0)})</>
               : spec.labels
               ? <>{t("Test")}{" "}{fmtSizeU(plan.fullWidth, plan.fullHeight, units, units === "in" ? 2 : 0)}{" "}{t("with labels (squares")}{" "}{fmtSizeU(plan.width, plan.height, units, units === "in" ? 2 : 0)})</>
               : <>{t("Test")}{" "}{fmtSizeU(plan.width, plan.height, units, units === "in" ? 2 : 0)}</>}
@@ -348,6 +414,21 @@ export function MaterialTestDialog() {
             : <button className="btn primary" disabled={!fits || !connected} title={!fits ? (runsOff ? t("The test runs off the work area at this position") : t("The test is bigger than the work area")) : !connected ? t("Connect to the laser first") : t("Burn the test now")} onClick={() => { onPage(); startJob(); }}>{t("Start")}</button>}
         </footer>
       </div>
+      {editing?.of === "test" && (
+        <SettingsPopup title={t("Test Settings")} note={spec.mode === "line" ? t("What every square of a Cut test gets, kept for this laser.") : t("What every square of an Engrave test gets, kept for this laser.")} onReset={() => edited({ ...freshBase(spec.mode, galvo, ir, khz), pulse: undefined })} onClose={keepSettings}>
+          <BaseFields base={b} params={spec.mode === "line" ? params.filter((p) => p !== "interval") : params} varied={[...varied]} onChange={edited} />
+        </SettingsPopup>
+      )}
+      {editing?.of === "labels" && (
+        <SettingsPopup title={t("Label Settings")} note={t("How the labels are engraved, kept for this laser.")} onReset={resetLabels} onClose={keepSettings}>
+          <BaseFields base={lab} params={params} onChange={edited} />
+        </SettingsPopup>
+      )}
+      {editing?.of === "outline" && (
+        <SettingsPopup title={t("Outline Settings")} note={t("The line round the whole test, made last. Cut through to keep the test as a card. Kept for this laser.")} onReset={() => set({ cut: { ...freshCut(galvo), on: true } })} onClose={keepSettings}>
+          <OutlineFields cut={cut} source={spec.source ?? sources?.[0][0] ?? ""} sources={sources} onChange={(c) => set({ cut: c })} />
+        </SettingsPopup>
+      )}
     </div>
   );
 }

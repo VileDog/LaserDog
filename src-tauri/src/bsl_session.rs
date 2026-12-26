@@ -155,10 +155,10 @@ impl<R: Runtime> Session<R> for Bsl {
         let stepped = pilight_core::galvo_z::applies(&job, &machine);
         let mut total_us = 0u64;
         let first = if stepped && galvo_rotary::applies(&machine) {
-            h.alert("PiLight can't step the focus down in a rotary job on this laser: set the layers' Focus offset and Z steps to 0, or switch the rotary off.".into());
+            h.alert("LaserDog can't step the focus down in a rotary job on this laser: set the layers' Focus offset and Z steps to 0, or switch the rotary off.".into());
             return Next::Go;
         } else if stepped && machine.galvo.z_steps_per_mm <= 0.0 {
-            h.alert("PiLight doesn't know how far this laser's Z motor moves, so it can't step the focus down. Set Z steps per mm in Device Settings, or set the layers' Focus offset and Z steps to 0.".into());
+            h.alert("LaserDog doesn't know how far this laser's Z motor moves, so it can't step the focus down. Set Z steps per mm in Device Settings, or set the layers' Focus offset and Z steps to 0.".into());
             return Next::Go;
         } else if stepped {
             let k = machine.galvo.z_steps_per_mm;
@@ -242,7 +242,7 @@ impl<R: Runtime> Session<R> for Bsl {
         }
         let secs = total_us as f64 / 1e6;
         let about = if secs < 10.0 { format!("{secs:.1} s") } else { format!("{secs:.0} s") };
-        h.console("info", format!("Burning… (about {about}). The laser's emergency stop stops it at once; PiLight's Stop within ~2 s."));
+        h.console("info", format!("Burning… (about {about}). The laser's emergency stop stops it at once; LaserDog's Stop within ~2 s."));
         status_ev(h.app, "Run");
         self.run = Some(Run { frame: None, queue, end: vec![], started: Instant::now(), strip_started: Instant::now(), sent_us: 0, total_us, stopping: false, rotary, z, machine });
         Next::Go
@@ -285,7 +285,7 @@ impl<R: Runtime> Session<R> for Bsl {
         match byte {
             0x18 => self.stop(h),
             // no pause was ever recorded on this card
-            0x21 => h.console("error", "PiLight can't pause this laser; use Stop.".into()),
+            0x21 => h.console("error", "LaserDog can't pause this laser; use Stop.".into()),
             _ => {}
         }
     }
@@ -478,7 +478,7 @@ fn turn(link: &mut BslLink, seq: &mut u8, steps: i64, per_rotation: f64, turned:
     // the time at the card's top speed, which is capped (10,000 steps a second), so a rotary geared very finely
     // takes longer than 2.5 s a turn
     let turns = steps.unsigned_abs() as f64 / pilight_core::bsl::rotary_top(per_rotation) as f64 / 1.5;
-    wait_idle(link, Duration::from_secs_f64(5.0 + turns * 3.0), listen).map_err(|_| "The rotary didn't finish turning in time, so PiLight stopped the job.".to_string())
+    wait_idle(link, Duration::from_secs_f64(5.0 + turns * 3.0), listen).map_err(|_| "The rotary didn't finish turning in time, so LaserDog stopped the job.".to_string())
 }
 
 /// A rotary job's strip has run out: end it as Studio ends a job, turn the object, and queue the next strip; after
@@ -530,14 +530,14 @@ fn lower(link: &mut BslLink, seq: &mut u8, to: i64, down: &mut i64, listen: &mut
     if steps <= 0 {
         return Ok(());
     }
-    let n = u16::try_from(steps).map_err(|_| "That Z step is too long for one move of this laser's head, so PiLight stopped. Check Z steps per mm in Device Settings.".to_string())?;
+    let n = u16::try_from(steps).map_err(|_| "That Z step is too long for one move of this laser's head, so LaserDog stopped. Check Z steps per mm in Device Settings.".to_string())?;
     for p in bsl::before_motor() {
         link.status(&p)?;
     }
     link.command(&bsl::packet(bump(seq), &bsl::z_down(n)))?;
     *down += steps;
     // ~2 s for the recorded 15.6 mm move
-    wait_idle(link, Duration::from_secs(5 + steps as u64 / 2400), listen).map_err(|_| "The head didn't finish moving down in time, so PiLight stopped the job.".to_string())
+    wait_idle(link, Duration::from_secs(5 + steps as u64 / 2400), listen).map_err(|_| "The head didn't finish moving down in time, so LaserDog stopped the job.".to_string())
 }
 
 /// A stretch of a job that steps the focus down has run out: end it as Studio ends a job, lower the head, and queue the
@@ -651,7 +651,7 @@ fn focus(link: &mut BslLink, n: &mut u8, seq: &mut u8, console: &dyn Fn(&'static
         // it must have come closer by about the amount asked
         if moved < off * 0.5 || moved > off * 1.5 + 1.0 {
             return Err(format!(
-                "The head moved {moved:.1} mm, not the {off:.1} mm expected, so PiLight stopped. Use the laser's up and down buttons, then try again."
+                "The head moved {moved:.1} mm, not the {off:.1} mm expected, so LaserDog stopped. Use the laser's up and down buttons, then try again."
             ));
         }
     }

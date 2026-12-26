@@ -23,7 +23,7 @@ impl XtoolV2 {
             let d1 = client.p3_distance()?;
             let target = p3::focus_lift(v0, d1);
             if target > p3::BED_FOCUS_V + p3::MOST_BELOW {
-                return Err(format!("the sensor read {d1:.1} mm: lower than the bare bed, so PiLight won't move the bed. Is the head over the material?"));
+                return Err(format!("the sensor read {d1:.1} mm: lower than the bare bed, so LaserDog won't move the bed. Is the head over the material?"));
             }
             let v1 = (target - p3::APPROACH_MARGIN).max(0.0);
             let moved = (v1 - v0).abs() > 0.5;

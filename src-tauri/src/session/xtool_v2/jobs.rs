@@ -52,7 +52,7 @@ impl XtoolV2 {
     pub(super) fn send_job(&mut self, h: &Host, job: &pilight_core::plan::Job, machine: &Machine, thickness: f64, task_id: &str) -> Next {
         if self.busy() {
             h.console("error", if self.unsure {
-                "PiLight lost contact with the laser during its last job and hasn't heard whether that's done. If the laser is idle, press Stop, then Start again."
+                "LaserDog lost contact with the laser during its last job and hasn't heard whether that's done. If the laser is idle, press Stop, then Start again."
             } else {
                 "The laser is still busy with a job (running or paused). Finish or cancel it on the machine first."
             }.into());
@@ -215,7 +215,7 @@ impl XtoolV2 {
         if self.gs && (machine.motion == pilight_core::machine::Motion::Gantry || self.option("jobFormat") == "gcode") {
             // a P2 / P2S: the P3's frame isn't known to work there, and the F2 Ultra's starts by itself and traces
             // with the laser on low. On a CO2 laser that would be the CO2 beam, with nobody at the button.
-            h.console("error", "PiLight can't frame on this laser yet, so nothing was sent. Take a photo to see where the job goes.".into());
+            h.console("error", "LaserDog can't frame on this laser yet, so nothing was sent. Take a photo to see where the job goes.".into());
             return;
         }
         if self.gs {

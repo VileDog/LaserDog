@@ -27,7 +27,7 @@ pub fn fetch(app: &AppHandle, address: &str, key: &str) -> Result<String, String
     };
     let token = c
         .pair(&saved, Duration::from_secs(120), |m| pairing("waiting", m.to_string()), || false)
-        .map_err(|e| format!("The laser didn't let PiLight in: {e}"));
+        .map_err(|e| format!("The laser didn't let LaserDog in: {e}"));
     pairing("done", String::new());
     let token = token?;
     if !token.is_empty() {

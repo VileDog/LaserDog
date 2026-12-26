@@ -51,7 +51,7 @@ function UploadNote() {
         <h2><span className="spinner" /> {up.state === "preparing" ? tr("Preparing the job…") : tr("Sending the job to the laser…")}</h2>
         <p>
           {up.state === "sending" && up.kb != null ? (tr("{v} to {v2}.", { v: String(up.kb < 1024 ? tr("{v} KB", { v: String(up.kb.toFixed(0)) }) : tr("{v} MB", { v: String((up.kb / 1024).toFixed(1)) })), v2: String(name ?? tr("your laser")) }) + " ") : ""}{tr("This usually takes a few seconds.")}</p>
-        <p className="muted-text">{tr("PiLight will say when the laser is ready.")}</p>
+        <p className="muted-text">{tr("LaserDog will say when the laser is ready.")}</p>
       </div>
     </div>
   );
@@ -85,13 +85,13 @@ function PairingAsk() {
   const time = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   return (
     <div className="modal-back">
-      <div className="modal pairing-dialog" role="dialog" aria-label={tr("Allow PiLight on your laser")}>
+      <div className="modal pairing-dialog" role="dialog" aria-label={tr("Allow LaserDog on your laser")}>
         {p.state === "waiting" ? (
           <>
             <div className="pairing-icon" aria-hidden>🔗</div>
-            <h2>{tr("Allow PiLight on your laser")}</h2>
+            <h2>{tr("Allow LaserDog on your laser")}</h2>
             <p>
-              {machine?.name ?? tr("Your laser")}{" "}{tr("is asking whether to let PiLight connect.")}{" "}
+              {machine?.name ?? tr("Your laser")}{" "}{tr("is asking whether to let LaserDog connect.")}{" "}
               {galvo ? tr("Accept it on the laser's screen, or press its button.") : tr("Press the button on the laser, or accept it on its screen.")}
             </p>
             <p className="muted-text">{tr("This only happens the first time. Waiting")}{" "}{time}…</p>
@@ -99,7 +99,7 @@ function PairingAsk() {
           </>
         ) : (
           <>
-            <h2>{tr("The laser didn't allow PiLight")}</h2>
+            <h2>{tr("The laser didn't allow LaserDog")}</h2>
             <p>{/timed out|timeout|no answer/i.test(p.text) ? tr("Nobody accepted it on the laser in time.") : p.text}</p>
             <p className="muted-text">{tr("Try again, and accept it on the laser when it asks (its button, or its screen).")}</p>
             <div className="row">

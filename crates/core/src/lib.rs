@@ -75,6 +75,7 @@ pub struct Output {
     /// convex hull of everything that burns (design mm, clockwise on screen),
     /// for "rubber band" framing
     pub hull: Vec<[f64; 2]>,
+    pub moved: [f64; 2],
 }
 
 fn none(n: &usize) -> bool {
@@ -106,7 +107,7 @@ impl Hull {
 }
 
 pub fn generate(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<Output, String> {
-    let (job, notes) = plan::plan_noted(doc, machine, images)?;
+    let (job, notes, moved) = plan::plan_noted(doc, machine, images)?;
     // everything that takes going through the moves, in one go: a big picture's are made each time they're read
     let total: usize = job.sections.iter().map(|s| s.moves.len()).sum();
     let mut stats = gcode::Stats::new();
@@ -178,15 +179,16 @@ pub fn generate(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<Out
         && ((!round_x && (stats.bbox.min_x < -0.01 || stats.bbox.max_x > machine.bed_w + 0.01))
             || (!round_y && (stats.bbox.min_y < -0.01 || stats.bbox.max_y > machine.bed_h + 0.01)))
     {
-        off_bed = Some("Part of the job is outside the machine's work area.".to_string());
+        off_bed = Some(format!("Part of the job is outside the machine's work area. {}.", machine.how_to_move_in()));
     } else if !stats.bbox.is_empty() && machine.motion == machine::Motion::Gantry {
         // what burns fits, but the head's run-up past it (overscan) doesn't: it would hit the end of the rail
         let over = (if round_x { 0.0 } else { ox }).max(if round_y { 0.0 } else { oy });
         if over > 0.01 && plasma::is_plasma(machine) {
-            off_bed = Some(format!("A lead-in starts {over:.1} mm outside the work area. Move the design in from the edge."));
+            off_bed = Some(format!("A lead-in starts {over:.1} mm outside the work area. {}.", machine.how_to_move_in()));
         } else if over > 0.01 {
             off_bed = Some(format!(
-                "The head runs {over:.1} mm past the edge of the work area (overscan). Move the design in from the edge, or turn overscan down."
+                "The head runs {over:.1} mm past the edge of the work area (overscan). {}, or turn overscan down.",
+                machine.how_to_move_in()
             ));
         }
     }
@@ -238,7 +240,7 @@ pub fn generate(doc: &Doc, machine: &Machine, images: &ImageStore) -> Result<Out
     let layer_ids = job.sections.iter().map(|s| s.layer.id.clone()).collect();
     let hull = geom::convex_hull(hull.0);
     let preview_of = if total > MAX_PREVIEW { total } else { 0 };
-    Ok(Output { gcode, binary, stats, preview, preview_of, listed_only: listed < total, layer_ids, warnings, off_bed, hull })
+    Ok(Output { gcode, binary, stats, preview, preview_of, listed_only: listed < total, layer_ids, warnings, off_bed, hull, moved })
 }
 
 /// Moves a simulated job may hold when the laser repeats its passes itself (`Section::repeat`): past it, one pass.

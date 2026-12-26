@@ -4,6 +4,7 @@
 //   - a .pidev zip reads the same as its folder, and bad devices and G-code templates are refused.
 // Run with `npm run test-devices` (bundled by esbuild, run by node; the built-in profiles come from Rust).
 import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
@@ -32,7 +33,7 @@ import { parseLbdev } from "../src/lib/lbdev";
 import { parseLbrn } from "../src/lib/lbrn";
 import { expandSubLayers, findLayer, fullName, moveSub, pictureOutline } from "../src/lib/subLayers";
 import { DEFAULT_SETTINGS, normalizeEntry } from "../src/lib/library";
-import { PARAM_INFO, defaultAxis, labelWidth, planTest, testShades, type TestParam } from "../src/lib/materialTest";
+import { PARAM_INFO, cutLayerSettings, defaultAxis, defaultsKey, freshBase, freshCut, fromPreset, labelBase, labelWidth, leftParams, settingTexts, testParams, planTest, testShades, axesFor, withAxis, type TestParam } from "../src/lib/materialTest";
 
 let failed = 0;
 const ok = (cond: boolean, what: string) => {
@@ -49,7 +50,7 @@ function sortKeys(x: unknown): unknown {
   return x;
 }
 
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
 const profiles: Machine[] = JSON.parse(execFileSync("cargo", ["run", "-q", "-p", "pilight-core", "--example", "presets_json"], { cwd: root, encoding: "utf8" }));
 
 // ---- the shipped device folders
@@ -136,7 +137,7 @@ function zip(entries: [string, Uint8Array][]): Uint8Array {
 }
 const titanDir = join(devDir, "com.commarker.titan1");
 const titanV = JSON.parse(readFileSync(join(titanDir, "device.json"), "utf8")).version as string;
-const titanZip = zip(files(titanDir).map((f) => [relative(titanDir, f), readFileSync(f)]));
+const titanZip = zip(files(titanDir).map((f) => [relative(titanDir, f).replaceAll("\\", "/"), readFileSync(f)]));
 const fromZip = await readPidev(titanZip, "titan1.pidev");
 ok(checkDevice(fromZip).errors.length === 0, "the Titan 1 as a .pidev passes its checks");
 ok(same(deviceModels(fromZip).models.map((m) => ({ ...m, device: undefined })), deviceModels(folderDevice(titanDir)).models.map((m) => ({ ...m, device: undefined }))), "the Titan 1 reads the same from a .pidev as from its folder");
@@ -158,7 +159,7 @@ const bad = (change: (j: any) => void, expect: RegExp, what: string) => {
 };
 bad((j) => delete j.model, /model is missing/, "a device with no model");
 bad((j) => (j.driver.id = "notadriver"), /no "notadriver" driver/, "a driver PiLight doesn't have");
-bad((j) => (j.driver.minDriverVersion = 99), /newer PiLight/, "a device needing a newer driver");
+bad((j) => (j.driver.minDriverVersion = 99), /newer LaserDog/, "a device needing a newer driver");
 bad((j) => (j.laser.kind = "uv"), /doesn't drive uv/, "a laser kind the driver can't drive");
 bad((j) => (j.layerFields = { ranges: { power: { max: 150 } } }), /above the driver's 100/, "a range wider than the driver's");
 bad((j) => (j.layerFields = { show: ["qPulse"] }), /no optional "qPulse"/, "a field the driver doesn't offer");
@@ -1029,6 +1030,51 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
     const two = { rows: defaultAxis("frequency", true), cols: defaultAxis("speed", true), mode: "fill" as const, base: { speed: 1000, power: 100, interval: 0.03, passes: 1, frequency: 30 }, cell: 8, gap: 3, x: 30, y: 30, labels: true, labelSize: 2 };
     ok(planTest({ ...two, source: "ir" }).cells.every((c) => c.settings.laserSource === "ir") && planTest(two).cells.every((c) => !("laserSource" in c.settings))
       && new Set(planTest({ ...two, source: "ir" }).cells.map((c) => c.settings.frequencyKhz)).size === 5, "material test: every square with the chosen source, each row its own frequency");
+    ok(planTest({ ...two, mode: "line" }).cells.every((c) => c.settings.mode === "line" && c.settings.cut) && planTest(two).cells.every((c) => c.settings.mode === "fill" && !c.settings.cut), "material test: a Cut test's squares are Cut layers, an Engrave test's are filled");
+    // speeds and intervals each in the unit shown for them
+    const inch = planTest({ ...two, rows: { param: "interval", from: 0.0254, to: 0.0508, count: 2 }, cols: { param: "speed", from: 10, to: 20, count: 2 } }, "mm/min", "in").labels.map((l) => l.text);
+    ok(["0.001", "0.002", "600", "1200"].every((v) => inch.includes(v)), `material test: labels in the units picked (${inch.join(", ")})`);
+    // the cut round it counts in the full size, and has its own settings; a preset without one turns it off
+    const cut = { ...freshCut(true), on: true, margin: 4 }, plain = planTest(two), out = planTest({ ...two, cut });
+    ok(Math.abs(out.fullWidth - plain.fullWidth - 8) < 1e-9 && Math.abs(out.fullHeight - plain.fullHeight - 8) < 1e-9 && out.width === plain.width && planTest({ ...two, cut: { ...cut, on: false } }).fullWidth === plain.fullWidth, "material test: the cut's margin counts all round, only when it's on");
+    const cs = cutLayerSettings({ ...two, source: "ir", cut: { ...cut, set: { speed: 7, mode: "fill" } } });
+    ok(cs.mode === "line" && cs.cut && cs.speed === 7 && cs.laserSource === "ir" && cutLayerSettings({ ...two, source: "ir", cut: { ...cut, set: { laserSource: "blue" } } }).laserSource === "blue", "material test: the cut is a Cut layer, with the test's source unless it has its own");
+    const back = { ...two, cut, air: false, source: "ir", ...fromPreset(two, { x: 1, y: 2 }, true) };
+    // both pulldowns list every setting; picking the other's moves the other to its first free one
+    const all = ["speed", "power", "interval", "passes"] as TestParam[], ax = (p: TestParam) => defaultAxis(p, false);
+    const sp = { rows: { ...ax("speed"), count: 7 }, cols: ax("power") };
+    const got = ([["rows", "power"], ["cols", "speed"], ["rows", "passes"]] as const).map(([w, p]) => { const r = withAxis(sp, w, ax(p), all, ax); return `${r.rows.param}/${r.cols.param}`; });
+    ok(got.join() === "power/speed,power/speed,passes/power" && withAxis(sp, "cols", ax("passes"), all, ax).rows.count === 7, `material test: the other axis moves off a setting picked twice (${got.join(", ")})`);
+    // Q-Pulse is a setting of its own, kept to what the laser takes; a source or laser without it moves the axis on
+    const q = planTest({ ...two, rows: defaultAxis("pulse", true, false, { min: 1, max: 50 }) });
+    ok(q.cells[0].settings.pulseNs === 20 && q.cells.at(-1)!.settings.pulseNs === 50 && defaultAxis("pulse", true).to === 200 && !("pulseNs" in planTest(two).cells[0].settings) && planTest({ ...two, base: { ...two.base, pulse: 80 } }).cells[0].settings.pulseNs === 80, "material test: Q-Pulse on the rows, or the same for every square");
+    const moved = axesFor({ rows: ax("pulse"), cols: ax("frequency") }, all, ax), moved2 = axesFor({ rows: ax("speed"), cols: ax("pulse") }, all, ax);
+    ok(moved.rows.param === "speed" && moved.cols.param === "power" && moved2.cols.param === "power", "material test: rows and columns move off settings the laser doesn't have");
+    const older = { ...two, base: { ...two.base, interval: 0.08, passes: 3 } };
+    const g = fromPreset(older, { x: 0, y: 0 }, true).base, d = fromPreset(older, { x: 0, y: 0 }, false).base;
+    const plainer = fromPreset({ ...two, base: { speed: 7 } as never }, { x: 0, y: 0 }, false).base;
+    ok(g.passes === 3 && d.interval === 0.08 && plainer.speed === 7 && plainer.passes === 1 && plainer.interval === 0.1 && plainer.power === 50, "material test: a preset keeps its squares' settings, and gets the usual ones for what it leaves out");
+    const quiet = fromPreset({ ...two, air: false }, { x: 0, y: 0 }, false);
+    ok(quiet.base.air === false && planTest(quiet).cells.every((c) => c.settings.airAssist === false) && planTest(fromPreset(two, { x: 0, y: 0 }, false)).cells.every((c) => c.settings.airAssist), "material test: an older preset's air assist is read with the squares' settings");
+    // the labels: light and quick, with the test's frequency and air until they have their own
+    const lb = labelBase({ base: { ...two.base, frequency: 55, air: false } }, true), own = labelBase({ base: two.base, source: "ir", label: { power: 12, air: false, passes: 2 } }, false);
+    ok(lb.speed === 1000 && lb.power === 30 && lb.frequency === 55 && lb.air === false && own.power === 12 && own.passes === 2 && own.air === false && own.speed === 100 && labelBase({ base: two.base, source: "ir" }, true).power === 80 && defaultsKey("labels", "ir") === "labels:ir", "material test: the labels' settings");
+    // from the lower-left corner: rows go up, columns to the right (the design's Y runs down)
+    const first = plain.cells[0], last = plain.cells.at(-1)!, at = (t: string) => plain.labels.find((l) => l.text === t)!;
+    ok(first.y > last.y && first.x < last.x && first.settings.frequencyKhz === 20 && first.x === two.x && last.y === two.y && at("20").y > first.y && at("20").y < first.y + 8 && at("100").y < at("20").y, "material test: the first values are at the lower left");
+    // under the grid: what every square has, not what the rows and columns vary
+    const f = (...no: string[]) => ({ has: (k: string) => !no.includes(k), range: () => ({ max: 150 }) });
+    const texts = settingTexts({ ...two.base, air: false }, leftParams(two, testParams(f())), f(), "mm/s", "mm");
+    ok(texts.join("; ") === "Power 100%; Line interval 0.03 mm; Passes 1; Q-Pulse 150 ns; Air assist off", `material test: the other settings in words (${texts.join("; ")})`);
+    ok(testParams(f(), "diode").join() === "speed,power,interval,passes" && testParams(f("power", "qPulse")).join() === "speed,interval,passes,frequency" && !leftParams({ ...two, mode: "line" }, testParams(f())).includes("interval"), "material test: only settings the laser and the test type have");
+    const noted = planTest(two, "mm/s", "mm", texts), under = noted.labels.slice(plain.labels.length);
+    ok(under.map((l) => l.text).join(" · ") === texts.join(" · ") && under.length > 1 && under.every((l) => l.x + labelWidth(l.text, 2) <= two.x + noted.width + 1e-9) && noted.fullHeight > plain.fullHeight && planTest({ ...two, labels: false }, "mm/s", "mm", texts).labels.length === 0, "material test: engraved under the grid in lines no wider than the test, with the labels only");
+    // what the squares get, Cut and Engrave apart; the rows and columns win over it
+    const cb = freshBase("line", false), eb = freshBase("fill", true, false, { min: 40, max: 80 });
+    ok(cb.speed === 10 && cb.power === 80 && cb.passes === 1 && eb.speed === 1000 && eb.frequency === 40 && freshBase("fill", true, true).power === 100 && [defaultsKey("line"), defaultsKey("fill"), defaultsKey("fill", "ir")].join() === "cut,engrave,engrave:ir", "material test: starting settings for Cut and Engrave");
+    const over = planTest({ ...two, rows: ax("speed"), cols: ax("passes"), base: { ...two.base, speed: 1, passes: 9, power: 33 } }).cells;
+    ok(over.every((c) => c.settings.powerMax === 33) && over[0].settings.speed === 50 && over[0].settings.passes === 1 && !over.some((c) => c.settings.passes === 9), "material test: rows and columns win over the squares' settings");
+    ok(back.cut === undefined && back.air === undefined && back.source === undefined && back.x === 1, "material test: a preset that says nothing of them turns the cut, air and source back");
   }
   const bad: string[] = [];
   const params = Object.keys(PARAM_INFO) as TestParam[];
@@ -1038,7 +1084,7 @@ writeFileSync(join(root, "target/catalog-machines.json"), JSON.stringify(LASER_C
         if (r === c) continue;
         const h = galvo ? 2 : 3;
         const spec = { name: "t", rows: defaultAxis(r, galvo), cols: defaultAxis(c, galvo), mode: "fill" as const, base: { speed: 100, power: 50, interval: 0.1, passes: 1, frequency: 30 }, cell: galvo ? 8 : 10, gap: galvo ? 3 : 4, x: 30, y: 30, labels: true, labelSize: h };
-        const p = planTest(spec);
+        const p = planTest(spec, "mm/s", "mm", ["Line interval 0.03 mm", "Passes 1", "Frequency 30 kHz", "Q-Pulse 200 ns", "Air assist on"]);
         // the full size covers every label and square (what the dialog's fit check and size line use)
         const minX = Math.min(spec.x, ...p.labels.map((l) => l.x)), minY = Math.min(spec.y, ...p.labels.map((l) => l.y));
         const maxX = Math.max(spec.x + p.width, ...p.labels.map((l) => l.x + labelWidth(l.text, h))), maxY = Math.max(spec.y + p.height, ...p.labels.map((l) => l.y + h));

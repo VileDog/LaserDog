@@ -6,6 +6,7 @@ import { createContext, useContext } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Window as TauriWindow, getCurrentWindow } from "@tauri-apps/api/window";
 import type { Menu } from "@tauri-apps/api/menu";
+import { uiScale } from "./uiScale";
 
 /** A page's window, with the constructors the DOM types leave out. */
 export type PageWindow = Window & typeof globalThis;
@@ -50,7 +51,9 @@ export async function learnPlaces() {
   const of = async (w: TauriWindow): Promise<PagePlace> => {
     const [p, s] = [await w.innerPosition(), await w.scaleFactor()];
     // macOS lays its screens out in points, Windows and Linux in real pixels
-    return /Mac/.test(navigator.platform) ? { x: p.x / s, y: p.y / s, k: 1 } : { x: p.x, y: p.y, k: s };
+    // (on Windows the panels' own window doesn't get the theme's size)
+    const z = /Win/.test(navigator.platform) && w.label === "panels" ? 1 : uiScale();
+    return /Mac/.test(navigator.platform) ? { x: p.x / s, y: p.y / s, k: z } : { x: p.x, y: p.y, k: s * z };
   };
   try {
     const own = panelsWin() && (await TauriWindow.getByLabel("panels"));
@@ -119,6 +122,8 @@ function copyStyles(w: PageWindow) {
  *  to be had. Returns what closes it. */
 export function openPanels(size: { w: number; h: number }, title: string, ready: (root: HTMLElement | null, w: PageWindow | null) => void, failed: () => void, gone: () => void): () => void {
   const n = Math.round;
+  // a window's size is in screen units, the panels' in the page's (not on Windows: that window doesn't get the size)
+  if (!/Win/.test(navigator.platform)) size = { w: size.w * uiScale(), h: size.h * uiScale() };
   // where the panels were (on Windows the web view places the window itself; elsewhere main.rs moves it)
   const left = window.screenX + window.outerWidth - size.w, top = window.screenY + window.outerHeight - size.h;
   // a new name each time: on Windows, the name of a panels window that was closed stays taken, and opening it again

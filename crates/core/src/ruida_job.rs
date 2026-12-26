@@ -278,7 +278,7 @@ pub fn commands(job: &Job, m: &Machine) -> Result<Vec<u8>, String> {
     // a Ruida stops with an alarm when a job leaves its work area: say so here instead
     let slack = 10;
     if all.x0 < -slack || all.y0 < -slack || all.x1 > um(m.bed_w) as i64 + slack || all.y1 > um(m.bed_h) as i64 + slack {
-        return Err("The job runs outside the laser's work area, which a Ruida refuses. Move the design in from the edge.".into());
+        return Err(format!("The job runs outside the laser's work area, which a Ruida refuses. {}.", m.how_to_move_in()));
     }
     // laser off to where the head goes when it's done: the last part's last move, as between its shapes
     if let (Some((x, y)), Some(p)) = (m.rest_at(job.start), parts.last_mut()) {

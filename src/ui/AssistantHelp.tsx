@@ -36,7 +36,7 @@ export function AssistantHelp() {
         </header>
         <div className="gs-body">
           <section>
-            <p>{t("An AI assistant such as")}{" "}<b>{t("Claude")}</b>{" "}{t("can work in PiLight with you: you describe what you want, and it draws it on the open design, sets up the layers and prepares the job. You watch every change appear on the canvas, and")}<b>{" "}{t("Undo")}</b>{" "}{t("takes back anything you don't like. It works with any assistant that supports MCP (the Model Context Protocol), such as Claude Desktop and Claude Code.")}</p>
+            <p>{t("An AI assistant such as")}{" "}<b>{t("Claude")}</b>{" "}{t("can work in LaserDog with you: you describe what you want, and it draws it on the open design, sets up the layers and prepares the job. You watch every change appear on the canvas, and")}<b>{" "}{t("Undo")}</b>{" "}{t("takes back anything you don't like. It works with any assistant that supports MCP (the Model Context Protocol), such as Claude Desktop and Claude Code.")}</p>
             <div className="muted-text">{t("Try asking:")}</div>
             <ul>
               <li>{t("“Make a 100 mm round coaster with ‘Steve's Workshop’ round the edge and a star in the middle. Cut the outline, engrave the rest.”")}</li>
@@ -48,7 +48,7 @@ export function AssistantHelp() {
 
           <section>
             <h3>{t("1 · Switch it on")}</h3>
-            <p>{t("PiLight ▸ Preferences ▸ Assistant: turn on")}{" "}<b>{t("Let AI assistants work in PiLight")}</b>.</p>
+            <p>{t("LaserDog ▸ Preferences ▸ Assistant: turn on")}{" "}<b>{t("Let AI assistants work in LaserDog")}</b>.</p>
             <div className={`assistant-status ${prefs.mcpEnabled && info?.running ? "on" : ""}`}>{status}</div>
             <div className="row">
               <button className="btn small" onClick={() => setState({ helpOpen: null, prefsOpen: true })}>{t("Open Preferences…")}</button>
@@ -60,14 +60,14 @@ export function AssistantHelp() {
             <p>
               <b>{t("Claude Desktop:")}</b>{" "}{t("Settings ▸ Developer ▸ Edit Config. Paste this into the file (or add the “pilight” part to the")}{" "}<code>mcpServers</code>{" "}{t("already there), save, and quit and reopen Claude Desktop.")}</p>
             {exe && <pre className="mcp-snippet">{desktop}</pre>}
-            <p><b>{t("Claude Code:")}</b>{" "}{t("run this once in a terminal; PiLight is then there in every session.")}</p>
+            <p><b>{t("Claude Code:")}</b>{" "}{t("run this once in a terminal; LaserDog is then there in every session.")}</p>
             {exe && <pre className="mcp-snippet">{code}</pre>}
-            <p><b>{t("Other assistants:")}</b>{" "}{t("add an MCP server that runs")}{" "}<code>{exe || "PiLight"}</code>{" "}{t("with the argument")}{" "}<code>--mcp</code>.</p>
+            <p><b>{t("Other assistants:")}</b>{" "}{t("add an MCP server that runs")}{" "}<code>{exe || "LaserDog"}</code>{" "}{t("with the argument")}{" "}<code>--mcp</code>.</p>
             <div className="row">
               <button className="btn small" disabled={!exe} onClick={() => copy(desktop, t("Claude Desktop settings"))}>{t("Copy for Claude Desktop")}</button>
               <button className="btn small" disabled={!exe} onClick={() => copy(code, t("Claude Code command"))}>{t("Copy Claude Code command")}</button>
             </div>
-            <div className="muted-text">{t("These point at this copy of PiLight. If you move it or install it somewhere else, copy them again.")}</div>
+            <div className="muted-text">{t("These point at this copy of LaserDog. If you move it or install it somewhere else, copy them again.")}</div>
           </section>
 
           <section>
@@ -84,17 +84,17 @@ export function AssistantHelp() {
           <section className="assistant-safety">
             <h3>{t("What it can never do")}</h3>
             <p>
-              <b>{t("Start the laser.")}</b>{" "}{t("Only you can, with")}{" "}<b>{t("Start")}</b>{t(". PiLight gives the assistant no way to start a job, fire the beam or send its own commands to the laser, and while it's working PiLight refuses anything that could turn the laser on. When a job is ready it asks you to check it and press Start.")}</p>
-            <p className="muted-text">{t("If you press Start at the moment the assistant is doing something, PiLight asks you to press it again in a moment. Moving the laser is a separate switch, off until you turn it on: leave it off whenever someone might have their hands in the machine.")}</p>
+              <b>{t("Start the laser.")}</b>{" "}{t("Only you can, with")}{" "}<b>{t("Start")}</b>{t(". LaserDog gives the assistant no way to start a job, fire the beam or send its own commands to the laser, and while it's working LaserDog refuses anything that could turn the laser on. When a job is ready it asks you to check it and press Start.")}</p>
+            <p className="muted-text">{t("If you press Start at the moment the assistant is doing something, LaserDog asks you to press it again in a moment. Moving the laser is a separate switch, off until you turn it on: leave it off whenever someone might have their hands in the machine.")}</p>
           </section>
 
           <section>
             <h3>{t("Good to know")}</h3>
             <ul>
-              <li>{t("PiLight must be open with the switch on. If it isn't, the assistant says so and asks you to open it.")}</li>
+              <li>{t("LaserDog must be open with the switch on. If it isn't, the assistant says so and asks you to open it.")}</li>
               <li>{t("The assistant works in millimeters, whatever units you see.")}</li>
               <li>{t("Each change is one step of Undo (⌘Z / Ctrl+Z), just like your own.")}</li>
-              <li>{t("The connection stays on this computer and needs a secret key that only your assistant's settings know. What the assistant reads from PiLight (your design, layers, materials and pictures of the design) goes to the assistant's service, like anything you share in a chat with it.")}</li>
+              <li>{t("The connection stays on this computer and needs a secret key that only your assistant's settings know. What the assistant reads from LaserDog (your design, layers, materials and pictures of the design) goes to the assistant's service, like anything you share in a chat with it.")}</li>
             </ul>
           </section>
         </div>

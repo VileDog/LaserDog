@@ -1,5 +1,6 @@
 // The preview on a plasma cutter: the saved G-code played in 3D with the torch's height, and Z against time below it.
 // Heights are drawn larger than they are (0.1 mm would be lost on a 700 mm sheet); the numbers are the real ones.
+import { pixelRatio } from "../lib/uiScale";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -165,7 +166,7 @@ const WINDOW = 8;
 /** Z over the seconds round `time`. Low heights get more room than high ones (a root scale), or the cut height would
  *  sit on the sheet's line. */
 function drawGraph(c: HTMLCanvasElement, run: PlasmaRun, time: number) {
-  const w = c.clientWidth, h = c.clientHeight, dpr = devicePixelRatio;
+  const w = c.clientWidth, h = c.clientHeight, dpr = pixelRatio();
   if (!w || !h) return;
   c.width = w * dpr;
   c.height = h * dpr;
@@ -233,7 +234,7 @@ function build(el: HTMLDivElement, run: PlasmaRun, m: Machine, kerf: number, zSc
   const corner = m.origin === "center" ? [0, 0] : m.origin === "frontLeft" ? [W / 2, -H / 2] : m.origin === "rearLeft" ? [W / 2, H / 2] : [-W / 2, H / 2];
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(devicePixelRatio);
+  renderer.setPixelRatio(pixelRatio());
   renderer.domElement.style.display = "block";
   el.prepend(renderer.domElement);
   const scene = new THREE.Scene();

@@ -99,7 +99,7 @@ function projectFile(): ProjectFile {
 
 /** Put a project file into the editor. */
 async function loadProjectFile(f: ProjectFile, path: string | null, dirty: boolean, name: string | null = null) {
-  if (f.app !== "PiLight" && f.app !== "SME-Burn") throw new Error("Not a PiLight project");
+  if (f.app !== "PiLight" && f.app !== "SME-Burn") throw new Error("Not a LaserDog project");
   // projects saved before a setting existed get its default
   const fix = (d: Doc): Doc => ({ ...d, layers: d.layers.map((l, i) => makeLayer(i, l)), items: ownIds(d.items) });
   const pages = f.pages?.length
@@ -201,12 +201,12 @@ async function leaveJobs(labels: TabLabel[]): Promise<boolean> {
   return ask(
     n === 1
       ? stops
-        ? t("A job is running on {laser}. Closing PiLight stops it. Close anyway?", { laser })
-        : t("A job is running on {laser}. It carries on, but PiLight stops watching it. Close anyway?", { laser })
+        ? t("A job is running on {laser}. Closing LaserDog stops it. Close anyway?", { laser })
+        : t("A job is running on {laser}. It carries on, but LaserDog stops watching it. Close anyway?", { laser })
       : stops
-        ? t("{n} jobs are running. Closing PiLight stops them, except on lasers that run a job by themselves. Close anyway?", { n })
-        : t("{n} jobs are running. They carry on, but PiLight stops watching them. Close anyway?", { n }),
-    { title: t("Jobs running"), kind: "warning", okLabel: t("Close anyway"), cancelLabel: t("Keep PiLight open") },
+        ? t("{n} jobs are running. Closing LaserDog stops them, except on lasers that run a job by themselves. Close anyway?", { n })
+        : t("{n} jobs are running. They carry on, but LaserDog stops watching them. Close anyway?", { n }),
+    { title: t("Jobs running"), kind: "warning", okLabel: t("Close anyway"), cancelLabel: t("Keep LaserDog open") },
   );
 }
 
@@ -257,7 +257,7 @@ export async function chooseLanguage(code: string) {
   if (code === old) return;
   setPrefs({ ...getPrefs(), language: code });
   syncLanguageMenu(code);
-  const now = await ask(t("PiLight shows the new language when it starts again."), {
+  const now = await ask(t("LaserDog shows the new language when it starts again."), {
     title: t("Language"),
     okLabel: t("Restart now"),
     cancelLabel: t("Later"),
@@ -291,7 +291,7 @@ export async function offerRecovery() {
   if (unsaved.length) {
     const when = ses.savedAt ? new Date(ses.savedAt).toLocaleString() : "";
     const yes = await ask(
-      t("PiLight closed with unsaved changes to {files} (autosaved {when}). Recover them?", { files: unsaved.map((x) => x.projectPath ? fileName(x.projectPath) : x.projectName ?? t("Untitled")).join(", "), when }),
+      t("LaserDog closed with unsaved changes to {files} (autosaved {when}). Recover them?", { files: unsaved.map((x) => x.projectPath ? fileName(x.projectPath) : x.projectName ?? t("Untitled")).join(", "), when }),
       { title: t("Recover unsaved work"), kind: "warning", okLabel: t("Recover"), cancelLabel: t("Discard") },
     );
     if (!yes) for (const x of unsaved) delete x.project;

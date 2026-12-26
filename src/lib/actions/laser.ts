@@ -22,7 +22,8 @@ import type { Machine } from "../types";
 import { controllerChanges, parseDollars } from "../grblSettings";
 import { frameEnd, frameMoves, galvoRotaryLoop, redDotFrame } from "../frame";
 import { isGrbl } from "../macros";
-import { manualFireActive, setManualFire, stopManualFire } from "../manualFire";
+import { manualFireActive, setManualFire, stopManualFire, waitForManualFire } from "../manualFire";
+import { AHEAD_MS, chunkMm, nextChunks, type HoldPlan } from "../holdJog";
 import { advanceVars, hasVariableText, refreshVariableText } from "./production";
 import { heldToRanges } from "../pidev/layerFields";
 import { runDoc, runKey, runsSelected } from "../runOnly";
@@ -303,7 +304,7 @@ export const connectOrSimulate = () => holdTab(async () => {
   const s = getState();
   if (!s.machine) return toast(t("Add a laser first."), "error");
   if (s.connected) return;
-  const why = realLink(s).connKind === "file" ? t("PiLight only saves job files for it.") : await tryConnect();
+  const why = realLink(s).connKind === "file" ? t("LaserDog only saves job files for it.") : await tryConnect();
   if (!why) return;
   await simulateLaser();
   const laser = getState().machine?.name ?? "";
@@ -344,7 +345,7 @@ export const cancelStart = () => void stops++;
 /** a job is being got ready (one at a time: its tab is held in front) */
 let starting = false;
 
-const ROTARY_REFUSED = t("PiLight can't turn a rotary on this connection yet, and the design would burn flat. Turn Rotary off first.");
+const ROTARY_REFUSED = t("LaserDog can't turn a rotary on this connection yet, and the design would burn flat. Turn Rotary off first.");
 
 /** What a series repeats: the same laser, connection and page (`SeriesState.key`). */
 export const seriesKey = (s = getState()) => `${s.session}|${s.machine?.id ?? ""}|${s.pageId}`;
@@ -373,6 +374,7 @@ export function connectionClosed() {
 
 /** False if the user decided not to (a job PiLight is sending stops with the connection). */
 export async function disconnectLaser(): Promise<boolean> {
+  stopHoldJog();
   const s = getState();
   if (s.progress?.running && s.connKind !== "virtual" && !linkCaps(s).upload) {
     const go = await ask(t("A job is running on {laser}. Disconnecting stops it. Disconnect anyway?", { laser: s.machine?.name ?? "" }), {
@@ -428,6 +430,7 @@ export const startNextRun = () => holdTab(async () => {
 });
 
 async function startJobNow() {
+  stopHoldJog();
   const s = getState();
   const before = stops;
   /** Stop (or End series, Disconnect) was pressed since Start: the job isn't sent */
@@ -442,7 +445,7 @@ async function startJobNow() {
   if (noneSelected()) return;
   if (!s.connected) return toast(t("Press Connect in the Laser panel first. To try it without the laser, choose View ▸ Virtual Laser."), "error");
   if (s.machine && s.connKind !== "virtual" && galvoPowerUnknown(s.machine))
-    return toast(t("PiLight doesn't know how this laser's card sets the power of its {v} source yet, so it won't burn with it (framing works). It still has to be learned from the manufacturer's software.", { v: String(s.machine.kind === "mopa" ? t("MOPA") : s.machine.kind) }), "error");
+    return toast(t("LaserDog doesn't know how this laser's card sets the power of its {v} source yet, so it won't burn with it (framing works). It still has to be learned from the manufacturer's software.", { v: String(s.machine.kind === "mopa" ? t("MOPA") : s.machine.kind) }), "error");
   if (rotaryRefused(s)) return toast(ROTARY_REFUSED, "error");
   if (startMode(s.machine) === "current" && !s.status?.hasPos)
     return toast(t("Start From is set to Current position, but the laser hasn't reported where the head is yet."), "error");
@@ -570,6 +573,7 @@ export const showRedDot = () => holdTab(async () => {
 });
 
 async function frameJobNow(opts: { laserOff?: boolean }) {
+  stopHoldJog();
   try { await stopManualFire(getState().session); } catch (e) { return toast(String(e), "error"); }
   if (nestShowing()) return;
   let s = getState();
@@ -585,7 +589,7 @@ async function frameJobNow(opts: { laserOff?: boolean }) {
     s = getState();
   }
   if (s.framing && !s.dotOn) return; // already tracing
-  if (s.machine && capsFor(s.machine).noFrame && !simulating(s)) return toast(t("PiLight can't frame on this laser yet. Take a photo to see where the job goes."), "error");
+  if (s.machine && capsFor(s.machine).noFrame && !simulating(s)) return toast(t("LaserDog can't frame on this laser yet. Take a photo to see where the job goes."), "error");
   if (rotaryRefused(s)) return toast(ROTARY_REFUSED, "error");
   if (jobsHere && !s.status?.hasPos) return toast(t("The laser hasn't reported where the head is yet. Try again in a moment."), "error");
   if (noneSelected()) return;
@@ -697,7 +701,7 @@ export async function pauseResume() {
   if (!s.connected || (!s.progress?.running && !held)) return;
   const link = linkCaps(s);
   if (link.controlsOnLaser) return toast(t("Use the button on the laser to pause and carry on."), "info");
-  if (link.noPause) return toast(t("PiLight can't pause this laser. Use Stop."), "error");
+  if (link.noPause) return toast(t("LaserDog can't pause this laser. Use Stop."), "error");
   // these only go on from their own button
   if (link.buttonResumes) return held ? toast(t("Press the button on the laser to carry on (lid closed)."), "info") : api.realtime(s.session, 0x21);
   const resume = held || s.paused;
@@ -722,6 +726,7 @@ export async function focusLaser() {
 }
 
 export async function stopLaser() {
+  stopHoldJog();
   void stopManualFire(getState().session).catch(e => toast(String(e), "error"));
   cancelStart();
   jobStopping();
@@ -749,6 +754,7 @@ function homeOnConnection() {
 }
 
 export async function home() {
+  stopHoldJog();
   const session = getState().session;
   try {
     await stopManualFire(session);
@@ -784,20 +790,126 @@ export async function toggleFire() {
   }
 }
 
-export function jog(dx: number, dy: number, step: number, feed: number) {
+const OVERRIDE = { speed: { reset: 0x90, up: 0x91, down: 0x92 }, power: { reset: 0x99, up: 0x9a, down: 0x9b } };
+
+/** Change the speed or power of the job that's running (PiLight#163). The layers keep theirs, and the next job starts at
+ *  100% (grbl.rs `start`). */
+export function overrideJob(what: "speed" | "power", step: "up" | "down" | "reset") {
+  const s = getState();
+  if (!s.connected || s.framing || !s.progress?.running || !s.status?.overrides) return;
+  api.realtime(s.session, OVERRIDE[what][step]).catch((e) => toast(String(e), "error"));
+}
+
+function jogLine(m: Machine, moveX: number, moveY: number, feed: number) {
   // design Y is down; machine Y direction depends on origin
-  const m = getState().machine;
-  const ySign = m?.origin === "rearLeft" || m?.origin === "rearRight" ? 1 : -1;
-  const xSign = m?.origin === "rearRight" ? -1 : 1;
-  const session = getState().session;
-  void stopManualFire(session).then(() => {
-    if (getState().session !== session) return;
-    return api.sendLine(session, `$J=G91 G21 X${(dx * step * xSign).toFixed(3)} Y${(dy * step * ySign).toFixed(3)} F${feed}`);
+  const ySign = m.origin === "rearLeft" || m.origin === "rearRight" ? 1 : -1;
+  const xSign = m.origin === "rearRight" ? -1 : 1;
+  return `$J=G91 G21 X${(moveX * xSign).toFixed(3)} Y${(moveY * ySign).toFixed(3)} F${feed}`;
+}
+
+function prepareJog(session: number, keep: boolean) {
+  // GRBL $J inherits the active spindle state. Never issue another M3 on a move.
+  return keep ? waitForManualFire(session) : stopManualFire(session);
+}
+
+export const canHoldJog = (s = getState()) => !!s.machine && s.connected && !!s.status?.hasPos &&
+  !s.progress?.running && !s.framing && !s.upload && !s.measuring && !s.machine.rotary?.enabled &&
+  s.machine.motion === "gantry" && isGrbl(s.machine) && !linkCaps(s).noJog &&
+  ["Idle", "Jog"].includes(s.status.state);
+
+let endHold: (() => void) | null = null;
+export const stopHoldJog = () => endHold?.();
+
+export function startHoldJog(dx: number, dy: number, feed: number, keepFire = false) {
+  stopHoldJog();
+  const s = getState();
+  const { session, machine: m, status: pos } = s;
+  if (!m || !pos || !canHoldJog(s) || pos.state !== "Idle" || !(feed > 0) || !Number.isFinite(feed)) return;
+  if (Math.abs(dx) + Math.abs(dy) !== 1 || !Number.isInteger(dx) || !Number.isInteger(dy)) return;
+  if (!(pos.x >= 0 && pos.x <= m.bedW && pos.y >= 0 && pos.y <= m.bedH)) return;
+  const most = dx ? (dx > 0 ? m.bedW - pos.x : pos.x) : (dy > 0 ? m.bedH - pos.y : pos.y);
+  // Round down to the controller's precision so rounding cannot accumulate past the edge.
+  const mm = Math.floor(chunkMm(feed) * 1000) / 1000;
+  if (mm <= 0 || !Number.isFinite(most)) return;
+  const line = jogLine(m, dx * mm, dy * mm, feed);
+  const budget = Math.floor(most * 1000 + 1e-8) / 1000;
+  const lastError = () => {
+    const log = getState().console;
+    for (let i = log.length - 1; i >= 0; i--) if (log[i].dir === "error") return log[i];
+  };
+  const before = lastError();
+  const lit = keepFire && manualFireActive(session) && canFire(s);
+  let plan: HoldPlan = { until: 0, gone: 0 };
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const cancel = () => {
+    if (endHold !== cancel) return;
+    endHold = null;
+    clearInterval(timer);
+    if (plan.gone > 0) void api.realtime(session, 0x85).catch((e) => toast(String(e), "error"));
+  };
+  endHold = cancel;
+  const fail = (error: unknown) => {
+    if (endHold !== cancel) return;
+    cancel();
+    if (lit) void stopManualFire(session).catch((e) => toast(String(e), "error"));
+    toast(String(error), "error");
+  };
+  const tick = () => {
+    if (endHold !== cancel) return;
+    const now = getState();
+    if (now.session !== session || now.machine?.id !== m.id || !canHoldJog(now) ||
+        manualFireActive(session) !== lit || lastError() !== before) return cancel();
+    const time = performance.now();
+    const next = nextChunks(plan, time, feed, budget, mm);
+    plan = next.plan;
+    for (let i = 0; i < next.n; i++) api.sendLine(session, line).catch(fail);
+    // At low clearance even the first chunk may be longer than the remaining travel.
+    const tail = Math.floor((budget - plan.gone + 1e-8) * 1000) / 1000;
+    if (tail >= 0.001 && tail < mm && plan.until < time + AHEAD_MS) {
+      plan.gone = budget;
+      api.sendLine(session, jogLine(m, dx * tail, dy * tail, feed)).catch(fail);
+    }
+  };
+  void prepareJog(session, lit).then(() => {
+    if (endHold !== cancel) return;
+    timer = setInterval(tick, 40);
+    tick();
+  }).catch((e) => { cancel(); toast(String(e), "error"); });
+}
+
+export function jog(dx: number, dy: number, step: number, feed: number, keepFire = false) {
+  const s = getState();
+  const m = s.machine;
+  const pos = s.status;
+  if (!s.connected || !m || endHold || s.progress?.running || s.framing || s.upload || s.measuring) return;
+  if (![dx, dy, step, feed].every(Number.isFinite) || feed <= 0) return;
+  if (!pos?.hasPos || ![pos.x, pos.y].every(Number.isFinite)) {
+    return toast(t("Load the head position from the device first."), "error");
+  }
+  // Head positions use design coordinates (Y down), as do these relative deltas.
+  const rawX = pos.x + dx * step;
+  const rawY = pos.y + dy * step;
+  const targetX = Math.max(0, Math.min(m.bedW, rawX));
+  const targetY = Math.max(0, Math.min(m.bedH, rawY));
+  const moveX = targetX - pos.x;
+  const moveY = targetY - pos.y;
+  if (targetX !== rawX || targetY !== rawY) toast(t("The move was limited to the work area."));
+  if (Math.abs(moveX) < 1e-6 && Math.abs(moveY) < 1e-6) return;
+  const session = s.session;
+  const lit = keepFire && manualFireActive(session) && canFire(s) && !m.rotary?.enabled;
+  void prepareJog(session, lit).then(() => {
+    const now = getState();
+    if (now.session !== session || !now.connected || now.progress?.running || now.framing ||
+        now.machine !== m || manualFireActive(session) !== lit || (lit && !canFire(now))) return;
+    return api.sendLine(session, jogLine(m, moveX, moveY, feed)).catch(async (e) => {
+      if (lit) await stopManualFire(session);
+      throw e;
+    });
   }).catch((e) => toast(String(e), "error"));
 }
 
 /** Move the head to an absolute point in the Move pane's displayed work-area coordinates. */
-export function moveHeadToPosition(x: number, displayedY: number) {
+export function moveHeadToPosition(x: number, displayedY: number, keepFire = false) {
   const s = getState();
   const m = s.machine;
   if (!s.connected || !m) return toast(t("Connect to the laser first."), "error");
@@ -810,7 +922,7 @@ export function moveHeadToPosition(x: number, displayedY: number) {
     return toast(t("That point is off the work area."), "error");
   }
   const designY = m.bedH - displayedY;
-  jog(x - s.status.x, designY - s.status.y, 1, Math.min(m.maxRate || 3000, 6000));
+  jog(x - s.status.x, designY - s.status.y, 1, Math.min(m.maxRate || 3000, 6000), keepFire);
 }
 
 /** Move the laser head (beam off) over a point of the selection: (fx, fy) = 0 / 0.5 / 1 across and down its box.
@@ -821,7 +933,7 @@ export function moveLaserToSelection(fx: number, fy: number) {
   const m = s.machine;
   const b = unionBox(s.doc.items.filter((i) => s.selection.includes(i.id)));
   if (!m || !b) return;
-  if (!s.connected || !s.status?.hasPos) return toast(t("Connect to the laser first, so PiLight knows where the head is."), "error");
+  if (!s.connected || !s.status?.hasPos) return toast(t("Connect to the laser first, so LaserDog knows where the head is."), "error");
   const tx = b.minX + fx * (b.maxX - b.minX), ty = b.minY + fy * (b.maxY - b.minY);
   if (tx < 0 || ty < 0 || tx > m.bedW || ty > m.bedH) return toast(t("That point is off the work area."), "error");
   jog(tx - s.status.x, ty - s.status.y, 1, Math.min(m.maxRate || 3000, 6000));
@@ -916,7 +1028,7 @@ async function heightReady(): Promise<boolean> {
   const measure = canMeasureHeight(s);
   if (!set) {
     await message(
-      t("PiLight doesn't know how thick the material is yet, and this laser focuses for it.\n\n{v}, then press Start again.", { v: String(measure ? t("Press Measure in the Job pane to measure it, or type its height there") : t("Type its height in the Job pane")) }),
+      t("LaserDog doesn't know how thick the material is yet, and this laser focuses for it.\n\n{v}, then press Start again.", { v: String(measure ? t("Press Measure in the Job pane to measure it, or type its height there") : t("Type its height in the Job pane")) }),
       { title: t("Material height"), kind: "warning" },
     );
     return false;
@@ -948,7 +1060,7 @@ export async function measureMaterial() {
     const how = measureHow(capsFor(m));
     if (!how) {
       setState({ measuring: false, heightPicking: false });
-      return toast(t("PiLight hasn't been set up to measure with this model yet — type the material height instead."), "error");
+      return toast(t("LaserDog hasn't been set up to measure with this model yet — type the material height instead."), "error");
     }
     // the F2 Ultra measures at the field's center (its own auto-focus); the X1 with its red dot and the P-series
     // with its distance sensor at the target

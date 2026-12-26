@@ -103,7 +103,7 @@ export function GalvoCalibrate({ m, onSave }: { m: Machine; onSave: (c: FieldCor
   useEffect(() => () => { if (framingRef.current) stopLaser(); }, []);
   // Word, for one, drops the dots from a PDF (issue 75): a picture keeps them
   const savePicture = () => act("print", async () => {
-    const path = await saveFile({ defaultPath: `PiLight calibration sheet (${paper.toUpperCase()}).png`, filters: [{ name: "PNG", extensions: ["png"] }] });
+    const path = await saveFile({ defaultPath: `LaserDog calibration sheet (${paper.toUpperCase()}).png`, filters: [{ name: "PNG", extensions: ["png"] }] });
     if (!path) return;
     await api.galvoCalSheetPicture(paper, path);
     setPrinted(true);
@@ -230,11 +230,11 @@ export function GalvoCalibrate({ m, onSave }: { m: Machine; onSave: (c: FieldCor
         <>
           <Segmented<"sheet" | "scrap"> value={noPrinter ? "scrap" : "sheet"} onChange={(x) => setNoPrinter(x === "scrap")} options={[
             ["scrap", t("Plain scrap (no printer)"), t("Burn on plain paper, card or black scratch paper")],
-            ["sheet", t("Printed sheet"), t("PiLight's sheet, printed at 100 %: the most exact")],
+            ["sheet", t("Printed sheet"), t("LaserDog's sheet, printed at 100 %: the most exact")],
           ]} />
           {noPrinter ? (
             <div className="muted-text">
-              {t("No printing needed: PiLight measures the burn from its own four crosses (or a ruler). A little less exact than the sheet, since a phone's angle can look like the laser's own distortion.")}
+              {t("No printing needed: LaserDog measures the burn from its own four crosses (or a ruler). A little less exact than the sheet, since a phone's angle can look like the laser's own distortion.")}
             </div>
           ) : (
             <>
@@ -339,7 +339,7 @@ export function GalvoCalibrate({ m, onSave }: { m: Machine; onSave: (c: FieldCor
               )}
               {noSheet && (
                 <div className="galvo-cal-note">
-                  {t("This photo has no printed sheet, so PiLight straightened it with the burned crosses. That works, but the phone's angle can look like the laser's own distortion: for the most exact result, burn on the printed sheet.")}
+                  {t("This photo has no printed sheet, so LaserDog straightened it with the burned crosses. That works, but the phone's angle can look like the laser's own distortion: for the most exact result, burn on the printed sheet.")}
                 </div>
               )}
             </>
@@ -350,7 +350,7 @@ export function GalvoCalibrate({ m, onSave }: { m: Machine; onSave: (c: FieldCor
               <button className="btn small" onClick={choose}>{photo ? t("Another Photo…") : scanned ? t("Choose the Scan…") : t("Choose the Photo…")}</button>
             </div>
           )}
-          {photo?.paper && !byRuler && <div className="galvo-cal-note">{t("This is the {paper} sheet, so PiLight switched the paper size to it.", { paper: PAPERS.find(([x]) => x === photo.paper)?.[1] ?? "" })}</div>}
+          {photo?.paper && !byRuler && <div className="galvo-cal-note">{t("This is the {paper} sheet, so LaserDog switched the paper size to it.", { paper: PAPERS.find(([x]) => x === photo.paper)?.[1] ?? "" })}</div>}
           {photoErr && !byRuler && <div className="galvo-cal-warn">{photoErr}</div>}
           {fitErr && <div className="galvo-cal-warn">{fitErr}</div>}
         </>
@@ -362,7 +362,7 @@ export function GalvoCalibrate({ m, onSave }: { m: Machine; onSave: (c: FieldCor
       body: c && (
         <div className="galvo-cal-result">
           <div>
-            {withBold(t("Without calibration the dots landed up to **{before}** from where they should (about {average} on average). With it, PiLight expects them within **{after}**.", {
+            {withBold(t("Without calibration the dots landed up to **{before}** from where they should (about {average} on average). With it, LaserDog expects them within **{after}**.", {
               before: fmtLen(c.beforeMaxMm, units), average: fmtLen(c.beforeRmsMm, units), after: fmtLen(Math.max(c.afterMaxMm, 0.05), units),
             }))}
           </div>

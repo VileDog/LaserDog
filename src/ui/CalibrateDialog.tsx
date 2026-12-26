@@ -333,7 +333,7 @@ function PositionTab({ m, page }: { m: Machine; page: PageRef }) {
             {t("The squares agree to ±{acc} (worst {worst}).", { acc: len(res.rmsMm), worst: len(res.maxMm) })}
             {res.maxMm >= 0.5 && " " + t("That's more than usual: check the sheet lay flat and the photo was sharp, then measure again.")}
           </div>
-          {Math.abs(res.turnDeg) >= 0.2 && <div className="warning">{t("The burn is turned {deg}° from the camera's photo. PiLight can't correct a turn: check the camera and the laser's axes are square.", { deg: res.turnDeg.toFixed(2) })}</div>}
+          {Math.abs(res.turnDeg) >= 0.2 && <div className="warning">{t("The burn is turned {deg}° from the camera's photo. LaserDog can't correct a turn: check the camera and the laser's axes are square.", { deg: res.turnDeg.toFixed(2) })}</div>}
           <button className="btn small primary" disabled={saved} onClick={save}>{saved ? t("Saved ✓") : t("Save Calibration")}</button>
         </div>
       ),
@@ -956,7 +956,7 @@ function CameraTab({ m, page, hasCalib, rms }: { m: Machine; page: PageRef; hasC
       <p className="muted-text">
         {hasCalib
           ? t("Aligned to ±{acc}. The camera is lined up with where the laser burns.", { acc: fmtLenU(rms ?? 0, units, units === "in" ? 4 : 2) })
-          : t("Burn nine squares on a letter sheet of black scratch paper and PiLight lines the camera (or a photo of the bed) up with them.")}
+          : t("Burn nine squares on a letter sheet of black scratch paper and LaserDog lines the camera (or a photo of the bed) up with them.")}
       </p>
       <p className="muted-text">{t("A camera over the bed is lined up with where the laser burns, so it can't measure the laser's own offset and scale. For those, burn a square, measure it with a ruler and set Scale X / Y in Device Settings.")}</p>
       <button className="btn" onClick={() => setState({ cameraAlignOpen: true })}>{hasCalib ? t("Align again…") : t("Align the camera…")}</button>

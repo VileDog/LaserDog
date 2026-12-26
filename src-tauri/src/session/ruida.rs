@@ -186,7 +186,7 @@ fn open(address: &str, to_port: u16, from_port: u16, key: Option<u8>) -> Result<
     }
     let to = (host, to_port)
         .to_socket_addrs()
-        .map_err(|e| format!("{host} isn't an address PiLight can reach: {e}"))?
+        .map_err(|e| format!("{host} isn't an address LaserDog can reach: {e}"))?
         .find(|a| a.is_ipv4())
         .ok_or_else(|| format!("{host} has no IPv4 address."))?;
     let sock = UdpSocket::bind(("0.0.0.0", from_port))
@@ -221,7 +221,7 @@ fn usb_link(port: Box<dyn UsbPort>, name: &str, key: Option<u8>) -> Result<(Link
     let mut l = Link_ { wire: Wire::Usb { port, name: name.into() }, key: key.unwrap_or(ruida::MAGICS[0]), early: Vec::new() };
     let card = l.get(ruida::MEM_CARD).map_err(|e| {
         let k = if key.is_some() { "the controller key chosen in Device Settings" } else { "key 88, which most controllers use" };
-        format!("No Ruida answered on {name}: {}. Check that the laser is on and this is its port. PiLight asked with {k}: if the laser's controller uses another, choose it in Device Settings ▸ Machine & Work Area ▸ Controller key.", e.text())
+        format!("No Ruida answered on {name}: {}. Check that the laser is on and this is its port. LaserDog asked with {k}: if the laser's controller uses another, choose it in Device Settings ▸ Machine & Work Area ▸ Controller key.", e.text())
     })?;
     let about = l.about(card);
     Ok((l, about))
@@ -452,9 +452,9 @@ pub(super) struct RuidaSession {
 fn run_ruida<R: Runtime>(app: AppHandle<R>, rx: Receiver<Cmd>, link: Link_, about: About, m: Machine) {
     let h = Host { app: &app, rx: &rx };
     h.console("info", format!("Connected to a {} at {} (key {:02X}).", about.name(), link.place(), about.key));
-    h.console("info", "PiLight's Ruida support is new. Stay at the laser, and try a small job at low power first.".into());
+    h.console("info", "LaserDog's Ruida support is new. Stay at the laser, and try a small job at low power first.".into());
     if let Some((w, d)) = about.bed.filter(|(w, d)| (w - m.bed_w).abs() > 1.0 || (d - m.bed_h).abs() > 1.0) {
-        h.console("error", format!("The laser says its work area is {w:.0} × {d:.0} mm, but PiLight has {:.0} × {:.0} mm. Change it in Device Settings ▸ Machine & Work Area, or jobs will land in the wrong place.", m.bed_w, m.bed_h));
+        h.console("error", format!("The laser says its work area is {w:.0} × {d:.0} mm, but LaserDog has {:.0} × {:.0} mm. Change it in Device Settings ▸ Machine & Work Area, or jobs will land in the wrong place.", m.bed_w, m.bed_h));
     }
     let now = Instant::now();
     let mut s = RuidaSession { link, job: Job::None, frame: None, paused: false, busy: false, moving: false, pos: None, m: Box::new(m), heard: now, asked: now - Duration::from_secs(1), homing: None };
@@ -675,7 +675,7 @@ impl<R: Runtime> Session<R> for RuidaSession {
         let Some(pos) = self.pos else { return h.console("error", "The laser hasn't said where its head is yet.".into()) };
         let word = |k: char| j.split_whitespace().find_map(|w| w.strip_prefix(k).and_then(|v| v.parse::<f64>().ok())).filter(|v| v.is_finite());
         if !j.split_whitespace().any(|w| w == "G91") || word('A').is_some() || word('Z').is_some() {
-            return h.console("error", "PiLight can only move a Ruida's head in X and Y.".into());
+            return h.console("error", "LaserDog can only move a Ruida's head in X and Y.".into());
         }
         let speed = (word('F').unwrap_or(3000.0) / 60.0).clamp(1.0, 500.0);
         let mut c = vec![0xC9, 0x02];
@@ -725,7 +725,7 @@ impl<R: Runtime> Session<R> for RuidaSession {
         }
         let pts: Vec<(f64, f64)> = path.iter().map(|&(x, y)| m.to_machine(x, y)).collect();
         if pts.is_empty() || pts.iter().any(|&(x, y)| !(x > -0.01 && y > -0.01 && x < m.bed_w + 0.01 && y < m.bed_h + 0.01)) {
-            return h.alert("The frame runs off the work area, so the laser didn't move. Move the design in from the edge or, if Start From is Current position, move the head.".into());
+            return h.alert(format!("The frame runs off the work area, so the laser didn't move. {}.", m.how_to_move_in()));
         }
         // then back where the head was, or to the finish position (one past the edge is left out)
         let back = m.rest_at(pilight_core::model::Pt::new(0.0, 0.0)).filter(|&(x, y)| x > -0.01 && y > -0.01 && x < m.bed_w + 0.01 && y < m.bed_h + 0.01);
@@ -746,7 +746,7 @@ impl<R: Runtime> Session<R> for RuidaSession {
             Ok(pilight_core::plugin::JobFile::Upload(b)) => b,
             r => {
                 upload_event(h.app, "failed", 0);
-                h.alert(r.err().unwrap_or_else(|| "PiLight couldn't build the job.".into()));
+                h.alert(r.err().unwrap_or_else(|| "LaserDog couldn't build the job.".into()));
                 return Next::Go;
             }
         };
@@ -857,7 +857,7 @@ impl RuidaSession {
         self.frame = None;
         if let Job::Running { since, est_s, .. } = std::mem::replace(&mut self.job, Job::None) {
             progress(h, false, est_s, since.elapsed().as_secs_f64(), false);
-            h.alert("PiLight lost the connection while a job was running. The laser carries on by itself: watch it, and stop it at the laser if you need to.".into());
+            h.alert("LaserDog lost the connection while a job was running. The laser carries on by itself: watch it, and stop it at the laser if you need to.".into());
         }
         Next::Quit
     }

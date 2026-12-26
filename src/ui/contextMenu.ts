@@ -8,13 +8,16 @@ import { Image } from "@tauri-apps/api/image";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import ICONS from "../lib/icons.json";
-import { getState, selectedItems, setState } from "../lib/store";
+import { commit, toast, getState, selectedItems, setState } from "../lib/store";
+import { guidesOf, placeGuide } from "../lib/guides";
+import { canPaste, copiedSettings, copySettings, pasteSettings } from "../lib/layerSettings";
+import { findLayer } from "../lib/subLayers";
 import {
   breakAtNode, convertToBitmap, deleteNodes, deleteSegments, insertNodeAt, joinEnds, parseKey, segmentsSelected, setNodeKind, setSegmentKind, simplifyNodes, smoothSelection, toggleClosed,
   clearBooleanPreview, previewBoolean, fitsLayer, handleMenu, isCompound, removeMask, maskImage, maskPair, moveSelectionToLayer, pasteHasContent, putTextOnPath, editTextPath, takeTextOffPath, selectedGroup, textAndGuide, traceSelection, withGroups,
 } from "../lib/actions";
 import { nodesOf } from "../lib/bezier";
-import type { Item } from "../lib/types";
+import type { Item, Pt } from "../lib/types";
 import { editKind } from "./EditItemDialog";
 import { fmtLen } from "../lib/units";
 import { t } from "../lib/i18n";
@@ -76,8 +79,39 @@ const key = (id: string): { accelerator?: string } => {
 /** Read what a menu shows beside its items: the icons, for a light or dark menu, and the keys. */
 const prepare = () => Promise.all([loadIcons(window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true), loadKeys()]);
 
-/** Build and show the menu. `hit` is the object under the pointer (null = empty canvas). */
-export async function showCanvasMenu(hit: Item | null) {
+/** Add a guideline, unless there's one there already. */
+const addGuide = (axis: "x" | "y", at: number) => {
+  const now = getState().doc, next = placeGuide(now, axis, null, at);
+  if (next !== now) commit(next);
+};
+const removeGuides = (): Entry => ({ text: t("Remove All Guidelines"), action: () => commit({ ...getState().doc, guides: undefined }) });
+
+/** Right-click on guideline `i` of the page. */
+export async function showGuideMenu(i: number) {
+  const g = guidesOf(getState().doc)[i];
+  if (!g) return;
+  const items: Entry[] = [{ text: t("Remove Guideline"), action: () => commit(placeGuide(getState().doc, g.axis, i, null)) }];
+  if (guidesOf(getState().doc).length > 1) items.push(removeGuides());
+  await popupMenu(await Menu.new({ items }));
+}
+
+/** Right-click on a layer or sub-layer in the Layers pane. `selectAll`: select what's on it (a layer's). */
+export async function showLayerMenu(key: string, selectAll?: () => void) {
+  const from = copiedSettings();
+  const items: Entry[] = [
+    { text: t("Copy Settings"), action: () => {
+      const { layers } = getState().doc;
+      copySettings(layers, key);
+      toast(t("Copied the settings of “{name}”. Right-click another layer to paste them.", { name: findLayer(layers, key)?.name ?? "" }));
+    } },
+    { text: from ? t("Paste Settings from “{name}”", { name: from.name }) : t("Paste Settings"), enabled: canPaste(getState().doc, key), action: () => commit(pasteSettings(getState().doc, key)) },
+  ];
+  if (selectAll) items.push(SEP, { text: t("Select Everything on This Layer"), action: selectAll });
+  await popupMenu(await Menu.new({ items }));
+}
+
+/** Build and show the menu. `hit` is the object under the pointer (null = empty canvas); `at`: where a guideline would go. */
+export async function showCanvasMenu(hit: Item | null, at?: Pt) {
   await prepare();
   const st = getState();
   // right-clicking something that isn't selected selects it (with its group), like a left click
@@ -103,6 +137,12 @@ export async function showCanvasMenu(hit: Item | null) {
       { text: t("Import Artwork…"), action: run("file.import"), ...key("file.import"), ...ic("file.import") },
       { text: t("Insert from Art Library…"), action: run("tools.artLibrary"), ...key("tools.artLibrary"), ...ic("tools.artLibrary") },
       { text: t("QR Code / Barcode…"), action: run("tools.barcode"), ...key("tools.barcode"), ...ic("tools.barcode") },
+      SEP,
+      ...(at ? [
+        { text: t("Add Vertical Guideline"), action: () => addGuide("x", at.x) },
+        { text: t("Add Horizontal Guideline"), action: () => addGuide("y", at.y) },
+      ] : []),
+      ...(guidesOf(st.doc).length ? [removeGuides()] : []),
       SEP,
       { text: t("Zoom to Work Area"), accelerator: "CmdOrCtrl+0", action: run("view.zoomFit"), ...ic("view.zoomFit") },
       { text: t("Zoom to Design"), action: run("view.zoomSel"), ...key("view.zoomSel"), ...ic("view.zoomSel"), enabled: st.doc.items.length > 0 },

@@ -1,17 +1,22 @@
 import { t } from "../lib/i18n";
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { DEFAULT_BOX, fingerCount, layoutPanels, makeBox, oddFingerCount, type BoxParams } from "../lib/boxMaker";
 import { DEFAULT_HEX, makeHexBox, type HexParams } from "../lib/hexBox";
+import { DEFAULT_CURVED, makeCurvedBox, type CurvedBoxParams, type CutType } from "../lib/curvedBox";
 import { commit, cutLayerFor, getState, newId, setState, toast, useStore } from "../lib/store";
 import type { Item, Path } from "../lib/types";
-import { Num, Segmented, useLengthUnit } from "./fields";
+import { Num, PopSelect, Segmented, useLengthUnit } from "./fields";
 import { fmtDimsU, fmtSizeU } from "../lib/units";
 import { CompartmentRow, TopView } from "./Compartments";
 
-type BoxMode = "box" | "hex";
+const CurvedBox3D = lazy(() => import("./CurvedBox3D"));
+const Box3D = lazy(() => import("./Box3D"));
+
+type BoxMode = "box" | "hex" | "curved";
 
 let remembered: BoxParams = DEFAULT_BOX;
 let rememberedHex: HexParams = DEFAULT_HEX;
+let rememberedCurved: CurvedBoxParams = DEFAULT_CURVED;
 let rememberedMode: BoxMode = "box";
 
 export function BoxMaker() {
@@ -19,19 +24,39 @@ export function BoxMaker() {
   const machine = useStore((s) => s.machine);
   const units = useLengthUnit("box.size");
   const [mode, setModeState] = useState<BoxMode>(rememberedMode);
-  const setMode = (m: BoxMode) => { rememberedMode = m; setModeState(m); };
+  const setMode = (m: BoxMode) => {
+    rememberedMode = m;
+    setModeState(m);
+    setHideLid(false);
+    resetView();
+  };
   const [p, setP] = useState<BoxParams>(remembered);
   const up = (patch: Partial<BoxParams>) => setP((o) => (remembered = { ...o, ...patch }));
   const [hp, setHp] = useState<HexParams>(rememberedHex);
   const uhp = (patch: Partial<HexParams>) => setHp((o) => (rememberedHex = { ...o, ...patch }));
+  const [cp, setCp] = useState<CurvedBoxParams>(rememberedCurved);
+  const ucp = (patch: Partial<CurvedBoxParams>) => setCp((o) => (rememberedCurved = { ...o, ...patch }));
+  const [show3D, setShow3D] = useState(false);
+  const [hideLid, setHideLid] = useState(false);
   const box = useMemo(() => makeBox(p), [p]);
   const hex = useMemo(() => makeHexBox(hp), [hp]);
-  const panels = mode === "box" ? box.panels : hex.panels;
-  const warnings = mode === "box" ? box.warnings : hex.warnings;
-  const kerf = mode === "box" ? p.kerf : hp.kerf;
-  const spacing = mode === "box" ? p.spacing : hp.spacing;
+  const curved = useMemo(() => makeCurvedBox(cp), [cp]);
+  const panels = mode === "box" ? box.panels : mode === "hex" ? hex.panels : curved.panels;
+  const warnings = mode === "box" ? box.warnings : mode === "hex" ? hex.warnings : curved.warnings;
+  const kerf = mode === "box" ? p.kerf : mode === "hex" ? hp.kerf : cp.kerf;
+  const spacing = mode === "box" ? p.spacing : mode === "hex" ? hp.spacing : cp.spacing;
   const bedW = machine?.bedW ?? 400, bedH = machine?.bedH ?? 400;
-  const origins = useMemo(() => layoutPanels(panels, bedW - 20, spacing), [panels, bedW, spacing]);
+  const origins = useMemo(() => {
+    if (mode === "curved" && cp.closedTop) {
+      const [bottom, wall, lid] = panels;
+      const [basePos, lidPos, wallPos] = layoutPanels([bottom, lid, wall], Math.max(bedW - 20, bottom.w + spacing + lid.w), spacing);
+      return [basePos, wallPos, lidPos];
+    }
+    return layoutPanels(panels, bedW - 20, spacing);
+  }, [panels, bedW, spacing, mode, cp.closedTop]);
+  const [view, setView] = useState({ x: 0, y: 0, zoom: 1 });
+  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
+  const resetView = () => setView({ x: 0, y: 0, zoom: 1 });
   const boxManual = p.fingerCountW != null || p.fingerCountD != null || p.fingerCountH != null;
   const hexManual = hp.fingerCountSide != null || hp.fingerCountH != null;
   if (!open) return null;
@@ -56,7 +81,8 @@ export function BoxMaker() {
       commit({ ...doc, layers, items: [...doc.items, ...items] }, { activeLayerId: layerId, selection: items.map((i) => i.id), boxMakerOpen: false, tool: "select", view: "design" });
       const dims = mode === "box"
         ? fmtDimsU([box.outer.w, box.outer.d, box.outer.h], units)
-        : fmtDimsU([hex.outer.across, hex.outer.height], units);
+        : mode === "hex" ? fmtDimsU([hex.outer.across, hex.outer.height], units)
+        : fmtDimsU([curved.outer.w, curved.outer.d, curved.outer.h], units);
       toast(t("Added {length} box panels ({v} outside).{v2}", { length: String(items.length), v: dims, v2: String(fits ? "" : (" " + t("They extend past the work area — move or nest them before cutting."))) }));
     } catch (e) {
       toast(String(e), "error");
@@ -75,7 +101,8 @@ export function BoxMaker() {
           <span className="muted-text">
             {mode === "box"
               ? t("Finger-jointed box · tab-and-slot dividers · kerf compensated")
-              : t("Hexagonal box · finger joints · kerf compensated")}
+              : mode === "hex" ? t("Hexagonal box · finger joints · kerf compensated")
+              : t("Curved box · kerf-bent wall · finger joints")}
           </span>
           <button className="icon-btn" onClick={() => setState({ boxMakerOpen: false })}>✕</button>
         </header>
@@ -83,7 +110,7 @@ export function BoxMaker() {
           <div className="box-form">
             <Segmented<BoxMode>
               value={mode}
-              options={[["box", t("Rectangular")], ["hex", t("Hexagonal")]]}
+              options={[["box", t("Rectangular")], ["hex", t("Hexagonal")], ["curved", t("Curved")]]}
               onChange={setMode}
             />
             {mode === "box" ? (
@@ -146,7 +173,7 @@ export function BoxMaker() {
                     <span className="field-label">{t("Lid")}</span>
                     <Segmented<"none" | "fitted" | "sliding">
                       value={p.slidingLid ? "sliding" : p.closedTop ? "fitted" : "none"}
-                      options={[["none", t("None||lid")], ["fitted", t("Fitted")], ["sliding", t("Sliding")]]}
+                      options={[["none", t("Open||box")], ["fitted", t("Closed||box")], ["sliding", t("Sliding")]]}
                       onChange={(v) => up({ closedTop: v === "fitted", slidingLid: v === "sliding" })}
                     />
                   </div>
@@ -158,7 +185,7 @@ export function BoxMaker() {
                   <div><em>{t("Parts")}</em>{box.panels.length}{" "}{t("panels · sheet")}{" "}{fmtSizeU(extentW, extentH, units)}</div>
                 </div>
               </>
-            ) : (
+            ) : mode === "hex" ? (
               <>
                 <Segmented<"outside" | "inside">
                   value={hp.inside ? "inside" : "outside"}
@@ -199,7 +226,7 @@ export function BoxMaker() {
                     <span className="field-label">{t("Lid")}</span>
                     <Segmented<"none" | "fitted">
                       value={hp.closedTop ? "fitted" : "none"}
-                      options={[["none", t("None||lid")], ["fitted", t("Fitted")]]}
+                      options={[["none", t("Open||box")], ["fitted", t("Closed||box")]]}
                       onChange={(v) => uhp({ closedTop: v === "fitted" })}
                     />
                   </div>
@@ -211,32 +238,122 @@ export function BoxMaker() {
                   <div><em>{t("Parts")}</em>{panels.length}{" "}{t("panels · sheet")}{" "}{fmtSizeU(extentW, extentH, units)}</div>
                 </div>
               </>
+            ) : (
+              <>
+                <Segmented<"outside" | "inside">
+                  value={cp.inside ? "inside" : "outside"}
+                  options={[["outside", t("Outside size")], ["inside", t("Inside size")]]}
+                  onChange={(v) => ucp({ inside: v === "inside" })}
+                />
+                <div className="grid3">
+                  <Num label={t("Length")} unit="mm" pick="box.size" value={cp.width} min={10} step={1} onChange={(width) => ucp({ width })} />
+                  <Num label={t("Width")} unit="mm" pick="box.size" value={cp.depth} min={10} step={1} onChange={(depth) => ucp({ depth })} />
+                  <Num label={t("Height")} unit="mm" pick="box.size" value={cp.height} min={10} step={1} onChange={(height) => ucp({ height })} />
+                </div>
+                <div className="grid3">
+                  <Num label={t("Thickness")} unit="mm" pick="box.thickness" value={cp.thickness} min={0.5} step={0.5} onChange={(thickness) => ucp({ thickness })} hint={t("Measure your sheet with calipers — it is rarely the nominal size")} />
+                  <Num label={t("Finger width")} unit="mm" pick="box.finger" value={cp.finger} min={2} step={1} onChange={(finger) => ucp({ finger })} hint={t("Target width; adjusted so each edge has an odd number of fingers")} />
+                  <Num label={t("Bend radius")} unit="mm" pick="box.radius" value={cp.radius} min={1} step={1} onChange={(radius) => ucp({ radius })} hint={t("Radius of the rounded corners. Test a bend on scrap before cutting the whole box.")} />
+                </div>
+                <div className="grid3">
+                  <div className="lid-pick">
+                    <span className="field-label" title={t("Selected corners use the larger radius; the other corners use a tighter bend.")}>{t("Large-radius corners")}</span>
+                    <Segmented<"1" | "2" | "4">
+                      value={String(cp.bends) as "1" | "2" | "4"}
+                      options={[["1", "1"], ["2", "2"], ["4", "4"]]}
+                      onChange={(bends) => ucp({ bends: Number(bends) as 1 | 2 | 4 })}
+                    />
+                  </div>
+                  <Num label={t("Horizontal kerf spacing")} unit="mm" pick="box.horizontalKerfSpacing" value={cp.kerfPitch} min={0.6} step={0.1} onChange={(kerfPitch) => ucp({ kerfPitch })} hint={t("Distance between relief-cut columns in each bend")} />
+                  <Num label={t("Vertical kerf spacing")} unit="mm" pick="box.verticalKerfSpacing" value={cp.verticalKerfSpacing} min={0.1} step={0.1} onChange={(verticalKerfSpacing) => ucp({ verticalKerfSpacing })} hint={t("Distance between relief cuts along the wall height")} />
+                  <Num label={t("Vertical cut rows")} pick="box.cutRows" value={cp.cutRows} min={1} max={20} step={1} onChange={(cutRows) => ucp({ cutRows: Math.round(cutRows) })} hint={t("Number of alternating cut rows along the wall height")} />
+                </div>
+                <div className="grid3">
+                  <PopSelect label={t("Cut shape")} value={cp.cutType} onChange={(cutType) => ucp({ cutType: cutType as CutType })} options={([
+                    ["line", t("Straight line")], ["rectangle", t("Rectangle")], ["wave", t("Arc")],
+                  ] as [string, string][]).map(([value, label]) => ({ value, label }))} />
+                  {cp.cutType === "rectangle" && <Num label={t("Cut width")} unit="mm" pick="box.cutWidth" value={cp.cutWidth} min={0.2} step={0.1} onChange={(cutWidth) => ucp({ cutWidth })} hint={t("Width of each rectangular relief cut")} />}
+                  <Num label={t("Kerf")} unit="mm" pick="box.kerf" value={cp.kerf} min={0} step={0.01} onChange={(kerf) => ucp({ kerf })} hint={t("Width of material the beam removes. Half of it is set as the Kerf offset of the box's Cut layer.")} />
+                </div>
+                <div className="grid3">
+                  <Num label={t("Part spacing")} unit="mm" pick="box.spacing" value={cp.spacing} min={0} step={1} onChange={(spacing) => ucp({ spacing })} />
+                  <div className="lid-pick">
+                    <span className="field-label">{t("Lid")}</span>
+                    <Segmented<"open" | "closed">
+                      value={cp.closedTop ? "closed" : "open"}
+                      options={[["open", t("Open||box")], ["closed", t("Closed||box")]]}
+                      onChange={(v) => ucp({ closedTop: v === "closed" })}
+                    />
+                  </div>
+                  <div className="cells-fact"><em>{t("Parts")}</em><b>{panels.length}</b></div>
+                  <div className="cells-fact"><em>{t("Bend cuts")}</em><b>{Math.max(0, (curved.panels[1]?.paths.length ?? 1) - 1)}</b></div>
+                </div>
+                <div className="box-facts">
+                  <div><em>{t("Outside")}</em>{fmtDimsU([curved.outer.w, curved.outer.d, curved.outer.h], units)}</div>
+                  <div className="muted-text">{t(cp.closedTop ? "Glue the wrap wall to the base and lid, then glue its end seam." : "Glue the wrap wall to the base and glue its end seam.")}</div>
+                </div>
+              </>
             )}
             {warnings.map((w) => <div key={w} className="warning">⚠ {w}</div>)}
             {!fits && <div className="warning">{t("⚠ The parts don't fit this machine's")}{" "}{fmtSizeU(bedW, bedH, units)}{" "}{t("work area in one go.")}</div>}
           </div>
           <div className="box-preview">
-            <svg width={PW} height={PH} viewBox={`0 0 ${PW} ${PH}`}>
-              {panels.map((pn, i) => {
-                const o = origins[i];
-                const d = pn.paths
-                  .map((path) => path.pts.map((q, j) => `${j ? "L" : "M"}${((q.x + o.x) * k + 4).toFixed(2)} ${((q.y + o.y) * k + 4).toFixed(2)}`).join("") + "Z")
-                  .join("");
-                const labelSize = Math.min(11, Math.max(6, ((pn.w * k) - 6) / (Math.max(pn.name.length, 1) * 0.58)));
-                return (
-                  <g key={i}>
-                    <path d={d} style={{ fill: "color-mix(in srgb, var(--accent) 16%, transparent)", stroke: "var(--accent)" }} strokeWidth={1} fillRule="evenodd" />
-                    <text x={(o.x + pn.w / 2) * k + 4} y={(o.y + pn.h / 2) * k + 8} textAnchor="middle" fontSize={labelSize} style={{ fill: "var(--muted)" }}>{pn.name}</text>
-                  </g>
-                );
-              })}
-            </svg>
+            <button className="btn small" onClick={() => setShow3D((shown) => !shown)}>{show3D ? t("Show cut layout") : t("Show 3D model")}</button>
+            {show3D && mode === "box" && (p.closedTop || p.slidingLid) && (
+              <button className="btn small" onClick={() => setHideLid((hidden) => !hidden)}>
+                {hideLid ? t("Show lid") : t("Hide lid")}
+              </button>
+            )}
+            {show3D ? (
+              <Suspense fallback={<div className="curved-box-3d muted-text">{t("Loading 3D preview…")}</div>}>
+                {mode === "curved" ? <CurvedBox3D params={cp} />
+                  : mode === "box" ? <Box3D model={box} thickness={p.thickness} hideLid={hideLid} />
+                  : <Box3D model={hex} thickness={hp.thickness} />}
+              </Suspense>
+            ) : <svg width={PW} height={PH} className="box-layout" viewBox={`0 0 ${PW} ${PH}`}
+              onPointerDown={(e) => {
+                if (!e.isPrimary || e.button !== 0) return;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                drag.current = { id: e.pointerId, x: e.clientX - view.x, y: e.clientY - view.y };
+              }}
+              onPointerMove={(e) => {
+                const start = drag.current;
+                if (start?.id === e.pointerId) setView({ ...view, x: e.clientX - start.x, y: e.clientY - start.y });
+              }}
+              onLostPointerCapture={() => { drag.current = null; }}
+              onDoubleClick={resetView}
+              onWheel={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const x = e.clientX - rect.left, y = e.clientY - rect.top;
+                setView((old) => {
+                  const zoom = Math.max(1, Math.min(20, old.zoom * Math.exp(-e.deltaY * 0.0015)));
+                  return { zoom, x: x - (x - old.x) * zoom / old.zoom, y: y - (y - old.y) * zoom / old.zoom };
+                });
+              }}>
+              <g transform={`translate(${view.x} ${view.y}) scale(${view.zoom})`}>
+                {panels.map((pn, i) => {
+                  const o = origins[i];
+                  const labelSize = Math.min(11, Math.max(6, ((pn.w * k) - 6) / (Math.max(pn.name.length, 1) * 0.58)));
+                  return (
+                    <g key={i}>
+                      {pn.paths.map((path, j) => {
+                        const d = path.pts.map((q, n) => `${n ? "L" : "M"}${((q.x + o.x) * k + 4).toFixed(2)} ${((q.y + o.y) * k + 4).toFixed(2)}`).join("") + (path.closed ? "Z" : "");
+                        return <path key={j} d={d} style={{ fill: path.closed ? "color-mix(in srgb, var(--accent) 16%, transparent)" : "none", stroke: "var(--accent)" }} strokeWidth={1} vectorEffect="non-scaling-stroke" fillRule="evenodd" />;
+                      })}
+                      <text x={(o.x + pn.w / 2) * k + 4} y={(o.y + pn.h / 2) * k + 8} textAnchor="middle" fontSize={labelSize} style={{ fill: "var(--muted)" }}>{pn.name}</text>
+                    </g>
+                  );
+                })}
+              </g>
+              </svg>}
           </div>
         </div>
         <footer>
           <button className="btn" onClick={() => {
+            resetView();
             if (mode === "box") { setP(DEFAULT_BOX); remembered = DEFAULT_BOX; }
-            else { setHp(DEFAULT_HEX); rememberedHex = DEFAULT_HEX; }
+            else if (mode === "hex") { setHp(DEFAULT_HEX); rememberedHex = DEFAULT_HEX; }
+            else { setCp(DEFAULT_CURVED); rememberedCurved = DEFAULT_CURVED; }
           }}>{t("Reset")}</button>
           <span className="spacer" />
           <button className="btn" onClick={() => setState({ boxMakerOpen: false })}>{t("Cancel")}</button>

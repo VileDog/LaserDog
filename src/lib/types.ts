@@ -246,9 +246,16 @@ export type Item = VectorItem | ImageItem;
 /** Where the two registration marks were found on the bed, mm. */
 export interface MarkSpots { m1: Pt; m2: Pt }
 
+/** A guideline (src/lib/guides.ts): upright at x = `at` ("x"), or level at y = `at` ("y"), mm */
+export interface Guideline {
+  axis: "x" | "y";
+  at: number;
+}
+
 export interface Doc {
   layers: Layer[];
   items: Item[];
+  guides?: Guideline[];
   /** variable text state (serial number, CSV row) — saved with the project */
   vars?: import("./variableText").VarText;
   /** Print & Cut: where the two registration marks are in the design */
@@ -423,6 +430,10 @@ export interface Machine {
   macros?: import("./macros").Macro[];
   /** the user's saved material test presets for this laser (Material Test dialog), by name */
   testPresets?: import("./materialTest").TestSpec[];
+  /** the outline round a material test, as last set on this laser */
+  testOutline?: import("./materialTest").TestCut;
+  /** what the user set for a material test's Cut and Engrave squares and its labels on this laser, by `defaultsKey` */
+  testDefaults?: Record<string, Partial<import("./materialTest").TestBase>>;
   /** values from the manufacturer's own Device Settings pages (deviceTabs.ts), by page id then field key */
   /** G-code from the manufacturer's Device Settings pages, filled in just before a job (deviceTabs.ts `pageSendsFor`);
    *  never saved with the laser */
@@ -559,6 +570,7 @@ export interface Output {
   previewOf?: number;
   /** `gcode` is only the job's beginning: the laser gets it all, in its own format */
   listedOnly?: boolean;
+  moved?: [number, number];
   layerIds: string[];
   warnings: string[];
   /** the job burns or runs off the work area: shown at Start (also in warnings) */
@@ -586,6 +598,8 @@ export interface LaserStatus {
   feed: number;
   s: number;
   hasPos: boolean;
+  /** speed and power in % of the job's own, on lasers that can change them while it runs (GRBL) */
+  overrides?: [number, number];
 }
 
 export interface Progress {

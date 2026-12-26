@@ -999,6 +999,15 @@ impl Machine {
         ))
     }
 
+    /// What to do about a job or frame that runs off the work area. Placed at the head or a user origin it isn't where
+    /// it's drawn, so moving the design wouldn't help (PiLight#179).
+    pub fn how_to_move_in(&self) -> &'static str {
+        match self.start_from.mode {
+            StartMode::Absolute => "Move the design in from the edge",
+            StartMode::Current => "Start from is set to Current position, so the job goes where the laser's head is, not where it's drawn. Move the head, or set Start from to Absolute",
+            StartMode::User => "Start from is set to User origin, so the job goes to the origin you set, not where it's drawn. Set the origin somewhere else, or set Start from to Absolute",
+        }
+    }
     /// Design (top-left, Y down) → machine coordinates.
     pub fn to_machine(&self, x: f64, y: f64) -> (f64, f64) {
         let (x, y) = self.to_machine_unscaled(x + self.offset_x, y + self.offset_y);

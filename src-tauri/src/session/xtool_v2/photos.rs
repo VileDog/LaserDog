@@ -39,8 +39,8 @@ impl XtoolV2 {
                 self.lift_before_photo = Some(v);
                 Ok(())
             }
-            Ok((_, _, now)) => Err(format!("The bed didn't go down for the photo (it's at {now:.1} mm). Close the lid and take the photo again; PiLight says when to open it.")),
-            Err(e) => Err(format!("The bed couldn't be lowered for the photo: {e}. Close the lid and take the photo again; PiLight says when to open it.")),
+            Ok((_, _, now)) => Err(format!("The bed didn't go down for the photo (it's at {now:.1} mm). Close the lid and take the photo again; LaserDog says when to open it.")),
+            Err(e) => Err(format!("The bed couldn't be lowered for the photo: {e}. Close the lid and take the photo again; LaserDog says when to open it.")),
         }
     }
 
@@ -77,7 +77,7 @@ impl XtoolV2 {
                     crate::session::emit(&h.app, "laser-prompt",
                         serde_json::json!({ "id": "lid", "state": state,
                             "title": "Open the laser's lid",
-                            "text": "The camera is in the lid: it only sees the bed with the lid open. PiLight takes the photo as soon as it's open." }),
+                            "text": "The camera is in the lid: it only sees the bed with the lid open. LaserDog takes the photo as soon as it's open." }),
                     );
                 };
                 prompt("waiting");

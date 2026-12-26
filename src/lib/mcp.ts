@@ -58,7 +58,7 @@ export function initMcp() {
   const un = listen<{ id: number; params: { name?: string; arguments?: Args } }>("mcp-call", async (e) => {
     const { id, params } = e.payload;
     try {
-      if (!getPrefs().mcpEnabled) throw new Error("Assistants are switched off in PiLight ▸ Preferences ▸ Assistant.");
+      if (!getPrefs().mcpEnabled) throw new Error("Assistants are switched off in LaserDog ▸ Preferences ▸ Assistant.");
       // the tool works on the laser tab in front, which stays in front until it's done (laser tabs)
       const r = await holdTab(() => runTool(params.name ?? "", params.arguments ?? {}));
       await api.mcpReply(id, wrap(r), null);
@@ -82,7 +82,7 @@ const TITLES = new Map((TOOLS as { name: string; title?: string }[]).map((t) => 
 /** Carry out one tool call (exported for scripts/test-text.ts). */
 export async function runTool(name: string, a: Args): Promise<Result> {
   const f = HANDLERS[name];
-  if (!f || !KNOWN.has(name)) throw new Error(`PiLight has no tool called ${name}.`);
+  if (!f || !KNOWN.has(name)) throw new Error(`LaserDog has no tool called ${name}.`);
   // show the user something is happening (the action's own message, if any, follows)
   if (!READ_ONLY.has(name)) toast(`Assistant: ${TITLES.get(name)}`);
   return f(a);
@@ -151,7 +151,7 @@ async function readPicture(a: Args): Promise<{ name: string; b64: string; mime: 
   if (!/^(\/|[A-Za-z]:[\\/])/.test(path)) throw new Error("Give the picture's full path.");
   const name = path.split(/[\\/]/).pop()!;
   const mime = pictureType(name);
-  if (!mime) throw new Error(`That isn't a picture PiLight can read (${types}).`);
+  if (!mime) throw new Error(`That isn't a picture LaserDog can read (${types}).`);
   return { name, b64: await api.readB64(path), mime };
 }
 
@@ -254,8 +254,8 @@ function layerOut(l: Layer, count: number) {
 /** Moving the laser: only when connected, and only if the user allows assistants to. */
 function canMove() {
   const s = getState();
-  if (!getPrefs().mcpAllowMotion) throw new Error("Moving the laser is switched off for assistants (PiLight ▸ Preferences ▸ Assistant).");
-  if (!s.connected || !s.machine) throw new Error("PiLight isn't connected to a laser.");
+  if (!getPrefs().mcpAllowMotion) throw new Error("Moving the laser is switched off for assistants (LaserDog ▸ Preferences ▸ Assistant).");
+  if (!s.connected || !s.machine) throw new Error("LaserDog isn't connected to a laser.");
   if (s.progress?.running || s.upload || s.framing) throw new Error("The laser is busy with a job or a frame. Wait until it's idle.");
   return s.machine;
 }
@@ -353,7 +353,7 @@ const HANDLERS: Record<string, (a: Args) => Result | Promise<Result>> = {
       ...(s.tabs.length > 1 ? {
         laser_tabs: {
           this_tab: s.tabs.indexOf(s.tabId) + 1, of: s.tabs.length,
-          note: "PiLight has a tab per laser and design; these tools work on the tab in front. To work on another, ask the user to bring it to the front.",
+          note: "LaserDog has a tab per laser and design; these tools work on the tab in front. To work on another, ask the user to bring it to the front.",
           others: tabLabels().filter((l) => l.id !== s.tabId).map((l) => ({ project: l.file, laser: l.laser, connected: l.connected, running: l.running })),
         },
       } : {}),
@@ -667,7 +667,7 @@ const HANDLERS: Record<string, (a: Args) => Result | Promise<Result>> = {
 
   prepare_job: async () => {
     const s = getState();
-    if (!s.machine) throw new Error("There's no laser set up in PiLight.");
+    if (!s.machine) throw new Error("There's no laser set up in LaserDog.");
     const out = await generateNow();
     if (!out) throw new Error(getState().genError ?? "The job couldn't be worked out.");
     const st = out.stats;
@@ -687,7 +687,7 @@ const HANDLERS: Record<string, (a: Args) => Result | Promise<Result>> = {
       warnings: out.warnings,
       ...(runsSelected(s) ? { selected_only: "The user has Selected only on in the Job pane: the job is only the selected objects." } : {}),
       layers_in_job: out.layerIds.map((id) => fullName(s.doc.layers, id) ?? id),
-      next: "Only the user can start the laser: ask them to check the job and press Start in PiLight.",
+      next: "Only the user can start the laser: ask them to check the job and press Start in LaserDog.",
     };
   },
 
@@ -721,7 +721,7 @@ const HANDLERS: Record<string, (a: Args) => Result | Promise<Result>> = {
 
   rotary_turn: async (a) => {
     const m = canMove();
-    if (!m.rotary?.enabled) throw new Error("The rotary is switched off in PiLight.");
+    if (!m.rotary?.enabled) throw new Error("The rotary is switched off in LaserDog.");
     const mm = num(a.mm, "mm");
     if (Math.abs(mm) > 2000) throw new Error("That's a very long way round; turn it in smaller steps.");
     await api.sendLine(getState().session, rotaryLine(mm, Math.min(m.maxRate, 3000)));
@@ -730,7 +730,7 @@ const HANDLERS: Record<string, (a: Args) => Result | Promise<Result>> = {
 
   rotary_test: () => {
     const m = canMove();
-    if (!m.rotary?.enabled) throw new Error("The rotary is switched off in PiLight.");
+    if (!m.rotary?.enabled) throw new Error("The rotary is switched off in LaserDog.");
     rotaryTest();
     return "Turning the object once round and back.";
   },

@@ -242,7 +242,7 @@ function MacroEditor(props: {
     return () => win.removeEventListener("keydown", key);
   });
   const notes = [
-    c.fires && { warn: true, text: t("Turns the laser on. PiLight always asks before running it.") },
+    c.fires && { warn: true, text: t("Turns the laser on. LaserDog always asks before running it.") },
     c.leavesOn && { warn: true, text: t("The laser is still on at the end: add M5 to turn it off.") },
     c.leavesRelative && { warn: true, text: t("Leaves the laser in relative moves (G91): add G90 at the end, or the next job lands in the wrong place.") },
     c.writesSettings && { warn: false, text: t("Changes a setting the laser remembers, even after it's switched off.") },

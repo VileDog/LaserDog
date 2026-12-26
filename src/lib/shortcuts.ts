@@ -188,7 +188,7 @@ export const EXTRA_COMMANDS: Record<string, string> = {
 /** The headings commands are listed under, by the start of their id. */
 export const COMMAND_GROUPS: Record<string, string> = {
   file: t("File"), edit: t("Edit"), arrange: t("Arrange"), tools: t("Tools"), tool: t("Drawing tools"), view: t("View"),
-  laser: t("Laser"), help: t("Help"), app: t("PiLight"),
+  laser: t("Laser"), help: t("Help"), app: t("LaserDog"),
 };
 
 /** Every command a key can be given: the menus' items (their labels, in the interface language) and the ones with no
@@ -273,7 +273,7 @@ export function reservedKey(a: string, mac = isMac): string | null {
   const fixed: Record<string, string> = {
     "CmdOrCtrl+C": t("Copy"), "CmdOrCtrl+X": t("Cut"), "CmdOrCtrl+V": t("Paste"),
     ...(mac
-      ? { "CmdOrCtrl+H": t("Hide PiLight"), "CmdOrCtrl+Alt+H": t("Hide Others"), "CmdOrCtrl+M": t("Minimize"), "Ctrl+CmdOrCtrl+F": t("Toggle Full Screen"), "CmdOrCtrl+Tab": t("Switch apps"), "Ctrl+Tab": t("Next tab"), "Ctrl+Shift+Tab": t("Previous tab") }
+      ? { "CmdOrCtrl+H": t("Hide LaserDog"), "CmdOrCtrl+Alt+H": t("Hide Others"), "CmdOrCtrl+M": t("Minimize"), "Ctrl+CmdOrCtrl+F": t("Toggle Full Screen"), "CmdOrCtrl+Tab": t("Switch apps"), "Ctrl+Tab": t("Next tab"), "Ctrl+Shift+Tab": t("Previous tab") }
       : { "CmdOrCtrl+Tab": t("Next tab"), "CmdOrCtrl+Shift+Tab": t("Previous tab") }),
   };
   if (fixed[n]) return fixed[n];
