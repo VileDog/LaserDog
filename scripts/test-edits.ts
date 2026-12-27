@@ -565,7 +565,7 @@ function check(ok: unknown, what: string) {
       check(Math.abs(Math.hypot(notch.x, notch.y) - 2) < 1e-6 && fillet.x < 0.6 && notch.x > 1.4, "Invert: vertex is the center of the cutout, standard keeps its tangent fillet");
       check(xy(cut[0]) === "0,2 2,0 10,0 10,10 0,10" && cut[0].closed && cut[1] === circle, "Invert: keep the other vertices and paths intact");
       check(S.getState().doc === original && again[0].nodes![0].y === 3 && !square.pts[0].x, "Radius: previews always use the original and do not edit the document");
-      check(!N.roundedNodePaths(item, ["1:0"], 2, true) && !N.roundedNodePaths(item, [], 2, true), "Radius: skip curved segments and empty selections");
+      check(!N.roundedNodePaths(item, ["1:0"], 2, true) && !N.roundedNodePaths(item, [], 2, true), "Radius: skip already smooth joins and empty selections");
       const all = N.roundedNodePaths(item, ["0:0","0:1","0:2","0:3"], 20, true)![0];
       check(all.nodes!.length === 4 && all.nodes!.every((p, i, a) => p.in && p.out && Math.hypot(p.x - a[(i + 1) % a.length].x, p.y - a[(i + 1) % a.length].y) > 0), "Invert: adjacent notches share the available length without duplicate nodes");
       const reverse = N.roundedNodePaths({ ...item, paths: [{ ...square, pts: [...square.pts].reverse() }] }, ["0:3"], 2, true)![0];
@@ -576,6 +576,47 @@ function check(ok: unknown, what: string) {
       const open = line([0, 0], [8, 0], [8, 8]);
       const openResult = N.roundedNodePaths({ ...item, paths: [open] }, ["0:0", "0:1", "0:2"], 2, true)![0];
       check(!openResult.closed && xy(openResult) === "0,0 6,0 8,2 8,8", "Invert: leave open ends alone");
+      // The control handles at the neighboring anchors also make these segments cubic.
+      const curved = B.withNodes([
+        { x: 0, y: 0, out: { x: 4, y: 2 }, smooth: true },
+        { x: 10, y: 0 },
+        { x: 10, y: 10, in: { x: 8, y: 6 }, smooth: true },
+      ], false);
+      const filletPath = (path: typeof curved, keys = ["0:1"], invert = false, r = 2) =>
+        N.roundedNodePaths({ ...item, paths: [path] }, keys, r, invert)?.[0];
+      const result = filletPath(curved)!;
+      const anchors = result.nodes!;
+      const dist = (a: any, b: any) => Math.hypot(a.x - b.x, a.y - b.y);
+      check(anchors.length >= 4 && !result.closed && !curved.nodes![1].out, "Radius: preview between two curves preserves input");
+      const tangent = (p: any) => {
+        const a = p.in, b = p.out;
+        return a && b && Math.abs((p.x-a.x)*(b.y-p.y)-(p.y-a.y)*(b.x-p.x)) < 1e-5 &&
+          (p.x-a.x)*(b.x-p.x)+(p.y-a.y)*(b.y-p.y) > 0;
+      };
+      check(tangent(anchors[1]) && tangent(anchors[anchors.length - 2]), "Radius: both arc ends tangent to the trimmed cubics");
+      const u = anchors[0].out!.x / 4;
+      for (const t of [0.2, 0.6, 1]) {
+        check(dist(B.cubicAt(B.segment(anchors, 0)!, t), B.cubicAt(B.segment(curved.nodes!, 0)!, t * u)) < 1e-6,
+          "Radius: retained cubic stays on the original curve");
+      }
+      const inverted = filletPath(curved, ["0:1"], true)!.nodes!;
+      check([inverted[1], inverted[inverted.length - 2]].every(p => Math.abs(dist(p, curved.nodes![1]) - 2) < 1e-6),
+        "Invert: both curves are trimmed on the circle centered at the node");
+      const mixed = B.withNodes([{ x: 0, y: 0 }, { x: 10, y: 0, out: { x: 10, y: 4 } }, { x: 13, y: 10 }], false);
+      const mixedResult = filletPath(mixed)!.nodes!;
+      check(mixedResult[1].y === 0 && tangent(mixedResult[mixedResult.length - 2]), "Radius: a line meets a curved segment");
+      const shared = B.withNodes([{x:0,y:0},{x:10,y:0,out:{x:11,y:3}},{x:10,y:10,in:{x:11,y:7}},{x:0,y:10}], true);
+      for (const invert of [true, false]) {
+        const trimmed = filletPath(shared, ["0:1","0:2"], invert)!;
+        check(trimmed.closed && trimmed.pts.every(p => Number.isFinite(p.x + p.y)) &&
+          trimmed.nodes!.some(p => p.x > 10 && p.y < 5) && trimmed.nodes!.some(p => p.x > 10 && p.y > 5),
+          "Radius: adjacent corners trim both ends of a shared Bézier");
+      }
+      const limited = filletPath(shared, ["0:1", "0:2"], true, 500)!.nodes!;
+      check(limited.filter(p => Math.abs(p.x - 10.75) < 1e-7 && Math.abs(p.y - 5) < 1e-7).length === 1,
+        "Invert: oversized notches meet once at the shared curve midpoint");
+      const tiny = B.withNodes([{ x: 0, y: 0 }, { x: 0.02, y: 0, out: { x: 0.02, y: 0.002 } }, { x: 0.021, y: 0.005 }], false);
+      check(!filletPath(tiny, ["0:1"], true, 1), "Radius: leave a curve shorter than the minimum notch radius intact");
       N.roundSelectedNodes(2, true);
       check(xy(paths()[0]) === xy(cut[0]), "Radius: Apply matches the last preview");
       S.undo();

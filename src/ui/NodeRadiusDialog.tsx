@@ -42,15 +42,15 @@ function RadiusPanel({ radius, onChange }: { radius: number; onChange: (v: numbe
     if (!paths || getState().doc !== doc) return;
     setPaths(id, paths, { nodeSel: [], nodeRadiusOpen: false, shapePreview: null });
   };
-  return <div className="modal-back node-radius-back" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-    <div className="modal node-radius-dialog" role="dialog" aria-modal="true" aria-label={t("Round selected nodes")}>
+  return <div className="modal-back node-radius-back">
+    <div className="modal node-radius-dialog" role="dialog" aria-label={t("Round selected nodes")}>
       <header><h2>{t("Round selected nodes")}</h2><button className="icon-btn" aria-label={t("Cancel")} onClick={close}>✕</button></header>
       <div className="edit-item-body" onBlurCapture={() => setTyping(null)}>
         <Num label={t("Corner radius")} unit="mm" value={radius} min={0.01} step={0.5}
           onTyping={setTyping} onChange={(v) => { setTyping(null); onChange(v); }} />
         <Toggle label={t("Invert")} value={invert} onChange={setInvert}
           hint={t("Cut a circular notch centered on each selected node.")} />
-        {!paths && <small className="muted-text" role="status">{t("Select sharp nodes between two straight segments.")}</small>}
+        {!paths && <small className="muted-text" role="status">{t("Select a corner on a line or curve.")}</small>}
         <div className="row"><button className="btn" onClick={close}>{t("Cancel")}</button><span className="spacer" />
           <button className="btn primary" disabled={!paths} onClick={apply}>{t("Apply")}</button></div>
       </div>

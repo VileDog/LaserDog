@@ -1,3 +1,4 @@
+import { curvedCorner, curveFillet, trimCurve } from "../curveFillet";
 // Node editing: delete, break, join, simplify, smooth, corner radius.
 import { fmtLen } from "../units";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -268,9 +269,14 @@ export function roundedNodePaths(it: VectorItem, keys: string[], radius: number,
     const selected = new Set(byPath.get(pi));
     if (!selected.size) return p;
     const ns = nodesOf(p), n = ns.length;
+    const curves = new Map<number, NonNullable<ReturnType<typeof curvedCorner>>>();
     const cuts = cornerCuts(ns, p.closed, 0).map((c, i) => {
-      if (!c || !selected.has(i) || segment(ns, (i + n - 1) % n) || segment(ns, i)) return null;
-      return c;
+      if (!selected.has(i) || n < 3 || (!p.closed && (i === 0 || i === n - 1))) return null;
+      if (!segment(ns, (i + n - 1) % n) && !segment(ns, i)) return c;
+      const corner = curvedCorner(ns, i);
+      if (!corner) return null;
+      curves.set(i, corner);
+      return corner.angle;
     });
     if (!cuts.some(Boolean)) return p;
     // A circular subtraction follows the material side, independent of winding.
@@ -295,23 +301,41 @@ export function roundedNodePaths(it: VectorItem, keys: string[], radius: number,
         }
       }
     }
-    const out: CurveNode[] = [];
-    cuts.forEach((c, i) => {
-      if (!c) { out.push(ns[i]); return; }
-      const prev = cuts[(i + n - 1) % n], next = cuts[(i + 1) % n];
+    const groups = ns.map((node, i) => {
+      const c = cuts[i], corner = curves.get(i);
+      const original = { nodes: [{ ...node }], u: 0, v: 0 };
+      if (!c) return original;
+      const j = (i + n - 1) % n, k = (i + 1) % n;
+      const prev = cuts[j], next = cuts[k];
+      const reflex = winding * (c.ux * c.vy - c.uy * c.vx) > 0;
+      // Split shared edges at most halfway when a nonlinear cut is involved.
+      if (corner) {
+        const cut = curveFillet(corner, radius, invert, reflex, prev ? 0.5 : 1, next ? 0.5 : 1);
+        if (!cut) return original;
+        changed = true;
+        return cut;
+      }
       const t = invert
         ? Math.min(radius, c.la / (prev ? 2 : 1), c.lb / (next ? 2 : 1))
         : Math.min(radius / c.tanHalf,
-            c.la / (1 + (prev ? c.tanHalf / prev.tanHalf : 0)),
-            c.lb / (1 + (next ? c.tanHalf / next.tanHalf : 0)));
-      if ((invert ? t : t * c.tanHalf) < 0.01) { out.push(ns[i]); return; }
+            c.la / (1 + (prev ? curves.has(j) ? 1 : c.tanHalf / prev.tanHalf : 0)),
+            c.lb / (1 + (next ? curves.has(k) ? 1 : c.tanHalf / next.tanHalf : 0)));
+      if ((invert ? t : t * c.tanHalf) < 0.01) return original;
       changed = true;
-      const reflex = winding * (c.ux * c.vy - c.uy * c.vx) > 0;
-      out.push(...(invert ? invertedCornerArc(ns[i], c, t, reflex) : cornerArc(ns[i], c, t)));
+      const nodes = invert ? invertedCornerArc(node, c, t, reflex) : cornerArc(node, c, t);
+      return { nodes, u: t / c.la, v: t / c.lb };
     });
+    if (!groups.some(g => g.nodes.length > 1)) return p;
+    for (let i = 0; i < (p.closed ? n : n - 1); i++) {
+      const a = groups[i], b = groups[(i + 1) % n];
+      if (!a.v && !b.u) continue;
+      const curve = segment(ns, i);
+      if (curve) trimCurve(curve, a.v, 1 - b.u, a.nodes[a.nodes.length - 1], b.nodes[0]);
+    }
+    const out = groups.flatMap(g => g.nodes);
     // Two limiting cuts can touch. Keep one node with both handles at
     // the contact rather than a zero-length straight cut between them.
-    if (invert) {
+    if (invert || curves.size) {
       for (let j = out.length - 1; j >= (p.closed ? 0 : 1); j--) {
         const a = out[j], k = (j + 1) % out.length, b = out[k];
         if (a.out || b.in || Math.hypot(a.x - b.x, a.y - b.y) > 1e-8) continue;
@@ -330,7 +354,7 @@ export function roundSelectedNodes(radius: number, invert = false) {
   if (!it) return;
   const paths = roundedNodePaths(it, getState().nodeSel, radius, invert);
   if (paths) setPaths(it.id, paths, { nodeSel: [] });
-  else toast(t("Select sharp nodes between two straight segments."));
+  else toast(t("Select a corner on a line or curve."));
 }
 
 /** Set an exact node position (moves its handles with it). */

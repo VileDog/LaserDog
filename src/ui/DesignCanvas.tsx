@@ -182,8 +182,9 @@ export function DesignCanvas() {
   const camOpacity = useStore((s) => s.cameraOpacity);
   useStore((s) => s.cameraFrameSeq);
   // a group is one object (the user, 2026-12-11): its pieces' nodes and text can't be edited until it's ungrouped
-  const nodeTool = isNodeTool(tool);
-  const editItem = nodeTool && !liveShapePaths ? (doc.items.find((i) => i.id === sel[0] && i.kind === "vector" && !unitOf(i, inGroup)) as VectorItem | undefined) : undefined;
+  const rounding = useStore((s) => s.nodeRadiusOpen);
+  const nodeTool = rounding || isNodeTool(tool);
+  const editItem = nodeTool && (rounding || !liveShapePaths) ? (doc.items.find((i) => i.id === sel[0] && i.kind === "vector" && !unitOf(i, inGroup)) as VectorItem | undefined) : undefined;
   const editNodes = editItem ? editItem.paths.map(nodesOf) : [];
   /** Handles are shown for selected nodes and their neighbors. */
   const visibleHandles = (): { pi: number; ki: number; which: "in" | "out"; at: Pt }[] => {
@@ -806,14 +807,14 @@ export function DesignCanvas() {
       ctx.strokeStyle = col("--accent");
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      for (const p of editItem.paths) {
+      for (const p of liveShapePaths?.get(editItem.id) ?? editItem.paths) {
         p.pts.forEach((q, i) => { const v = toPx(q); if (i === 0) ctx.moveTo(v.x, v.y); else ctx.lineTo(v.x, v.y); });
         if (p.closed) ctx.closePath();
       }
       ctx.stroke();
       // handles
       ctx.lineWidth = 1;
-      for (const h of visibleHandles()) {
+      for (const h of rounding ? [] : visibleHandles()) {
         const a = toPx(editNodes[h.pi][h.ki]), b = toPx(h.at);
         ctx.strokeStyle = "#ff9b54";
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
@@ -1378,13 +1379,22 @@ export function DesignCanvas() {
   };
 
   const onNodeDown = (e: React.PointerEvent, p: Pt) => {
+    if (rounding && !nodeAt(p) && !segmentAt(p)) {
+      const hit = pickAt(p, it => it.kind === "vector" && !unitOf(it, inGroup));
+      if (hit?.kind === "vector" && hit.id !== editItem?.id) {
+        const key = nodeAt(p, hit);
+        keepNodes.current = true;
+        setState({ selection: [hit.id], nodeSel: key ? [key] : [] });
+        return;
+      }
+    }
     if (!editItem) {
       const hit = pickAt(p, (it) => it.kind === "vector" && !unitOf(it, inGroup));
       setState({ selection: hit ? [hit.id] : [], nodeSel: [] });
       return;
     }
     // Delete nodes and Scissors: one click each; a click on another shape moves on to that one
-    if (tool === "nodeDelete" || tool === "nodeCut") {
+    if (!rounding && (tool === "nodeDelete" || tool === "nodeCut")) {
       const k = tool === "nodeDelete" ? nodeAt(p) : null;
       const sg = tool === "nodeCut" ? segmentAt(p) : null;
       if (k) return deleteNodeAt(k);
@@ -1393,7 +1403,7 @@ export function DesignCanvas() {
       if (other) setState({ selection: [other.id], nodeSel: [] });
       return;
     }
-    const h = handleHit(p);
+    const h = rounding ? null : handleHit(p);
     if (h) {
       drag.current = { kind: "handleMove", before: doc, id: editItem.id, pi: h.pi, ki: h.ki, which: h.which, moved: false };
       return;
@@ -1402,19 +1412,21 @@ export function DesignCanvas() {
     if (k) {
       let keys = nodeSel;
       if (e.shiftKey) keys = nodeSel.includes(k) ? nodeSel.filter((x) => x !== k) : [...nodeSel, k];
-      else if (!nodeSel.includes(k)) keys = [k];
+      else if (rounding || !nodeSel.includes(k)) keys = [k];
       setState({ nodeSel: keys });
+      if (rounding) return;
       const [pi, ki] = parseKey(k);
       drag.current = { kind: "nodeMove", start: p, before: doc, id: editItem.id, keys, moved: false, anchor: editNodes[pi][ki] };
       return;
     }
     const onLine = segmentAt(p);
     // Add nodes: a click on a line adds one; nodes and handles can still be dragged, to place it
-    if (tool === "nodeAdd" && onLine) return insertNodeAt(onLine.pi, onLine.seg, onLine.t);
+    if (!rounding && tool === "nodeAdd" && onLine) return insertNodeAt(onLine.pi, onLine.seg, onLine.t);
     // a click on a line selects its two nodes; dragging it bends it
     if (onLine) {
       const ends = [nodeKey(onLine.pi, onLine.seg), nodeKey(onLine.pi, (onLine.seg + 1) % editNodes[onLine.pi].length)];
       setState({ nodeSel: e.shiftKey ? [...new Set([...nodeSel, ...ends])] : ends });
+      if (rounding) return;
       drag.current = { kind: "bend", start: p, before: doc, id: editItem.id, ...onLine, moved: false };
       return;
     }
@@ -1443,6 +1455,7 @@ export function DesignCanvas() {
       drag.current = { kind: "pan", sx: e.clientX, sy: e.clientY, ox: view.ox, oy: view.oy };
       return;
     }
+    if (rounding) return onNodeDown(e, p);
     // head camera: a click sends the head there for a close-up
     if (looking) {
       setState((s) => ({ headCam: { ...s.headCam, picking: false } }));
@@ -1952,6 +1965,7 @@ export function DesignCanvas() {
         onPointerUp={onUp}
         onPointerLeave={() => { mouse.current = null; setCursor(null); }}
         onDoubleClick={(e) => {
+          if (rounding) return;
           if (tool === "line") return finishLine(false);
           if (tool === "pen") return finishPen(false);
           const p = toMm(e);
