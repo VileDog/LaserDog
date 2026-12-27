@@ -24,12 +24,12 @@ export function svgData(paths: Path[], x0 = 0, y0 = 0, digits = 4): string {
 }
 
 /** The ellipse a shape is, if it's exactly one that isn't turned */
-function ellipseOf(paths: Path[]) {
+export function ellipseOf(paths: Path[], epsilon = 1e-4) {
   const q = paths.length === 1 && paths[0].closed ? paths[0].nodes : undefined;
   if (q?.length !== 4) return null;
   const xs = q.map((p) => p.x), ys = q.map((p) => p.y);
   const x = Math.min(...xs), y = Math.min(...ys), rx = (Math.max(...xs) - x) / 2, ry = (Math.max(...ys) - y) / 2;
-  const near = (a?: Pt, b?: Pt) => !!a && !!b && Math.hypot(a.x - b.x, a.y - b.y) < 1e-4;
+  const near = (a?: Pt, b?: Pt) => !!a && !!b && Math.hypot(a.x - b.x, a.y - b.y) < epsilon;
   // whichever point it begins at, and either way round (a mirrored one)
   const want = ellipseNodes(x + rx, y + ry, rx, ry);
   // Match a single traversal. A path can visit all four anchors in a

@@ -1,8 +1,10 @@
+import { recognizeCircle } from "../src/lib/nodeOptimizer/circles";
+import { svgShape } from "../src/lib/svgExport";
 import { withinDeviation, deStaircase, alignTangents } from "../src/lib/nodeOptimizer/contours";
-import { withNodes } from "../src/lib/bezier";
+import { ellipseNodes, withNodes } from "../src/lib/bezier";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { optimizeNodes } from "../src/lib/nodeOptimizer/optimize";
+import { optimizeNodes, optimizeSelection } from "../src/lib/nodeOptimizer/optimize";
 import { parsePathNodes } from "../src/lib/svg";
 
 const binary = readFileSync("src/lib/nodeOptimizer/optimizer.wasm");
@@ -61,4 +63,45 @@ assert.ok(!withinDeviation(paths[3][0], { ...paths[3][0], pts: paths[3][0].pts.s
 const join = withNodes([{x:0,y:0},{x:4,y:0,out:{x:6,y:0.2}},{x:10,y:2}], false);
 assert.equal(alignTangents(join, 0.5).nodes![1].out!.y, 0);
 assert.equal(alignTangents(join, 0.01), join);
-console.log("Node Optimizer: PiLight and adaptive contour checks passed.");
+const ring = (n: number, turns = 1) => ({
+  closed: true,
+  pts: Array.from({ length: n }, (_, i) => {
+    const theta = 2 * Math.PI * turns * i / n;
+    return { x: 103 + 10 * Math.cos(theta), y: -7 + 10 * Math.sin(theta) };
+  }),
+});
+const traced = ring(128);
+const rough = { closed: true, pts: traced.pts.map(p => ({ x: Math.round(p.x * 4) / 4, y: Math.round(p.y * 4) / 4 })) };
+const circle = recognizeCircle(rough, 0.5)!;
+assert.ok(circle && circle.shape.type === "ellipse" && circle.shape.w === circle.shape.h);
+assert.ok(Math.abs(circle.shape.w - 20) < 0.05);
+assert.ok(withinDeviation(rough, circle.path, 0.5));
+assert.match(svgShape([circle.path], ""), /^<circle /);
+assert.equal(recognizeCircle(circle.path, 0.5)?.path, circle.path, "a native circle never drifts");
+assert.equal(recognizeCircle(rough, 0.01), null, "respect tight tolerances");
+assert.equal(recognizeCircle({ ...traced, closed: false }, 0.5), null, "never close open cuts");
+assert.equal(recognizeCircle(ring(8), 10), null, "a coarse polygon is not a circle");
+assert.equal(recognizeCircle(ring(128, 2), 0.5), null, "reject a double traversal");
+assert.equal(recognizeCircle(withNodes(ellipseNodes(5, 5, 10, 8), true), 10), null, "keep ovals");
+assert.equal(recognizeCircle({ closed: true, pts: Array(24).fill({ x: 1, y: 1 }) }, 1), null);
+const uneven = { closed: true, pts: traced.pts.filter((_, i) => i < 32 || i % 2 === 0) };
+const native = recognizeCircle(uneven, 0.1)!;
+assert.ok(Math.abs(native.shape.x - 93) < 1e-8 && Math.abs(native.shape.y + 17) < 1e-8);
+const hole = { ...traced, pts: [...traced.pts].reverse() };
+const frame = parsePathNodes("M80 -30H130V20H80Z")[0];
+const objects = [[traced], [frame, hole], [line], [rough]];
+const snapshotCircles = JSON.stringify(objects);
+const options = { groups: objects, tolerance: 0.5, hybrid: true };
+const enabled = await optimizeSelection(binary, { ...options, circles: true });
+assert.equal(enabled.circleCount, 3);
+assert.deepEqual(enabled.shapes.map(s => s?.type), ["ellipse", undefined, undefined, "ellipse"]);
+assert.deepEqual(enabled.groups.map(g => g.length), [1, 2, 1, 1]);
+assert.ok(withinDeviation(hole, enabled.groups[1][1], 0.5), "preserve hole position and winding");
+assert.equal(enabled.groups[1][1].nodes?.length, 4);
+assert.ok(!enabled.groups[2][0].closed);
+assert.equal(JSON.stringify(objects), snapshotCircles);
+const off = await optimizeSelection(binary, options);
+assert.equal(off.circleCount, 0, "recognition is opt-in");
+assert.deepEqual(off.groups, await optimizeNodes(binary, options));
+assert.equal((await optimizeSelection(binary, { ...options, hybrid: false, circles: true })).circleCount, 0);
+console.log("Node Optimizer: PiLight, adaptive contours and circle recognition passed.");

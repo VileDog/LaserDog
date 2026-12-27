@@ -1,14 +1,15 @@
+import { recognizeCircle } from "./circles";
 import { simplifyPts } from "../polyline";
 import { alignTangents, deStaircase, withinDeviation } from "./contours";
 import { pathHasCurves, withNodes } from "../bezier";
 import { parsePathNodes } from "../svg";
 import { svgData } from "../svgExport";
-import type { Path } from "../types";
+import type { Path, ShapeSpec } from "../types";
 import { KINDS, Native } from "./wasm";
 
 const count = (p: Path) => p.nodes?.length ?? p.pts.length;
 
-export interface Request { groups: Path[][]; tolerance: number; hybrid?: boolean; antiAlias?: boolean }
+export interface Request { groups: Path[][]; tolerance: number; hybrid?: boolean; antiAlias?: boolean; circles?: boolean }
 
 /** Run the bundled PiLight Node Optimizer, without installing a plugin or
  *  giving it access to the document. Each object keeps its own layer and holes. */
@@ -87,4 +88,41 @@ export async function optimizeNodes(wasm: Uint8Array, { groups, tolerance, hybri
       return original;
     });
   });
+}
+
+export interface OptimizationResult {
+  groups: Path[][];
+  shapes: (ShapeSpec | null)[];
+  circleCount: number;
+}
+
+/** Test the original geometry before fitting. Only an entire single-contour
+ *  item can own a shape spec: holes stay in their parent path collection. */
+export async function optimizeSelection(wasm: Uint8Array, request: Request): Promise<OptimizationResult> {
+  const { groups, tolerance, hybrid, circles } = request;
+  const shapes = groups.map<ShapeSpec | null>(() => null);
+  if (!hybrid || !circles) return { groups: await optimizeNodes(wasm, request), shapes, circleCount: 0 };
+
+  let circleCount = 0;
+  const pending: Path[][] = [];
+  const matches = groups.map((paths, i) => {
+    const rest: Path[] = [];
+    const recognized = paths.map(p => {
+      const match = recognizeCircle(p, tolerance);
+      if (!match) { rest.push(p); return null; }
+      circleCount++;
+      if (paths.length === 1) shapes[i] = match.shape;
+      return match.path;
+    });
+    if (rest.length) pending.push(rest);
+    return recognized;
+  });
+  const fitted = pending.length ? await optimizeNodes(wasm, { ...request, groups: pending }) : [];
+  let group = 0;
+  const result = matches.map(paths => {
+    const remaining = paths.includes(null) ? fitted[group++] : [];
+    let index = 0;
+    return paths.map(p => p ?? remaining[index++]);
+  });
+  return { groups: result, shapes, circleCount };
 }

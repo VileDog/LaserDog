@@ -56,7 +56,7 @@ export function deStaircase(path: Path, tolerance: number): Path {
 
 // Use the finite chord for flatness so a handle beyond an endpoint
 // cannot hide a backtracking curve. Reserve this error on both paths.
-function polyline(path: Path, eps: number) {
+export function polyline(path: Path, eps: number) {
   const ns = nodesOf(path);
   if (ns.length < 2) return null;
   const pts: Pt[] = [ns[0]];
