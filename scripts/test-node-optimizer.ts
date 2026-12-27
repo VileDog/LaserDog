@@ -1,3 +1,5 @@
+import { withinDeviation, deStaircase, alignTangents } from "../src/lib/nodeOptimizer/contours";
+import { withNodes } from "../src/lib/bezier";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { optimizeNodes } from "../src/lib/nodeOptimizer/optimize";
@@ -23,4 +25,40 @@ assert.equal(cut[0].nodes?.length ?? cut[0].pts.length, 2);
 assert.ok(bezier[0].nodes?.some((n) => n.in || n.out));
 assert.deepEqual(square, paths[3], "keep parametric metadata when no nodes were removed");
 await assert.rejects(() => optimizeNodes(new Uint8Array(8), { groups: paths, tolerance: 0.01 }));
-console.log("Node Optimizer: glyph, open cut, curve, unchanged shape and invalid WASM passed.");
+const steps = { closed: false, pts: Array.from({ length: 41 }, (_, i) => ({
+  x: Math.ceil(i / 2) * 0.25, y: Math.floor(i / 2) * 0.25,
+})) };
+const corner = parsePathNodes("M0 0 L10 0 L10 8 L14 8")[0];
+const arc = { closed: false, pts: Array.from({ length: 27 }, (_, i) => ({
+  x: 25 * Math.cos(i * Math.PI / 52), y: 25 * Math.sin(i * Math.PI / 52),
+})) };
+const input = [[steps], [arc], [corner], ...paths];
+const snapshot = JSON.stringify(input);
+const hybrid = await optimizeNodes(binary, { groups: input, tolerance: 0.5, hybrid: true });
+assert.equal(JSON.stringify(input), snapshot);
+assert.ok(deStaircase(steps, 0.5) !== steps);
+assert.equal(deStaircase(steps, 0.01), steps, "skip steps too large for the tolerance");
+assert.equal(deStaircase(corner, 0.5), corner, "keep isolated right angles");
+assert.equal(deStaircase(paths[2][0], 0.5), paths[2][0], "do not filter Bézier anchors");
+assert.ok((hybrid[0][0].nodes ?? hybrid[0][0].pts).length <= 4, "remove repeated steps");
+assert.ok(hybrid[1][0].nodes?.some(n => n.in || n.out), "recover an arc from straight facets");
+assert.deepEqual(hybrid[2][0].pts, corner.pts);
+for (const [i, group] of hybrid.entries()) {
+  assert.equal(group.length, input[i].length);
+  group.forEach((p, j) => assert.ok(withinDeviation(input[i][j], p, 0.5)));
+}
+const line = parsePathNodes("M0 0L10 0")[0];
+const fineSteps = await optimizeNodes(binary, { groups: [[steps]], tolerance: 0.01, hybrid: true });
+assert.ok(withinDeviation(steps, fineSteps[0][0], 0.01), "a tighter tolerance keeps large steps");
+const antiOff = await optimizeNodes(binary, { groups: [[steps]], tolerance: 0.5, hybrid: true, antiAlias: false });
+assert.ok(withinDeviation(steps, antiOff[0][0], 0.5));
+const spike = parsePathNodes("M0 0C0 4 10 4 10 0")[0];
+assert.ok(!withinDeviation(line, spike, 0.5), "check the interior of a cubic, not only its ends");
+assert.ok(!withinDeviation(spike, line, 0.5), "check the opposite direction too");
+assert.ok(!withinDeviation(line, parsePathNodes("M0 0L9.95 0")[0], 0.5), "fix open cut endpoints");
+assert.ok(!withinDeviation(paths[3][0], { ...paths[3][0], pts: paths[3][0].pts.slice().reverse(), nodes: undefined }, 0.5),
+  "do not reverse closed outlines");
+const join = withNodes([{x:0,y:0},{x:4,y:0,out:{x:6,y:0.2}},{x:10,y:2}], false);
+assert.equal(alignTangents(join, 0.5).nodes![1].out!.y, 0);
+assert.equal(alignTangents(join, 0.01), join);
+console.log("Node Optimizer: PiLight and adaptive contour checks passed.");
