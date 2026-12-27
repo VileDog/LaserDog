@@ -157,7 +157,9 @@ fn merge_pass(chain: &[Pt], fitted: &mut Vec<Fitted>, tol: f64) {
     }
 }
 
-fn fit_range(d: &[Pt], base: usize, t1: V, t2: V, tol: f64, out: &mut Vec<Fitted>, depth: usize) {
+/// `reach`: how many points to each side a direction in the middle is taken from.
+#[allow(clippy::too_many_arguments)]
+fn fit_range(d: &[Pt], base: usize, t1: V, t2: V, tol: f64, reach: usize, out: &mut Vec<Fitted>, depth: usize) {
     let n = d.len();
     if n == 2 {
         let dist = d[0].dist(d[1]) / 3.0;
@@ -190,10 +192,11 @@ fn fit_range(d: &[Pt], base: usize, t1: V, t2: V, tol: f64, out: &mut Vec<Fitted
         return;
     }
     let split = split.clamp(1, n - 2);
-    let tc = norm(sub(d[split - 1], d[split + 1]));
+    let r = reach.min(split).min(n - 1 - split);
+    let tc = norm(sub(d[split - r], d[split + r]));
     let tc = if len(tc) < 0.5 { norm(sub(d[split - 1], d[split])) } else { tc };
-    fit_range(&d[..=split], base, t1, tc, tol, out, depth + 1);
-    fit_range(&d[split..], base + split, neg(tc), t2, tol, out, depth + 1);
+    fit_range(&d[..=split], base, t1, tc, tol, reach, out, depth + 1);
+    fit_range(&d[split..], base + split, neg(tc), t2, tol, reach, out, depth + 1);
 }
 
 /// Insert points so no gap exceeds `step` (errors are only measured at data points).
@@ -320,12 +323,6 @@ pub fn fit_polyline(pts: &[Pt], closed: bool, o: FitOptions) -> Option<(Vec<Curv
     taubin(&mut dd, &fixed, closed, 4);
     let dd = &dd[..];
     // segments between corners (a closed path with no corner is split at 0 but kept smooth)
-    let mut beziers: Vec<(Bez, bool)> = Vec::new(); // (curve, ends at a corner)
-    let tangent_at = |p: &[Pt], i: usize| -> V {
-        let n = p.len();
-        let (a, b) = if closed { (p[(i + n - 1) % n], p[(i + 1) % n]) } else { (p[i.saturating_sub(1)], p[(i + 1).min(n - 1)]) };
-        norm(sub(b, a))
-    };
     let chains: Vec<Vec<Pt>> = if closed {
         if cs.is_empty() {
             let mut c = dd.to_vec();
@@ -357,19 +354,27 @@ pub fn fit_polyline(pts: &[Pt], closed: bool, o: FitOptions) -> Option<(Vec<Curv
         bounds.push(dd.len() - 1);
         bounds.windows(2).map(|w| dd[w[0]..=w[1]].to_vec()).collect()
     };
-    let smooth_loop = closed && cs.is_empty();
+    nodes_of(&chains, closed, closed && cs.is_empty(), tol, 1)
+}
+
+/// The Bézier nodes along `chains`, the pieces between corners. `smooth_loop`: one piece, back to where it starts, with
+/// no corner there. `reach`: how many points directions are taken from, more where the points themselves are uneven.
+pub(crate) fn nodes_of(chains: &[Vec<Pt>], closed: bool, smooth_loop: bool, tol: f64, reach: usize) -> Option<(Vec<CurveNode>, bool)> {
+    let mut beziers: Vec<(Bez, bool)> = Vec::new(); // (curve, ends at a corner)
     for (ci, chain) in chains.iter().enumerate() {
         if chain.len() < 2 {
             continue;
         }
         let (t1, t2) = if smooth_loop {
-            let t = tangent_at(dd, 0);
+            let (n, r) = (chain.len() - 1, reach.min((chain.len() - 1) / 2).max(1));
+            let t = norm(sub(chain[r], chain[n - r]));
             (t, neg(t))
         } else {
-            (norm(sub(chain[1], chain[0])), norm(sub(chain[chain.len() - 2], chain[chain.len() - 1])))
+            let (n, r) = (chain.len() - 1, reach.min(chain.len() - 1));
+            (norm(sub(chain[r], chain[0])), norm(sub(chain[n - r], chain[n])))
         };
         let mut fitted = Vec::new();
-        fit_range(chain, 0, t1, t2, tol, &mut fitted, 0);
+        fit_range(chain, 0, t1, t2, tol, reach, &mut fitted, 0);
         merge_pass(chain, &mut fitted, tol);
         let last = fitted.len();
         for (k, (b, _, _)) in fitted.into_iter().enumerate() {

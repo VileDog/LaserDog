@@ -1,6 +1,6 @@
 // Where a point lands when it snaps: used for the click and, before it, to show on the design where the click will go
 // (PiLight#204). Left and right, and up and down, snap each on their own: to a line something offers, else to the grid.
-import { cubicAt, nodesOf, segment } from "./bezier";
+import { closestOnSegment, cubicAt, nodesOf, segment } from "./bezier";
 import type { Path, Pt } from "./types";
 
 export type SnapTo = "edge" | "center" | "guide" | "area" | "end" | "mid";
@@ -20,7 +20,7 @@ export function nearestLine(vals: number[], lines: SnapLine[], tol: number): (Sn
 export interface Snapped { at: Pt; x: SnapLine | null; y: SnapLine | null; /** on the grid, at least one way */ grid: boolean }
 
 /** A point of an outline itself: where one of its lines or curves ends, or its middle (`len`: how long that one is). */
-export interface SnapSpot extends Pt { what: "end" | "mid"; len: number }
+export interface SnapSpot extends Pt { what: "end" | "mid" | "edge"; len: number }
 
 /** A turn sharper than this is a corner; less, and it's one of the many short lines a curve is made of. */
 const CORNER = (20 * Math.PI) / 180;
@@ -61,6 +61,37 @@ export function nearestSpot(p: Pt, of: Iterable<SnapSpot[]>, tol: number): SnapS
   for (const list of of) for (const s of list) {
     const d = Math.hypot(s.x - p.x, s.y - p.y);
     if (d < least && (s.what === "end" || s.len > tol * 4)) { best = s; least = d; }
+  }
+  return best;
+}
+
+/** Project onto the real outline, including the closing edge. During a node drag the
+ *  segments incident to moving nodes are not stationary snap targets. */
+export function nearestEdge(p: Pt, paths: Path[], tol: number, moving?: (pi: number, ni: number) => boolean): SnapSpot | null {
+  let best: SnapSpot | null = null;
+  let least = tol;
+  for (let pi = 0; pi < paths.length; pi++) {
+    const path = paths[pi];
+    const ns = path.nodes ?? path.pts;
+    if (ns.length < 2) continue;
+    const count = path.closed ? ns.length : ns.length - 1;
+    for (let i = 0; i < count; i++) {
+      const j = (i + 1) % ns.length;
+      if (moving && (moving(pi, i) || moving(pi, j))) continue;
+      const a = ns[i], b = ns[j];
+      // The control polygon bounds the entire cubic. Reject distant segments
+      // before sampling a curve, particularly on traced artwork.
+      const c = path.nodes && segment(path.nodes, i);
+      const outside = (q: Pt, axis: "x" | "y", sign: number) => (q[axis] - p[axis]) * sign > least;
+      const beyond = (axis: "x" | "y", sign: number) =>
+        outside(a, axis, sign) && outside(b, axis, sign) && (!c || (outside(c[1], axis, sign) && outside(c[2], axis, sign)));
+      if (beyond("x", 1) || beyond("x", -1) || beyond("y", 1) || beyond("y", -1)) continue;
+      const hit = closestOnSegment(ns, i, p);
+      if (hit.d < least) {
+        least = hit.d;
+        best = { x: hit.pt.x, y: hit.pt.y, what: "edge", len: 0 };
+      }
+    }
   }
   return best;
 }

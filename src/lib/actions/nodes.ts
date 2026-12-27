@@ -2,9 +2,9 @@
 import { fmtLen } from "../units";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
-import { radiusCapable, shapePaths, simplifyPts } from "../geom";
+import { addPt, emptyBox, pointInPolygon, radiusCapable, shapePaths, simplifyPts } from "../geom";
 import { libInfo } from "../shapeLibrary";
-import { autoSmooth, autoSymmetric, cornerArc, cornerCuts, hasHandles, insertAt, nodesOf, pathHasCurves, segment, withNodes } from "../bezier";
+import { autoSmooth, autoSymmetric, cornerArc, invertedCornerArc, cornerCuts, hasHandles, insertAt, nodesOf, pathHasCurves, segment, withNodes } from "../bezier";
 import { commit, getState, selectedItems, setState, toast } from "../store";
 import { t } from "../i18n";
 import type { CurveNode, Item, Path, Pt, VectorItem } from "../types";
@@ -259,33 +259,77 @@ export function setNodeKind(kind: "smooth" | "symmetric" | "corner") {
   }, true);
 }
 
-/** Round only selected sharp nodes with straight segments on both sides. */
-export function roundSelectedNodes(radius: number) {
-  const it = editTarget();
-  const keys = getState().nodeSel;
-  if (!it || it.text || it.barcode || !keys.length || !Number.isFinite(radius) || radius <= 0) return;
-  const selected = new Set(keys);
+/** Compute a preview from the original geometry. No changes to the editor or undo history. */
+export function roundedNodePaths(it: VectorItem, keys: string[], radius: number, invert = false): Path[] | null {
+  if (it.text || it.barcode || !keys.length || !Number.isFinite(radius) || radius <= 0) return null;
+  const byPath = keysByPath(keys);
   let changed = false;
   const paths = it.paths.map((p, pi) => {
+    const selected = new Set(byPath.get(pi));
+    if (!selected.size) return p;
     const ns = nodesOf(p), n = ns.length;
     const cuts = cornerCuts(ns, p.closed, 0).map((c, i) => {
-      if (!c || !selected.has(nodeKey(pi, i)) || segment(ns, (i + n - 1) % n) || segment(ns, i)) return null;
+      if (!c || !selected.has(i) || segment(ns, (i + n - 1) % n) || segment(ns, i)) return null;
       return c;
     });
+    if (!cuts.some(Boolean)) return p;
+    // A circular subtraction follows the material side, independent of winding.
+    // Inside a hole this is the opposite of the ring's own interior.
+    let winding = 0;
+    if (invert && p.closed) {
+      const points = p.pts;
+      for (let j = 0; j < points.length; j++) {
+        const a = points[j], b = points[(j + 1) % points.length];
+        winding += a.x * b.y - a.y * b.x;
+      }
+      if (it.paths.length > 1) {
+        const bounds = emptyBox();
+        for (const q of points) addPt(bounds, q);
+        for (const other of it.paths) {
+          if (other === p || !other.closed) continue;
+          const box = emptyBox();
+          for (const q of other.pts) addPt(box, q);
+          // Overlapping or touching outlines aren't holes in one another.
+          if (box.minX < bounds.minX && box.minY < bounds.minY && box.maxX > bounds.maxX &&
+              box.maxY > bounds.maxY && pointInPolygon(points[0], other.pts)) winding = -winding;
+        }
+      }
+    }
     const out: CurveNode[] = [];
     cuts.forEach((c, i) => {
       if (!c) { out.push(ns[i]); return; }
       const prev = cuts[(i + n - 1) % n], next = cuts[(i + 1) % n];
-      const t = Math.min(radius / c.tanHalf,
-        c.la / (1 + (prev ? c.tanHalf / prev.tanHalf : 0)),
-        c.lb / (1 + (next ? c.tanHalf / next.tanHalf : 0)));
-      if (t * c.tanHalf < 0.01) { out.push(ns[i]); return; }
+      const t = invert
+        ? Math.min(radius, c.la / (prev ? 2 : 1), c.lb / (next ? 2 : 1))
+        : Math.min(radius / c.tanHalf,
+            c.la / (1 + (prev ? c.tanHalf / prev.tanHalf : 0)),
+            c.lb / (1 + (next ? c.tanHalf / next.tanHalf : 0)));
+      if ((invert ? t : t * c.tanHalf) < 0.01) { out.push(ns[i]); return; }
       changed = true;
-      out.push(...cornerArc(ns[i], c, t));
+      const reflex = winding * (c.ux * c.vy - c.uy * c.vx) > 0;
+      out.push(...(invert ? invertedCornerArc(ns[i], c, t, reflex) : cornerArc(ns[i], c, t)));
     });
+    // Two limiting cuts can touch. Keep one node with both handles at
+    // the contact rather than a zero-length straight cut between them.
+    if (invert) {
+      for (let j = out.length - 1; j >= (p.closed ? 0 : 1); j--) {
+        const a = out[j], k = (j + 1) % out.length, b = out[k];
+        if (a.out || b.in || Math.hypot(a.x - b.x, a.y - b.y) > 1e-8) continue;
+        out[k] = { ...b, in: a.in, smooth: false };
+        out.splice(j, 1);
+      }
+    }
     return fromNodes(out, p.closed);
   });
-  if (changed) setPaths(it.id, paths, { nodeSel: [] });
+  return changed ? paths : null;
+}
+
+/** Commit one edit, regardless of how many radius values were previewed. */
+export function roundSelectedNodes(radius: number, invert = false) {
+  const it = editTarget();
+  if (!it) return;
+  const paths = roundedNodePaths(it, getState().nodeSel, radius, invert);
+  if (paths) setPaths(it.id, paths, { nodeSel: [] });
   else toast(t("Select sharp nodes between two straight segments."));
 }
 

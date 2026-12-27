@@ -7,8 +7,8 @@
 <p align="center"><strong>Open-source desktop software for laser design and contour editing</strong></p>
 
 <p align="center">
-  <a href="https://github.com/VileDog/LaserDog/releases/tag/LaserDog-v0.7.0"><strong>Release 0.7.0</strong></a> ·
-  <a href="https://github.com/VileDog/LaserDog/releases/download/LaserDog-v0.7.0/LaserDog_0.7.0_x64-setup.exe"><strong>Download for Windows x64</strong></a> ·
+  <a href="https://github.com/VileDog/LaserDog/releases/tag/LaserDog-v0.7.1"><strong>Release 0.7.1</strong></a> ·
+  <a href="https://github.com/VileDog/LaserDog/releases/download/LaserDog-v0.7.1/LaserDog_0.7.1_x64-setup.exe"><strong>Download for Windows x64</strong></a> ·
   <a href="#build-from-source">Build from source</a>
 </p>
 
@@ -45,7 +45,7 @@ Some improvements also exist in newer PiLight versions. LaserDog selectively ada
 
 ## Windows installation
 
-Download the [Windows x64 installer for 0.7.0](https://github.com/VileDog/LaserDog/releases/download/LaserDog-v0.7.0/LaserDog_0.7.0_x64-setup.exe) or visit [all releases](https://github.com/VileDog/LaserDog/releases). Run `LaserDog_0.7.0_x64-setup.exe` to install LaserDog. Windows may display a publisher warning for unsigned builds.
+Download the [Windows x64 installer for 0.7.1](https://github.com/VileDog/LaserDog/releases/download/LaserDog-v0.7.1/LaserDog_0.7.1_x64-setup.exe) or visit [all releases](https://github.com/VileDog/LaserDog/releases). Run `LaserDog_0.7.1_x64-setup.exe` to install LaserDog. Windows may display a publisher warning for unsigned builds.
 
 Check your device configuration and use a small, supervised test before running a new project. Hardware support varies by device.
 
@@ -63,6 +63,7 @@ The installer is written to `target/release/bundle/nsis/`. For development, run 
 
 ## Project information
 
+- [Release notes for 0.7.1](docs/releases/0.7.1.md)
 - [Release notes for 0.7.0](docs/releases/0.7.0.md)
 - [Release notes for 0.6.1](docs/releases/0.6.1.md)
 - [Release notes for 0.6.0](docs/releases/0.6.0.md)

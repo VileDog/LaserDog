@@ -17,6 +17,7 @@ import type { Doc, ImageItem, Item, Machine, MarkSpots, Path, Pt, VectorItem } f
 import { simulating } from "../connKinds";
 import { bedPicture, hasBedPhoto, isStill, photoIsOld, takePhoto } from "../cameraRuntime";
 import { findMarkNear, findMarks, type MarkShape } from "../findMarks";
+import { svgShape } from "../svgExport";
 import { imageCache } from "./importing";
 import { dotFrames, frameJob, jog, startJob } from "./laser";
 
@@ -356,7 +357,6 @@ export async function exportArtworkSvg() {
   const pad = 5;
   const x0 = b.minX - pad, y0 = b.minY - pad, w = b.maxX - b.minX + 2 * pad, h = b.maxY - b.minY + 2 * pad;
   const mode = (it: Item) => doc.layers.find((l) => l.id === it.layerId)?.mode ?? "line";
-  const d = (ps: Path[]) => ps.map((p) => `M${p.pts.map((q) => `${(q.x - x0).toFixed(3)} ${(q.y - y0).toFixed(3)}`).join("L")}${p.closed ? "Z" : ""}`).join("");
   const body = doc.items
     .map((it) => {
       if (it.kind === "image") {
@@ -368,8 +368,8 @@ export async function exportArtworkSvg() {
       }
       return mode(it) === "line"
         // PiLight's own marks a little thicker, for the camera
-        ? `<path d="${d(it.paths)}" fill="none" stroke="#000" stroke-width="${it.name.startsWith("Registration mark") ? 0.4 : 0.2}"/>`
-        : `<path d="${d(it.paths)}" fill="#000" fill-rule="evenodd"/>`;
+        ? svgShape(it.paths, `fill="none" stroke="#000" stroke-width="${it.name.startsWith("Registration mark") ? 0.4 : 0.2}"`, x0, y0)
+        : svgShape(it.paths, `fill="#000" fill-rule="evenodd"`, x0, y0);
     })
     .join("\n");
   const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${w.toFixed(3)}mm" height="${h.toFixed(3)}mm" viewBox="0 0 ${w.toFixed(3)} ${h.toFixed(3)}">\n${body}\n</svg>\n`;

@@ -554,6 +554,34 @@ function check(ok: unknown, what: string) {
     const paths = () => (S.getState().doc.items[0] as any)?.paths as any[];
     const xy = (p: any) => (p.nodes ?? p.pts).map((q: any) => `${+q.x.toFixed(3)},${+q.y.toFixed(3)}`).join(" ");
 
+    {
+      put([square, circle], ["0:0"]);
+      const original = S.getState().doc;
+      const item = original.items[0] as any;
+      const preview = (r: number, invert = true) => N.roundedNodePaths(item, ["0:0"], r, invert)!;
+      const plain = preview(2, false), cut = preview(2), again = preview(3);
+      const midArc = (path: any, i = 0) => B.cubicAt(B.segment(path.nodes, i)!, 0.5);
+      const notch = midArc(cut[0]), fillet = midArc(plain[0]);
+      check(Math.abs(Math.hypot(notch.x, notch.y) - 2) < 1e-6 && fillet.x < 0.6 && notch.x > 1.4, "Invert: vertex is the center of the cutout, standard keeps its tangent fillet");
+      check(xy(cut[0]) === "0,2 2,0 10,0 10,10 0,10" && cut[0].closed && cut[1] === circle, "Invert: keep the other vertices and paths intact");
+      check(S.getState().doc === original && again[0].nodes![0].y === 3 && !square.pts[0].x, "Radius: previews always use the original and do not edit the document");
+      check(!N.roundedNodePaths(item, ["1:0"], 2, true) && !N.roundedNodePaths(item, [], 2, true), "Radius: skip curved segments and empty selections");
+      const all = N.roundedNodePaths(item, ["0:0","0:1","0:2","0:3"], 20, true)![0];
+      check(all.nodes!.length === 4 && all.nodes!.every((p, i, a) => p.in && p.out && Math.hypot(p.x - a[(i + 1) % a.length].x, p.y - a[(i + 1) % a.length].y) > 0), "Invert: adjacent notches share the available length without duplicate nodes");
+      const reverse = N.roundedNodePaths({ ...item, paths: [{ ...square, pts: [...square.pts].reverse() }] }, ["0:3"], 2, true)![0];
+      check(Math.abs(Math.hypot(midArc(reverse, 3).x, midArc(reverse, 3).y) - 2) < 1e-6, "Invert: winding does not change the cut");
+      const inner = { ...square, pts: square.pts.map((p) => ({ x: 3 + p.x / 3, y: 3 + p.y / 3 })) };
+      const hole = N.roundedNodePaths({ ...item, paths: [square, inner] }, ["1:0"], 1, true)![1];
+      check(hole.nodes!.length === 7 && midArc(hole, 1).x < 3 && midArc(hole, 1).y < 3, "Invert: the cut around a hole follows the material side");
+      const open = line([0, 0], [8, 0], [8, 8]);
+      const openResult = N.roundedNodePaths({ ...item, paths: [open] }, ["0:0", "0:1", "0:2"], 2, true)![0];
+      check(!openResult.closed && xy(openResult) === "0,0 6,0 8,2 8,8", "Invert: leave open ends alone");
+      N.roundSelectedNodes(2, true);
+      check(xy(paths()[0]) === xy(cut[0]), "Radius: Apply matches the last preview");
+      S.undo();
+      check(xy(paths()[0]) === xy(square), "Radius: a single undo restores the original");
+    }
+
     put([square]); N.insertNodeAt(0, 3, 0.5);
     check(xy(paths()[0]) === "0,0 10,0 10,10 0,10 0,5" && paths()[0].closed, "Add: a node on the closing side of a closed shape");
     put([circle]); N.insertNodeAt(0, 0, 0.5);
@@ -651,7 +679,7 @@ function check(ok: unknown, what: string) {
     check(!strokePath([], px) && !strokePath([{ x: 1, y: 1 }], px) && !strokePath([{ x: 1, y: 1 }, { x: 1.2, y: 1 }, { x: 1, y: 1 }], px), "Freehand: a click draws nothing");
     check(strokePath([{ x: 0, y: 0 }, { x: 40, y: 0 }], px)!.pts.length === 2, "Freehand: a quick flick is a line");
     // merging: with its own start, and with the ends of other open lines
-    const { attach, freeEnds, mergesWith, pullTo } = await import("../src/lib/freehand");
+    const { attach, attachDrawn, freeEnds, mergesWith, pullTo } = await import("../src/lib/freehand");
     const wide = arc(2 * Math.PI - 0.08); // let go 12 pixels short
     const w = strokePath(wide, px)!;
     check(mergesWith(wide, [], px).stop === "own" && w.closed && w.pts.every((q) => Math.abs(Math.hypot(q.x - 50, q.y - 50) - 30) < 2 * px), "Freehand: letting go near the start closes the shape");
@@ -678,6 +706,24 @@ function check(ok: unknown, what: string) {
     const far = c.r!.items.find((i) => i.id === "other") as any;
     check(!c.m.start && c.r!.id === "other" && far.paths[0].pts[0].x === 75 && far.paths[0].pts.at(-1).x === 150, "Freehand: ending on a line makes the stroke part of it");
     check(run([10, 20], [40, 20]).r === null, "Freehand: away from any end it's on its own");
+    // the line and curve tools: right on an end, not just near one
+    const line = (...pts: [number, number][]) => ({ closed: false, pts: pts.map(([x, y]) => ({ x, y })) });
+    const got = (r: any, id: string) => r?.items.find((i: any) => i.id === id)?.paths[0];
+    const side = attachDrawn(items, line([50, 0], [0, 0]), ends);
+    check(side!.items.length === 3 && got(side, "u").closed && got(side, "u").pts.length === 4, "Line: the missing side closes the shape, with no doubled nodes");
+    const round = attachDrawn(items, line([0, 0], [25, -20], [50, 0]), ends);
+    check(got(round, "u").closed && got(round, "u").pts.length === 5, "Line: so does one with a point on the way");
+    const on = attachDrawn(items, line([50, 0], [70, 20]), ends);
+    check(on!.items.length === 3 && !got(on, "u").closed && got(on, "u").pts.length === 5 && got(on, "u").pts.at(-1).x === 70, "Line: from an end carries that line on");
+    const into = attachDrawn(items, line([70, 20], [100, 0]), ends);
+    check(into!.id === "other" && got(into, "other").pts.length === 3, "Line: ending on an end does too");
+    const both = attachDrawn(items, line([50, 0], [100, 0]), ends);
+    check(both!.items.length === 2 && got(both, "u").pts.length === 6, "Line: between two lines makes them one");
+    check(attachDrawn(items, line([49, 0], [0, 1]), ends) === null && attachDrawn(items, { ...line([50, 0], [60, 9], [0, 0]), closed: true }, ends) === null, "Line: only near an end, or a closed shape, stays on its own");
+    const back2 = attachDrawn(items, line([100, 0], [150, 0]), ends);
+    check(!got(back2, "other").closed, "Line: back over a single line isn't a shape");
+    const bow = attachDrawn(items, { closed: false, pts: line([50, 0], [25, -9], [0, 0]).pts, nodes: [{ x: 50, y: 0, out: { x: 40, y: -12 } }, { x: 0, y: 0, in: { x: 10, y: -12 } }] } as any, ends);
+    check(got(bow, "u").closed && got(bow, "u").nodes.length === 4 && got(bow, "u").nodes.some((n: any) => n.in || n.out), "Curve: closes it with its curve kept");
   }
 
   // one corner's radius, dragged in
@@ -1326,8 +1372,29 @@ function check(ok: unknown, what: string) {
     const f = snapPoint({ x: 30.3, y: 90.4 }, lines, 3, null);
     check(f.at.x === 30.3 && f.at.y === 90.4 && !f.grid, "nothing near and no grid: where the mouse is");
     check(nearestLine([10, 49], lines.x, 2)?.d === 1 && nearestLine([10], lines.x, 2) === null, "any of a box's lines");
+    {
+      // SVG export keeps the curves (2026-12-26)
+      const { svgData, svgShape } = await import("../src/lib/svgExport"), { parsePathNodes } = await import("../src/lib/svg"), B = await import("../src/lib/bezier");
+      const same = (a: any, b: any) => (!a && !b) || (!!a && !!b && Math.hypot(a.x - b.x, a.y - b.y) < 1e-4);
+      const back = (p: any, x0 = 0, y0 = 0) => { const [q] = parsePathNodes(svgData([p], x0, y0)), f = (h: any) => h && { x: h.x + x0, y: h.y + y0 }; return q.closed === p.closed && q.nodes!.length === p.nodes.length && q.nodes!.every((n, i) => same(f(n), p.nodes[i]) && same(f(n.in), p.nodes[i].in) && same(f(n.out), p.nodes[i].out)); };
+      const slot = B.withNodes(B.filletNodes([{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 10 }, { x: 0, y: 10 }], 4), true);
+      const wave = B.withNodes([{ x: 1, y: 2, out: { x: 3.33333, y: -4 } }, { x: 9, y: 2, in: { x: 7, y: 8 } }, { x: 20, y: 2 }], false);
+      check(back(slot, 5, -3) && back(wave), "curves and straight sides come back the same from the exported SVG");
+      check((svgData([slot]).match(/C/g) ?? []).length === 4 && !/[ML]\S+ \S+L.*L.*L.*L/.test(svgData([slot])), "a rounded corner is one curve");
+      check(svgData([{ closed: true, pts: [{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 5, y: 1e-9 }] }], 1, 0) === "M-1 0L4 0L4 0Z", "points without curves stay lines");
+      check(svgShape([B.withNodes(B.ellipseNodes(30, 20, 10, 5), true)], "a", 10, 0) === '<ellipse cx="20" cy="20" rx="10" ry="5" a/>', "an ellipse is an ellipse");
+      check(svgShape([B.withNodes(B.ellipseNodes(3, 2, 1.5, 1.5), true)], "a").startsWith('<circle cx="3" cy="2" r="1.5"'), "a circle is a circle");
+      const turned = B.ellipseNodes(0, 0, 10, 5).map((n) => B.mapNode(n, (p) => ({ x: p.x * 0.8 - p.y * 0.6, y: p.x * 0.6 + p.y * 0.8 })));
+      check(svgShape([B.withNodes(turned, true)], "a").startsWith("<path d=\"M8 6C"), "a turned one keeps its curves");
+      const bent = B.ellipseNodes(0, 0, 10, 5); bent[1] = { ...bent[1], out: { x: -4, y: 6 } };
+      check(svgShape([B.withNodes(bent, true)], "a").startsWith("<path"), "an edited one isn't an ellipse");
+      const [a0, a1, a2, a3] = B.ellipseNodes(0, 0, 12, 9);
+      check(svgShape([B.withNodes([a0, a2, a1, a3], true)], "a").startsWith("<path"), "reordered ellipse anchors keep their crossing curves");
+      const ring = [B.withNodes(B.ellipseNodes(0, 0, 10, 10), true), B.withNodes(B.ellipseNodes(0, 0, 5, 5), true)];
+      check((svgShape(ring, "a").match(/M/g) ?? []).length === 2, "a ring is one shape, so its hole stays a hole");
+    }
     // an outline's own points: ends, corners and middles
-    const { spotsOf, nearestSpot } = await import("../src/lib/snap");
+    const { nearestEdge, spotsOf, nearestSpot } = await import("../src/lib/snap");
     const { ellipseNodes, withNodes } = await import("../src/lib/bezier");
     const said = (paths: any[]) => spotsOf(paths).map((q) => `${q.what} ${+q.x.toFixed(2)},${+q.y.toFixed(2)}`).join(" | ");
     const open = [{ closed: false, pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 20 }] }];
@@ -1340,6 +1407,17 @@ function check(ok: unknown, what: string) {
     check(spotsOf(circle).filter((q) => q.what === "end").length === 4 && spotsOf(circle).every((q) => Math.abs(Math.hypot(q.x, q.y) - 10) < 0.01), "a circle's quarters and their middles, on the circle");
     const near = nearestSpot({ x: 9.2, y: 0.5 }, [spotsOf(open)], 2);
     check(near?.what === "end" && near.x === 10 && nearestSpot({ x: 5, y: 0.5 }, [spotsOf(open)], 2)?.what === "mid" && !nearestSpot({ x: 5, y: 0.5 }, [spotsOf(open)], 4), "the nearest one; not the middle of a short line");
+    const oblique = [{ closed: false, pts: [{ x: 0, y: 0 }, { x: 20, y: 20 }] }];
+    const foot = nearestEdge({ x: 4, y: 6 }, oblique, 2);
+    check(foot?.what === "edge" && foot.x === 5 && foot.y === 5, "a diagonal snaps to its perpendicular projection, away from the midpoint");
+    check(!nearestEdge({ x: 4, y: 6 }, oblique, 1), "ignore distant edges");
+    check(!nearestEdge({ x: 2, y: 2 }, oblique, 1, (_, i) => i === 1), "no snapping to the edge that moves with the node");
+    const q = nearestEdge({ x: -0.5, y: 3 }, box4, 1);
+    check(q?.x === 0 && q.y === 3, "the closing side of a polygon is a snap target");
+    const arc = nearestEdge({ x: 6.03, y: 8.04 }, circle, 0.1);
+    check(!!arc && Math.abs(Math.hypot(arc.x, arc.y) - 10) < 0.005 && Math.hypot(arc.x - 6, arc.y - 8) < 0.01, "snap to the cubic arc, not its chord");
+    check(!nearestEdge({ x: 5, y: 5 }, circle, 0.5), "the chord inside a circle is not a target");
+    check(!nearestEdge({ x: 4, y: 4 }, open, 0.5), "open lines have no closing edge");
     const on = snapPoint({ x: 9.2, y: 0.5 }, lines, 3, whole, near);
     check(on.at.x === 10 && on.at.y === 0 && on.x?.what === "end" && !on.grid, "before the lines and the grid");
     const tri = [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 9, y: 9 }];

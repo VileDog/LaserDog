@@ -1,5 +1,4 @@
-// Help ▸ Check for Updates: the newest PiLight on GitHub, what's new in it, and Install and Restart.
-// Releases are on the public website repo, so it needs no GitHub account (Rust: updater.rs).
+// Help ▸ Check for Updates and the optional start-up check share the LaserDog release feed.
 import { t } from "../lib/i18n";
 import { useEffect, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
@@ -10,12 +9,9 @@ import { Markdown } from "./Markdown";
 
 /** what a start-up check found, so the dialog opens on it without asking GitHub again */
 let found: UpdateInfo | null = null;
-// LaserDog has no release feed yet. Do not offer PiLight installers to this app.
-const LASERDOG_RELEASES_CONFIGURED = false;
-
-/** At start-up (if that's switched on): quietly ask GitHub, and open the dialog only for a newer PiLight. */
+/** Quietly check for a newer LaserDog at startup if enabled. */
 export function checkAtStart() {
-  if (!inTauri || !LASERDOG_RELEASES_CONFIGURED) return;
+  if (!inTauri) return;
   // the last update couldn't swap the app (macOS refused): say how to finish it by hand
   api.updateFailed().then((mnt) => {
     if (mnt == null) return;
@@ -43,21 +39,6 @@ export function checkAtStart() {
 const mb = (n: number) => `${(n / 1048576).toFixed(1)} MB`;
 
 export function UpdateDialog() {
-  const open = useStore((s) => s.updateOpen);
-  if (LASERDOG_RELEASES_CONFIGURED) return <ReleaseUpdateDialog />;
-  if (!open) return null;
-  const close = () => setState({ updateOpen: false });
-  return (
-    <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
-      <div className="modal update-dialog" role="dialog" aria-label={t("LaserDog Updates")}>
-        <header><h2>{t("LaserDog Updates")}</h2><button className="icon-btn" onClick={close} autoFocus>✕</button></header>
-        <div className="update-body"><p>{t("LaserDog releases are not configured yet.")}</p></div>
-      </div>
-    </div>
-  );
-}
-
-function ReleaseUpdateDialog() {
   const open = useStore((s) => s.updateOpen);
   const [info, setInfo] = useState<UpdateInfo | null>(null);
   const [err, setErr] = useState("");
@@ -102,14 +83,13 @@ function ReleaseUpdateDialog() {
     setBusy("downloading");
     try {
       await api.updateInstall(info.assetId, info.assetName);
-      // PiLight quits from here; the installer takes over
+      // The installer takes over once LaserDog exits.
     } catch (e) {
       setErr(String(e));
       setBusy("");
     }
   };
 
-  const linux = !info?.assetId && info?.newer;
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && close()} onKeyDown={(e) => e.key === "Escape" && close()}>
       <div className="modal update-dialog" role="dialog" aria-label={t("Check for Updates")}>
@@ -124,7 +104,7 @@ function ReleaseUpdateDialog() {
             <>
               <p><b>LaserDog {info.latest}</b>{" "}{t("is out. You have")}{" "}{info.current}.</p>
               {info.notes && <Markdown className="update-notes" text={info.notes} />}
-              {linux && <p className="muted-text">{t("Download the new Linux package from the release page.")}</p>}
+              {!info.assetId && <p className="muted-text">{t("Open the release page to see the available downloads.")}</p>}
             </>
           )}
           {busy === "downloading" && (

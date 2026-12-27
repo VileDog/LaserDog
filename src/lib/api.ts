@@ -31,8 +31,8 @@ export const api = {
   osVersion: () => invoke<string>("os_version"),
   drivers: () => invoke<DriverInfo[]>("output_drivers"),
   importImage: (data: string, id?: string) => invoke<{ id: string; w: number; h: number }>("import_image", { data, id }),
-  traceImage: (imageId: string, x: number, y: number, w: number, h: number, threshold = 0.5) =>
-    invoke<Path[]>("trace_image", { imageId, x, y, w, h, threshold }),
+  traceImage: (imageId: string, x: number, y: number, w: number, h: number, exact = false, threshold = 0.5) =>
+    invoke<Path[]>("trace_image", { imageId, x, y, w, h, threshold, exact }),
   tracePng: (data: string, x: number, y: number, w: number, h: number, threshold = 0.5) =>
     invoke<Path[]>("trace_png", { data, x, y, w, h, threshold }),
   fontOutlineRun: (font: string, bold: boolean, italic: boolean, text: string, size: number) =>

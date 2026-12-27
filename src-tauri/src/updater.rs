@@ -1,6 +1,4 @@
-//! Updates: PiLight checks the latest release on its public website repo, and installs it on the
-//! user's say-so: the Mac app is swapped for the one in the release's DMG and restarted; on Windows the
-//! release's setup program runs. On Linux it says one is out and the release page has the packages.
+//! Check LaserDog's public GitHub releases and install only on request.
 
 use std::io::{Read, Write};
 use std::path::PathBuf;
@@ -12,8 +10,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 type R<T> = Result<T, String>;
 
-/// The public repo with the website and the release files (until 2026-12-15 the private code repo, with a token).
-const REPO: &str = "stevemakeseverything/PiLight-site";
+const REPO: &str = "VileDog/LaserDog";
 
 fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(10)).timeout_read(Duration::from_secs(60)).build()
@@ -23,35 +20,46 @@ fn github(url: &str, accept: &str) -> R<ureq::Response> {
     agent()
         .get(url)
         .set("Accept", accept)
-        .set("User-Agent", "PiLight-updater")
+        .set("User-Agent", "LaserDog-updater")
         .set("X-GitHub-Api-Version", "2022-11-28")
         .call()
         .map_err(|e| match e {
             ureq::Error::Status(403 | 429, _) => "GitHub is limiting requests from this network right now. Try again in an hour.".to_string(),
-            ureq::Error::Status(404, _) => "GitHub found no PiLight release.".to_string(),
+            ureq::Error::Status(404, _) => "GitHub found no LaserDog release.".to_string(),
             ureq::Error::Status(c, _) => format!("GitHub answered {c}."),
             e => format!("Couldn't reach GitHub: {e}"),
         })
 }
 
-/// "v0.5.0" / "0.5.0" → (0, 5, 0)
-fn semver(v: &str) -> (u64, u64, u64) {
-    let mut n = v.trim().trim_start_matches('v').split(|c: char| c == '.' || c == '-').map(|p| p.parse().unwrap_or(0));
-    (n.next().unwrap_or(0), n.next().unwrap_or(0), n.next().unwrap_or(0))
+/// Accept both LaserDog-vX.Y.Z and the original vX.Y.Z release tags.
+fn release_version(tag: &str) -> R<&str> {
+    let v = tag.strip_prefix("LaserDog-").unwrap_or(tag);
+    let version = v.strip_prefix('v').unwrap_or(v);
+    let parts: Vec<_> = version.split('.').collect();
+    if parts.len() != 3 || parts.iter().any(|n| n.parse::<u64>().is_err() || !n.bytes().all(|b| b.is_ascii_digit())) {
+        return Err(format!("Invalid LaserDog version: {tag}"));
+    }
+    Ok(version)
 }
 
-/// This system's installer in a release's assets.
-fn pick_asset(assets: &[Value]) -> Option<&Value> {
-    assets.iter().find(|a| {
-        let n = a["name"].as_str().unwrap_or("").to_ascii_lowercase();
-        if cfg!(target_os = "macos") {
-            n.ends_with(".dmg")
-        } else if cfg!(windows) {
-            n.ends_with("-setup.exe") || n.ends_with(".msi")
-        } else {
-            false
-        }
-    })
+fn semver(v: &str) -> (u64, u64, u64) {
+    let mut parts = v.split('.').map(|s| s.parse().unwrap_or(0));
+    (parts.next().unwrap_or(0), parts.next().unwrap_or(0), parts.next().unwrap_or(0))
+}
+
+fn installer_matches(name: &str, version: &str, os: &str, arch: &str) -> bool {
+    let arch = match arch {
+        "x86_64" => "x64",
+        "x86" => "x86",
+        "aarch64" => "arm64",
+        _ => return false,
+    };
+    let stem = format!("LaserDog_{version}_{arch}");
+    match os {
+        "windows" => name == format!("{stem}-setup.exe") || name == format!("{stem}.msi"),
+        "macos" => name == format!("{stem}.dmg") || (arch == "arm64" && name == format!("LaserDog_{version}_aarch64.dmg")),
+        _ => false,
+    }
 }
 
 #[derive(Serialize)]
@@ -68,31 +76,41 @@ pub struct UpdateInfo {
     asset_size: u64,
 }
 
+fn latest_release() -> R<Value> {
+    github(&format!("https://api.github.com/repos/{REPO}/releases/latest"), "application/vnd.github+json")?
+        .into_json()
+        .map_err(|e| format!("Couldn't read GitHub's answer: {e}"))
+}
+
+fn release_info(rel: &Value, current: String) -> R<UpdateInfo> {
+    let tag = rel["tag_name"].as_str().unwrap_or_default();
+    let latest = release_version(tag)?.to_owned();
+    let asset = rel["assets"].as_array().and_then(|assets| assets.iter().find(|a| {
+        installer_matches(a["name"].as_str().unwrap_or_default(), &latest, std::env::consts::OS, std::env::consts::ARCH)
+    }));
+    Ok(UpdateInfo {
+        newer: semver(&latest) > semver(&current),
+        current,
+        latest,
+        notes: rel["body"].as_str().unwrap_or("").to_string(),
+        page: format!("https://github.com/{REPO}/releases/tag/{tag}"),
+        asset_id: asset.and_then(|a| a["id"].as_u64()),
+        asset_name: asset.and_then(|a| a["name"].as_str()).map(String::from),
+        asset_size: asset.and_then(|a| a["size"].as_u64()).unwrap_or(0),
+    })
+}
+
 #[tauri::command]
 pub async fn update_check(app: AppHandle) -> R<UpdateInfo> {
     tauri::async_runtime::spawn_blocking(move || {
-        let rel: Value = github(&format!("https://api.github.com/repos/{REPO}/releases/latest"), "application/vnd.github+json")?
-            .into_json()
-            .map_err(|e| format!("Couldn't read GitHub's answer: {e}"))?;
         #[allow(unused_mut)]
         let mut current = app.package_info().version.to_string();
-        // debug builds can pretend to be older, to try the install: PILIGHT_UPDATE_AS=0.4.0
+        // debug builds can pretend to be older, to try the install: LASERDOG_UPDATE_AS=0.4.0
         #[cfg(debug_assertions)]
-        if let Ok(v) = std::env::var("PILIGHT_UPDATE_AS") {
+        if let Ok(v) = std::env::var("LASERDOG_UPDATE_AS") {
             current = v;
         }
-        let latest = rel["tag_name"].as_str().unwrap_or("").trim_start_matches('v').to_string();
-        let asset = rel["assets"].as_array().and_then(|a| pick_asset(a));
-        Ok(UpdateInfo {
-            newer: !latest.is_empty() && semver(&latest) > semver(&current),
-            current,
-            latest,
-            notes: rel["body"].as_str().unwrap_or("").to_string(),
-            page: rel["html_url"].as_str().unwrap_or("").to_string(),
-            asset_id: asset.and_then(|a| a["id"].as_u64()),
-            asset_name: asset.and_then(|a| a["name"].as_str()).map(String::from),
-            asset_size: asset.and_then(|a| a["size"].as_u64()).unwrap_or(0),
-        })
+        release_info(&latest_release()?, current)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -118,16 +136,16 @@ struct Progress {
     total: u64,
 }
 
-/// Download the release's installer and hand over to it; PiLight quits once it's under way.
+/// Download the release's installer and hand over to it; LaserDog quits once it's under way.
 #[tauri::command]
 pub async fn update_install(app: AppHandle, asset_id: u64, name: String) -> R<()> {
     tauri::async_runtime::spawn_blocking(move || {
-        // only a plain file name from GitHub's list (no paths)
-        let name: String = name.chars().filter(|c| c.is_ascii_alphanumeric() || "._-".contains(*c)).collect();
-        if name.is_empty() {
-            return Err("The release's installer has no usable name.".into());
+        // Re-check the current release before accepting a file name or asset ID from the UI.
+        let info = release_info(&latest_release()?, app.package_info().version.to_string())?;
+        if !info.newer || info.asset_id != Some(asset_id) || info.asset_name.as_deref() != Some(name.as_str()) {
+            return Err("The LaserDog installer has changed. Check for updates again.".into());
         }
-        let dir = std::env::temp_dir().join(format!("pilight-update-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("laserdog-update-{}", std::process::id()));
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let file = dir.join(&name);
         // GitHub answers with a redirect to its file store
@@ -163,11 +181,11 @@ pub async fn update_install(app: AppHandle, asset_id: u64, name: String) -> R<()
 #[cfg(target_os = "macos")]
 fn hand_over(app: &AppHandle, dmg: &std::path::Path) -> R<()> {
     use std::process::Command;
-    // the running app: …/PiLight.app/Contents/MacOS/pilight
+    // the running app: …/LaserDog.app/Contents/MacOS/laserdog
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let bundle = exe.ancestors().nth(3).map(PathBuf::from).filter(|b| b.extension().is_some_and(|e| e == "app"));
-    let bundle = bundle.ok_or("Only an installed PiLight.app can update itself.")?;
-    // open the DMG now, so a bad download is reported here rather than after PiLight has quit
+    let bundle = bundle.ok_or("Only an installed LaserDog.app can update itself.")?;
+    // open the DMG now, so a bad download is reported here rather than after LaserDog has quit
     let mnt = dmg.with_extension("mnt");
     let ok = Command::new("hdiutil")
         .args(["attach", "-nobrowse", "-noautoopen", "-mountpoint"])
@@ -180,15 +198,15 @@ fn hand_over(app: &AppHandle, dmg: &std::path::Path) -> R<()> {
     }
     let new_app = std::fs::read_dir(&mnt)
         .ok()
-        .and_then(|d| d.flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e == "app")));
+        .and_then(|d| d.flatten().map(|e| e.path()).find(|p| p.file_name().is_some_and(|n| n == "LaserDog.app")));
     let Some(new_app) = new_app else {
         let _ = Command::new("hdiutil").args(["detach", "-quiet"]).arg(&mnt).status();
-        return Err("The disk image has no PiLight.app in it.".into());
+        return Err("The disk image has no LaserDog.app in it.".into());
     };
-    // once PiLight has quit: swap the app (putting the old one back if that fails), close the image, restart.
+    // once LaserDog has quit: swap the app (putting the old one back if that fails), close the image, restart.
     // Every step goes to update.log. If macOS won't let the app be replaced (seen 2026-12-04: 0.6.0 came back
-    // with no message; PiLight isn't signed, so macOS's App Management may count the new copy as another app),
-    // the new version stays open in a Finder window and PiLight says, when it reopens, to drag it to Applications.
+    // with no message; LaserDog isn't signed, so macOS's App Management may count the new copy as another app),
+    // the new version stays open in a Finder window and LaserDog says, when it reopens, to drag it to Applications.
     let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
     let _ = std::fs::create_dir_all(&data);
     let log = data.join("update.log");
@@ -225,12 +243,12 @@ open "$app"
     Command::new("/bin/sh")
         .arg("-c")
         .arg(script)
-        .arg("pilight-update")
+        .arg("laserdog-update")
         .arg(std::process::id().to_string())
         .arg(&new_app)
         .arg(&bundle)
         .arg(&mnt)
-        // the download's own folder (pilight-update-<pid> in the temp folder)
+        // the download's own folder (laserdog-update-<pid> in the temp folder)
         .arg(dmg.parent().unwrap_or(&mnt))
         .arg(&log)
         .arg(&failed)
@@ -242,7 +260,7 @@ open "$app"
 
 #[cfg(windows)]
 fn hand_over(app: &AppHandle, setup: &std::path::Path) -> R<()> {
-    // the installer replaces PiLight and offers to start it again when it's done
+    // the installer replaces LaserDog and offers to start it again when it's done
     std::process::Command::new(setup).spawn().map_err(|e| format!("Couldn't start the installer: {e}"))?;
     app.exit(0);
     Ok(())
@@ -250,7 +268,7 @@ fn hand_over(app: &AppHandle, setup: &std::path::Path) -> R<()> {
 
 #[cfg(all(unix, not(target_os = "macos")))]
 fn hand_over(_app: &AppHandle, _file: &std::path::Path) -> R<()> {
-    Err("PiLight can't install updates on Linux yet.".into())
+    Err("LaserDog can't install updates on Linux yet.".into())
 }
 
 #[cfg(test)]
@@ -258,9 +276,48 @@ mod tests {
     use super::*;
 
     #[test]
-    fn versions_compare() {
-        assert!(semver("v0.10.0") > semver("0.9.9"));
-        assert!(semver("0.5.1") > semver("v0.5.0"));
-        assert_eq!(semver("v1.2.3-beta"), (1, 2, 3));
+    fn published_laserdog_metadata() {
+        let rel = serde_json::json!({
+            "tag_name": "LaserDog-v0.7.0",
+            "assets": [
+                {"id": 13, "name": "PiLight_0.7.0_x64-setup.exe"},
+                {"id": 14, "name": "LaserDog_0.7.0_x64-setup.exe", "size": 8800000}
+            ]
+        });
+        let info = release_info(&rel, "0.6.1".into()).unwrap();
+        assert_eq!(info.latest, "0.7.0");
+        assert!(info.newer);
+        if cfg!(all(windows, target_arch = "x86_64")) {
+            assert_eq!(info.asset_id, Some(14));
+            assert_eq!(info.asset_name.as_deref(), Some("LaserDog_0.7.0_x64-setup.exe"));
+        }
+        assert!(!release_info(&rel, "0.7.0".into()).unwrap().newer);
+        assert!(!release_info(&rel, "0.8.0".into()).unwrap().newer);
+    }
+
+    #[test]
+    fn laserdog_release_tags() {
+        for tag in ["LaserDog-v0.7.0", "v0.7.0", "0.7.0"] {
+            assert_eq!(release_version(tag).unwrap(), "0.7.0");
+        }
+        for tag in ["PiLight-v1.2.0", "LaserDog-v0.8.0-beta", "invalid", ""] {
+            assert!(release_version(tag).is_err());
+        }
+        let rel = serde_json::json!({"tag_name": "LaserDog-v0.10.0", "assets": []});
+        let info = release_info(&rel, "0.9.9".to_string()).unwrap();
+        assert!(info.newer && info.asset_id.is_none());
+        assert_eq!(info.page, "https://github.com/VileDog/LaserDog/releases/tag/LaserDog-v0.10.0");
+        assert!(!release_info(&rel, "0.10.0".to_string()).unwrap().newer);
+        assert!(!release_info(&rel, "0.11.0".to_string()).unwrap().newer);
+    }
+
+    #[test]
+    fn windows_installer_must_match_the_release_and_cpu() {
+        let matches = |name| installer_matches(name, "0.7.0", "windows", "x86_64");
+        assert!(matches("LaserDog_0.7.0_x64-setup.exe"));
+        assert!(!matches("PiLight_0.7.0_x64-setup.exe"));
+        assert!(!matches("LaserDog_0.6.0_x64-setup.exe"));
+        assert!(!matches("LaserDog_0.7.0_arm64-setup.exe"));
+        assert!(!matches("LaserDog_0.7.0_x64-setup.exe.zip"));
     }
 }

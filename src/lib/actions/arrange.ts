@@ -135,7 +135,8 @@ export function rotateSelection(deg: number) {
   updateItems(items.map((i) => i.id), (it) => rotateAbout(it, c.x, c.y, deg));
 }
 
-export async function traceSelection(smooth = true, centerline = false) {
+/** `simple`: smooth, with few nodes; else as exact as the picture tells. */
+export async function traceSelection(simple = true, centerline = false) {
   const st = getState();
   const imgs = selectedItems().filter((i): i is ImageItem => i.kind === "image");
   if (!imgs.length) return toast(tr("Select a bitmap image to trace."), "error");
@@ -144,8 +145,8 @@ export async function traceSelection(smooth = true, centerline = false) {
     // centerline: one line down the middle of each stroke (branches under 1 mm are dropped)
     let raw = centerline
       ? await api.traceCenterline(im.imageId, im.x, im.y, im.w, im.h, 0.5, 1)
-      : await api.traceImage(im.imageId, im.x, im.y, im.w, im.h, 0.5);
-    if (smooth) {
+      : await api.traceImage(im.imageId, im.x, im.y, im.w, im.h, !simple);
+    if (centerline) {
       // tolerance ≈ one source pixel, so curves follow the picture but not its staircase
       const info = imageCache.get(im.imageId)?.el;
       const px = info?.naturalWidth ? im.w / info.naturalWidth : 0.1;

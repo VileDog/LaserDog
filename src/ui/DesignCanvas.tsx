@@ -14,7 +14,7 @@ const boxTouches = (a: Pt, b: Pt) => { const m = getPrefs().boxSelect; return m 
 
 const mac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
 import { useThemeSeq } from "../lib/themes";
-import { closesAt, nearestLine, nearestSpot, snapPoint, spotsOf, type SnapLines, type Snapped } from "../lib/snap";
+import { nearestEdge, closesAt, nearestLine, nearestSpot, snapPoint, spotsOf, type SnapLines, type Snapped } from "../lib/snap";
 import { showCanvasMenu, showGuideMenu, showNodeMenu } from "./contextMenu";
 import { guideNear, guidesOf, placeGuide, rulerAt } from "../lib/guides";
 import { TextInPlace } from "./TextInPlace";
@@ -48,7 +48,7 @@ import { addText, handleMenu, runCommand, cutSegmentAt, deleteNodeAt, deleteNode
 import { api } from "../lib/api";
 import { bendSegment, closestOnSegment, flattenNodes, insertAt, moveHandle, nodesOf } from "../lib/bezier";
 import { cornersOf, handleOf, radiusAt, roundCorner, type Corner } from "../lib/corners";
-import { attach, freeEnds, mergesWith, pullTo, strokePath } from "../lib/freehand";
+import { attach, attachDrawn, freeEnds, mergesWith, pullTo, strokePath } from "../lib/freehand";
 import { eraseAlong, erasedItems, resizeEraser } from "../lib/actions/erase";
 import { libInfo } from "../lib/shapeLibrary";
 import * as cam from "../lib/cameraRuntime";
@@ -837,7 +837,7 @@ export function DesignCanvas() {
       );
     }
     // Show the actual preview anchors, including when optimization only removes collinear nodes.
-    if (liveShapePaths) {
+    if (liveShapePaths && !shapePreview?.rounding) {
       ctx.save();
       for (const it of doc.items) {
         const paths = liveShapePaths.get(it.id);
@@ -1266,7 +1266,7 @@ export function DesignCanvas() {
     else if (getState().snapGrid) dy = snapTo(b.minY + dy) - b.minY;
     return { dx, dy };
   };
-  const snapped = (p: Pt, off: boolean, exclude: Set<string> = new Set()): Snapped => {
+  const snapped = (p: Pt, off: boolean, exclude: Set<string> = new Set(), moving?: { paths: Path[]; keys: Set<string> }): Snapped => {
     if (off) return { at: p, x: null, y: null, grid: false };
     const { xs, ys } = snapTargets(exclude);
     const tol = 7 / view.scale;
@@ -1274,14 +1274,28 @@ export function DesignCanvas() {
     const near = !getState().snapObjects ? [] : getState().doc.items.flatMap((it) => {
       if (it.kind !== "vector" || exclude.has(it.id) || !shown(it)) return [];
       const b = itemBox(it);
-      return p.x > b.minX - tol && p.x < b.maxX + tol && p.y > b.minY - tol && p.y < b.maxY + tol ? [spotsOf(it.paths)] : [];
+      return p.x > b.minX - tol && p.x < b.maxX + tol && p.y > b.minY - tol && p.y < b.maxY + tol ? [it.paths] : [];
     });
-    return snapPoint(p, { x: xs, y: ys }, tol, getState().snapGrid ? snapTo : null, nearestSpot(p, near, tol));
+    const point = nearestSpot(p, near.map(spotsOf), tol);
+    let edge: ReturnType<typeof nearestEdge> = null;
+    if (!point && (moving || tool === "line" || tool === "pen")) {
+      let best = tol;
+      const consider = (paths: Path[], skip?: (pi: number, ni: number) => boolean) => {
+        const hit = nearestEdge(p, paths, best, skip);
+        if (hit) {
+          edge = hit;
+          best = Math.hypot(hit.x - p.x, hit.y - p.y);
+        }
+      };
+      for (const paths of near) consider(paths);
+      if (moving && getState().snapObjects) consider(moving.paths, (pi, ni) => moving.keys.has(nodeKey(pi, ni)));
+    }
+    return snapPoint(p, { x: xs, y: ys }, tol, getState().snapGrid ? snapTo : null, point ?? edge);
   };
   /** The dashed lines that show what a point is lined up with */
   const linesOf = (s: Snapped): Guide[] => [...(s.x ? [{ axis: "x" as const, at: s.x.at }] : []), ...(s.y ? [{ axis: "y" as const, at: s.y.at }] : [])];
-  const snapPt = (p: Pt, off: boolean, exclude?: Set<string>): Pt => {
-    const s = snapped(p, off, exclude);
+  const snapPt = (p: Pt, off: boolean, exclude?: Set<string>, moving?: Parameters<typeof snapped>[3]): Pt => {
+    const s = snapped(p, off, exclude, moving);
     guides.current = linesOf(s);
     return s.at;
   };
@@ -1634,9 +1648,11 @@ export function DesignCanvas() {
     } else if (d.kind === "nodeMove") {
       d.moved = true;
       // snap the grabbed node; the rest of the selection (and all handles) follow
-      const target = snapPt({ x: d.anchor.x + p.x - d.start.x, y: d.anchor.y + p.y - d.start.y }, e.altKey, new Set([d.id]));
-      const dx = target.x - d.anchor.x, dy = target.y - d.anchor.y;
       const keys = new Set(d.keys);
+      const original = d.before.items.find((it) => it.id === d.id);
+      const moving = original?.kind === "vector" ? { paths: original.paths, keys } : undefined;
+      const target = snapPt({ x: d.anchor.x + p.x - d.start.x, y: d.anchor.y + p.y - d.start.y }, e.altKey, new Set([d.id]), moving);
+      const dx = target.x - d.anchor.x, dy = target.y - d.anchor.y;
       const mv = (q?: Pt) => q && { x: q.x + dx, y: q.y + dy };
       previewNodes(d.before, d.id, (pi, ns) => ns.map((n, ki) => (keys.has(nodeKey(pi, ki)) ? { ...n, x: n.x + dx, y: n.y + dy, in: mv(n.in), out: mv(n.out) } : n)));
     } else if (d.kind === "bend") {
@@ -1767,6 +1783,13 @@ export function DesignCanvas() {
     force((n) => n + 1);
   };
 
+  const addLine = (it: VectorItem) => {
+    const doc = getState().doc;
+    const joined = attachDrawn(doc.items, it.paths[0], inkEnds());
+    if (joined) commit({ ...doc, items: joined.items }, { selection: [joined.id] });
+    else addItems([it]);
+  };
+
   const finishPen = (closed: boolean) => {
     const ns: CurveNode[] = [];
     for (const n of pen.current) {
@@ -1777,21 +1800,21 @@ export function DesignCanvas() {
     pen.current = [];
     if (ns.length >= 2) {
       const path = fromNodes(ns, closed && ns.length >= 3);
-      addItems([{ kind: "vector", id: newId(), layerId: layerFor("line"), name: closed ? "Curve shape" : "Curve", paths: [path] }]);
+      addLine({ kind: "vector", id: newId(), layerId: layerFor("line"), name: closed ? "Curve shape" : "Curve", paths: [path] });
       if (getPrefs().selectAfterDraw) setState({ tool: "select" });
     }
     force((n) => n + 1);
   };
 
   const finishLine = (closed: boolean) => {
-    const pts = polyline.current;
+    const pts = polyline.current.filter((p, i, a) => !i || Math.hypot(p.x - a[i - 1].x, p.y - a[i - 1].y) >= 0.01);
     polyline.current = [];
     if (pts.length >= 2) {
       const paths = [{ pts: [...pts], closed }];
       const r = getState().cornerRadius;
       const spec = closed ? pathSpec(paths, r) : null;
       const it: VectorItem = { kind: "vector", id: newId(), layerId: layerFor("line"), name: closed ? "Polygon" : "Line", paths: spec ? shapePaths(spec) : paths, ...(spec ? { shape: spec } : {}) };
-      addItems([it]);
+      addLine(it);
       if (getPrefs().selectAfterDraw) setState({ tool: "select" });
     }
     force((n) => n + 1);

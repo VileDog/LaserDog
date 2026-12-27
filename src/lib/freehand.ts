@@ -65,6 +65,21 @@ export function pullTo(ink: Pt[], start: FreeEnd | null, stop: FreeEnd | null, p
   return pts;
 }
 
+/** A line from the line or curve tool that starts or ends right on the end of another (as when it snapped there): that
+ *  line with it, as `attach` gives it. Null when it touches none. */
+export function attachDrawn(items: Item[], line: Path, ends: FreeEnd[]): { items: Item[]; id: string } | null {
+  if (line.closed || line.pts.length < 2) return null;
+  const on = (p: Pt, but?: FreeEnd | null) => nearest(p, ends.filter((e) => e !== but), 1e-3);
+  const start = on(line.pts[0]);
+  let stop = on(line.pts[line.pts.length - 1], start);
+  if (start && stop && start.id === stop.id && start.pi === stop.pi) {
+    // back and forth between the same two points isn't a shape
+    const i = items.find((x) => x.id === start.id), p = i?.kind === "vector" ? i.paths[start.pi] : null;
+    if (p && !p.nodes && !line.nodes && p.pts.length + line.pts.length < 5) stop = null;
+  }
+  return start || stop ? attach(items, line, start, stop) : null;
+}
+
 /** Make a fitted stroke part of the lines it starts and ends on; on both ends of one line that closes the shape. Gives
  *  the new objects and the id of the one it's in: the line it started from, else the one it ended on. */
 export function attach(items: Item[], stroke: Path, start: FreeEnd | null, stop: FreeEnd | null): { items: Item[]; id: string } | null {

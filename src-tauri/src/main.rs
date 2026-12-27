@@ -116,8 +116,14 @@ fn import_image(state: State<AppState>, data: String, id: Option<String>) -> R<I
     Ok(info)
 }
 
-fn trace_into_rect(img: &raster::GrayImage, x: f64, y: f64, w: f64, h: f64, threshold: f32) -> Vec<Path> {
+/// Curves along the edges; `exact`: as near as the pixels tell, and round the pixels themselves in a picture that's only
+/// black and white (pixel art, a QR code).
+fn trace_into_rect(img: &raster::GrayImage, x: f64, y: f64, w: f64, h: f64, threshold: f32, exact: bool) -> Vec<Path> {
     let (sx, sy) = (w / img.w as f64, h / img.h as f64);
+    if !exact || !trace::only_black_and_white(&img.data) {
+        let (close, mm) = if exact { (trace::EXACT, 0.005) } else { (trace::SMOOTH, 0.01) };
+        return trace::curves(&img.data, img.w, img.h, threshold, close, mm / sx.min(sy).max(1e-6), |px, py| Pt::new(x + px * sx, y + py * sy));
+    }
     let simplify = 0.6_f64.max(0.02 / sx.min(sy)); // ~0.02 mm or 0.6 px, whichever is larger
     trace::trace(&img.data, img.w, img.h, threshold, simplify, |px, py| Pt::new(x + px * sx, y + py * sy))
 }
@@ -178,10 +184,10 @@ fn image_auto_levels(state: State<AppState>, image_id: String) -> R<(f64, f64)> 
 }
 
 #[tauri::command]
-fn trace_image(state: State<AppState>, image_id: String, x: f64, y: f64, w: f64, h: f64, threshold: f32) -> R<Vec<Path>> {
+fn trace_image(state: State<AppState>, image_id: String, x: f64, y: f64, w: f64, h: f64, threshold: f32, exact: bool) -> R<Vec<Path>> {
     let store = state.images.lock().unwrap();
     let img = store.get(&image_id).ok_or("image not loaded")?;
-    Ok(trace_into_rect(img, x, y, w, h, threshold))
+    Ok(trace_into_rect(img, x, y, w, h, threshold, exact))
 }
 
 /// Single lines down the middle of the image's dark strokes (line art, signatures).
@@ -203,7 +209,7 @@ async fn trace_centerline(state: State<'_, AppState>, image_id: String, x: f64, 
 #[tauri::command]
 fn trace_png(data: String, x: f64, y: f64, w: f64, h: f64, threshold: f32) -> R<Vec<Path>> {
     let img = raster::decode_gray(&b64(&data)?)?;
-    Ok(trace_into_rect(&img, x, y, w, h, threshold))
+    Ok(trace_into_rect(&img, x, y, w, h, threshold, true))
 }
 
 /// Number of pages in a PDF / AI file.

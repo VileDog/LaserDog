@@ -1345,6 +1345,14 @@ textarea.gcode-block { width: 100%; resize: vertical; font-size: 11px; backgroun
 .conn-trouble { align-self: center; margin-top: 4px; }
 /* the Edit… dialog (text, shape or barcode settings, from the right-click menu) */
 .edit-item-dialog { width: 420px; }
+.node-radius-back { background: transparent; align-items: flex-start; justify-content: flex-end; padding: 80px 18px 0; }
+.node-radius-dialog { width: 230px; }
+.node-radius-dialog > header { padding: 8px 10px 8px 12px; gap: 6px; }
+.node-radius-dialog > header h2 { font-size: 13px; overflow-wrap: anywhere; }
+.node-radius-dialog .edit-item-body { padding: 10px 12px; gap: 9px; }
+.node-radius-dialog .field-input input { min-width: 0; }
+.node-radius-dialog .row { flex-wrap: wrap; gap: 5px; }
+.node-radius-dialog .btn { padding: 5px 9px; }
 .edit-item-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
 /* typing into a text on the design */
 .offset-dialog { width: 280px; outline: none; }

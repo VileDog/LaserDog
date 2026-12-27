@@ -237,6 +237,23 @@ export function cornerArc(P: Pt, c: Pick<CornerCut, "ux" | "uy" | "vx" | "vy" | 
   return [{ ...T1, out: { x: T1.x - c.ux * h, y: T1.y - c.uy * h } }, { ...T2, in: { x: T2.x - c.vx * h, y: T2.y - c.vy * h } }];
 }
 
+/** A circular cutout centered at the node, rather than a fillet tangent to the two lines.
+ *  At a reentrant corner the part of the circle inside the material is the long arc. */
+export function invertedCornerArc(p: Pt, c: CornerCut, radius: number, reflex: boolean): CurveNode[] {
+  const a = { x: p.x + c.ux * radius, y: p.y + c.uy * radius };
+  const b = { x: p.x + c.vx * radius, y: p.y + c.vy * radius };
+  const clockwise = c.ux * c.vy - c.uy * c.vx > 0;
+  const nodes: CurveNode[] = [a];
+  const sweep = clockwise !== reflex ? 1 : 0;
+  for (const [out, incoming, end] of arcToCubics(a.x, a.y, radius, radius, 0, reflex ? 1 : 0, sweep, b.x, b.y)) {
+    nodes[nodes.length - 1].out = out;
+    nodes.push({ ...end, in: incoming, smooth: true });
+  }
+  // The arc meets the two straight segments at sharp corners.
+  delete nodes[nodes.length - 1].smooth;
+  return nodes;
+}
+
 /** Round the corners of a straight-edged outline (see cornerCuts for how the radii are limited). */
 export function filletNodes(pts: Pt[], r: number, radii?: Record<number, number>, closed = true): CurveNode[] {
   if (pts.length < 3 || (r <= 0 && !radii)) return pts.map((p) => ({ x: p.x, y: p.y }));

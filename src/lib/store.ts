@@ -164,8 +164,8 @@ export interface AppState {
   editItemId: string | null;
   nodeRadiusOpen: boolean;
   shapeOptimizeOpen: boolean;
-  /** Transient geometry for the optimization dialog; never written to the document. */
-  shapePreview: { doc: Doc; items: Map<string, import("./types").Path[]> } | null;
+  /** Transient geometry for shape optimization and corner previews. */
+  shapePreview: { doc: Doc; items: Map<string, import("./types").Path[]>; rounding?: boolean } | null;
   /** text being typed into on the design (null = none) */
   textEditId: string | null;
   /** the Laser test wizard (null = closed): the laser, or none (one that isn't in PiLight can be recorded too);
