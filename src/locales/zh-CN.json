@@ -1337,6 +1337,7 @@
  "Grid color": "",
  "Grid snap step (0 = automatic)": "网格吸附步长（0 = 自动）",
  "Group": "编组",
+ "Group selected. To edit nodes, right-click and choose Ungroup or Enter Group.": "已选中编组。要编辑节点，请右键单击并选择“取消编组”或“进入编组”。",
  "Groups nest as one piece. Nothing is placed inside holes. Parts that don't fit go beside the work area and aren't burned.": "编组作为一个整体排版。不会在孔洞内放置零件。放不下的零件会移到工作区旁边，不会被加工。",
  "Guideline": "",
  "Halftone": "半色调",

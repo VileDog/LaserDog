@@ -1337,6 +1337,7 @@
  "Grid color": "Barva mřížky",
  "Grid snap step (0 = automatic)": "Krok přichytávání k mřížce (0 = automaticky)",
  "Group": "Seskupit",
+ "Group selected. To edit nodes, right-click and choose Ungroup or Enter Group.": "Je vybrána skupina. Pro úpravu uzlů klikněte pravým tlačítkem a zvolte Zrušit seskupení nebo Vstoupit do skupiny.",
  "Groups nest as one piece. Nothing is placed inside holes. Parts that don't fit go beside the work area and aren't burned.": "Skupiny se rozmisťují jako jeden kus. Do otvorů se nic neumisťuje. Díly, které se nevejdou, se odloží vedle pracovní plochy a nevypalují se.",
  "Guideline": "Vodítko",
  "Halftone": "Polotón",

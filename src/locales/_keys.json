@@ -1337,6 +1337,7 @@
  "Grid color",
  "Grid snap step (0 = automatic)",
  "Group",
+ "Group selected. To edit nodes, right-click and choose Ungroup or Enter Group.",
  "Groups nest as one piece. Nothing is placed inside holes. Parts that don't fit go beside the work area and aren't burned.",
  "Guideline",
  "Halftone",

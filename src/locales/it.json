@@ -1337,6 +1337,7 @@
  "Grid color": "",
  "Grid snap step (0 = automatic)": "Passo di aggancio alla griglia (0 = automatico)",
  "Group": "Raggruppa",
+ "Group selected. To edit nodes, right-click and choose Ungroup or Enter Group.": "Gruppo selezionato. Per modificare i nodi, fai clic destro e scegli Separa gruppo o Entra nel gruppo.",
  "Groups nest as one piece. Nothing is placed inside holes. Parts that don't fit go beside the work area and aren't burned.": "I gruppi vengono incastrati come un pezzo unico. Non si mette niente dentro i fori. I pezzi che non ci stanno vanno accanto all'area di lavoro e non vengono incisi.",
  "Guideline": "",
  "Halftone": "Mezzitoni",

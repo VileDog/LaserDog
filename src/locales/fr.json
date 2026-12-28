@@ -1337,6 +1337,7 @@
  "Grid color": "",
  "Grid snap step (0 = automatic)": "Pas d'aimantation à la grille (0 = automatique)",
  "Group": "Grouper",
+ "Group selected. To edit nodes, right-click and choose Ungroup or Enter Group.": "Groupe sélectionné. Pour modifier les nœuds, faites un clic droit et choisissez Dissocier ou Entrer dans le groupe.",
  "Groups nest as one piece. Nothing is placed inside holes. Parts that don't fit go beside the work area and aren't burned.": "Les groupes sont imbriqués d'un seul tenant. Rien n'est placé dans les trous. Les pièces qui ne tiennent pas vont à côté de la zone de travail et ne sont pas brûlées.",
  "Guideline": "",
  "Halftone": "Demi-teintes",

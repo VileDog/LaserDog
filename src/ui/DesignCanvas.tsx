@@ -184,6 +184,8 @@ export function DesignCanvas() {
   // a group is one object (the user, 2026-12-11): its pieces' nodes and text can't be edited until it's ungrouped
   const rounding = useStore((s) => s.nodeRadiusOpen);
   const nodeTool = rounding || isNodeTool(tool);
+  const groupHint = useMemo(() => (tool === "select" || nodeTool) && sel.length > 0 && !!selectedGroup(),
+    [tool, nodeTool, sel, doc.items, inGroup]);
   const editItem = nodeTool && (rounding || !liveShapePaths) ? (doc.items.find((i) => i.id === sel[0] && i.kind === "vector" && !unitOf(i, inGroup)) as VectorItem | undefined) : undefined;
   const editNodes = editItem ? editItem.paths.map(nodesOf) : [];
   /** Handles are shown for selected nodes and their neighbors. */
@@ -1388,9 +1390,11 @@ export function DesignCanvas() {
         return;
       }
     }
+    // A group has no editable nodes at this level. Pick it as a unit so
+    // the footer and context menu can show how to get to its members.
     if (!editItem) {
-      const hit = pickAt(p, (it) => it.kind === "vector" && !unitOf(it, inGroup));
-      setState({ selection: hit ? [hit.id] : [], nodeSel: [] });
+      const hit = pickAt(p, (it) => it.kind === "vector");
+      setState({ selection: hit ? withGroups([hit.id]) : [], nodeSel: [] });
       return;
     }
     // Delete nodes and Scissors: one click each; a click on another shape moves on to that one
@@ -1399,8 +1403,8 @@ export function DesignCanvas() {
       const sg = tool === "nodeCut" ? segmentAt(p) : null;
       if (k) return deleteNodeAt(k);
       if (sg) return cutSegmentAt(sg.pi, sg.seg);
-      const other = pickAt(p, (it) => it.kind === "vector" && it.id !== editItem.id && !unitOf(it, inGroup));
-      if (other) setState({ selection: [other.id], nodeSel: [] });
+      const other = pickAt(p, (it) => it.kind === "vector" && it.id !== editItem.id);
+      if (other) setState({ selection: withGroups([other.id]), nodeSel: [] });
       return;
     }
     const h = rounding ? null : handleHit(p);
@@ -1430,7 +1434,7 @@ export function DesignCanvas() {
       drag.current = { kind: "bend", start: p, before: doc, id: editItem.id, ...onLine, moved: false };
       return;
     }
-    const other = pickAt(p, (it) => it.kind === "vector" && it.id !== editItem.id && !unitOf(it, inGroup));
+    const other = pickAt(p, (it) => it.kind === "vector" && it.id !== editItem.id);
     // a click there moves on to that shape; a drag picks this one's nodes, inside a filled shape too (PiLight#205)
     drag.current = { kind: "nodeMarquee", start: p, cur: p, add: e.shiftKey, other: other?.id };
   };
@@ -1704,7 +1708,7 @@ export function DesignCanvas() {
     if (d.kind === "ink") finishInk(d.pts);
     if (d.kind === "erase") finishErase(d.pts);
     if (d.kind === "nodeMarquee" && d.other && Math.hypot(d.cur.x - d.start.x, d.cur.y - d.start.y) * view.scale < 4) {
-      setState({ selection: [d.other], nodeSel: [] });
+      setState({ selection: withGroups([d.other]), nodeSel: [] });
     } else if (d.kind === "nodeMarquee" && editItem) {
       const x0 = Math.min(d.start.x, d.cur.x), x1 = Math.max(d.start.x, d.cur.x);
       const y0 = Math.min(d.start.y, d.cur.y), y1 = Math.max(d.start.y, d.cur.y);
@@ -2018,18 +2022,19 @@ export function DesignCanvas() {
         {cursor ? (units === "in" ? t("X {v}  Y {v2} in", { v: String((cursor.x / 25.4).toFixed(3)), v2: String((upY(cursor.y) / 25.4).toFixed(3)) }) : t("X {v}  Y {v2} mm", { v: String(cursor.x.toFixed(1)), v2: String(upY(cursor.y).toFixed(1)) })) : "—"}
 
         {tool === "eraser" && <span> · {t("swipe over shapes to erase them · {size} wide · {key} + scroll = bigger or smaller · Shift = straight · Esc to finish", { size: fmtLenU(eraserPx / view.scale, units), key: isMac ? "⌘" : "Ctrl" })}</span>}
-        {inGroup && tool === "select" && !onCorner && <span> · {t("editing a group · Esc to leave")}</span>}
+        {groupHint && <strong className="canvas-group-hint" role="status"> · {t("Group selected. To edit nodes, right-click and choose Ungroup or Enter Group.")}</strong>}
+        {!groupHint && inGroup && tool === "select" && !onCorner && <span> · {t("editing a group · Esc to leave")}</span>}
         {tool === "select" && !onCorner && editsPath && <span> · {t("editing a text's path, which isn't engraved · double-click for its nodes · Esc to finish")}</span>}
         {onCorner && <span> · {t("drag inward to round this corner · Alt = fine")}</span>}
         {tool === "freehand" && <span> · {t("press and draw · let go to finish · end on the ring to join or close")}</span>}
         {tool === "pen" && <span> · {t("click = corner · click-drag = smooth curve · click the first node to close · Esc, Enter or double-click to finish")}</span>}
         {tool === "line" && <span> · {t("click to add points · click the first point to close · Esc, Enter or double-click to finish")}</span>}
         {tool === "measure" && <span> · {measure.current ? measureText(measure.current.a, measure.current.b, units) : t("drag between two points")} · {t("snaps to objects and grid (Alt skips) · Shift = straight / 45° · Esc clears")}</span>}
-        {nodeTool && tool !== "node" && !editItem && <span> · {t("click a shape to show its nodes")}</span>}
+        {!groupHint && nodeTool && tool !== "node" && !editItem && <span> · {t("click a shape to show its nodes")}</span>}
         {tool === "nodeAdd" && editItem && <span> · {t("click a line to add a node · drag nodes to move them · Esc to finish")}</span>}
         {tool === "nodeDelete" && editItem && <span> · {t("click a node to delete it · Esc to finish")}</span>}
         {tool === "nodeCut" && editItem && <span> · {t("click a line between two nodes to cut it out · Esc to finish")}</span>}
-        {tool === "node" && <span> · {t("drag nodes, handles or lines (Alt = break the smooth pair) · Shift-click / box to select several · double-click a line to add a node · Delete removes · Esc to finish")}</span>}
+        {!groupHint && tool === "node" && <span> · {t("drag nodes, handles or lines (Alt = break the smooth pair) · Shift-click / box to select several · double-click a line to add a node · Delete removes · Esc to finish")}</span>}
       </div>
       </div>
       {!doc.items.length && (

@@ -1337,6 +1337,7 @@
  "Grid color": "",
  "Grid snap step (0 = automatic)": "Paso de ajuste a la cuadrícula (0 = automático)",
  "Group": "Agrupar",
+ "Group selected. To edit nodes, right-click and choose Ungroup or Enter Group.": "Grupo seleccionado. Para editar nodos, haz clic derecho y elige Desagrupar o Entrar en el grupo.",
  "Groups nest as one piece. Nothing is placed inside holes. Parts that don't fit go beside the work area and aren't burned.": "Los grupos se anidan como una sola pieza. No se coloca nada dentro de agujeros. Las piezas que no caben van junto al área de trabajo y no se queman.",
  "Guideline": "",
  "Halftone": "Semitono",

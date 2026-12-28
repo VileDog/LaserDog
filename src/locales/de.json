@@ -1337,6 +1337,7 @@
  "Grid color": "",
  "Grid snap step (0 = automatic)": "Rasterschritt beim Einrasten (0 = automatisch)",
  "Group": "Gruppieren",
+ "Group selected. To edit nodes, right-click and choose Ungroup or Enter Group.": "Gruppe ausgewählt. Zum Bearbeiten der Knoten rechtsklicken und „Gruppierung aufheben“ oder „Gruppe öffnen“ wählen.",
  "Groups nest as one piece. Nothing is placed inside holes. Parts that don't fit go beside the work area and aren't burned.": "Gruppen werden als ein Teil verschachtelt. In Löchern wird nichts platziert. Teile, die nicht passen, kommen neben den Arbeitsbereich und werden nicht gebrannt.",
  "Guideline": "",
  "Halftone": "Halbton",
