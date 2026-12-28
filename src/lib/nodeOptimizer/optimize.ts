@@ -9,7 +9,14 @@ import { KINDS, Native } from "./wasm";
 
 const count = (p: Path) => p.nodes?.length ?? p.pts.length;
 
-export interface Request { groups: Path[][]; tolerance: number; hybrid?: boolean; antiAlias?: boolean; circles?: boolean }
+export interface Request {
+  groups: Path[][];
+  tolerance: number;
+  hybrid?: boolean;
+  antiAlias?: boolean;
+  circles?: boolean;
+  circleTolerance?: number;
+}
 
 /** Run the bundled PiLight Node Optimizer, without installing a plugin or
  *  giving it access to the document. Each object keeps its own layer and holes. */
@@ -108,7 +115,7 @@ export async function optimizeSelection(wasm: Uint8Array, request: Request): Pro
   const matches = groups.map((paths, i) => {
     const rest: Path[] = [];
     const recognized = paths.map(p => {
-      const match = recognizeCircle(p, tolerance);
+      const match = recognizeCircle(p, request.circleTolerance ?? tolerance);
       if (!match) { rest.push(p); return null; }
       circleCount++;
       if (paths.length === 1) shapes[i] = match.shape;

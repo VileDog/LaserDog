@@ -104,4 +104,23 @@ const off = await optimizeSelection(binary, options);
 assert.equal(off.circleCount, 0, "recognition is opt-in");
 assert.deepEqual(off.groups, await optimizeNodes(binary, options));
 assert.equal((await optimizeSelection(binary, { ...options, hybrid: false, circles: true })).circleCount, 0);
+// A sparse stepped trace mixed with ordinary vector artwork. A separate
+// circle threshold must not relax the regular contour simplifier.
+const sparse = parsePathNodes("M-2 -7L2 -7L4 -6L5 -4L5 0L6 1L4 5L1 7L-3 7L-6 4L-6 -2Z")[0];
+const ordinary = parsePathNodes("M0 0L4 0L8 0L8 12L4 12L0 12Z")[0];
+const mixed = { groups: [[ordinary, sparse], [arc], [sparse]], tolerance: 0.01, hybrid: true };
+const baseline = await optimizeSelection(binary, mixed);
+const strict = await optimizeSelection(binary, { ...mixed, circles: true });
+assert.equal(strict.circleCount, 0);
+assert.deepEqual(strict.groups, baseline.groups);
+const relaxed = await optimizeSelection(binary, { ...mixed, circles: true, circleTolerance: 1.5 });
+assert.equal(relaxed.circleCount, 2);
+assert.ok(withinDeviation(sparse, relaxed.groups[0][1], 1.5));
+assert.equal(relaxed.shapes[0], null);
+assert.equal(relaxed.shapes[2]?.type, "ellipse");
+assert.deepEqual(relaxed.groups[0][0], baseline.groups[0][0]);
+assert.deepEqual(relaxed.groups[1], baseline.groups[1], "the circle setting cannot change curve fitting");
+assert.equal(recognizeCircle(ring(12), 10), null, "preserve a regular polygon");
+const oval = { ...traced, pts: traced.pts.map(p => ({ x: p.x, y: p.y * 0.8 })) };
+assert.equal(recognizeCircle(oval, 5), null, "keep sampled ellipses too");
 console.log("Node Optimizer: PiLight, adaptive contours and circle recognition passed.");

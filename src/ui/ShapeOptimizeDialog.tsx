@@ -27,6 +27,8 @@ export function ShapeOptimizeDialog() {
   const [nodeMode, setNodeMode] = useState(false);
   const [tolerance, setTolerance] = useState(0.01);
   const [detectCircles, setDetectCircles] = useState(false);
+  // Follow the regular tolerance until a separate value is typed.
+  const [circleTolerance, setCircleTolerance] = useState<number | null>(null);
   const [antiAlias, setAntiAlias] = useState(true);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState("");
@@ -54,7 +56,10 @@ export function ShapeOptimizeDialog() {
           worker = new Worker(new URL("../lib/nodeOptimizer/worker.ts", import.meta.url), { type: "module" });
           worker.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve(data);
           worker.onerror = (e) => reject(new Error(e.message || "Node Optimizer failed"));
-          worker.postMessage({ groups: vectors.map(v => v.paths), tolerance, hybrid: !nodeMode, antiAlias, circles: detectCircles } satisfies OptimizeRequest);
+          worker.postMessage({
+            groups: vectors.map(v => v.paths), tolerance, hybrid: !nodeMode, antiAlias,
+            circles: detectCircles, circleTolerance: circleTolerance ?? tolerance,
+          } satisfies OptimizeRequest);
         });
         if (cancelled) return;
         const items = new Map(vectors.map((v, i) => [v.id, results[i]]));
@@ -68,7 +73,7 @@ export function ShapeOptimizeDialog() {
       finally { worker?.terminate(); if (!cancelled) setBusy(false); }
     }, 250);
     return () => { cancelled = true; window.clearTimeout(timer); worker?.terminate(); };
-  }, [open, doc, vectors, nodeMode, tolerance, antiAlias, detectCircles]);
+  }, [open, doc, vectors, nodeMode, tolerance, antiAlias, detectCircles, circleTolerance]);
   useEffect(() => {
     if (!open) return;
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
@@ -103,6 +108,9 @@ export function ShapeOptimizeDialog() {
           hint={t("Smooth repeated steps in traced edges before fitting curves. Maximum deviation is measured from the original outline.")} />}
         {!nodeMode && <Toggle label={t("Recognize circles")} value={detectCircles} onChange={setDetectCircles}
           hint={t("Replace nearly circular closed outlines within the maximum deviation. Standalone circles remain editable. Holes stay in their shapes.")} />}
+        {!nodeMode && detectCircles && <Num label={t("Maximum circle deviation")} unit="mm" value={circleTolerance ?? tolerance}
+          min={0.000001} max={10} step={0.01} digits={6} onChange={setCircleTolerance} onTyping={setCircleTolerance}
+          hint={t("Measured from the original outline. This setting affects only circle recognition.")} />}
         <p className="muted-text">{t("Live preview: cyan shows the result and its nodes. Orange dashes show the original. Cancel restores the original shapes.")}</p>
         {vectors.some((v) => v.text && (!preview || preview.changed.has(v.id))) && <div className="warning" role="alert">{t("Apply converts changed text to curves. Undo restores editable text.")}</div>}
         <div role="status">{!vectors.length ? t("Select vector shapes to optimize first.") : busy ? t("Calculating…") : error ? error : preview ? t("Nodes {before} → {after}", { before: preview.before, after: preview.after }) : ""}</div>
