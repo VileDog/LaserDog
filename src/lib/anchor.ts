@@ -54,14 +54,17 @@ export function resizeBy(b: { minX: number; minY: number; maxX: number; maxY: nu
   const ax = fixedAlong(b.minX, b.maxX, anchor[0], left ? "lo" : "hi");
   const ay = fixedAlong(b.minY, b.maxY, anchor[1], top ? "lo" : "hi");
   const hx = left ? b.minX : b.maxX, hy = top ? b.minY : b.maxY; // the dragged edges
-  const rx = hx - ax || 1, ry = hy - ay || 1;
+  // A pair of horizontal or vertical nodes has only one scalable dimension.
+  // Rotation can leave a tiny nonzero extent on the other axis.
+  const rx = hx - ax, ry = hy - ay;
+  const hasX = Math.abs(rx) > 1e-9, hasY = Math.abs(ry) > 1e-9;
   // Handles sit outside the outline. Measure the drag delta from the
   // actual press so a grab near the edge of a handle doesn't jump in size.
-  let sx = left || right ? 1 + (p.x - (start?.x ?? hx)) / rx : 1;
-  let sy = top || bottom ? 1 + (p.y - (start?.y ?? hy)) / ry : 1;
+  let sx = hasX && (left || right) ? 1 + (p.x - (start?.x ?? hx)) / rx : 1;
+  let sy = hasY && (top || bottom) ? 1 + (p.y - (start?.y ?? hy)) / ry : 1;
   let ox = ax, oy = ay;
   if (keep) {
-    if (h % 2 === 0) { const k = Math.max(sx, sy); sx = k; sy = k; }
+    if (h % 2 === 0) { const k = !hasX ? sy : !hasY ? sx : Math.max(sx, sy); sx = k; sy = k; }
     else if (left || right) { sy = sx; oy = b.minY + (b.maxY - b.minY) * (anchor[1] || 0.5); }
     else { sx = sy; ox = b.minX + (b.maxX - b.minX) * (anchor[0] || 0.5); }
   }

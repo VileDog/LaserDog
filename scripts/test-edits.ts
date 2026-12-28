@@ -427,6 +427,57 @@ function check(ok: unknown, what: string) {
     check(F.selectionFrame([triangle])!.angle === 0 && !JSON.stringify(rotated).includes("frameAngle"), "frame axes are transient and undo keeps the previous orientation");
   }
 
+  // The node frame uses anchors only, even when the handles reach past its bounds.
+  {
+    const N = await import("../src/lib/actions/nodes");
+    const F = await import("../src/lib/selectionFrame");
+    const { resizeBy } = await import("../src/lib/anchor");
+    const close = (x: number, y: number) => Math.abs(x - y) < 1e-8;
+    const curve = N.fromNodes([
+      { x: 0, y: 0, in: { x: -2, y: 0 }, out: { x: 2, y: 0 }, smooth: true },
+      { x: 10, y: 0, in: { x: 8, y: 4 } },
+      { x: 50, y: 20 },
+    ], true);
+    const line = { closed: false, pts: [{ x: 10, y: 0 }, { x: 30, y: 40 }] };
+    const untouched = sq("other", 100).paths[0];
+    const it = { ...sq("nodes", 0), paths: [curve, line, untouched] };
+    const keys = ["0:0", "1:0"];
+    check(!N.nodeFrame(it, ["0:0"]) && !N.nodeFrame(it, ["0:1", "1:0"]), "single or coincident nodes have no frame");
+    const frame = N.nodeFrame(it, keys)!;
+    check(frame.center.x === 5 && frame.center.y === 0 && frame.box.minX === 0, "frame spans only selected anchors across paths");
+    const controls = F.frameControls(frame, 10);
+    check(F.frameHit(frame, 10, { x: -50, y: 0 }) === -1 && F.frameHit(frame, 10, controls.resize[3]) === 3,
+      "the horizontal line retains separate node and resize targets");
+    const moved = N.transformNodes(it, keys, p => ({ x: p.x + 1, y: p.y + 3 }));
+    check(moved.paths[0].nodes![0].in!.x === -1 && moved.paths[1].pts[0].y === 3 && moved.paths[1].pts[1].y === 40,
+      "moving across paths carries the handles and leaves other points fixed");
+    const turned = N.transformNodes(it, keys, F.rotatePoints(frame.center, 90), 90);
+    const a = turned.paths[0].nodes![0];
+    check(close(a.x, 5) && close(a.y, -5) && close(a.in!.y, -7) && close(a.out!.y, -3) && a.smooth,
+      "rotation uses the frame center and preserves smooth handles");
+    check(turned.paths[0].nodes![1].in!.x === 8 && turned.paths[0].nodes![1].y === 0 && turned.paths[2] === untouched &&
+      turned.paths[0].closed && !turned.paths[1].closed && curve.nodes![0].x === 0, "no edits to neighbors, unrelated paths, closure or the starting document");
+    const after = N.nodeFrame(turned, keys)!;
+    check(after.angle === 90 && close(after.center.x, 5) && N.nodeFrame(turned, ["0:0", "0:2"])!.angle === 0 &&
+      F.selectionFrame([turned])!.angle === 0, "turning a subset preserves only that selection's axes");
+    reset([turned], [turned.id]);
+    S.setState({ nodeSel: keys });
+    N.nudgeNodes(3, -4);
+    const nudged = N.nodeFrame(S.selectedItems()[0] as typeof turned, keys)!;
+    check(nudged.angle === 90 && close(nudged.center.x, 8) && close(nudged.center.y, -4),
+      "keyboard movement keeps the rotated node frame");
+    S.undo();
+    check(close(N.nodeFrame(S.selectedItems()[0] as typeof turned, keys)!.center.x, 5), "one undo restores the prior node geometry");
+    S.setState({ nodeSel: [] });
+    const grab = { x: after.box.maxX, y: after.box.maxY };
+    const { sx, sy, ox, oy } = resizeBy(after.box, 4, [0, 0], { x: grab.x - 5, y: grab.y + 2 }, true, grab);
+    const scaled = N.transformNodes(turned, keys, F.scalePoints(after.angle, ox, oy, sx, sy));
+    check(close(sx, 0.5) && close(sy, 0.5) && close(scaled.paths[1].pts[0].y, 0) && close(scaled.paths[0].nodes![0].out!.y, -4),
+      "a rotated horizontal pair shrinks in its own axes without drift");
+    const upright = resizeBy({ minX: 3, maxX: 3, minY: 0, maxY: 20 }, 4, [0, 0], { x: 30, y: 10 }, true);
+    check(upright.sx === 0.5 && upright.sy === 0.5, "a vertical pair ignores horizontal corner drag distance");
+  }
+
   // tangent circles: every answer touches all three; three equal separate circles have all 8
   {
     const { tangentCircles, touches, circleOf } = await import("../src/lib/tangent");

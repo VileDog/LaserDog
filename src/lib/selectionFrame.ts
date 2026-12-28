@@ -3,7 +3,7 @@ import { addPt, emptyBox, frameAngle, imageCorners, rotateAbout, scaleAbout, uni
 import type { BBox, Item, Pt } from "./types";
 
 /** The box is in the selection's axes, in mm. Its center and resize anchor are in bed coordinates. */
-export type SelectionFrame = { box: BBox; angle: number; center: Pt; resizeAnchor: Pt };
+export type SelectionFrame = { box: BBox; angle: number; center: Pt; resizeAnchor: Pt; nodeKeys?: string[] };
 
 export function turnPoint(p: Pt, angle: number): Pt {
   if (!angle) return p;
@@ -39,6 +39,10 @@ export function selectionFrame(items: Item[]): SelectionFrame | null {
     }
     if (box.minX > box.maxX) return null;
   }
+  return frameFromBox(items, box, angle);
+}
+
+export function frameFromBox(items: Item[], box: BBox, angle: number): SelectionFrame {
   const center = turnPoint({ x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 }, angle);
   return { angle, box, center, resizeAnchor: turnPoint(anchorPoint(items, box), angle) };
 }
@@ -51,7 +55,7 @@ export function turnFrame(frame: SelectionFrame, deg: number): SelectionFrame {
   const a = turnPoint(center, -frame.angle), b = turnPoint(center, -angle);
   const dx = b.x - a.x, dy = b.y - a.y;
   return {
-    angle, center, resizeAnchor: { x: center.x + offset.x, y: center.y + offset.y },
+    ...frame, angle, center, resizeAnchor: { x: center.x + offset.x, y: center.y + offset.y },
     box: { minX: box.minX + dx, maxX: box.maxX + dx, minY: box.minY + dy, maxY: box.maxY + dy },
   };
 }
@@ -59,6 +63,22 @@ export function turnFrame(frame: SelectionFrame, deg: number): SelectionFrame {
 export function insideFrame(f: SelectionFrame, p: Pt) {
   const q = turnPoint(p, -f.angle), b = f.box;
   return q.x >= b.minX && q.x <= b.maxX && q.y >= b.minY && q.y <= b.maxY;
+}
+
+/** Point transforms for editing anchors without transforming the whole item. */
+export function rotatePoints(center: Pt, degrees: number) {
+  const r = degrees * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+  return (p: Pt) => {
+    const x = p.x - center.x, y = p.y - center.y;
+    return { x: center.x + c * x - s * y, y: center.y + s * x + c * y };
+  };
+}
+
+export function scalePoints(angle: number, ox: number, oy: number, sx: number, sy: number) {
+  return (p: Pt) => {
+    const local = turnPoint(p, -angle);
+    return turnPoint({ x: ox + sx * (local.x - ox), y: oy + sy * (local.y - oy) }, angle);
+  };
 }
 
 export function scaleInFrame(it: Item, angle: number, ox: number, oy: number, sx: number, sy: number) {
@@ -78,7 +98,9 @@ export function frameControls(frame: SelectionFrame, scale: number) {
   const w = (b.maxX - b.minX) * scale / 2, h = (b.maxY - b.minY) * scale / 2;
   const corners = [{ x: -1, y: -1 }, { x: 1, y: -1 }, { x: 1, y: 1 }, { x: -1, y: 1 }];
   // Leave the center target accessible even for lines and tiny objects.
-  const x = Math.max(13, w + handleSize / 2), y = Math.max(13, h + handleSize / 2);
+  // Nodes at the extremes still need their own click targets.
+  const gap = frame.nodeKeys ? 12 : handleSize / 2;
+  const x = Math.max(13, w + gap), y = Math.max(13, h + gap);
   const resize = [
     { x: -x, y: -y }, { x: 0, y: -y }, { x, y: -y }, { x, y: 0 },
     { x, y }, { x: 0, y }, { x: -x, y }, { x: -x, y: 0 },

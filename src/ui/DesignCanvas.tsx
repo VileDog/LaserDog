@@ -6,7 +6,7 @@ import { fmtLen, fmtLenU, fmtSizeU, rulerSteps, snapPitch, type Units } from "..
 import { isMac, LB_ALT_ARROWS, accelFromEvent, commandForKey } from "../lib/shortcuts";
 import { upY } from "../lib/coords";
 import { rotaryArea, workArea } from "../lib/workArea";
-import { continuousTurn, snapTurn, frameControls, frameHit, handleSize, insideFrame, MOVE_CENTER, scaleInFrame, selectionFrame, TURN, turnFrame, turnPoint, type SelectionFrame } from "../lib/selectionFrame";
+import { continuousTurn, snapTurn, frameControls, frameHit, handleSize, insideFrame, MOVE_CENTER, rotatePoints, scalePoints, scaleInFrame, selectionFrame, TURN, turnFrame, turnPoint, type SelectionFrame } from "../lib/selectionFrame";
 import { anchorOf, DEFAULT_ANCHOR, loadSizeLock, resizeBy } from "../lib/anchor";
 import { getPrefs, usePrefs, useGridPreview } from "../lib/prefs";
 
@@ -45,7 +45,7 @@ import { drawnPath, drawnTogether, fillsTogether, movedFrom, type Drawn } from "
 import { imageLook, pruneLooks, seeThrough } from "../lib/imageLook";
 import { groupedIds, isIn, levelOf, pathTo, unitOf } from "../lib/groups";
 import { useLengthUnit } from "./fields";
-import { addText, handleMenu, runCommand, cutSegmentAt, deleteNodeAt, deleteNodes, deleteSelection, enterGroup, exitGroup, selectedGroup, setUnits, fromNodes, imageCache, insertNodeAt, nodeKey, nudgeNodes, parseKey, withGroups, zoomBus } from "../lib/actions";
+import { addText, handleMenu, runCommand, cutSegmentAt, deleteNodeAt, deleteNodes, deleteSelection, enterGroup, exitGroup, selectedGroup, setUnits, fromNodes, imageCache, insertNodeAt, nodeFrame, transformNodes, nodeKey, nudgeNodes, parseKey, withGroups, zoomBus } from "../lib/actions";
 import { api } from "../lib/api";
 import { bendSegment, closestOnSegment, flattenNodes, insertAt, moveHandle, nodesOf } from "../lib/bezier";
 import { cornersOf, handleOf, radiusAt, roundCorner, type Corner } from "../lib/corners";
@@ -59,7 +59,7 @@ import type { BBox, CurveNode, Doc, Item, Layer, Machine, Path, Pt, ShapeSpec, S
 type Drag =
   | { kind: "pan"; sx: number; sy: number; ox: number; oy: number }
   /** `pick`: what a click, not a drag, selects: the object clicked out of several selected */
-  | { kind: "move"; start: Pt; before: Doc; ids: string[]; moved: boolean; center?: Pt; pick?: string[] }
+  | { kind: "move"; start: Pt; before: Doc; ids: string[]; moved: boolean; center?: Pt; nodeKeys?: string[]; pick?: string[] }
   | { kind: "scale"; handle: number; start: Pt; moved: boolean; before: Doc; frame: SelectionFrame; ids: string[]; anchor: [number, number] }
   | { kind: "marquee"; start: Pt; cur: Pt; add: boolean }
   | { kind: "create"; start: Pt; cur: Pt; square: boolean }
@@ -184,15 +184,17 @@ export function DesignCanvas() {
   // a group is one object (the user, 2026-12-11): its pieces' nodes and text can't be edited until it's ungrouped
   const rounding = useStore((s) => s.nodeRadiusOpen);
   const nodeTool = rounding || isNodeTool(tool);
+  const editItem = nodeTool && (rounding || !liveShapePaths) ? (doc.items.find((i) => i.id === sel[0] && i.kind === "vector" && !unitOf(i, inGroup)) as VectorItem | undefined) : undefined;
   const turningFrame = drag.current?.kind === "rotate" ? drag.current : null;
   const selectionBox = useMemo(() => {
-    if (!picked.size || nodeTool) return null;
+    if (!picked.size) return null;
+    if (nodeTool && (tool !== "node" || rounding || !editItem || packed)) return null;
     if (turningFrame) return turnFrame(turningFrame.frame, turningFrame.deg);
+    if (editItem) return nodeFrame(editItem, nodeSel);
     return selectionFrame(drawn.items.filter(i => picked.has(i.id)));
-  }, [drawn, picked, nodeTool, turningFrame, turningFrame?.deg]);
+  }, [drawn, picked, nodeTool, tool, rounding, editItem, nodeSel, packed, turningFrame, turningFrame?.deg]);
   const groupHint = useMemo(() => (tool === "select" || nodeTool) && sel.length > 0 && !!selectedGroup(),
     [tool, nodeTool, sel, doc.items, inGroup]);
-  const editItem = nodeTool && (rounding || !liveShapePaths) ? (doc.items.find((i) => i.id === sel[0] && i.kind === "vector" && !unitOf(i, inGroup)) as VectorItem | undefined) : undefined;
   const editNodes = editItem ? editItem.paths.map(nodesOf) : [];
   /** Handles are shown for selected nodes and their neighbors. */
   const visibleHandles = (): { pi: number; ki: number; which: "in" | "out"; at: Pt }[] => {
@@ -763,7 +765,7 @@ export function DesignCanvas() {
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
     }
-    if (selectionBox) {
+    if (selectionBox && !nodeTool) {
       drawFrame(ctx, selectionBox, toPx(selectionBox.center), view.scale, col("--accent"), col("--panel"), !packed);
     }
     // a dot inside each corner, to drag for that corner's radius
@@ -826,6 +828,9 @@ export function DesignCanvas() {
           }
         }),
       );
+    }
+    if (selectionBox?.nodeKeys) {
+      drawFrame(ctx, selectionBox, toPx(selectionBox.center), view.scale, col("--accent"), col("--panel"), true);
     }
     // Show the actual preview anchors, including when optimization only removes collinear nodes.
     if (liveShapePaths && !shapePreview?.rounding) {
@@ -1434,6 +1439,30 @@ export function DesignCanvas() {
     });
   };
 
+  const previewTransform = (before: Doc, id: string, keys: string[], map: (q: Pt) => Pt, turn = 0) => {
+    preview({
+      ...before,
+      items: before.items.map(it => it.id === id && it.kind === "vector" ? transformNodes(it, keys, map, turn) : it),
+    });
+  };
+
+  const startFrameDrag = (p: Pt) => {
+    if (!selectionBox) return false;
+    const h = handleAt(toPx(p));
+    if (h < 0) return false;
+    const { center, nodeKeys } = selectionBox;
+    const ids = nodeKeys ? [sel[0]] : sel;
+    if (h === MOVE_CENTER) {
+      drag.current = { kind: "move", start: p, before: doc, ids, moved: false, center, nodeKeys };
+    } else if (h === TURN) {
+      drag.current = { kind: "rotate", frame: selectionBox, center, rawDeg: 0, a0: Math.atan2(p.y - center.y, p.x - center.x), before: doc, ids, deg: 0 };
+    } else {
+      const its = nodeKeys && editItem ? [editItem] : doc.items.filter(i => picked.has(i.id));
+      drag.current = { kind: "scale", handle: h, start: p, moved: false, before: doc, frame: selectionBox, ids, anchor: anchorOf(its) ?? DEFAULT_ANCHOR };
+    }
+    return true;
+  };
+
   const onDown = (e: React.PointerEvent) => {
     if (e.button === 2) return; // right button: the context menu handles it
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -1479,7 +1508,11 @@ export function DesignCanvas() {
       force((n) => n + 1);
       return;
     }
-    if (nodeTool) return onNodeDown(e, p);
+    if (nodeTool) {
+      // Shift-click must still toggle a node directly under the center target.
+      if (selectionBox?.nodeKeys && !(e.shiftKey && nodeAt(p)) && !(e.altKey && handleHit(p)) && startFrameDrag(p)) return;
+      return onNodeDown(e, p);
+    }
     if (tool === "eraser") {
       drag.current = { kind: "erase", pts: [p] };
       showWipe();
@@ -1510,22 +1543,7 @@ export function DesignCanvas() {
       drag.current = { kind: "create", start: sp, cur: sp, square: e.shiftKey };
       return;
     }
-    const r = ref.current!.getBoundingClientRect();
-    const h = handleAt({ x: e.clientX - r.left, y: e.clientY - r.top });
-    if (h === MOVE_CENTER && selectionBox) {
-      drag.current = { kind: "move", start: p, before: doc, ids: sel, moved: false, center: selectionBox.center };
-      return;
-    }
-    if (h === TURN && selectionBox) {
-      const center = selectionBox.center;
-      drag.current = { kind: "rotate", frame: selectionBox, center, rawDeg: 0, a0: Math.atan2(p.y - center.y, p.x - center.x), before: doc, ids: sel, deg: 0 };
-      return;
-    }
-    if (h >= 0 && selectionBox) {
-      const its = doc.items.filter((i) => picked.has(i.id));
-      drag.current = { kind: "scale", handle: h, start: p, moved: false, before: doc, frame: selectionBox, ids: sel, anchor: anchorOf(its) ?? DEFAULT_ANCHOR };
-      return;
-    }
+    if (startFrameDrag(p)) return;
     const corner = e.shiftKey ? null : cornerAt(p);
     if (corner) {
       const at = handleOf(corner, CORNER_GAP / view.scale);
@@ -1602,6 +1620,10 @@ export function DesignCanvas() {
       const ids = new Set(d.ids);
       const b0 = d.center ?? unionBox(d.before.items.filter(it => ids.has(it.id)));
       if (b0) ({ dx, dy } = snapBox(b0, dx, dy, ids, e.altKey, locked));
+      if (d.nodeKeys) {
+        previewTransform(d.before, d.ids[0], d.nodeKeys, q => ({ x: q.x + dx, y: q.y + dy }));
+        return;
+      }
       preview({ ...d.before, items: d.before.items.map((it) => {
         if (!ids.has(it.id)) return it;
         const to = translate(it, dx, dy);
@@ -1630,6 +1652,10 @@ export function DesignCanvas() {
         return;
       }
       d.moved = true;
+      if (d.frame.nodeKeys) {
+        previewTransform(d.before, d.ids[0], d.frame.nodeKeys, scalePoints(d.frame.angle, ox, oy, sx, sy));
+        return;
+      }
       const ids = new Set(d.ids);
       preview({ ...d.before, items: d.before.items.map((it) => (ids.has(it.id) ? scaleInFrame(it, d.frame.angle, ox, oy, sx, sy) : it)) });
     } else if (d.kind === "erase") {
@@ -1661,8 +1687,7 @@ export function DesignCanvas() {
       const moving = original?.kind === "vector" ? { paths: original.paths, keys } : undefined;
       const target = snapPt({ x: d.anchor.x + p.x - d.start.x, y: d.anchor.y + p.y - d.start.y }, e.altKey, new Set([d.id]), moving);
       const dx = target.x - d.anchor.x, dy = target.y - d.anchor.y;
-      const mv = (q?: Pt) => q && { x: q.x + dx, y: q.y + dy };
-      previewNodes(d.before, d.id, (pi, ns) => ns.map((n, ki) => (keys.has(nodeKey(pi, ki)) ? { ...n, x: n.x + dx, y: n.y + dy, in: mv(n.in), out: mv(n.out) } : n)));
+      previewTransform(d.before, d.id, d.keys, q => ({ x: q.x + dx, y: q.y + dy }));
     } else if (d.kind === "bend") {
       const by = { x: p.x - d.start.x, y: p.y - d.start.y };
       if (!d.moved && Math.hypot(by.x, by.y) * view.scale < 4) return; // a click, not a drag
@@ -1680,6 +1705,10 @@ export function DesignCanvas() {
       const deg = e.shiftKey ? snapTurn(d.rawDeg, getPrefs().rotationStep) : d.rawDeg;
       d.deg = deg;
       if (deg === 0) { preview(d.before); return; }
+      if (d.frame.nodeKeys) {
+        previewTransform(d.before, d.ids[0], d.frame.nodeKeys, rotatePoints(d.center, deg), deg);
+        return;
+      }
       const ids = new Set(d.ids);
       preview({ ...d.before, items: d.before.items.map((it) => (ids.has(it.id) ? rotateAbout(it, d.center.x, d.center.y, deg) : it)) });
     } else if (d.kind === "marquee" || d.kind === "create") {
@@ -1935,7 +1964,7 @@ export function DesignCanvas() {
   };
 
   const editsPath = sel.length === 1 && shownPaths(doc).has(sel[0]);
-  const hotGrip = tool === "select" && !drag.current && cursor && !spaceDown.current ? handleAt(toPx(cursor)) : -1;
+  const hotGrip = (tool === "select" || selectionBox?.nodeKeys) && !drag.current && cursor && !spaceDown.current ? handleAt(toPx(cursor)) : -1;
   const showingCenter = movingCenter || hotGrip === MOVE_CENTER;
   const showingTurn = drag.current?.kind === "rotate" || hotGrip === TURN;
   const gripCursor = drag.current?.kind === "rotate" ? "grabbing" : drag.current?.kind === "move" && drag.current.center ? "move"
@@ -1974,7 +2003,7 @@ export function DesignCanvas() {
           const p = toMm(e);
           if (tool === "nodeAdd" || tool === "nodeDelete" || tool === "nodeCut") return;
           if (tool === "node") {
-            if (nodeAt(p)) return;
+            if (handleAt(toPx(p)) >= 0 || nodeAt(p)) return;
             const sg = segmentAt(p);
             if (sg) insertNodeAt(sg.pi, sg.seg, sg.t);
             return;
@@ -2035,7 +2064,7 @@ export function DesignCanvas() {
         {tool === "nodeAdd" && editItem && <span> · {t("click a line to add a node · drag nodes to move them · Esc to finish")}</span>}
         {tool === "nodeDelete" && editItem && <span> · {t("click a node to delete it · Esc to finish")}</span>}
         {tool === "nodeCut" && editItem && <span> · {t("click a line between two nodes to cut it out · Esc to finish")}</span>}
-        {!groupHint && tool === "node" && <span> · {t("drag nodes, handles or lines (Alt = break the smooth pair) · Shift-click / box to select several · double-click a line to add a node · Delete removes · Esc to finish")}</span>}
+        {!groupHint && tool === "node" && !showingCenter && !showingTurn && <span> · {t("drag nodes, handles or lines (Alt = break the smooth pair) · Shift-click / box to select several · double-click a line to add a node · Delete removes · Esc to finish")}</span>}
       </div>
       </div>
       {!doc.items.length && (

@@ -3,9 +3,10 @@ import { curvedCorner, curveFillet, trimCurve } from "../curveFillet";
 import { fmtLen } from "../units";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../api";
+import { frameFromBox, turnPoint } from "../selectionFrame";
 import { addPt, emptyBox, pointInPolygon, radiusCapable, shapePaths, simplifyPts } from "../geom";
 import { libInfo } from "../shapeLibrary";
-import { autoSmooth, autoSymmetric, cornerArc, invertedCornerArc, cornerCuts, hasHandles, insertAt, nodesOf, pathHasCurves, segment, withNodes } from "../bezier";
+import { autoSmooth, autoSymmetric, cornerArc, invertedCornerArc, cornerCuts, hasHandles, insertAt, mapNode, nodesOf, pathHasCurves, segment, withNodes } from "../bezier";
 import { commit, getState, selectedItems, setState, toast } from "../store";
 import { t } from "../i18n";
 import type { CurveNode, Item, Path, Pt, VectorItem } from "../types";
@@ -20,6 +21,50 @@ export const parseKey = (k: string) => k.split(":").map(Number) as [number, numb
 /** Path from nodes: keeps curves when there are handles, else a plain polyline. */
 export function fromNodes(nodes: CurveNode[], closed: boolean): Path {
   return nodes.some(hasHandles) ? withNodes(nodes, closed) : { closed, pts: nodes.map((n) => ({ x: n.x, y: n.y })) };
+}
+
+// The orientation belongs to this subset of anchors, not the entire shape.
+// Keeping it with the path array also restores the axes on undo / redo.
+const nodeAxes = new WeakMap<Path[], { keys: string[]; angle: number }>();
+
+function nodeAngle(it: VectorItem, keys: string[]) {
+  const axes = nodeAxes.get(it.paths);
+  return axes && axes.keys.length === keys.length && axes.keys.every((k, i) => k === keys[i]) ? axes.angle : 0;
+}
+
+export function nodeFrame(it: VectorItem, keys: string[]) {
+  if (keys.length < 2) return null;
+  const angle = nodeAngle(it, keys);
+  const box = emptyBox();
+  let count = 0;
+  for (const key of keys) {
+    const [pi, ki] = parseKey(key);
+    const path = it.paths[pi];
+    const point = path && (path.nodes ?? path.pts)[ki];
+    if (!point) continue;
+    addPt(box, turnPoint(point, -angle));
+    count++;
+  }
+  if (count < 2 || (box.maxX - box.minX < 1e-9 && box.maxY - box.minY < 1e-9)) return null;
+  return { ...frameFromBox([it], box, angle), nodeKeys: keys };
+}
+
+/** Apply the same transform to each selected anchor and its two Bézier handles. */
+export function transformNodes(it: VectorItem, keys: string[], transform: (p: Pt) => Pt, turn = 0): VectorItem {
+  const byPath = keysByPath(keys);
+  const paths = it.paths.map((path, pi) => {
+    const indices = byPath.get(pi);
+    if (!indices) return path;
+    const nodes = nodesOf(path);
+    for (const i of indices) {
+      if (nodes[i]) nodes[i] = mapNode(nodes[i], transform);
+    }
+    return fromNodes(nodes, path.closed);
+  });
+  const angle = nodeAngle(it, keys) + turn;
+  if (angle) nodeAxes.set(paths, { keys, angle });
+  const { shape: _s, text: _t, ...rest } = it;
+  return { ...rest, paths };
 }
 
 /** Replace an item's paths, turning editable shapes / text into plain paths. */
@@ -49,8 +94,11 @@ function keysByPath(keys: string[]) {
   const m = new Map<number, number[]>();
   for (const k of keys) {
     const [pi, ki] = parseKey(k);
-    m.set(pi, [...(m.get(pi) ?? []), ki].sort((a, b) => a - b));
+    const row = m.get(pi);
+    if (row) row.push(ki);
+    else m.set(pi, [ki]);
   }
+  for (const row of m.values()) row.sort((a, b) => a - b);
   return m;
 }
 
@@ -242,9 +290,11 @@ export function setSegmentKind(kind: "line" | "curve") {
 }
 
 export function nudgeNodes(dx: number, dy: number) {
-  if (!getState().nodeSel.length) return;
-  const mv = (q?: Pt) => q && { x: q.x + dx, y: q.y + dy };
-  editNodes((nodes, sel, p) => fromNodes(nodes.map((n, i) => (sel.has(i) ? { ...n, x: n.x + dx, y: n.y + dy, in: mv(n.in), out: mv(n.out) } : n)), p.closed));
+  const keys = getState().nodeSel;
+  const it = editTarget();
+  if (!it || !keys.length) return;
+  const moved = transformNodes(it, keys, q => ({ x: q.x + dx, y: q.y + dy }));
+  setPaths(it.id, moved.paths);
 }
 
 /** Smooth: give selected nodes (or all) smooth handles; symmetric: of the same length. Corner: remove their handles. */
