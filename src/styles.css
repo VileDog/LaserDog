@@ -774,11 +774,13 @@ input[type="color"] { width: 32px; height: 28px; padding: 1px; }
 .font-current .caret { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-family: ui-sans-serif, system-ui; font-size: 10px; color: var(--muted); }
 .font-pop { position: absolute; z-index: 40; top: calc(100% + 4px); left: 0; right: 0; min-width: 240px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 30px var(--shadow); padding: 6px; display: flex; flex-direction: column; gap: 6px; }
 .font-pop input { width: 100%; box-sizing: border-box; }
-.font-list { max-height: 300px; overflow: auto; }
-.font-row { padding: 4px 8px; border-radius: 5px; font-size: 16px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.font-list { max-height: 300px; overflow: auto; overflow-anchor: none; }
+/* FontPicker supplies the full scroll height and the absolute top of each visible row. */
+.font-row, .font-sep { position: absolute; left: 0; right: 0; }
+.font-row { padding: 0 8px; border-radius: 5px; font-size: 16px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .font-row:hover, .font-row.hi { background: var(--panel-2); }
 .font-row.on { color: var(--accent); }
-.font-sep { height: 1px; background: var(--line); margin: 4px 0; }
+.font-sep { height: 1px; background: var(--line); pointer-events: none; }
 
 /* ---- Layer show / lock */
 .layer-flag { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 2px 3px; min-width: 20px; opacity: 0.55; }
