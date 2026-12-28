@@ -11,6 +11,18 @@ export function turnPoint(p: Pt, angle: number): Pt {
   return { x: c * p.x - s * p.y, y: s * p.x + c * p.y };
 }
 
+/** Unwrap the pointer continuously across ±180°. Otherwise a step that
+ *  doesn't divide 360 would jump to a different sequence at the seam. */
+export function continuousTurn(start: number, current: number, previous: number) {
+  const deg = (current - start) * 180 / Math.PI;
+  return deg + 360 * Math.round((previous - deg) / 360);
+}
+
+export function snapTurn(degrees: number, step: number) {
+  const steps = Math.round(Math.abs(degrees) / step);
+  return Math.sign(degrees) * Math.round(steps * step * 1000) / 1000;
+}
+
 export function selectionFrame(items: Item[]): SelectionFrame | null {
   if (!items.length) return null;
   // A mixed selection needs a stable reference too. Document order doesn't

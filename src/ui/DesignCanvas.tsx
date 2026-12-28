@@ -6,7 +6,7 @@ import { fmtLen, fmtLenU, fmtSizeU, rulerSteps, snapPitch, type Units } from "..
 import { isMac, LB_ALT_ARROWS, accelFromEvent, commandForKey } from "../lib/shortcuts";
 import { upY } from "../lib/coords";
 import { rotaryArea, workArea } from "../lib/workArea";
-import { frameControls, frameHit, handleSize, insideFrame, MOVE_CENTER, scaleInFrame, selectionFrame, TURN, turnFrame, turnPoint, type SelectionFrame } from "../lib/selectionFrame";
+import { continuousTurn, snapTurn, frameControls, frameHit, handleSize, insideFrame, MOVE_CENTER, scaleInFrame, selectionFrame, TURN, turnFrame, turnPoint, type SelectionFrame } from "../lib/selectionFrame";
 import { anchorOf, DEFAULT_ANCHOR, loadSizeLock, resizeBy } from "../lib/anchor";
 import { getPrefs, usePrefs, useGridPreview } from "../lib/prefs";
 
@@ -63,7 +63,7 @@ type Drag =
   | { kind: "scale"; handle: number; start: Pt; moved: boolean; before: Doc; frame: SelectionFrame; ids: string[]; anchor: [number, number] }
   | { kind: "marquee"; start: Pt; cur: Pt; add: boolean }
   | { kind: "create"; start: Pt; cur: Pt; square: boolean }
-  | { kind: "rotate"; frame: SelectionFrame; center: Pt; a0: number; before: Doc; ids: string[]; deg: number }
+  | { kind: "rotate"; frame: SelectionFrame; center: Pt; a0: number; rawDeg: number; before: Doc; ids: string[]; deg: number }
   | { kind: "nodeMove"; start: Pt; before: Doc; id: string; keys: string[]; moved: boolean; anchor: Pt }
   | { kind: "bend"; start: Pt; before: Doc; id: string; pi: number; seg: number; t: number; moved: boolean }
   | { kind: "pen"; idx: number }
@@ -918,7 +918,7 @@ export function DesignCanvas() {
       const c = toPx(drag.current.center);
       ctx.fillStyle = "#ff4fd8";
       ctx.font = "11px ui-monospace, Menlo, monospace";
-      ctx.fillText(`${drag.current.deg.toFixed(1)}°`, c.x + 10, c.y - 10);
+      ctx.fillText(`${Number(drag.current.deg.toFixed(3))}°`, c.x + 10, c.y - 10);
     }
 
     // in-progress drags
@@ -1518,7 +1518,7 @@ export function DesignCanvas() {
     }
     if (h === TURN && selectionBox) {
       const center = selectionBox.center;
-      drag.current = { kind: "rotate", frame: selectionBox, center, a0: Math.atan2(p.y - center.y, p.x - center.x), before: doc, ids: sel, deg: 0 };
+      drag.current = { kind: "rotate", frame: selectionBox, center, rawDeg: 0, a0: Math.atan2(p.y - center.y, p.x - center.x), before: doc, ids: sel, deg: 0 };
       return;
     }
     if (h >= 0 && selectionBox) {
@@ -1676,8 +1676,8 @@ export function DesignCanvas() {
       d.cur = p;
       force((n) => n + 1);
     } else if (d.kind === "rotate") {
-      let deg = ((Math.atan2(p.y - d.center.y, p.x - d.center.x) - d.a0) * 180) / Math.PI;
-      if (e.shiftKey) deg = Math.round(deg / 15) * 15;
+      d.rawDeg = continuousTurn(d.a0, Math.atan2(p.y - d.center.y, p.x - d.center.x), d.rawDeg);
+      const deg = e.shiftKey ? snapTurn(d.rawDeg, getPrefs().rotationStep) : d.rawDeg;
       d.deg = deg;
       if (deg === 0) { preview(d.before); return; }
       const ids = new Set(d.ids);
@@ -2025,7 +2025,7 @@ export function DesignCanvas() {
         {!groupHint && inGroup && tool === "select" && !showingCenter && !showingTurn && !onCorner && <span> · {t("editing a group · Esc to leave")}</span>}
         {tool === "select" && !showingCenter && !showingTurn && !onCorner && editsPath && <span> · {t("editing a text's path, which isn't engraved · double-click for its nodes · Esc to finish")}</span>}
         {showingCenter && <span> · {t("Drag to align the center · Alt disables snapping")}</span>}
-        {showingTurn && <span> · {t("Drag to rotate around the center · Shift = 15° steps")}</span>}
+        {showingTurn && <span> · {t("Drag to rotate around the center · Shift = {step}° steps", { step: getPrefs().rotationStep })}</span>}
         {onCorner && <span> · {t("drag inward to round this corner · Alt = fine")}</span>}
         {tool === "freehand" && <span> · {t("press and draw · let go to finish · end on the ring to join or close")}</span>}
         {tool === "pen" && <span> · {t("click = corner · click-drag = smooth curve · click the first node to close · Esc, Enter or double-click to finish")}</span>}

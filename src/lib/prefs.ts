@@ -67,6 +67,8 @@ export interface Prefs {
   snapObjectsDefault: boolean;
   /** grid snap step in mm; 0 = automatic (1 mm, or 1/16 in) */
   snapStep: number;
+  /** Degrees per increment while holding Shift on a rotation grip. */
+  rotationStep: number;
   // text
   textFont: string;
   textSize: number;
@@ -124,6 +126,7 @@ export const DEFAULT_PREFS: Prefs = {
   snapGridDefault: true,
   snapObjectsDefault: true,
   snapStep: 0,
+  rotationStep: 15,
   textFont: "Helvetica",
   textSize: 12,
   textBold: true,
@@ -173,6 +176,9 @@ export function sanitizePrefs(raw: unknown): Prefs {
   if (!["thin", "regular", "bold"].includes(p.iconWeight)) p.iconWeight = "regular";
   p.autosaveMinutes = Math.max(0, Math.min(60, p.autosaveMinutes));
   p.snapStep = Math.max(0, Math.min(100, p.snapStep));
+  p.rotationStep = Number.isFinite(p.rotationStep)
+    ? Math.round(Math.max(0.1, Math.min(180, p.rotationStep)) * 1000) / 1000
+    : DEFAULT_PREFS.rotationStep;
   p.textSize = Math.max(0.5, Math.min(500, p.textSize));
   {
     const m = p.textMore && typeof p.textMore === "object" && !Array.isArray(p.textMore) ? p.textMore : {};

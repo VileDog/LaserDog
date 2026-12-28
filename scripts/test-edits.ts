@@ -353,6 +353,16 @@ function check(ok: unknown, what: string) {
   // center from the center of the axis-aligned bounds after a turn.
   {
     const F = await import("../src/lib/selectionFrame");
+    const step = (rotationStep: unknown) => sanitizePrefs({ rotationStep }).rotationStep;
+    check(sanitizePrefs({}).rotationStep === 15 && step("45") === 15 && step(NaN) === 15, "missing or corrupt rotation step defaults to 15 degrees");
+    check(step(0) === 0.1 && step(300) === 180, "bound rotation increments to usable angles");
+    const settings = sanitizePrefs(JSON.parse(JSON.stringify(sanitizePrefs({ rotationStep: 7.5, snapStep: 0.25 }))));
+    check(settings.rotationStep === 7.5 && settings.snapStep === 0.25, "degree and grid steps are saved separately");
+    check(F.snapTurn(12, 15) === 15 && F.snapTurn(12, 5) === 10 && F.snapTurn(-12, 7.5) === -15, "Shift follows the selected rotation step in either direction");
+    check(F.snapTurn(0.31, 0.1) === 0.3, "decimal steps do not accumulate floating point tails");
+    const rad = Math.PI / 180;
+    check(F.snapTurn(F.continuousTurn(179 * rad, -177 * rad, 0), 7) === 7 &&
+      F.snapTurn(F.continuousTurn(-179 * rad, 177 * rad, 0), 7) === -7, "steps that do not divide 360 cross the angle seam in either direction");
     const geom = await import("../src/lib/geom");
     const { resizeBy } = await import("../src/lib/anchor");
     const triangle = { ...sq("asym", 10), anchor: [0, 1],
