@@ -188,9 +188,10 @@ export function PreferencesDialog() {
                     <Toggle label={t("Snap to the grid")} value={p.snapGridDefault} onChange={(snapGridDefault) => up({ snapGridDefault })} />
                     <Num label={t("Grid snap step (0 = automatic)")} unit="mm" value={p.snapStep} min={0} max={100} step={0.5} onChange={(snapStep) => up({ snapStep })} hint={t("Automatic: 1 mm, or 1/16 in when working in inches")} />
                     <Toggle label={t("Snap to objects (edges, centers, end points and midpoints)")} value={p.snapObjectsDefault} onChange={(snapObjectsDefault) => up({ snapObjectsDefault })} />
+                    <div className="muted-text">{t("Hold Alt while dragging to skip snapping for that move.")}</div>
+                    <hr />
                     <Num label={t("Rotation step (Shift)")} unit="°" value={p.rotationStep} min={0.1} max={180} step={1}
                       onChange={(rotationStep) => up({ rotationStep })} />
-                    <div className="muted-text">{t("Hold Alt while dragging to skip snapping for that move.")}</div>
                   </section>
                 </div>
                 <div className="prefs-col">
