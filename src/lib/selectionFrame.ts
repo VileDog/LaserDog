@@ -2,8 +2,8 @@ import { anchorPoint } from "./anchor";
 import { addPt, emptyBox, frameAngle, imageCorners, rotateAbout, scaleAbout, unionBox } from "./geom";
 import type { BBox, Item, Pt } from "./types";
 
-/** The box is in the selection's axes, in mm. Its center and pivot are in bed coordinates. */
-export type SelectionFrame = { box: BBox; angle: number; center: Pt; pivot: Pt };
+/** The box is in the selection's axes, in mm. Its center and resize anchor are in bed coordinates. */
+export type SelectionFrame = { box: BBox; angle: number; center: Pt; resizeAnchor: Pt };
 
 export function turnPoint(p: Pt, angle: number): Pt {
   if (!angle) return p;
@@ -28,19 +28,19 @@ export function selectionFrame(items: Item[]): SelectionFrame | null {
     if (box.minX > box.maxX) return null;
   }
   const center = turnPoint({ x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 }, angle);
-  return { angle, box, center, pivot: turnPoint(anchorPoint(items, box), angle) };
+  return { angle, box, center, resizeAnchor: turnPoint(anchorPoint(items, box), angle) };
 }
 
 /** While turning, carry the initial frame with the pointer. No refit on mousemove. */
 export function turnFrame(frame: SelectionFrame, deg: number): SelectionFrame {
-  const { center, pivot } = frame;
-  const delta = turnPoint({ x: center.x - pivot.x, y: center.y - pivot.y }, deg);
+  const { center, resizeAnchor, box } = frame;
+  const offset = turnPoint({ x: resizeAnchor.x - center.x, y: resizeAnchor.y - center.y }, deg);
   const angle = frame.angle + deg;
-  const a = turnPoint(pivot, -frame.angle), b = turnPoint(pivot, -angle);
-  const { minX, minY, maxX, maxY } = frame.box;
+  const a = turnPoint(center, -frame.angle), b = turnPoint(center, -angle);
+  const dx = b.x - a.x, dy = b.y - a.y;
   return {
-    angle, pivot, center: { x: pivot.x + delta.x, y: pivot.y + delta.y },
-    box: { minX: minX + b.x - a.x, maxX: maxX + b.x - a.x, minY: minY + b.y - a.y, maxY: maxY + b.y - a.y },
+    angle, center, resizeAnchor: { x: center.x + offset.x, y: center.y + offset.y },
+    box: { minX: box.minX + dx, maxX: box.maxX + dx, minY: box.minY + dy, maxY: box.maxY + dy },
   };
 }
 

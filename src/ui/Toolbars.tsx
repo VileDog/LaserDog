@@ -397,7 +397,7 @@ function PropsBar() {
   const none = !b;
   const w = b ? b.maxX - b.minX : 0, h = b ? b.maxY - b.minY : 0;
   // the anchor is what X / Y report, and what stays put when resizing
-  const ax = frame?.pivot.x ?? 0, ay = frame?.pivot.y ?? 0;
+  const ax = frame?.resizeAnchor.x ?? 0, ay = frame?.resizeAnchor.y ?? 0;
   const ids = sel;
   const scale = (sx: number, sy: number) => {
     if (!frame || !b) return;
@@ -426,7 +426,7 @@ function PropsBar() {
           )),
         )}
       </div>
-      <label className="field tb-rotate" title={t("Rotate the selection about its anchor point (the 3 × 3 grid) — positive turns counterclockwise. Press Enter")}>
+      <label className="field tb-rotate" title={t("Rotate the selection about its center — positive turns counterclockwise. Press Enter")}>
         <span className="field-label">{t("Rotate")}</span>
         <span className="field-input">
           <input

@@ -133,7 +133,7 @@ export function rotateSelection(deg: number) {
   const items = selectedItems();
   const frame = selectionFrame(items);
   if (!frame) return;
-  const c = frame.pivot;
+  const c = frame.center;
   updateItems(items.map((i) => i.id), (it) => rotateAbout(it, c.x, c.y, deg));
 }
 

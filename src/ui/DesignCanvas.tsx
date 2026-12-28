@@ -1517,7 +1517,7 @@ export function DesignCanvas() {
       return;
     }
     if (h === TURN && selectionBox) {
-      const center = selectionBox.pivot;
+      const center = selectionBox.center;
       drag.current = { kind: "rotate", frame: selectionBox, center, a0: Math.atan2(p.y - center.y, p.x - center.x), before: doc, ids: sel, deg: 0 };
       return;
     }
@@ -2025,7 +2025,7 @@ export function DesignCanvas() {
         {!groupHint && inGroup && tool === "select" && !showingCenter && !showingTurn && !onCorner && <span> · {t("editing a group · Esc to leave")}</span>}
         {tool === "select" && !showingCenter && !showingTurn && !onCorner && editsPath && <span> · {t("editing a text's path, which isn't engraved · double-click for its nodes · Esc to finish")}</span>}
         {showingCenter && <span> · {t("Drag to align the center · Alt disables snapping")}</span>}
-        {showingTurn && <span> · {t("Drag to rotate around the selected anchor · Shift = 15° steps")}</span>}
+        {showingTurn && <span> · {t("Drag to rotate around the center · Shift = 15° steps")}</span>}
         {onCorner && <span> · {t("drag inward to round this corner · Alt = fine")}</span>}
         {tool === "freehand" && <span> · {t("press and draw · let go to finish · end on the ring to join or close")}</span>}
         {tool === "pen" && <span> · {t("click = corner · click-drag = smooth curve · click the first node to close · Esc, Enter or double-click to finish")}</span>}
@@ -2071,7 +2071,7 @@ function drawFrame(ctx: CanvasRenderingContext2D, frame: SelectionFrame, center:
       ctx.fillRect(x, y, handleSize, handleSize);
       ctx.strokeRect(x + 0.5, y + 0.5, handleSize - 1, handleSize - 1);
     }
-    // Four curved arrows outside the scale squares. Screen size stays
+    // Four double-ended curved arrows outside the scale squares. Screen size stays
     // constant at every zoom; a panel-colored outline separates dark art.
     ctx.lineJoin = ctx.lineCap = "round";
     for (const p of rotate) {
@@ -2079,6 +2079,7 @@ function drawFrame(ctx: CanvasRenderingContext2D, frame: SelectionFrame, center:
       ctx.translate(p.x, p.y);
       ctx.rotate(Math.atan2(Math.sign(p.y), Math.sign(p.x)) + Math.PI * 0.75);
       ctx.beginPath();
+      ctx.moveTo(-10, 1); ctx.lineTo(-7, 5); ctx.lineTo(-4, 1);
       ctx.moveTo(-7, 5);
       ctx.quadraticCurveTo(-7, -7, 5, -7);
       ctx.moveTo(1, -10); ctx.lineTo(5, -7); ctx.lineTo(1, -4);

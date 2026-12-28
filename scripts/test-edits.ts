@@ -349,8 +349,8 @@ function check(ok: unknown, what: string) {
     check(shrink.sx === shrink.sy && shrink.ox === 40 && shrink.oy === 20, "the top-left corner with Shift scales evenly about the far corner");
   }
 
-  // Selection axes: rotate a deliberately asymmetric outline about the lower
-  // left. Its axis-aligned bounds have a different center after rotation.
+  // A deliberately asymmetric outline distinguishes the oriented frame's
+  // center from the center of the axis-aligned bounds after a turn.
   {
     const F = await import("../src/lib/selectionFrame");
     const geom = await import("../src/lib/geom");
@@ -359,7 +359,7 @@ function check(ok: unknown, what: string) {
       paths: [{ closed: true, pts: [{ x: 10, y: 20 }, { x: 50, y: 20 }, { x: 10, y: 40 }] }] };
     const close = (x: number, y: number) => Math.abs(x - y) < 1e-8;
     const original = F.selectionFrame([triangle])!;
-    const pivot = original.pivot;
+    const pivot = original.center;
     const { snapDragAxis } = await import("../src/lib/snap");
     const area = [0, 100, 200].map(at => ({ at, what: "area" as const }));
     const point = { x: 21, y: 8 };
@@ -374,7 +374,11 @@ function check(ok: unknown, what: string) {
     const live = F.turnFrame(original, 37), after = F.selectionFrame([rotated])!;
     const { box, center } = after;
     check(close(box.maxX - box.minX, 40) && close(box.maxY - box.minY, 20), "rotation keeps both selection dimensions");
-    check(close(pivot.x, 10) && close(pivot.y, 40) && close(after.pivot.x, 10) && close(after.pivot.y, 40), "rotation keeps the chosen corner fixed");
+    check(close(center.x, 30) && close(center.y, 30), "the selection center stays fixed during rotation");
+    const corner = F.turnPoint({ x: -20, y: 10 }, 37);
+    check(close(after.resizeAnchor.x, 30 + corner.x) && close(after.resizeAnchor.y, 30 + corner.y) &&
+      close(live.resizeAnchor.x, after.resizeAnchor.x) && close(live.resizeAnchor.y, after.resizeAnchor.y),
+      "the resize anchor follows the turning corner in the preview and after release");
     check(close(live.center.x, center.x) && close(live.center.y, center.y) && close(live.angle, after.angle), "frame stays in place after releasing the grip");
     check(F.insideFrame(after, center) && !F.insideFrame(after, { x: center.x, y: center.y + 19 }), "empty-space drag uses the turned frame");
     const moved = F.selectionFrame([geom.translate(rotated, -center.x, -center.y)])!;
@@ -382,7 +386,7 @@ function check(ok: unknown, what: string) {
     const stretch = F.scaleInFrame(rotated, after.angle, box.minX, box.maxY, 2, 1);
     const stretched = F.selectionFrame([stretch])!;
     check(close(stretched.box.maxX - stretched.box.minX, 80) && close(stretched.box.maxY - stretched.box.minY, 20) &&
-      close(stretched.pivot.x, 10) && close(stretched.pivot.y, 40), "stretch along the rotated edge about a fixed anchor");
+      close(stretched.resizeAnchor.x, after.resizeAnchor.x) && close(stretched.resizeAnchor.y, after.resizeAnchor.y), "stretch along the rotated edge about a fixed anchor");
     const grab = { x: 54, y: 30 };
     check(resizeBy({ minX: 10, minY: 20, maxX: 50, maxY: 40 }, 3, [0,1], grab, false, grab).sx === 1,
       "starting the drag off the outline produces no size jump");
@@ -395,8 +399,21 @@ function check(ok: unknown, what: string) {
     }
     const group = [triangle, sq("second", 70)];
     const combined = F.selectionFrame(group)!;
-    const turned = F.selectionFrame(group.map(it => geom.rotateAbout(it, combined.pivot.x, combined.pivot.y, -40)))!;
+    const turned = F.selectionFrame(group.map(it => geom.rotateAbout(it, combined.center.x, combined.center.y, -40)))!;
     check(close(turned.box.maxX - turned.box.minX, 65) && close(turned.box.maxY - turned.box.minY, 40), "group rotates in one fixed frame");
+    for (const x of [0, 0.5, 1]) for (const y of [0, 0.5, 1]) {
+      const part = { ...triangle, anchor: [x, y] };
+      reset([part], [part.id]);
+      for (const degrees of [90, -37, -53]) {
+        A.rotateSelection(degrees);
+        const f = F.selectionFrame(S.selectedItems())!;
+        check(close(f.center.x, 30) && close(f.center.y, 30), "rotation ignores the resize grid " + [x, y, degrees]);
+      }
+    }
+    reset(group, group.map(it => it.id));
+    A.rotateSelection(-45);
+    const groupTurn = F.selectionFrame(S.selectedItems())!;
+    check(close(groupTurn.center.x, combined.center.x) && close(groupTurn.center.y, combined.center.y), "the group turns around its shared center");
     check(F.selectionFrame([triangle])!.angle === 0 && !JSON.stringify(rotated).includes("frameAngle"), "frame axes are transient and undo keeps the previous orientation");
   }
 
