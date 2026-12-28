@@ -349,6 +349,57 @@ function check(ok: unknown, what: string) {
     check(shrink.sx === shrink.sy && shrink.ox === 40 && shrink.oy === 20, "the top-left corner with Shift scales evenly about the far corner");
   }
 
+  // Selection axes: rotate a deliberately asymmetric outline about the lower
+  // left. Its axis-aligned bounds have a different center after rotation.
+  {
+    const F = await import("../src/lib/selectionFrame");
+    const geom = await import("../src/lib/geom");
+    const { resizeBy } = await import("../src/lib/anchor");
+    const triangle = { ...sq("asym", 10), anchor: [0, 1],
+      paths: [{ closed: true, pts: [{ x: 10, y: 20 }, { x: 50, y: 20 }, { x: 10, y: 40 }] }] };
+    const close = (x: number, y: number) => Math.abs(x - y) < 1e-8;
+    const original = F.selectionFrame([triangle])!;
+    const pivot = original.pivot;
+    const { snapDragAxis } = await import("../src/lib/snap");
+    const area = [0, 100, 200].map(at => ({ at, what: "area" as const }));
+    const point = { x: 21, y: 8 };
+    check(snapDragAxis(point, "x", -20.8, area, 1, null).delta === -21, "the center grip aligns to the zero axis");
+    check(snapDragAxis(point, "y", 91.8, area, 1, null).delta === 92, "the center grip aligns to half the work area");
+    const guide = [{ at: 29, what: "guide" as const }];
+    check(!snapDragAxis(point, "x", 0, guide, 1, null).line &&
+      snapDragAxis({ minX: 13, minY: 3, maxX: 29, maxY: 13 }, "x", 0, guide, 1, null).line?.at === 29,
+      "the center grip ignores edges, ordinary movement still uses them");
+    check(snapDragAxis(point, "x", 3.6, [], 1, Math.round).delta === 4, "snap the grip itself to the grid");
+    const rotated = geom.rotateAbout(triangle, pivot.x, pivot.y, 37);
+    const live = F.turnFrame(original, 37), after = F.selectionFrame([rotated])!;
+    const { box, center } = after;
+    check(close(box.maxX - box.minX, 40) && close(box.maxY - box.minY, 20), "rotation keeps both selection dimensions");
+    check(close(pivot.x, 10) && close(pivot.y, 40) && close(after.pivot.x, 10) && close(after.pivot.y, 40), "rotation keeps the chosen corner fixed");
+    check(close(live.center.x, center.x) && close(live.center.y, center.y) && close(live.angle, after.angle), "frame stays in place after releasing the grip");
+    check(F.insideFrame(after, center) && !F.insideFrame(after, { x: center.x, y: center.y + 19 }), "empty-space drag uses the turned frame");
+    const moved = F.selectionFrame([geom.translate(rotated, -center.x, -center.y)])!;
+    check(close(moved.center.x, 0) && close(moved.center.y, 0) && close(moved.angle, 37), "place the frame center at the origin without resetting its angle");
+    const stretch = F.scaleInFrame(rotated, after.angle, box.minX, box.maxY, 2, 1);
+    const stretched = F.selectionFrame([stretch])!;
+    check(close(stretched.box.maxX - stretched.box.minX, 80) && close(stretched.box.maxY - stretched.box.minY, 20) &&
+      close(stretched.pivot.x, 10) && close(stretched.pivot.y, 40), "stretch along the rotated edge about a fixed anchor");
+    const grab = { x: 54, y: 30 };
+    check(resizeBy({ minX: 10, minY: 20, maxX: 50, maxY: 40 }, 3, [0,1], grab, false, grab).sx === 1,
+      "starting the drag off the outline produces no size jump");
+    for (const zoom of [0.01, 2, 12]) {
+      const controls = F.frameControls(after, zoom);
+      const hit = (q: { x: number; y: number }) => F.frameHit(after, zoom, F.turnPoint(q, after.angle));
+      check(controls.resize.every((p, i) => hit(p) === i), "eight rotated scale grips work at zoom " + zoom);
+      check(controls.rotate.length === 4 && controls.rotate.every(p => hit(p) === F.TURN), "four outer rotation grips at zoom " + zoom);
+      check(hit({x:0, y:0}) === F.MOVE_CENTER, "center move grip at zoom " + zoom);
+    }
+    const group = [triangle, sq("second", 70)];
+    const combined = F.selectionFrame(group)!;
+    const turned = F.selectionFrame(group.map(it => geom.rotateAbout(it, combined.pivot.x, combined.pivot.y, -40)))!;
+    check(close(turned.box.maxX - turned.box.minX, 65) && close(turned.box.maxY - turned.box.minY, 40), "group rotates in one fixed frame");
+    check(F.selectionFrame([triangle])!.angle === 0 && !JSON.stringify(rotated).includes("frameAngle"), "frame axes are transient and undo keeps the previous orientation");
+  }
+
   // tangent circles: every answer touches all three; three equal separate circles have all 8
   {
     const { tangentCircles, touches, circleOf } = await import("../src/lib/tangent");

@@ -9,7 +9,8 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
 import { Menu } from "@tauri-apps/api/menu";
 import { addPage, getState, nextPageNames, removePage, type Page, renamePage, selectedItems, setState, switchPage, updateItems, useStore, type View } from "../lib/store";
 import { ask } from "@tauri-apps/plugin-dialog";
-import { scaleAbout, translate, unionBox } from "../lib/geom";
+import { translate } from "../lib/geom";
+import { scaleInFrame, selectionFrame } from "../lib/selectionFrame";
 import {
   booleanSelection, clearBooleanPreview, previewBoolean, breakApart, cleanUp, combineSelection, handleMenu, maskImage, maskPair, moveLaserToSelection,
   moveSelectionTo, moveSelectionToLaser, putTextOnPath, rotateSelection, smoothSelection, textAndGuide,
@@ -387,18 +388,22 @@ function PropsBar() {
   const items = selectedItems();
   // the selection's own anchor; when its items differ, none is lit and X / Y use the default
   const shared = items.length ? anchorOf(items) : DEFAULT_ANCHOR;
-  const anchor = shared ?? DEFAULT_ANCHOR;
   /** Give the selected items this anchor (one undo step). New ones keep the default. */
   const setAnchor = (a: Anchor) => {
     if (sel.length) updateItems(sel, (it) => ({ ...it, anchor: a }));
   };
-  const b = unionBox(items);
+  const frame = selectionFrame(items);
+  const b = frame?.box;
   const none = !b;
   const w = b ? b.maxX - b.minX : 0, h = b ? b.maxY - b.minY : 0;
   // the anchor is what X / Y report, and what stays put when resizing
-  const ax = b ? b.minX + w * anchor[0] : 0, ay = b ? b.minY + h * anchor[1] : 0;
+  const ax = frame?.pivot.x ?? 0, ay = frame?.pivot.y ?? 0;
   const ids = sel;
-  const scale = (sx: number, sy: number) => updateItems(ids, (it) => scaleAbout(it, ax, ay, sx, sy));
+  const scale = (sx: number, sy: number) => {
+    if (!frame || !b) return;
+    const a = shared ?? DEFAULT_ANCHOR;
+    updateItems(ids, it => scaleInFrame(it, frame.angle, b.minX + w * a[0], b.minY + h * a[1], sx, sy));
+  };
   const setW = (nw: number) => { const s = nw / (w || 1); scale(s, lock ? s : 1); };
   const setH = (nh: number) => { const s = nh / (h || 1); scale(lock ? s : 1, s); };
   return (

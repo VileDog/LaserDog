@@ -49,15 +49,17 @@ export function anchorPoint(items: Item[], b: { minX: number; minY: number; maxX
  * the proportions: from a corner the larger change wins; from a side the other way scales
  * by as much, about its middle (or the anchor's line, if that's the center or the far side).
  */
-export function resizeBy(b: { minX: number; minY: number; maxX: number; maxY: number }, h: number, anchor: [number, number], p: { x: number; y: number }, keep: boolean) {
+export function resizeBy(b: { minX: number; minY: number; maxX: number; maxY: number }, h: number, anchor: [number, number], p: { x: number; y: number }, keep: boolean, start?: { x: number; y: number }) {
   const left = [0, 6, 7].includes(h), right = [2, 3, 4].includes(h);
   const top = [0, 1, 2].includes(h), bottom = [4, 5, 6].includes(h);
   const ax = fixedAlong(b.minX, b.maxX, anchor[0], left ? "lo" : "hi");
   const ay = fixedAlong(b.minY, b.maxY, anchor[1], top ? "lo" : "hi");
   const hx = left ? b.minX : b.maxX, hy = top ? b.minY : b.maxY; // the dragged edges
   const rx = hx - ax || 1, ry = hy - ay || 1;
-  let sx = left || right ? (p.x - ax) / rx : 1;
-  let sy = top || bottom ? (p.y - ay) / ry : 1;
+  // Handles sit outside the outline. Measure the drag delta from the
+  // actual press so a grab near the edge of a handle doesn't jump in size.
+  let sx = left || right ? 1 + (p.x - (start?.x ?? hx)) / rx : 1;
+  let sy = top || bottom ? 1 + (p.y - (start?.y ?? hy)) / ry : 1;
   let ox = ax, oy = ay;
   if (keep) {
     if (h % 2 === 0) { const k = Math.max(sx, sy); sx = k; sy = k; }

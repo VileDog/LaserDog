@@ -53,6 +53,22 @@ export function itemBox(it: Item): BBox {
 }
 const boxes = new WeakMap<Path[], BBox>();
 
+// Editor-only axes for a rotated outline. A geometry edit creates a fresh
+// path list, while undo/redo brings back the old list and its orientation.
+// Neither the project file nor the machine's axis-aligned bounds need an angle.
+const frameAngles = new WeakMap<Path[], number>();
+export function frameAngle(it: Item): number {
+  if (it.kind === "image") return it.rotation ?? 0;
+  return frameAngles.get(it.paths) ?? (it.text && !it.text.onPath ? it.text.rotation ?? 0 : 0);
+}
+
+function carryFrame(it: Item, result: Item, turn = 0) {
+  if (result.kind === "vector") {
+    const angle = (frameAngle(it) + turn) % 360;
+    if (angle) frameAngles.set(result.paths, angle);
+  }
+}
+
 export function unionBox(items: Item[]): BBox | null {
   if (!items.length) return null;
   const b = emptyBox();
@@ -113,6 +129,7 @@ export function mapItem(it: Item, f: (p: Pt) => Pt): Item {
 
 export function translate(it: Item, dx: number, dy: number): Item {
   const out = mapItem(it, (p) => ({ x: p.x + dx, y: p.y + dy }));
+  carryFrame(it, out);
   const b = it.kind === "vector" ? boxes.get(it.paths) : undefined;
   if (b && out.kind === "vector") boxes.set(out.paths, { minX: b.minX + dx, minY: b.minY + dy, maxX: b.maxX + dx, maxY: b.maxY + dy });
   if (it.kind === "vector" && it.shape && out.kind === "vector") out.shape = { ...it.shape, x: it.shape.x + dx, y: it.shape.y + dy };
@@ -135,6 +152,7 @@ export function scaleAbout(it: Item, ox: number, oy: number, sx: number, sy: num
     return { ...it, shape, paths: shapePaths(shape) };
   }
   const m = mapItem(it, (p) => ({ x: ox + (p.x - ox) * sx, y: oy + (p.y - oy) * sy }));
+  if (sx === sy && sx > 0) carryFrame(it, m);
   // text keeps its size setting in step with its letters, so typing in it later doesn't shrink it back
   // (the height sets the size; a sideways-only stretch isn't kept when it's re-drawn)
   if (m.kind === "vector" && m.text && !m.text.onPath && sx > 0 && sy > 0) {
@@ -191,6 +209,7 @@ export function rotateAbout(it: Item, ox: number, oy: number, deg: number): Item
   const c = Math.cos(r);
   const s = Math.sin(r);
   const m = mapItem(it, (p) => ({ x: ox + (p.x - ox) * c - (p.y - oy) * s, y: oy + (p.x - ox) * s + (p.y - oy) * c }));
+  carryFrame(it, m, deg);
   // text remembers how far it's turned, so re-drawing it after typing keeps it turned
   if (m.kind === "vector" && m.text && !m.text.onPath) {
     let a = (((m.text.rotation ?? 0) + deg) % 360 + 540) % 360 - 180;

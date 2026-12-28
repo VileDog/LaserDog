@@ -6,7 +6,8 @@ import { fmtLen, fmtLenU, fmtSizeU, rulerSteps, snapPitch, type Units } from "..
 import { isMac, LB_ALT_ARROWS, accelFromEvent, commandForKey } from "../lib/shortcuts";
 import { upY } from "../lib/coords";
 import { rotaryArea, workArea } from "../lib/workArea";
-import { anchorOf, anchorPoint, DEFAULT_ANCHOR, loadSizeLock, resizeBy } from "../lib/anchor";
+import { frameControls, frameHit, handleSize, insideFrame, MOVE_CENTER, scaleInFrame, selectionFrame, TURN, turnFrame, turnPoint, type SelectionFrame } from "../lib/selectionFrame";
+import { anchorOf, DEFAULT_ANCHOR, loadSizeLock, resizeBy } from "../lib/anchor";
 import { getPrefs, usePrefs, useGridPreview } from "../lib/prefs";
 
 /** Does a selection box from `a` to `b` pick what it touches (else what's wholly inside)? Preferences ▸ Workspace. */
@@ -14,7 +15,7 @@ const boxTouches = (a: Pt, b: Pt) => { const m = getPrefs().boxSelect; return m 
 
 const mac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
 import { useThemeSeq } from "../lib/themes";
-import { nearestEdge, closesAt, nearestLine, nearestSpot, snapPoint, spotsOf, type SnapLines, type Snapped } from "../lib/snap";
+import { nearestEdge, closesAt, snapDragAxis, nearestSpot, snapPoint, spotsOf, type SnapLines, type Snapped } from "../lib/snap";
 import { showCanvasMenu, showGuideMenu, showNodeMenu } from "./contextMenu";
 import { guideNear, guidesOf, placeGuide, rulerAt } from "../lib/guides";
 import { TextInPlace } from "./TextInPlace";
@@ -38,7 +39,7 @@ import { placeOf, useDock } from "../lib/dock";
 import { marksOf, runFor } from "../lib/printCut";
 import { wheelAction } from "../lib/wheel";
 import { shownPaths, withoutShownPaths } from "../lib/pathText";
-import { closestOnSeg, distSeg, hitDist, imageCorners, itemBox, touchesBox, pathSpec, rotateAbout, scaleAbout, shapePath, shapePaths, translate, unionBox } from "../lib/geom";
+import { frameAngle, closestOnSeg, distSeg, hitDist, imageCorners, itemBox, touchesBox, pathSpec, rotateAbout, shapePath, shapePaths, translate, unionBox } from "../lib/geom";
 import { addTangentCircle, canMeasureHeight, markClicked, measureMaterial, stopTangentCircles, tangentAt } from "../lib/actions";
 import { drawnPath, drawnTogether, fillsTogether, movedFrom, type Drawn } from "../lib/drawPath";
 import { imageLook, pruneLooks, seeThrough } from "../lib/imageLook";
@@ -58,11 +59,11 @@ import type { BBox, CurveNode, Doc, Item, Layer, Machine, Path, Pt, ShapeSpec, S
 type Drag =
   | { kind: "pan"; sx: number; sy: number; ox: number; oy: number }
   /** `pick`: what a click, not a drag, selects: the object clicked out of several selected */
-  | { kind: "move"; start: Pt; before: Doc; ids: string[]; moved: boolean; pick?: string[] }
-  | { kind: "scale"; handle: number; start: Pt; before: Doc; box: { minX: number; minY: number; maxX: number; maxY: number }; ids: string[]; anchor: [number, number] }
+  | { kind: "move"; start: Pt; before: Doc; ids: string[]; moved: boolean; center?: Pt; pick?: string[] }
+  | { kind: "scale"; handle: number; start: Pt; moved: boolean; before: Doc; frame: SelectionFrame; ids: string[]; anchor: [number, number] }
   | { kind: "marquee"; start: Pt; cur: Pt; add: boolean }
   | { kind: "create"; start: Pt; cur: Pt; square: boolean }
-  | { kind: "rotate"; center: Pt; a0: number; before: Doc; ids: string[]; deg: number }
+  | { kind: "rotate"; frame: SelectionFrame; center: Pt; a0: number; before: Doc; ids: string[]; deg: number }
   | { kind: "nodeMove"; start: Pt; before: Doc; id: string; keys: string[]; moved: boolean; anchor: Pt }
   | { kind: "bend"; start: Pt; before: Doc; id: string; pi: number; seg: number; t: number; moved: boolean }
   | { kind: "pen"; idx: number }
@@ -76,7 +77,6 @@ type Drag =
 
 type Guide = { axis: "x" | "y"; at: number };
 
-const HANDLE = 7;
 /** how far inside a sharp corner its radius handle is, screen pixels */
 const CORNER_GAP = 15;
 /** what Delete nodes and Scissors would take away, under the mouse */
@@ -184,6 +184,12 @@ export function DesignCanvas() {
   // a group is one object (the user, 2026-12-11): its pieces' nodes and text can't be edited until it's ungrouped
   const rounding = useStore((s) => s.nodeRadiusOpen);
   const nodeTool = rounding || isNodeTool(tool);
+  const turningFrame = drag.current?.kind === "rotate" ? drag.current : null;
+  const selectionBox = useMemo(() => {
+    if (!picked.size || nodeTool) return null;
+    if (turningFrame) return turnFrame(turningFrame.frame, turningFrame.deg);
+    return selectionFrame(drawn.items.filter(i => picked.has(i.id)));
+  }, [drawn, picked, nodeTool, turningFrame, turningFrame?.deg]);
   const groupHint = useMemo(() => (tool === "select" || nodeTool) && sel.length > 0 && !!selectedGroup(),
     [tool, nodeTool, sel, doc.items, inGroup]);
   const editItem = nodeTool && (rounding || !liveShapePaths) ? (doc.items.find((i) => i.id === sel[0] && i.kind === "vector" && !unitOf(i, inGroup)) as VectorItem | undefined) : undefined;
@@ -757,26 +763,8 @@ export function DesignCanvas() {
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
     }
-    const b = unionBox(selItems);
-    if (b && !nodeTool) {
-      const a = toPx({ x: b.minX, y: b.minY });
-      const z = toPx({ x: b.maxX, y: b.maxY });
-      ctx.strokeStyle = col("--accent");
-      ctx.setLineDash([5, 4]);
-      ctx.strokeRect(a.x, a.y, z.x - a.x, z.y - a.y); // right on the edge; the handles sit just outside it
-      ctx.setLineDash([]);
-      ctx.fillStyle = col("--panel");
-      ctx.strokeStyle = col("--accent");
-      // what's only shown packed can be picked, not dragged or resized
-      if (!packed) for (const h of handles(a, z)) {
-        ctx.fillRect(h.x - HANDLE / 2, h.y - HANDLE / 2, HANDLE, HANDLE);
-        ctx.strokeRect(h.x - HANDLE / 2 + 0.5, h.y - HANDLE / 2 + 0.5, HANDLE - 1, HANDLE - 1);
-      }
-      const rh = rotHandle(a, z);
-      if (!packed) {
-      ctx.beginPath(); ctx.moveTo(rh.x, a.y - 4); ctx.lineTo(rh.x, rh.y + 5); ctx.stroke();
-      ctx.beginPath(); ctx.arc(rh.x, rh.y, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      }
+    if (selectionBox) {
+      drawFrame(ctx, selectionBox, toPx(selectionBox.center), view.scale, col("--accent"), col("--panel"), !packed);
     }
     // a dot inside each corner, to drag for that corner's radius
     const turning = drag.current?.kind === "corner" ? drag.current : null;
@@ -1225,13 +1213,9 @@ export function DesignCanvas() {
     return best;
   };
   const handleAt = (px: Pt): number => {
-    if (packed) return -1;
-    const b = unionBox(doc.items.filter((i) => picked.has(i.id)));
-    if (!b) return -1;
-    const a = toPx({ x: b.minX, y: b.minY }), z = toPx({ x: b.maxX, y: b.maxY });
-    const rh = rotHandle(a, z);
-    if (Math.hypot(rh.x - px.x, rh.y - px.y) <= 8) return 8;
-    return handles(a, z).findIndex((h) => Math.abs(h.x - px.x) <= HANDLE && Math.abs(h.y - px.y) <= HANDLE);
+    if (packed || !selectionBox) return -1;
+    const c = toPx(selectionBox.center);
+    return frameHit(selectionBox, view.scale, { x: px.x - c.x, y: px.y - c.y });
   };
 
   // ---- snapping
@@ -1240,7 +1224,7 @@ export function DesignCanvas() {
     const pitch = getPrefs().snapStep || snapPitch(getState().units);
     return Math.round(v / pitch) * pitch;
   };
-  const snapTargets = (exclude: Set<string>) => {
+  const snapTargets = (exclude: Set<string>, centerGrip = false) => {
     const area = (w: number): SnapLines["x"] => [{ at: 0, what: "area" }, { at: w / 2, what: "area" }, { at: w, what: "area" }];
     const xs = area(bedW), ys = area(bedH);
     // the page's guidelines (one being dragged doesn't stick to the others)
@@ -1249,25 +1233,25 @@ export function DesignCanvas() {
       for (const it of getState().doc.items) {
         if (exclude.has(it.id) || !shown(it)) continue;
         const b = itemBox(it);
-        xs.push({ at: b.minX, what: "edge" }, { at: (b.minX + b.maxX) / 2, what: "center" }, { at: b.maxX, what: "edge" });
-        ys.push({ at: b.minY, what: "edge" }, { at: (b.minY + b.maxY) / 2, what: "center" }, { at: b.maxY, what: "edge" });
+        const center = centerGrip && it.kind === "vector" && frameAngle(it) ? selectionFrame([it])?.center : null;
+        xs.push({ at: b.minX, what: "edge" }, { at: center?.x ?? (b.minX + b.maxX) / 2, what: "center" }, { at: b.maxX, what: "edge" });
+        ys.push({ at: b.minY, what: "edge" }, { at: center?.y ?? (b.minY + b.maxY) / 2, what: "center" }, { at: b.maxY, what: "edge" });
       }
     return { xs, ys };
   };
-  /** Snap a moving box; returns the adjusted delta and sets guides. */
-  const snapBox = (b: BBox, dx: number, dy: number, exclude: Set<string>, off: boolean) => {
+  /** Free dragging offers the three extents of the box. Dragging the center
+   *  grip offers only its own coordinate, including for grid snapping. */
+  const snapBox = (b: BBox | Pt, dx: number, dy: number, exclude: Set<string>, off: boolean, lock: "x" | "y" | null) => {
     guides.current = [];
-    if (off) return { dx, dy };
-    const tol = 7 / view.scale;
-    const { xs, ys } = snapTargets(exclude);
-    const mx = [b.minX + dx, (b.minX + b.maxX) / 2 + dx, b.maxX + dx];
-    const my = [b.minY + dy, (b.minY + b.maxY) / 2 + dy, b.maxY + dy];
-    const sx = nearestLine(mx, xs, tol), sy = nearestLine(my, ys, tol);
-    if (sx) { dx += sx.d; guides.current.push({ axis: "x", at: sx.at }); }
-    else if (getState().snapGrid) dx = snapTo(b.minX + dx) - b.minX;
-    if (sy) { dy += sy.d; guides.current.push({ axis: "y", at: sy.at }); }
-    else if (getState().snapGrid) dy = snapTo(b.minY + dy) - b.minY;
-    return { dx, dy };
+    if (off) return { dx: lock === "x" ? 0 : dx, dy: lock === "y" ? 0 : dy };
+    const { xs, ys } = snapTargets(exclude, "x" in b);
+    const adjust = (axis: "x" | "y", delta: number, lines: SnapLines["x"]) => {
+      if (axis === lock) return 0;
+      const snapped = snapDragAxis(b, axis, delta, lines, 7 / view.scale, getState().snapGrid ? snapTo : null);
+      if (snapped.line) guides.current.push({ axis, at: snapped.line.at });
+      return snapped.delta;
+    };
+    return { dx: adjust("x", dx, xs), dy: adjust("y", dy, ys) };
   };
   const snapped = (p: Pt, off: boolean, exclude: Set<string> = new Set(), moving?: { paths: Path[]; keys: Set<string> }): Snapped => {
     if (off) return { at: p, x: null, y: null, grid: false };
@@ -1322,8 +1306,7 @@ export function DesignCanvas() {
     const ruler = i == null ? rulerAt(toPx(p), toPx({ x: 0, y: 0 }), toPx({ x: bedW, y: bedH })) : null;
     if (i == null && !ruler) return null;
     if (handleAt(toPx(p)) >= 0 || pickAt(p)) return null;
-    const sb = sel.length ? unionBox(doc.items.filter((it) => picked.has(it.id))) : null;
-    if (sb && p.x >= sb.minX && p.x <= sb.maxX && p.y >= sb.minY && p.y <= sb.maxY) return null;
+    if (selectionBox && insideFrame(selectionBox, p)) return null;
     return i != null ? { axis: guidesOf(doc)[i].axis, i } : { axis: ruler!, i: null };
   };
 
@@ -1529,16 +1512,18 @@ export function DesignCanvas() {
     }
     const r = ref.current!.getBoundingClientRect();
     const h = handleAt({ x: e.clientX - r.left, y: e.clientY - r.top });
-    if (h === 8) {
-      const its = doc.items.filter((i) => picked.has(i.id));
-      const center = anchorPoint(its, unionBox(its)!); // turns about the anchor, not the middle
-      drag.current = { kind: "rotate", center, a0: Math.atan2(p.y - center.y, p.x - center.x), before: doc, ids: sel, deg: 0 };
+    if (h === MOVE_CENTER && selectionBox) {
+      drag.current = { kind: "move", start: p, before: doc, ids: sel, moved: false, center: selectionBox.center };
       return;
     }
-    if (h >= 0) {
+    if (h === TURN && selectionBox) {
+      const center = selectionBox.pivot;
+      drag.current = { kind: "rotate", frame: selectionBox, center, a0: Math.atan2(p.y - center.y, p.x - center.x), before: doc, ids: sel, deg: 0 };
+      return;
+    }
+    if (h >= 0 && selectionBox) {
       const its = doc.items.filter((i) => picked.has(i.id));
-      const b = unionBox(its)!;
-      drag.current = { kind: "scale", handle: h, start: p, before: doc, box: b, ids: sel, anchor: anchorOf(its) ?? DEFAULT_ANCHOR };
+      drag.current = { kind: "scale", handle: h, start: p, moved: false, before: doc, frame: selectionBox, ids: sel, anchor: anchorOf(its) ?? DEFAULT_ANCHOR };
       return;
     }
     const corner = e.shiftKey ? null : cornerAt(p);
@@ -1569,8 +1554,7 @@ export function DesignCanvas() {
       drag.current = { kind: "move", start: p, before: doc, ids, moved: false, pick };
     } else {
       // nothing near: inside the current selection's box still drags the selection
-      const sb = sel.length && !e.shiftKey && !packed ? unionBox(doc.items.filter((i) => picked.has(i.id))) : null;
-      if (sb && p.x >= sb.minX && p.x <= sb.maxX && p.y >= sb.minY && p.y <= sb.maxY) {
+      if (!e.shiftKey && !packed && selectionBox && insideFrame(selectionBox, p)) {
         drag.current = { kind: "move", start: p, before: doc, ids: sel, moved: false };
         return;
       }
@@ -1612,12 +1596,12 @@ export function DesignCanvas() {
       measure.current = { ...measure.current, b };
     } else if (d.kind === "move") {
       let dx = p.x - d.start.x, dy = p.y - d.start.y;
-      if (d.pick && !d.moved && Math.hypot(dx, dy) * view.scale < 4) return; // a click, not a drag
-      if (e.shiftKey) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0);
+      if ((d.pick || d.center) && !d.moved && Math.hypot(dx, dy) * view.scale < 4) return; // a click, not a drag
+      const locked = e.shiftKey ? (Math.abs(dx) > Math.abs(dy) ? "y" : "x") : null;
       d.moved = true;
       const ids = new Set(d.ids);
-      const b0 = unionBox(d.before.items.filter((it) => ids.has(it.id)));
-      if (b0) ({ dx, dy } = snapBox(b0, dx, dy, ids, e.altKey));
+      const b0 = d.center ?? unionBox(d.before.items.filter(it => ids.has(it.id)));
+      if (b0) ({ dx, dy } = snapBox(b0, dx, dy, ids, e.altKey, locked));
       preview({ ...d.before, items: d.before.items.map((it) => {
         if (!ids.has(it.id)) return it;
         const to = translate(it, dx, dy);
@@ -1638,9 +1622,16 @@ export function DesignCanvas() {
       force((n) => n + 1);
     } else if (d.kind === "scale") {
       // the toolbar's closed lock keeps the proportions, and so does Shift with it open (resizeBy, anchor.ts)
-      const { sx, sy, ox, oy } = resizeBy(d.box, d.handle, d.anchor, p, e.shiftKey || loadSizeLock());
+      const { sx, sy, ox, oy } = resizeBy(d.frame.box, d.handle, d.anchor,
+        turnPoint(p, -d.frame.angle), e.shiftKey || loadSizeLock(), turnPoint(d.start, -d.frame.angle));
+      if (sx === 1 && sy === 1) {
+        if (d.moved) preview(d.before);
+        d.moved = false;
+        return;
+      }
+      d.moved = true;
       const ids = new Set(d.ids);
-      preview({ ...d.before, items: d.before.items.map((it) => (ids.has(it.id) ? scaleAbout(it, ox, oy, sx, sy) : it)) });
+      preview({ ...d.before, items: d.before.items.map((it) => (ids.has(it.id) ? scaleInFrame(it, d.frame.angle, ox, oy, sx, sy) : it)) });
     } else if (d.kind === "erase") {
       const all = e.nativeEvent.getCoalescedEvents?.() ?? [];
       // Shift: straight from where it started
@@ -1688,6 +1679,7 @@ export function DesignCanvas() {
       let deg = ((Math.atan2(p.y - d.center.y, p.x - d.center.x) - d.a0) * 180) / Math.PI;
       if (e.shiftKey) deg = Math.round(deg / 15) * 15;
       d.deg = deg;
+      if (deg === 0) { preview(d.before); return; }
       const ids = new Set(d.ids);
       preview({ ...d.before, items: d.before.items.map((it) => (ids.has(it.id) ? rotateAbout(it, d.center.x, d.center.y, deg) : it)) });
     } else if (d.kind === "marquee" || d.kind === "create") {
@@ -1702,9 +1694,9 @@ export function DesignCanvas() {
     drag.current = null;
     guides.current = [];
     if (!d) return;
-    if ((d.kind === "move" && d.moved) || d.kind === "scale" || (d.kind === "rotate" && d.deg !== 0) || ((d.kind === "nodeMove" || d.kind === "handleMove" || d.kind === "bend" || d.kind === "corner") && d.moved)) pushHistory(d.before);
+    if ((d.kind === "move" && d.moved) || (d.kind === "scale" && d.moved) || (d.kind === "rotate" && d.deg !== 0) || ((d.kind === "nodeMove" || d.kind === "handleMove" || d.kind === "bend" || d.kind === "corner") && d.moved)) pushHistory(d.before);
     if (d.kind === "move" && !d.moved && d.pick) setState({ selection: d.pick });
-    if (d.kind === "corner") force((n) => n + 1);
+    if (d.kind === "corner" || d.kind === "rotate" || (d.kind === "move" && d.center)) force((n) => n + 1);
     if (d.kind === "ink") finishInk(d.pts);
     if (d.kind === "erase") finishErase(d.pts);
     if (d.kind === "nodeMarquee" && d.other && Math.hypot(d.cur.x - d.start.x, d.cur.y - d.start.y) * view.scale < 4) {
@@ -1931,7 +1923,8 @@ export function DesignCanvas() {
   }, []);
 
   const aim = aimAt();
-  const at = aim?.at ?? cursor; // the position shown is the one a click gives
+  const movingCenter = drag.current?.kind === "move" && !!drag.current.center;
+  const at = movingCenter ? selectionBox?.center : aim?.at ?? cursor; // the position shown is the one a click gives
   /** "Edge · Center": what the point snaps to. The grid's name only when its steps are far enough apart to see. */
   const aimLabel = (a: NonNullable<typeof aim>): string => {
     if (a.close) return t("Close the shape");
@@ -1942,9 +1935,15 @@ export function DesignCanvas() {
   };
 
   const editsPath = sel.length === 1 && shownPaths(doc).has(sel[0]);
-  const onCorner = drag.current?.kind === "corner" || (tool === "select" && !drag.current && !!cursor && !!cornerAt(cursor));
-  const onGuide = drag.current?.kind === "guide" ? drag.current : !drag.current && !onCorner && cursor ? guideAt(cursor) : null;
-  const cursorStyle = onGuide ? (onGuide.axis === "x" ? "col-resize" : "row-resize") : onCorner ? "pointer" : (ownFocus && picking) || looking || markPicking ? CROSS_CURSOR : tool === "pan" || spaceDown.current ? "grab" : tool === "select" ? "default" : tool === "eraser" ? "none" : tool === "nodeCut" ? SCISSORS_CURSOR : CROSS_CURSOR;
+  const hotGrip = tool === "select" && !drag.current && cursor && !spaceDown.current ? handleAt(toPx(cursor)) : -1;
+  const showingCenter = movingCenter || hotGrip === MOVE_CENTER;
+  const showingTurn = drag.current?.kind === "rotate" || hotGrip === TURN;
+  const gripCursor = drag.current?.kind === "rotate" ? "grabbing" : drag.current?.kind === "move" && drag.current.center ? "move"
+    : hotGrip === MOVE_CENTER ? "move" : hotGrip === TURN ? "grab"
+    : hotGrip >= 0 && selectionBox ? scaleCursor(hotGrip, selectionBox.angle) : null;
+  const onCorner = drag.current?.kind === "corner" || (tool === "select" && !gripCursor && !drag.current && !!cursor && !!cornerAt(cursor));
+  const onGuide = drag.current?.kind === "guide" ? drag.current : !drag.current && !gripCursor && !onCorner && cursor ? guideAt(cursor) : null;
+  const cursorStyle = gripCursor ?? (onGuide ? (onGuide.axis === "x" ? "col-resize" : "row-resize") : onCorner ? "pointer" : (ownFocus && picking) || looking || markPicking ? CROSS_CURSOR : tool === "pan" || spaceDown.current ? "grab" : tool === "select" ? "default" : tool === "eraser" ? "none" : tool === "nodeCut" ? SCISSORS_CURSOR : CROSS_CURSOR);
 
   return (
     <div className="canvas-wrap" ref={wrap}>
@@ -2019,12 +2018,14 @@ export function DesignCanvas() {
       <PagesBar />
       <button className="canvas-units" title={t("Switch mm / inches")} onClick={() => setUnits(units === "mm" ? "in" : "mm")}>{units}</button>
       <div className="canvas-hud">
-        {cursor ? (units === "in" ? t("X {v}  Y {v2} in", { v: String((cursor.x / 25.4).toFixed(3)), v2: String((upY(cursor.y) / 25.4).toFixed(3)) }) : t("X {v}  Y {v2} mm", { v: String(cursor.x.toFixed(1)), v2: String(upY(cursor.y).toFixed(1)) })) : "—"}
+        {at ? (units === "in" ? t("X {v}  Y {v2} in", { v: String((at.x / 25.4).toFixed(3)), v2: String((upY(at.y) / 25.4).toFixed(3)) }) : t("X {v}  Y {v2} mm", { v: String(at.x.toFixed(1)), v2: String(upY(at.y).toFixed(1)) })) : "—"}
 
         {tool === "eraser" && <span> · {t("swipe over shapes to erase them · {size} wide · {key} + scroll = bigger or smaller · Shift = straight · Esc to finish", { size: fmtLenU(eraserPx / view.scale, units), key: isMac ? "⌘" : "Ctrl" })}</span>}
         {groupHint && <strong className="canvas-group-hint" role="status"> · {t("Group selected. To edit nodes, right-click and choose Ungroup or Enter Group.")}</strong>}
-        {!groupHint && inGroup && tool === "select" && !onCorner && <span> · {t("editing a group · Esc to leave")}</span>}
-        {tool === "select" && !onCorner && editsPath && <span> · {t("editing a text's path, which isn't engraved · double-click for its nodes · Esc to finish")}</span>}
+        {!groupHint && inGroup && tool === "select" && !showingCenter && !showingTurn && !onCorner && <span> · {t("editing a group · Esc to leave")}</span>}
+        {tool === "select" && !showingCenter && !showingTurn && !onCorner && editsPath && <span> · {t("editing a text's path, which isn't engraved · double-click for its nodes · Esc to finish")}</span>}
+        {showingCenter && <span> · {t("Drag to align the center · Alt disables snapping")}</span>}
+        {showingTurn && <span> · {t("Drag to rotate around the selected anchor · Shift = 15° steps")}</span>}
         {onCorner && <span> · {t("drag inward to round this corner · Alt = fine")}</span>}
         {tool === "freehand" && <span> · {t("press and draw · let go to finish · end on the ring to join or close")}</span>}
         {tool === "pen" && <span> · {t("click = corner · click-drag = smooth curve · click the first node to close · Esc, Enter or double-click to finish")}</span>}
@@ -2047,17 +2048,53 @@ export function DesignCanvas() {
   );
 }
 
-function handles(a: Pt, z: Pt): Pt[] {
-  const mx = (a.x + z.x) / 2, my = (a.y + z.y) / 2;
-  const o = 3.5;
-  return [
-    { x: a.x - o, y: a.y - o }, { x: mx, y: a.y - o }, { x: z.x + o, y: a.y - o }, { x: z.x + o, y: my },
-    { x: z.x + o, y: z.y + o }, { x: mx, y: z.y + o }, { x: a.x - o, y: z.y + o }, { x: a.x - o, y: my },
-  ];
+function scaleCursor(index: number, angle: number) {
+  const axis = (index + 1 + Math.round(angle / 45)) % 4;
+  return ["ew-resize", "nwse-resize", "ns-resize", "nesw-resize"][(axis + 4) % 4];
 }
 
-function rotHandle(a: Pt, z: Pt): Pt {
-  return { x: (a.x + z.x) / 2, y: a.y - 26 };
+function drawFrame(ctx: CanvasRenderingContext2D, frame: SelectionFrame, center: Pt, scale: number,
+  accent: string, panel: string, interactive: boolean) {
+  const { w, h, resize, rotate } = frameControls(frame, scale);
+  ctx.save();
+  ctx.translate(center.x, center.y);
+  ctx.rotate(frame.angle * Math.PI / 180);
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([5, 4]);
+  ctx.strokeRect(-w, -h, 2 * w, 2 * h);
+  ctx.setLineDash([]);
+  if (interactive) {
+    ctx.fillStyle = panel;
+    for (const p of resize) {
+      const x = p.x - handleSize / 2, y = p.y - handleSize / 2;
+      ctx.fillRect(x, y, handleSize, handleSize);
+      ctx.strokeRect(x + 0.5, y + 0.5, handleSize - 1, handleSize - 1);
+    }
+    // Four curved arrows outside the scale squares. Screen size stays
+    // constant at every zoom; a panel-colored outline separates dark art.
+    ctx.lineJoin = ctx.lineCap = "round";
+    for (const p of rotate) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(Math.atan2(Math.sign(p.y), Math.sign(p.x)) + Math.PI * 0.75);
+      ctx.beginPath();
+      ctx.moveTo(-7, 5);
+      ctx.quadraticCurveTo(-7, -7, 5, -7);
+      ctx.moveTo(1, -10); ctx.lineTo(5, -7); ctx.lineTo(1, -4);
+      ctx.lineWidth = 4; ctx.strokeStyle = panel; ctx.stroke();
+      ctx.lineWidth = 1.8; ctx.strokeStyle = accent; ctx.stroke();
+      ctx.restore();
+    }
+    // The target stays parallel to the bed axes when the object turns.
+    ctx.rotate(-frame.angle * Math.PI / 180);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(0, 0, 6, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-9, 0); ctx.lineTo(9, 0); ctx.moveTo(0, -9); ctx.lineTo(0, 9);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /** Shift-drag makes squares / circles / regular shapes. */

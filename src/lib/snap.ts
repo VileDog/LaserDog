@@ -1,7 +1,7 @@
 // Where a point lands when it snaps: used for the click and, before it, to show on the design where the click will go
 // (PiLight#204). Left and right, and up and down, snap each on their own: to a line something offers, else to the grid.
 import { closestOnSegment, cubicAt, nodesOf, segment } from "./bezier";
-import type { Path, Pt } from "./types";
+import type { BBox, Path, Pt } from "./types";
 
 export type SnapTo = "edge" | "center" | "guide" | "area" | "end" | "mid";
 export interface SnapLine { at: number; what: SnapTo }
@@ -15,6 +15,17 @@ export function nearestLine(vals: number[], lines: SnapLine[], tol: number): (Sn
     if (Math.abs(d) < tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { ...l, d };
   }
   return best;
+}
+
+/** A center grip contributes a single coordinate. Ordinary movement also
+ *  considers the two outside edges and uses the low edge for the grid. */
+export function snapDragAxis(source: BBox | Pt, axis: "x" | "y", delta: number, lines: SnapLine[], tol: number,
+  grid: ((v: number) => number) | null) {
+  const [lo, hi] = "x" in source ? [source[axis], source[axis]]
+    : axis === "x" ? [source.minX, source.maxX] : [source.minY, source.maxY];
+  const values = lo === hi ? [lo + delta] : [lo + delta, (lo + hi) / 2 + delta, hi + delta];
+  const line = nearestLine(values, lines, tol);
+  return { delta: line ? delta + line.d : grid ? grid(lo + delta) - lo : delta, line };
 }
 
 export interface Snapped { at: Pt; x: SnapLine | null; y: SnapLine | null; /** on the grid, at least one way */ grid: boolean }

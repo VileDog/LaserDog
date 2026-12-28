@@ -5,7 +5,7 @@ import { fmtLen } from "../units";
 import { api } from "../api";
 import { t } from "../i18n";
 import { imageToWorld, itemBox, mapItem, rotateAbout, translate, unionBox, shapePaths } from "../geom";
-import { anchorPoint } from "../anchor";
+import { selectionFrame } from "../selectionFrame";
 import { addItems, commit, finishEdit, getState, layerFor, newId, selectedItems, setState, toast, updateItems } from "../store";
 import { isPathText } from "../pathText";
 import { takeTextOffPath } from "./text";
@@ -102,18 +102,20 @@ export function moveSelectionTo(fx: number | null, fy: number | null) {
   const m = getState().machine;
   const b = unionBox(items);
   if (!b || !m) return;
-  const dx = fx === null ? 0 : fx * workArea(m).w - (b.minX + fx * (b.maxX - b.minX));
-  const dy = fy === null ? 0 : fy * workArea(m).h - (b.minY + fy * (b.maxY - b.minY));
+  // Align edges to the bed's axes, and centers to the target on the frame.
+  const center = fx === 0.5 || fy === 0.5 ? selectionFrame(items)?.center : null;
+  const dx = fx === null ? 0 : fx * workArea(m).w - (fx === 0.5 && center ? center.x : b.minX + fx * (b.maxX - b.minX));
+  const dy = fy === null ? 0 : fy * workArea(m).h - (fy === 0.5 && center ? center.y : b.minY + fy * (b.maxY - b.minY));
   updateItems(items.map((i) => i.id), (it) => translate(it, dx, dy));
 }
 
 /** Move the selection's center to where the laser head is (known once connected). */
 export function moveSelectionToLaser() {
   const s = getState();
-  const b = unionBox(selectedItems());
-  if (!b) return;
+  const frame = selectionFrame(selectedItems());
+  if (!frame) return;
   if (!s.connected || !s.status?.hasPos) return toast(tr("Connect to the laser first, so LaserDog knows where the head is."), "error");
-  const dx = s.status.x - (b.minX + b.maxX) / 2, dy = s.status.y - (b.minY + b.maxY) / 2;
+  const dx = s.status.x - frame.center.x, dy = s.status.y - frame.center.y;
   updateItems(s.selection, (it) => translate(it, dx, dy));
 }
 
@@ -129,9 +131,9 @@ export function flip(horizontal: boolean) {
 
 export function rotateSelection(deg: number) {
   const items = selectedItems();
-  const b = unionBox(items);
-  if (!b) return;
-  const c = anchorPoint(items, b); // about the anchor (the Position & Size grid), not the middle
+  const frame = selectionFrame(items);
+  if (!frame) return;
+  const c = frame.pivot;
   updateItems(items.map((i) => i.id), (it) => rotateAbout(it, c.x, c.y, deg));
 }
 
