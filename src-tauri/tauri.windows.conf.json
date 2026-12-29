@@ -4,6 +4,14 @@
     "fileAssociations": [
       {
         "ext": [
+          "lzdg"
+        ],
+        "name": "LaserDog Project",
+        "description": "LaserDog Project",
+        "role": "Editor"
+      },
+      {
+        "ext": [
           "pilight"
         ],
         "name": "PiLight Project",

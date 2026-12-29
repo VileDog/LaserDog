@@ -4,11 +4,29 @@
     "fileAssociations": [
       {
         "ext": [
+          "lzdg"
+        ],
+        "name": "LaserDog Project",
+        "role": "Editor",
+        "rank": "Owner",
+        "contentTypes": [
+          "com.viledoglabs.laserdog.project"
+        ],
+        "exportedType": {
+          "identifier": "com.viledoglabs.laserdog.project",
+          "conformsTo": [
+            "public.data",
+            "public.content"
+          ]
+        }
+      },
+      {
+        "ext": [
           "pilight"
         ],
         "name": "PiLight Project",
         "role": "Editor",
-        "rank": "Owner",
+        "rank": "Alternate",
         "contentTypes": [
           "com.stevemakeseverything.pilight.project"
         ],

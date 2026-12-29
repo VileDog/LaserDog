@@ -511,7 +511,7 @@ async function startJobNow() {
   setState({ series: onStart(st.series, st.seriesCfg, seriesKey(st)), heightOk: false, paused: false, jobPageId: st.pageId, runFrom: s.status?.hasPos ? { x: s.status.x, y: s.status.y } : null });
   sound("start");
   jobStarted({
-    project: st.projectPath ? st.projectPath.split(/[\\/]/).pop()!.replace(/\.(pilight|smeb)$/, "") : "Untitled",
+    project: st.projectPath ? st.projectPath.split(/[\\/]/).pop()!.replace(/\.(lzdg|pilight|smeb)$/i, "") : "Untitled",
     machine: st.machine?.name ?? "",
     connection: st.connKind,
     layers: out.layerIds.map((id) => fullName(st.doc.layers, id) ?? id),

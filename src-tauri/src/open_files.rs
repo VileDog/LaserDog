@@ -15,7 +15,7 @@ fn projects<I: IntoIterator<Item = String>>(args: I, cwd: &Path) -> Vec<PathBuf>
         .map(|a| cwd.join(a)) // a full path stays as it is
         .filter(|p| {
             let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
-            ["pilight", "smeb", "lbrn2", "lbrn"].contains(&ext.as_str())
+            ["lzdg", "pilight", "smeb", "lbrn2", "lbrn"].contains(&ext.as_str())
         })
         .collect()
 }
@@ -58,7 +58,7 @@ mod tests {
 
     #[test]
     fn finds_the_projects_on_a_command_line() {
-        let args = ["--flag.pilight", "/a/My sign.pilight", "b.LBRN2", "/a/photo.png", "word"].map(String::from);
-        assert_eq!(projects(args, Path::new("/home")), [PathBuf::from("/a/My sign.pilight"), PathBuf::from("/home/b.LBRN2")]);
+        let args = ["--flag.pilight", "/a/My sign.pilight", "b.LBRN2", "c.LZDG", "/a/photo.png", "word"].map(String::from);
+        assert_eq!(projects(args, Path::new("/home")), [PathBuf::from("/a/My sign.pilight"), PathBuf::from("/home/b.LBRN2"), PathBuf::from("/home/c.LZDG")]);
     }
 }

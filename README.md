@@ -17,6 +17,7 @@ LaserDog is developed by VileDog Labs and builds on [PiLight](https://github.com
 ## Features
 
 - Draw and edit shapes and text, including individual nodes and rounded corners.
+- Save multi-page **LaserDog Project 1.0** files (`.lzdg`) with rotated selection frames. Open and save `.pilight` projects for exchange with PiLight.
 - Optimize and smooth contours, preview changes, and locate open contours.
 - Import SVG, PDF, DXF and LightBurn projects, including multi-page projects.
 - Organize artwork into layers and configure a metric grid and display units.

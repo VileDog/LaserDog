@@ -8,7 +8,8 @@ import { syncLanguageMenu, t } from "../i18n";
 import { getPrefs, setPrefs } from "../prefs";
 import { ownIds, addTab, defaultDoc, freshTab, getState, holdTab, inTab, makeLayer, resetHistory, setState, stopRedDotFrame, switchTab, toast, allPages, newPageId, setPages, type ConnKind } from "../store";
 import { tabForOpening, tabLabels, type TabLabel } from "../tabs";
-import type { Doc, ImageItem } from "../types";
+import { frameAngle, rememberFrameAngle } from "../geom";
+import type { Doc, ImageItem, Item, VectorItem } from "../types";
 import { cacheImage, imageCache } from "./importing";
 import { isLightBurnFile, openLightBurn } from "./lightburn";
 import { addRecent, dropRecent } from "../recent";
@@ -17,10 +18,34 @@ import { stopManualFire } from "../manualFire";
 
 // ---------------------------------------------------------------- project
 
+const PROJECT_VERSION = "1.0";
+const nativeProject = () => ({ name: t("LaserDog Project"), extensions: ["lzdg"] });
+const legacyProject = () => ({ name: t("PiLight Project"), extensions: ["pilight"] });
+
+// These angles describe the editor frame only. Path coordinates are already rotated.
+type StoredVector = VectorItem & { frameAngle?: number };
+function storeDoc(doc: Doc): Doc {
+  const items = doc.items.map((it): Item => {
+    if (it.kind !== "vector") return it;
+    const angle = frameAngle(it);
+    if (!angle) return it;
+    const saved: StoredVector = { ...it, frameAngle: angle };
+    return saved;
+  });
+  return { ...doc, items };
+}
+
+function restoreItem(it: StoredVector | ImageItem, native: boolean): Item {
+  if (it.kind !== "vector" || it.frameAngle === undefined) return it;
+  const { frameAngle: angle, ...item } = it;
+  if (native && typeof angle === "number") rememberFrameAngle(item.paths, angle);
+  return item;
+}
+
 interface ProjectFile {
   /** "SME-Burn" in projects saved before the app was renamed */
-  app: "PiLight" | "SME-Burn";
-  version: 1;
+  app: "LaserDog" | "PiLight" | "SME-Burn";
+  version: typeof PROJECT_VERSION | 1;
   machineId?: string;
   /** the page that was open (older readers only know this one) */
   doc: Doc;
@@ -43,11 +68,23 @@ export async function newProject() {
 
 export async function saveProject(as = false) {
   let path = getState().projectPath;
-  if (!path || as) {
-    path = await save({ filters: [{ name: "PiLight Project", extensions: ["pilight"] }], defaultPath: `${designName(getState()) ?? "Untitled"}.pilight` });
+  // A normal Save on a legacy project proposes a native copy alongside it.
+  if (!path || as || !/\.lzdg$/i.test(path)) {
+    const base = path ? path.replace(/\.(pilight|smeb|lzdg)$/i, "") : designName(getState()) ?? "Untitled";
+    path = await save({ filters: [nativeProject(), legacyProject()], defaultPath: `${base}.lzdg` });
     if (!path) return false;
   }
-  await api.writeText(path, JSON.stringify(projectFile()));
+  const legacy = /\.pilight$/i.test(path);
+  if (!legacy && !/\.lzdg$/i.test(path)) {
+    toast(t("Choose a .lzdg or .pilight file name."), "error");
+    return false;
+  }
+  if (legacy && allPages().some(p => p.doc.items.some(it => it.kind === "vector" && frameAngle(it) !== 0))) {
+    const proceed = await ask(t("PiLight keeps the rotated artwork but loses the selection frame angle. Save as .lzdg to keep it. Continue with .pilight?"),
+      { title: t("PiLight Project"), kind: "warning", okLabel: t("Save"), cancelLabel: t("Cancel") });
+    if (!proceed) return false;
+  }
+  await api.writeText(path, JSON.stringify(projectFile(legacy)));
   setState({ projectPath: path, projectName: null, dirty: false });
   addRecent(path);
   clearAutosave();
@@ -84,9 +121,9 @@ export async function saveOrDiscard(text: string, ids: string[], saveLabel = t("
 }
 
 /** The current design as a project file (images embedded). */
-function projectFile(): ProjectFile {
+function projectFile(legacy = false): ProjectFile {
   const s = getState();
-  const pages = allPages();
+  const pages = legacy ? allPages() : allPages().map(p => ({ ...p, doc: storeDoc(p.doc) }));
   // pictures used on any page
   const used = new Set(pages.flatMap((p) => p.doc.items).filter((i): i is ImageItem => i.kind === "image").map((i) => i.imageId));
   const images: Record<string, string> = {};
@@ -94,14 +131,26 @@ function projectFile(): ProjectFile {
     const c = imageCache.get(id);
     if (c) images[id] = c.dataUrl;
   }
-  return { app: "PiLight", version: 1, machineId: s.machine?.id, doc: s.doc, pages, page: s.pageId, images };
+  const doc = pages.find(p => p.id === s.pageId)?.doc ?? (legacy ? s.doc : storeDoc(s.doc));
+  return { app: legacy ? "PiLight" : "LaserDog", version: legacy ? 1 : PROJECT_VERSION, machineId: s.machine?.id, doc, pages, page: s.pageId, images };
+}
+
+function checkedProject(f: ProjectFile): ProjectFile {
+  const native = f.app === "LaserDog";
+  if (!native && f.app !== "PiLight" && f.app !== "SME-Burn") throw new Error(t("Not a LaserDog project"));
+  if (native && f.version !== PROJECT_VERSION) throw new Error(t("Unsupported LaserDog project version {version}.", { version: String(f.version) }));
+  return f;
 }
 
 /** Put a project file into the editor. */
 async function loadProjectFile(f: ProjectFile, path: string | null, dirty: boolean, name: string | null = null) {
-  if (f.app !== "PiLight" && f.app !== "SME-Burn") throw new Error("Not a LaserDog project");
+  const native = f.app === "LaserDog";
   // projects saved before a setting existed get its default
-  const fix = (d: Doc): Doc => ({ ...d, layers: d.layers.map((l, i) => makeLayer(i, l)), items: ownIds(d.items) });
+  const fix = (d: Doc): Doc => ({
+    ...d,
+    layers: d.layers.map((l, i) => makeLayer(i, l)),
+    items: ownIds(d.items.map(it => restoreItem(it, native))),
+  });
   const pages = f.pages?.length
     ? f.pages.map((p, i) => ({ id: p.id || newPageId(), name: p.name || `Page ${i + 1}`, doc: fix(p.doc) }))
     : [{ id: newPageId(), name: "Page 1", doc: fix(f.doc) }];
@@ -119,7 +168,7 @@ async function loadProjectFile(f: ProjectFile, path: string | null, dirty: boole
 
 // One file holds every laser tab: its laser and file, and its unsaved work (kept every 30 s). After a crash the
 // unsaved work is offered back; after a normal quit the tabs come back with their lasers and files.
-const AUTOSAVE = "autosave.pilight";
+const AUTOSAVE = "autosave.lzdg";
 let lastAutosave = "";
 
 /** One laser tab as remembered */
@@ -133,7 +182,7 @@ interface TabSave {
   project?: ProjectFile;
 }
 interface Session {
-  app: "PiLight";
+  app: "LaserDog" | "PiLight";
   kind: "tabs";
   savedAt: number;
   /** the tab that was in front */
@@ -157,7 +206,7 @@ function session(unsaved: boolean): Session {
         };
       })!,
   );
-  return { app: "PiLight", kind: "tabs", savedAt: Date.now(), front: Math.max(0, s.tabs.indexOf(s.tabId)), tabs };
+  return { app: "LaserDog", kind: "tabs", savedAt: Date.now(), front: Math.max(0, s.tabs.indexOf(s.tabId)), tabs };
 }
 
 async function writeSession(unsaved = true) {
@@ -270,6 +319,8 @@ export async function offerRecovery() {
   let raw = "";
   try {
     raw = await invoke<string>("appdata_load", { name: AUTOSAVE });
+    // The first launch after upgrading may have an older recovery file.
+    if (!raw.trim()) raw = await invoke<string>("appdata_load", { name: "autosave.pilight" });
   } catch {
     return;
   }
@@ -319,10 +370,10 @@ export async function offerRecovery() {
     await holdTab(async () => {
       try {
         if (x.project) {
-          await loadProjectFile(x.project, x.projectPath, true, x.projectName ?? null);
+          await loadProjectFile(checkedProject(x.project), x.projectPath, true, x.projectName ?? null);
           recovered = true;
         } else if (x.projectPath) {
-          await loadProjectFile(JSON.parse(await api.readText(x.projectPath)) as ProjectFile, x.projectPath, false);
+          await loadProjectFile(checkedProject(JSON.parse(await api.readText(x.projectPath))), x.projectPath, false);
         }
       } catch {
         toast(t("{file} couldn't be opened again (moved or deleted?).", { file: fileName(x.projectPath) }), "error");
@@ -339,8 +390,9 @@ export async function openProject() {
   // .smeb: projects saved before the app was renamed
   const path = await open({
     filters: [
-      { name: "PiLight or LightBurn Project", extensions: ["pilight", "smeb", "lbrn2", "lbrn"] },
-      { name: "PiLight Project", extensions: ["pilight", "smeb"] },
+      { name: t("LaserDog, PiLight or LightBurn Project"), extensions: ["lzdg", "pilight", "smeb", "lbrn2", "lbrn"] },
+      nativeProject(),
+      { ...legacyProject(), extensions: ["pilight", "smeb"] },
       { name: "LightBurn Project", extensions: ["lbrn2", "lbrn"] },
     ],
   });
@@ -374,16 +426,17 @@ export function openWaitingFiles() {
 let opening = Promise.resolve();
 
 export async function openProjectFile(path: string) {
-  // into the tab in front if it's empty, else a new tab (laser tabs); held in front while it loads
-  if (!tabForOpening()) return toast(t("Wait until the job has gone to the laser, then open the project."), "info");
-  await holdTab(async () => {
-    if (isLightBurnFile(path)) return openLightBurn(path);
-    try {
-      await loadProjectFile(JSON.parse(await api.readText(path)) as ProjectFile, path, false);
+  // Check the version before creating a tab, so an unsupported file leaves the current design in front.
+  try {
+    const file = isLightBurnFile(path) ? null : checkedProject(JSON.parse(await api.readText(path)));
+    if (!tabForOpening()) return toast(t("Wait until the job has gone to the laser, then open the project."), "info");
+    await holdTab(async () => {
+      if (!file) return openLightBurn(path);
+      await loadProjectFile(file, path, false);
       addRecent(path);
       clearAutosave();
-    } catch (e) {
-      toast(t("Could not open project: {e}", { e: String(e) }), "error");
-    }
-  });
+    });
+  } catch (e) {
+    toast(t("Could not open project: {e}", { e: String(e) }), "error");
+  }
 }

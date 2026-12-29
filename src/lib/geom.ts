@@ -53,10 +53,13 @@ export function itemBox(it: Item): BBox {
 }
 const boxes = new WeakMap<Path[], BBox>();
 
-// Editor-only axes for a rotated outline. A geometry edit creates a fresh
-// path list, while undo/redo brings back the old list and its orientation.
-// Neither the project file nor the machine's axis-aligned bounds need an angle.
+// Frame axes belong to the current geometry. Replacing the paths clears
+// them, undo restores them, and .lzdg stores them separately from the points.
 const frameAngles = new WeakMap<Path[], number>();
+export function rememberFrameAngle(paths: Path[], angle: number) {
+  if (Number.isFinite(angle)) frameAngles.set(paths, angle % 360);
+}
+
 export function frameAngle(it: Item): number {
   if (it.kind === "image") return it.rotation ?? 0;
   return frameAngles.get(it.paths) ?? (it.text && !it.text.onPath ? it.text.rotation ?? 0 : 0);
@@ -65,7 +68,7 @@ export function frameAngle(it: Item): number {
 function carryFrame(it: Item, result: Item, turn = 0) {
   if (result.kind === "vector") {
     const angle = (frameAngle(it) + turn) % 360;
-    if (angle) frameAngles.set(result.paths, angle);
+    if (angle) rememberFrameAngle(result.paths, angle);
   }
 }
 
